@@ -247,6 +247,17 @@ let literals =
     ("wire", Some 0, [ (4, "keyword") ]);
   ]
 
+let inherited_keyword_statements =
+  [
+    ("constructor", Some 0, [ (11, "keyword") ]);
+    ("word;", Some 2, [ (4, "variable"); (5, "") ]);
+    ("toString", Some 0, [ (8, "keyword") ]);
+    ("word;", Some 2, [ (4, "variable"); (5, "") ]);
+    ("__proto__", Some 0, [ (9, "keyword") ]);
+    ("word;", Some 2, [ (4, "variable"); (5, "") ]);
+    ("wire", Some 0, [ (4, "keyword") ]);
+  ]
+
 let contexts =
   [
     ( "module counter;",
@@ -643,7 +654,7 @@ let () =
   check_metadata tlv;
   List.iter
     (fun lines -> check_lines verilog (verilog.start_state 2) lines)
-    [ literals; contexts; tab_alignment ];
+    [ literals; contexts; tab_alignment; inherited_keyword_statements ];
   List.iter
     (fun lines -> check_lines tlv (tlv.start_state 2) lines)
     [
