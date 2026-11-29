@@ -3,6 +3,8 @@
  (public_name codemirror-ml.lang-less)
  (modes native byte melange)
  (libraries
+  codemirror-ml.autocomplete
+  codemirror-ml.lang-css
   codemirror-ml.language
   codemirror-ml.lezer_common
   codemirror-ml.lezer_highlight

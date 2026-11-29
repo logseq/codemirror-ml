@@ -3,6 +3,8 @@
  (package codemirror-ml)
  (modes native)
  (libraries
+  codemirror-ml.autocomplete
+  codemirror-ml.lang-css
   codemirror-ml.lang-less
   codemirror-ml.language
   codemirror-ml.lezer_common
@@ -20,6 +22,8 @@
  (alias melange-compile)
  (module_systems commonjs)
  (libraries
+  codemirror-ml.autocomplete
+  codemirror-ml.lang-css
   codemirror-ml.lang-less
   codemirror-ml.language
   codemirror-ml.lezer_common

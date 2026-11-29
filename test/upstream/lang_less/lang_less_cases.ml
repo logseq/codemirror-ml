@@ -242,13 +242,14 @@ let doc =
 
 let language = Language.Lr_language.language less_language
 
-let create_state () =
+let create_state ?(doc = doc) ?(extension = Extension.empty) () =
   Editor_state.create ~doc:(Change_set.String (Utf16.of_utf8 doc))
     ~extensions:
       (Extension.group
          [
-           Language.extension language;
+           Language.Support.extension (less ());
            Facet.of_ Language.parse_clock (fun () -> 0.);
+           extension;
          ])
     ()
 
@@ -421,11 +422,79 @@ let editor_api () =
     = Some { Range.from = 13; to_ = 62 });
   check_highlights (Language.syntax_tree state)
 
+let reference_completion () =
+  let open Codemirror_ml_autocomplete in
+  let text value = Utf16.to_code_units (Utf16.of_utf8 value) in
+  let host : (unit, unit) Editor.host =
+    { apply_snippet = (fun _ _ _ ~from:_ ~to_:_ -> assert false) }
+  in
+  let complete ?pos ?extension doc =
+    let state = create_state ~doc ?extension () in
+    let pos = Option.value pos ~default:(Text.length (Editor_state.doc state)) in
+    let context : (Editor_state.t, unit) Completion.context =
+      {
+        state;
+        pos;
+        activation = Implicit;
+        view = None;
+        aborted = (fun () -> false);
+        on_abort = (fun ~on_doc_change:_ _ -> ());
+      }
+    in
+    match Editor.sources_at state ~pos with
+    | [ source ] when source == less_completion_source ->
+        (match source.run host context with
+        | Immediate result -> result
+        | Async _ -> failwith "expected synchronous Less completion")
+    | _ -> failwith "expected one Less completion source"
+  in
+  let check_variable doc from label valid_prefix =
+    match complete doc with
+    | Some { from = actual_from; to_ = None; options = [ option ]; valid_for = Some valid; _ } ->
+        assert (actual_from = from);
+        assert (option.label = text label);
+        assert (option.kind = Some (text "variable"));
+        let state = create_state ~doc () in
+        let prefix = text valid_prefix in
+        assert (valid prefix ~from ~to_:(from + Array.length prefix) state);
+        assert (not (valid (text "@hi") ~from ~to_:(from + 3) state))
+    | _ -> failwith "expected the pinned Less variable completion"
+  in
+  check_variable "// 💡\n@highlight: red;\n.test { color: @hi" 38 "@highlight" "--hi";
+  check_variable ".test { --accent: red; color: var(--ac" 34 "--accent" "--ac";
+  (match complete "// 💡\n.test { color: re" with
+  | Some { from = 21; to_ = None; options; _ } ->
+      assert (List.length options = 561);
+      assert (List.exists
+        (fun (option : (unit, unit) Completion.t) ->
+          option.label = text "red" && option.kind = Some (text "constant"))
+        options)
+  | _ -> failwith "expected the pinned Less value completions");
+  assert (Option.is_none (complete {|.test { color: "foo"|}));
+  let extension =
+    Codemirror_ml_lang_css.property_names (fun () ->
+        Some [ "color"; "backgroundColor"; "cssText" ])
+  in
+  match complete ~pos:13 ~extension ".test { color: red; }" with
+  | Some { from = 8; to_ = None; options; _ } ->
+      let properties =
+        List.map
+          (fun (option : (unit, unit) Completion.t) ->
+            (option.label, option.kind, option.apply))
+          options
+      in
+      let expected name =
+        (text name, Some (text "property"), Completion.Insert_text (text (name ^ ": ")))
+      in
+      assert (properties = List.map expected [ "background-color"; "color" ])
+  | _ -> failwith "expected pinned property completions from the shared provider"
+
 let supplemental_cases =
   [
     ("Less reference: production tree and UTF-16 spans", reference_parse);
     ("Less reference: edited recovery tree and UTF-16 spans", reference_edit_recovery);
     ("Less API: language data, indentation, folding and highlights", editor_api);
+    ("Less API: variable, value and property completions through State", reference_completion);
   ]
 
 let run cases =
