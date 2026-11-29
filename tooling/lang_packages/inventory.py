@@ -37,7 +37,7 @@ def json_bytes(value, pretty=False):
 
 
 def is_official_language(workspace):
-    return workspace.startswith("lang-") or workspace in {"legacy-modes", "theme-one-dark"}
+    return workspace.startswith("lang-") or workspace == "theme-one-dark"
 
 
 def outside_repo(path):
@@ -67,7 +67,7 @@ def lezer_checkout(root, name, pin, prepare):
 def tracked_sources(repo):
     file_names = oracle.git(repo, "ls-tree", "-rz", "--name-only", "HEAD").decode().split("\0")
     files = [path for path in file_names if path and (
-        path.startswith(("src/", "mode/", "test/")) or path.endswith(".grammar")
+        path.startswith(("src/", "test/")) or path.endswith(".grammar")
         or path in {"package.json", "LICENSE", "LICENSE.md", "COPYING"}
         or path.startswith(("build.", "rollup.config."))
     )]
@@ -134,9 +134,9 @@ def source_inventory(blobs, metadata, url, commit):
 
     sources = [
         {**file(path), "role": source_role(path)}
-        for path in blobs if path.startswith(("src/", "mode/")) or source_role(path) in {"grammar", "build"}
+        for path in blobs if path.startswith("src/") or source_role(path) in {"grammar", "build"}
     ]
-    result = {
+    return {
         "repository": url,
         "commit": commit,
         "license": {
@@ -150,12 +150,6 @@ def source_inventory(blobs, metadata, url, commit):
         "highlight_sources": locations(blobs, HIGHLIGHT),
         "mixed_parser_sources": locations(blobs, MIXING),
     }
-    stream_modes = [source["path"] for source in sources
-                    if source["path"].startswith("mode/") and source["role"] == "module"]
-    if stream_modes:
-        result["stream_mode_subpaths"] = [f"./{path[:-3]}" for path in stream_modes]
-        result["stream_token_sources"] = stream_modes
-    return result
 
 
 def official_tests(blobs, package):
@@ -233,7 +227,6 @@ def blockage(code, **details):
 
 SPECIAL_PACKAGES = {
     "lang-markdown": ("handwritten_markdown_parser", "port_incremental_markdown_and_extensions"),
-    "legacy-modes": ("stream_modes", "port_stream_mode_state_machines"),
     "theme-one-dark": ("editor_theme", "port_theme_styles_and_highlight_precedence"),
 }
 

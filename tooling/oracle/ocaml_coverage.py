@@ -16,12 +16,13 @@ LANGUAGE_INVENTORY = "test/oracle/codemirror-language-packages.json"
 MATRIX = "docs/parity-matrix.md"
 COVERAGE_BEGIN = "<!-- BEGIN GENERATED OCAML CASE COVERAGE -->"
 COVERAGE_END = "<!-- END GENERATED OCAML CASE COVERAGE -->"
-STATUSES = ("covered", "adapted", "blocked", "missing")
+STATUSES = ("covered", "adapted", "blocked", "out_of_scope", "missing")
 TARGETS = ("native", "melange-node", "melange-browser")
 CLAIM_FIELDS = {
     "covered": ["cases", "status", "targets", "registration.file",
                 "registration.binding", "registration.key"],
     "blocked": ["cases", "status", "reason"],
+    "out_of_scope": ["cases", "status", "reason"],
 }
 CLAIM_FIELDS["adapted"] = CLAIM_FIELDS["covered"] + ["reason"]
 
@@ -235,15 +236,16 @@ def claim_cases(selection, cases, commit):
 
 def check_claim(root, claim, selected, suite, cache, mapped, registrations):
     status = claim.get("status")
-    require(status in ("covered", "adapted", "blocked"), f"unknown status {status!r}")
+    require(isinstance(status, str) and status in CLAIM_FIELDS, f"unknown status {status!r}")
+    needs_registration = status in ("covered", "adapted")
     required = ["cases", "status"]
     if status != "covered":
         required.append("reason")
-    if status != "blocked":
+    if needs_registration:
         required += ["registration", "targets"]
     fields(claim, required)
     reason = {"reason": nonempty(claim["reason"], "reason")} if "reason" in claim else {}
-    if status == "blocked":
+    if not needs_registration:
         for case in selected:
             require(case["id"] not in mapped, f"duplicate case {case['id']}")
             mapped[case["id"]] = {"status": status, **reason}
@@ -474,8 +476,8 @@ def build_report(root, packages, suites, mapped, reviews):
 
 def coverage_table(report):
     rows = [
-        "| Upstream workspace | Covered | Adapted | Blocked | Missing |",
-        "| --- | ---: | ---: | ---: | ---: |",
+        "| Upstream workspace | Covered | Adapted | Blocked | Out of scope | Missing |",
+        "| --- | ---: | ---: | ---: | ---: | ---: |",
     ]
     for package in report["packages"]:
         totals = package["counts"]
