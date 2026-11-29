@@ -245,6 +245,7 @@ let update_composition_text env ?(text = "") ?from ?to_ node =
     [%mel.raw
       {| (old, from, to, text) => old.slice(0, from) + text + old.slice(to) |}]
   in
+  let text = Browser.Utf16.decode_utf8 text in
   Dom.set_text native (dom_string (replace old from to_ text));
   collapse env node (from + Browser.Utf16.length (dom_string text))
 
@@ -307,7 +308,11 @@ let highlighted_words =
   in
   let word = Decoration.mark ~class_name:"word" () in
   State.Facet.compute E.decorations [ State.Facet.doc ] (fun state ->
-      let text = State.Editor_state.slice_doc state () |> State.Utf16.to_utf8 in
+      let text =
+        State.Editor_state.slice_doc state ()
+        |> State.Utf16.to_code_units |> Browser.Utf16.of_code_units
+        |> Result.get_ok |> Browser.Utf16.to_js_string
+      in
       let ranges =
         spans text |> Array.to_list
         |> List.map (fun (from, to_) -> Decoration.range word ~from ~to_)

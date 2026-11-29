@@ -55,3 +55,11 @@ val flush :
 val read_selection : Editor_render.t -> Selection.snapshot -> positions option
 (** Read an unchanged DOM selection. Both endpoints must belong to the editor.
 *)
+
+val composition_text :
+  Editor_render.t ->
+  focus:Dom.point ->
+  last_after_cursor:bool ->
+  (Dom.node * int * int * bool) option
+(** Find the live text by the caret. Returns its node, caret offset, UTF-16
+    width, and whether it was found on the caret's forward side. *)

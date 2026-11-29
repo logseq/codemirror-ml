@@ -359,6 +359,70 @@ let browser_block node =
       true
   | _ -> false
 
+external content_editable : Dom.element -> string = "contentEditable"
+[@@mel.get]
+
+(* Follow the caret as in upstream view/src/dom.ts and src/docview.ts.
+   An IME may place the caret on an element boundary instead of the text. *)
+let composition_text render ~(focus : Dom.point) ~last_after_cursor =
+  let root = Retained.root render in
+  let rec child_index node index =
+    match Dom.previous_sibling node with
+    | Some previous -> child_index previous (index + 1)
+    | None -> index
+  in
+  let rec text_near ~after node offset =
+    if Dom.same_node node root then None
+    else
+      match (Dom.as_text node, Dom.as_element node) with
+      | Some text, _
+        when if after then offset < Utf16.length (Dom.text text) else offset > 0
+        ->
+          Some (node, text, offset)
+      | _, Some element
+        when if after then offset < Dom.child_count node else offset > 0 ->
+          if content_editable element = "false" then None
+          else
+            Option.bind
+              (Dom.child_at node (if after then offset else offset - 1))
+              (fun child ->
+                text_near ~after child
+                  (if after then 0 else Dom.max_offset child))
+      | _ when browser_block node -> None
+      | _ ->
+          Option.bind (Dom.parent node) (fun parent ->
+              text_near ~after parent (child_index node (Bool.to_int after)))
+  in
+  let changed (node, text, _) =
+    match Retained.retained render node with
+    | None -> true
+    | Some { content = Tile.Text before; _ } ->
+        let current = Dom.text text in
+        Utf16.length current <> State.Utf16.length before
+        ||
+        let rec compare i =
+          i < Utf16.length current
+          && (Utf16.get current i <> State.Utf16.get before i || compare (i + 1))
+        in
+        compare 0
+    | Some _ -> false
+  in
+  let before = text_near ~after:false focus.node focus.offset in
+  let after = text_near ~after:true focus.node focus.offset in
+  let candidate, after_cursor =
+    match (before, after) with
+    | Some ((left, _, _) as earlier), Some ((right, _, _) as later)
+      when (not (Dom.same_node left right))
+           && (changed later || (last_after_cursor && not (changed earlier))) ->
+        (after, true)
+    | Some _, _ -> (before, false)
+    | _ -> (after, Option.is_some after)
+  in
+  Option.map
+    (fun (node, text, offset) ->
+      (node, offset, Utf16.length (Dom.text text), after_cursor))
+    candidate
+
 let read_range reader (bounds : Retained.bounds) =
   let root = Retained.root reader.render in
   let rec enter node =

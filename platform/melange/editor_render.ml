@@ -43,6 +43,7 @@ type node = {
   mutable gap_height : float option;
   mutable parent : node option;
   mutable children : node array;
+  mutable composition : bool;
 }
 
 type dirty = {
@@ -55,7 +56,7 @@ type dirty = {
 type t = {
   root : node;
   handles : (Dom.node, node) weak_map;
-  register_text : Dom.node -> node;
+  register_node : Dom.node -> node;
   view : node Doc_view.t;
   scratch : Geometry.scratch Lazy.t;
   widgets : widget_host option;
@@ -130,6 +131,16 @@ let sync_children handles parent children =
             let next = Dom.next_sibling current in
             Dom.remove_child parent.dom current;
             sync next (child :: rest)
+        | Some current
+          when child.composition
+               && Option.exists (Dom.same_node parent.dom)
+                    (Dom.parent child.dom) ->
+            (* Move siblings around the composing node. Moving the node
+               itself can reset the selection and cancel the browser's IME. *)
+            let next = Dom.next_sibling current in
+            Dom.insert_before parent.dom current
+              ~before:(Dom.next_sibling child.dom);
+            sync next (child :: rest)
         | _ ->
             Dom.insert_before parent.dom child.dom ~before:cursor;
             sync cursor rest)
@@ -160,6 +171,7 @@ let create ?widgets ~root () =
             gap_height = None;
             parent = None;
             children = [||];
+            composition = false;
           }
         in
         weak_set handles dom node;
@@ -306,7 +318,7 @@ let create ?widgets ~root () =
   {
     root;
     handles;
-    register_text = (fun dom -> register dom);
+    register_node = (fun dom -> register dom);
     view = Doc_view.create host ~root;
     scratch = lazy (Geometry.scratch document);
     widgets;
@@ -364,45 +376,116 @@ let restore_dom t =
   Hashtbl.iter restore t.dirty;
   Hashtbl.clear t.dirty
 
+let element_attributes : Dom.element -> (Js.String.t * Js.String.t) array =
+  [%mel.raw
+    {|element => Array.from(element.attributes, attr => [attr.name, attr.value])|}]
+
+let portable_string value =
+  State.Utf16.of_code_units (Utf16.to_code_units (Utf16.of_js_string value))
+  |> State.Utf16.to_utf8
+
+let contains_line_break : Js.String.t -> bool =
+  [%mel.raw {|text => /[\n\r]/.test(text)|}]
+
+let read_attributes element =
+  Array.to_list (element_attributes element)
+  |> List.map (fun (name, value) ->
+      (portable_string name, portable_string value))
+
+let composition_context t ~doc (from, to_, dom) =
+  let node_for ?(attributes = []) dom =
+    match weak_get t.handles dom with
+    | Some node -> node
+    | None ->
+        let node = t.register_node dom in
+        node.attributes <- attributes;
+        node
+  in
+  let rec ancestors marks fallback_line parent =
+    if Dom.same_node parent t.root.dom then
+      Option.map (fun line -> (line, List.rev marks)) fallback_line
+    else
+      let ascend marks line =
+        Option.bind (Dom.parent parent) (ancestors marks line)
+      in
+      let retained =
+        Option.bind (weak_get t.handles parent) (Doc_view.find_handle t.view)
+        |> Option.map Tile.content
+      in
+      match (retained, Dom.as_element parent) with
+      | Some (Tile.Line _), _ -> Some (node_for parent, List.rev marks)
+      | Some (Tile.Mark mark), _ ->
+          ascend ((mark, node_for parent) :: marks) fallback_line
+      | Some (Tile.Block_wrapper _), _ -> ascend marks fallback_line
+      | None, Some _ when Option.is_some fallback_line ->
+          ascend marks fallback_line
+      | None, Some element ->
+          let attributes = read_attributes element in
+          if List.assoc_opt "contenteditable" attributes = Some "false" then
+            None
+          else
+            let handle = node_for ~attributes parent in
+            let name = Dom.node_name parent in
+            if name = "DIV" then ascend marks (Some handle)
+            else
+              let mark =
+                Decoration.mark
+                  ~tag_name:(String.lowercase_ascii name)
+                  ~attributes ()
+              in
+              ascend ((mark, handle) :: marks) fallback_line
+      | _ -> None
+  in
+  if
+    from < 0 || to_ <= from
+    || to_ > State.Text.length doc
+    || (not (Dom.contains t.root.dom dom))
+    || to_ > (State.Text.line_bounds_at doc from).to_
+  then None
+  else
+    match Dom.as_text dom with
+    | Some text
+      when Utf16.length (Dom.text text) = to_ - from
+           && (not (contains_line_break (Utf16.to_js_string (Dom.text text))))
+           && Utf16.to_js_string (Dom.text text)
+              = Utf16.to_js_string
+                  (to_dom_text (State.Text.slice_string doc ~from ~to_ ())) ->
+        Option.bind (Dom.parent dom) (ancestors [] None)
+        |> Option.map (fun (line, marks) : node Doc_view.composition ->
+            { from; to_; text = node_for dom; line; marks })
+    | _ -> None
+
 let update t ?changes ?block_wrappers ?allow_block ?composition ~doc ~ranges
     ~decorations () =
-  let composition =
-    Option.bind composition (fun (from, to_, dom) ->
-        if from < 0 || to_ <= from || to_ > State.Text.length doc then None
-        else
-          match
-            (Dom.as_text dom, Option.bind (Dom.parent dom) (weak_get t.handles))
-          with
-          | Some text, Some parent
-            when to_ <= (State.Text.line_bounds_at doc from).to_
-                 && Utf16.to_js_string (Dom.text text)
-                    = Utf16.to_js_string
-                        (to_dom_text
-                           (State.Text.slice_string doc ~from ~to_ ())) ->
-              let node =
-                match weak_get t.handles dom with
-                | Some node -> node
-                | None -> t.register_text dom
-              in
-              Some (from, to_, node, parent)
-          | _ -> None)
+  let composition = Option.bind composition (composition_context t ~doc) in
+  let pinned =
+    match composition with
+    | None -> []
+    | Some active -> active.text :: active.line :: List.map snd active.marks
+  in
+  let protect_composition active =
+    List.iter (fun node -> node.composition <- active) pinned
   in
   let before = Doc_view.tiles t.view in
   let next_length = Some (State.Text.length doc) in
   let repair = Hashtbl.length t.dirty > 0 in
+  protect_composition true;
   match
     Doc_view.update t.view ?changes ?block_wrappers ?allow_block ?composition
-      ~doc ~ranges ~decorations ()
+      ~doc ~ranges ~decorations ();
+    let after = Doc_view.tiles t.view in
+    if Option.is_none t.length && after = [] then
+      sync_children t.handles t.root [];
+    t.document <- Some doc;
+    t.length <- next_length;
+    restore_dom t;
+    before != after || repair
   with
-  | () ->
-      let after = Doc_view.tiles t.view in
-      if Option.is_none t.length && after = [] then
-        sync_children t.handles t.root [];
-      t.document <- Some doc;
-      t.length <- next_length;
-      restore_dom t;
-      before != after || repair
+  | changed ->
+      protect_composition false;
+      changed
   | exception exn ->
+      protect_composition false;
       (* Reconciliation clears the tree on a mount failure, but commits it
          before disposing old widgets. Either failure can reach this handler. *)
       let after = Doc_view.tiles t.view in

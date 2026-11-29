@@ -21,13 +21,21 @@ type 'node host = {
   destroy_widget : 'node -> Widget.t -> unit;
 }
 
+type 'node composition = {
+  from : int;
+  to_ : int;
+  text : 'node;
+  line : 'node;
+  marks : (Decoration.t * 'node) list;
+}
+
 type input = {
   doc : Text.t;
   ranges : (int * int) list;
   decorations : Decoration.set list;
   wrappers : Tile.Block_wrapper.set list;
   blocked_sources : int list;
-  composition : (int * int * int * int) option;
+  composition : (int * int * int list) option;
 }
 
 type 'node t = {
@@ -173,7 +181,8 @@ let find_candidate t pool ~reserved (plan : Tile.plan) =
     | None -> None
     | Some bucket ->
         select bucket (fun old ->
-            reserved <> Some (t.host.key (Tile.handle old)) && predicate old)
+            (not (List.mem (t.host.key (Tile.handle old)) reserved))
+            && predicate old)
   in
   let next_widget = custom next in
   let equal old =
@@ -227,11 +236,44 @@ let equal_children host a b =
     (fun a b -> host.key (Tile.handle a) = host.key (Tile.handle b))
     a b
 
-let sync t pool ~available handles composition plans =
-  let reserved =
-    Option.map (fun (_, _, node, _) -> t.host.key node) composition
+let composition_adoptions composition plans =
+  let within (plan : Tile.plan) =
+    plan.from <= composition.from && plan.to_ >= composition.to_
   in
-  let rec mount adoption (plan : Tile.plan) =
+  let rec inline marks (plan : Tile.plan) =
+    match (plan.content, marks) with
+    | Tile.Text _, []
+      when plan.from = composition.from && plan.to_ = composition.to_ ->
+        Some [ (plan, composition.text) ]
+    | Tile.Mark actual, (mark, node) :: rest
+      when within plan && Decoration.equal actual mark ->
+        List.find_map (inline rest) plan.children
+        |> Option.map (fun path -> (plan, node) :: path)
+    | _ -> None
+  in
+  let marks = List.rev composition.marks in
+  let rec block (plan : Tile.plan) =
+    if not (within plan) then None
+    else
+      match plan.content with
+      | Tile.Line _ ->
+          List.find_map (inline marks) plan.children
+          |> Option.map (fun path -> (plan, composition.line) :: path)
+      | Tile.Block_wrapper _ -> List.find_map block plan.children
+      | _ -> None
+  in
+  List.find_map block plans |> Option.value ~default:[]
+
+let sync t pool ~available handles ~reserved adoptions plans =
+  let adoptions = ref adoptions in
+  let rec mount (plan : Tile.plan) =
+    let adoption =
+      match !adoptions with
+      | (pinned, node) :: rest when pinned == plan ->
+          adoptions := rest;
+          Some node
+      | _ -> None
+    in
     let previous =
       if Option.is_some adoption then None
       else find_candidate t pool ~reserved plan
@@ -257,7 +299,10 @@ let sync t pool ~available handles composition plans =
                (Tile.Internal.content_equal (Tile.content previous) plan.content)
         then t.host.update_node handle plan.content)
       previous;
-    let children = mount_children handle plan.children in
+    (match (adoption, plan.content) with
+    | Some _, Tile.Line _ -> t.host.update_node handle plan.content
+    | _ -> ());
+    let children = List.map mount plan.children in
     (if has_children plan.content then
        let before =
          match previous with None -> [] | Some tile -> Tile.children tile
@@ -269,36 +314,8 @@ let sync t pool ~available handles composition plans =
     then invalid_arg "Doc_view: host returned a duplicate live handle";
     Hashtbl.add handles key tile;
     tile
-  and mount_children parent plans =
-    match composition with
-    | Some (from, to_, node, expected_parent)
-      when t.host.key parent = t.host.key expected_parent ->
-        List.concat_map
-          (fun (plan : Tile.plan) ->
-            match plan.content with
-            | Tile.Text text when plan.from <= from && to_ <= plan.to_ ->
-                let part start stop =
-                  {
-                    plan with
-                    from = start;
-                    to_ = stop;
-                    content =
-                      Tile.Text
-                        (State.Utf16.sub text (start - plan.from) (stop - start));
-                  }
-                in
-                let after =
-                  if to_ = plan.to_ then []
-                  else [ mount None (part to_ plan.to_) ]
-                in
-                let pinned = mount (Some node) (part from to_) :: after in
-                if from = plan.from then pinned
-                else mount None (part plan.from from) :: pinned
-            | _ -> [ mount None plan ])
-          plans
-    | _ -> List.map (mount None) plans
   in
-  mount_children t.root plans
+  List.map mount plans
 
 let dispose t removals =
   let first_error = ref None in
@@ -416,6 +433,13 @@ let dirty_ranges old input diff edits =
   let ranges = ref [] in
   let add from to_ = ranges := (from, to_) :: !ranges in
   Array.iter (fun edit -> add edit.from_b edit.to_b) edits;
+  Option.iter
+    (fun (from, to_, _) ->
+      add
+        (Change_desc.map_pos diff ~assoc:(-1) from)
+        (Change_desc.map_pos diff ~assoc:1 to_))
+    old.composition;
+  Option.iter (fun (from, to_, _) -> add from to_) input.composition;
   (* Tiles contain absolute offsets. Handles in shifted spans can be reused
      by the reconciliation cache, but the old tile records cannot. *)
   Change_desc.iter_gaps diff (fun from_a from_b length ->
@@ -484,14 +508,20 @@ let scopes ~length ranges =
 type 'node piece = Keep of 'node Index.entry list | Draw of Tile.plan list
 type 'node part_plan = { scope : scope; pieces : 'node piece list }
 
-let plan_update input previous_parts dirty =
+let plan_update input composition previous_parts dirty =
   let length = Text.length input.doc in
   let draw ~trailing_line ~from ~to_ =
     let allow_block rank = not (List.mem rank input.blocked_sources) in
+    let composition =
+      Option.bind composition (fun (active : _ composition) ->
+          if from <= active.from && active.to_ <= to_ then
+            Some (active.from, active.to_, List.map fst active.marks)
+          else None)
+    in
     Draw
       (Build_tile.window ~block_wrappers:input.wrappers ~allow_block
-         ~trailing_line ~doc:input.doc ~decorations:input.decorations ~from ~to_
-         ())
+         ~trailing_line ?composition ~doc:input.doc
+         ~decorations:input.decorations ~from ~to_ ())
   in
   let draw_scope scope =
     if scope.window then
@@ -506,7 +536,7 @@ let plan_update input previous_parts dirty =
      wrapper roots atomic and never cut after one: its scope may continue at
      the boundary. Marks can cross a cut, since each line opens its own marks.
      Points at the cut are owned exclusively by the group on the right. *)
-  let splice scope (previous : _ part) =
+  let splice (scope : scope) (previous : _ part) =
     let rec scan ~start ~pending pieces group = function
       | [] ->
           finish ~start ~pending ~stop:previous.scope.to_ ~terminal:true pieces
@@ -545,7 +575,7 @@ let plan_update input previous_parts dirty =
     in
     scan ~start:scope.from ~pending:scope.from [] [] previous.entries
   in
-  let key scope = (scope.from, not scope.window) in
+  let key (scope : scope) = (scope.from, not scope.window) in
   let rec plan previous next rev =
     match (previous, next) with
     | [], [] -> List.rev rev
@@ -589,6 +619,13 @@ let reconcile t composition edits planned replaced =
   let available key =
     (not (Hashtbl.mem t.handles key)) || Hashtbl.mem retired key
   in
+  let reserved =
+    match composition with
+    | None -> []
+    | Some active ->
+        List.map t.host.key
+          (active.text :: active.line :: List.map snd active.marks)
+  in
   let parts, entries, next =
     try
       let part { scope; pieces } =
@@ -600,8 +637,14 @@ let reconcile t composition edits planned replaced =
                 (function
                   | Keep entries -> entries
                   | Draw plans ->
+                      let adoptions =
+                        match composition with
+                        | None -> []
+                        | Some active -> composition_adoptions active plans
+                      in
                       List.map Index.entry
-                        (sync t pool ~available handles composition plans))
+                        (sync t pool ~available handles ~reserved adoptions
+                           plans))
                 pieces
         in
         ({ scope; entries } : _ part)
@@ -655,8 +698,11 @@ let update t ?changes ?(block_wrappers = []) ?allow_block ?composition ~doc
       in
       let identity =
         Option.map
-          (fun (from, to_, node, parent) ->
-            (from, to_, t.host.key node, t.host.key parent))
+          (fun (active : _ composition) ->
+            ( active.from,
+              active.to_,
+              List.map t.host.key
+                (active.text :: active.line :: List.map snd active.marks) ))
           composition
       in
       let input =
@@ -667,8 +713,6 @@ let update t ?changes ?(block_wrappers = []) ?allow_block ?composition ~doc
         let edits = edits changes in
         let diff =
           match (t.previous, changes) with
-          | _ when Option.is_some composition -> None
-          | Some old, _ when Option.is_some old.composition -> None
           | Some old, Some diff when old.blocked_sources = blocked_sources ->
               Some (old, diff)
           | Some old, None
@@ -679,9 +723,10 @@ let update t ?changes ?(block_wrappers = []) ?allow_block ?composition ~doc
         let planned, replaced =
           match diff with
           | Some (old, diff) ->
-              plan_update input t.parts (dirty_ranges old input diff edits)
+              plan_update input composition t.parts
+                (dirty_ranges old input diff edits)
           | None ->
-              let planned, _ = plan_update input [] [||] in
+              let planned, _ = plan_update input composition [] [||] in
               (planned, t.tiles)
         in
         let unchanged =

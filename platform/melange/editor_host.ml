@@ -1273,6 +1273,7 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?vertical_s
   let pending_android_key = ref None and last_change = ref neg_infinity in
   let inserting_text = ref None and formatting = ref View.Decoration.none in
   let native_composition = ref None and observed_composition = ref None in
+  let last_composition_after_cursor = ref false in
   let last_focus = ref neg_infinity and last_touch = ref neg_infinity in
   let edit_context_active () =
     Option.fold ~none:false ~some:Editor_edit_context.active !ec
@@ -1562,6 +1563,24 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?vertical_s
                   ~type_over:change.type_over preference
               in
               let new_main = Option.map range_of_positions change.selection in
+              observed_composition :=
+                if E.input_started view then
+                  Option.bind selection_snapshot (fun snapshot ->
+                      Option.bind new_main (fun main ->
+                          Dom_reader.composition_text !renderer
+                            ~focus:snapshot.focus
+                            ~last_after_cursor:!last_composition_after_cursor
+                          |> Option.map
+                               (fun (node, offset, length, after_cursor) ->
+                                 last_composition_after_cursor := after_cursor;
+                                 let from = Range.head main - offset in
+                                 (from, from + length, node))))
+                else None;
+              let composition_span_after =
+                match !observed_composition with
+                | Some (from_, to_, _) -> Some { View.Input.from_; to_ }
+                | None -> change.composition_span_after
+              in
               match edit with
               | None ->
                   let changed =
@@ -1570,22 +1589,16 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?vertical_s
                         E.observe_input_selection view range = E.Applied)
                       new_main
                   in
-                  restore view;
+                  if Option.is_some !observed_composition then (
+                    if not changed then ignore (E.update view []))
+                  else restore view;
+                  observed_composition := None;
                   changed
               | Some edit ->
                   let edit, new_main = correct_edit state edit new_main in
-                  if E.input_started view then
-                    observed_composition :=
-                      Option.bind change.composition_span_after (fun bounds ->
-                          Option.map
-                            (fun (snapshot : Selection.snapshot) ->
-                              ( bounds.View.Input.from_,
-                                bounds.to_,
-                                snapshot.focus.node ))
-                            selection_snapshot);
                   let result =
-                    E.apply_input_edit view ~new_main
-                      ~composition_span_after:change.composition_span_after edit
+                    E.apply_input_edit view ~new_main ~composition_span_after
+                      edit
                   in
                   observed_composition := None;
                   if result <> E.Applied || E.state view == state then
@@ -2036,6 +2049,7 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?vertical_s
                else
                  match !observed_composition with
                  | Some _ as observed -> observed
+                 | None when View.View_update.selection_set update -> None
                  | None ->
                      Option.bind !native_composition (fun (from, to_, node) ->
                          let overlap = ref false in
