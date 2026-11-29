@@ -1,0 +1,9 @@
+(library
+ (name codemirror_ml_lang_markdown)
+ (public_name codemirror-ml.lang-markdown)
+ (modes native byte melange)
+ (libraries
+  codemirror-ml.language
+  codemirror-ml.lezer_common
+  codemirror-ml.state
+  codemirror-ml.view))
