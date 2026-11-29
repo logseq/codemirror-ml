@@ -54,6 +54,8 @@ val set_search_query : query Codemirror_ml_state.State_effect.key
 val get_search_query : Codemirror_ml_state.Editor_state.t -> query
 (** Return the installed query, or derive a default from the main selection. *)
 
+val search_panel_open : Codemirror_ml_state.Editor_state.t -> bool
+
 val find_next : Codemirror_ml_state.Editor_state.command
 val find_previous : Codemirror_ml_state.Editor_state.command
 val select_matches : Codemirror_ml_state.Editor_state.command
@@ -67,3 +69,44 @@ val select_selection_matches : Codemirror_ml_state.Editor_state.command
 val select_next_occurrence : Codemirror_ml_state.Editor_state.command
 (** These commands derive the query from the current selection and do not
     require the search extension. *)
+
+(** Shared State implementation for the EditorView adapter. *)
+val default_query : ?fallback:query -> Codemirror_ml_state.Editor_state.t -> query
+val toggle_panel : bool Codemirror_ml_state.State_effect.key
+
+type field_value = private { query : query; valid : bool; panel_open : bool }
+
+val installed : Codemirror_ml_state.Editor_state.t -> field_value option
+val highlight_margin : int
+
+val iter_highlight_matches :
+  Codemirror_ml_state.Editor_state.t ->
+  query -> from:int -> to_:int -> (Search_text.span -> unit) -> unit
+(** Visit query matches with the upstream highlight margin around the range. *)
+
+val literal_match_spans :
+  Search_text.t -> Search_text.t -> Search_text.span -> Search_text.span Seq.t
+
+val navigate :
+  ?effects:(Search_text.span -> Codemirror_ml_state.Selection_range.t ->
+    Codemirror_ml_state.State_effect.t list) ->
+  Search_core.direction ->
+  Codemirror_ml_state.Editor_state.command
+
+val replace_next_with_effects :
+  ?effects:(Search_text.span option ->
+    (Search_text.span * Codemirror_ml_state.Selection_range.t) option ->
+    Codemirror_ml_state.State_effect.t list) ->
+  unit ->
+  Codemirror_ml_state.Editor_state.command
+
+val replace_all_with_effects :
+  ?effects:(int -> Codemirror_ml_state.State_effect.t list) ->
+  unit ->
+  Codemirror_ml_state.Editor_state.command
+
+val select_next_occurrence_with_scroll :
+  ?scroll:(int -> Codemirror_ml_state.State_effect.t) ->
+  state:Codemirror_ml_state.Editor_state.t ->
+  dispatch:(Codemirror_ml_state.Transaction.t -> unit) ->
+  unit -> bool
