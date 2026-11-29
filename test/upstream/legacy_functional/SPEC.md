@@ -9,13 +9,12 @@ query it at line boundaries using the indicated indentation unit and next line.
 
 Check ordered completion lists, comment delimiters, bracket configuration and
 electric metadata through typed keys. The same assertions run on OCaml native
-and Melange under Node. Tokenizer copies must continue independently when
-the caller reuses a line checkpoint, including nested multiline state and
-indentation contexts.
+and Melange under Node. Copy behavior follows the default upstream copier
+and any mode-specific copy callback.
 
-Clojure and Common Lisp share immutable indentation frames between copied
-states. The upstream default copier shares mutable frames; the port keeps
-checkpoint indentation stable when either branch advances.
+Clojure and Common Lisp shallow-copy the current frame pointer. A pending
+indentation resolved on either branch updates the shared frame. Each branch
+can push or pop its own frame pointer.
 
 EBNF makes progress through an embedded ECMAScript line separator in a
 string or comment. The upstream tokenizer can spin on that code unit when

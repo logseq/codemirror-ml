@@ -92,15 +92,26 @@ let check_copy (mode : _ Mode.t) ~prefix ~diverge ~probe =
   assert (tokens mode copy (stream 2 probe) = want_tokens)
 
 let check_indent_copy (mode : _ Mode.t) =
-  let state = mode.start_state 2 and input = stream 2 "(custom value" in
-  let step () =
+  let state = mode.start_state 2 and input = stream 2 "(custom value (next" in
+  let step state input =
     Stream.set_start input (Stream.pos input);
     ignore (mode.token input state)
   in
-  step ();
-  step ();
+  step state input;
+  step state input;
   let copy = mode.copy_state state in
-  step ();
-  step ();
-  assert (mode.indent state Mode.Text.empty ~unit_width:2 = Some 8);
-  assert (mode.indent copy Mode.Text.empty ~unit_width:2 = Some 1)
+  let indent state = mode.indent state Mode.Text.empty ~unit_width:2 in
+  let check original copied =
+    assert ((indent state, indent copy) = (Some original, Some copied))
+  in
+  (* Sequence recorded from StreamLanguage.define(mode).streamParser. *)
+  check 1 1;
+  step state input;
+  step state input;
+  check 8 8;
+  step state input;
+  step state input;
+  step state input;
+  check 15 8;
+  step copy (stream 2 ")");
+  check 15 0
