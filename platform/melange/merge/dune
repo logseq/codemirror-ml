@@ -1,0 +1,12 @@
+(library
+ (name codemirror_merge_melange)
+ (public_name codemirror-ml.merge_melange)
+ (modes melange)
+ (private_modules Browser_dom Gutter_dom Merge_style Widget_dom)
+ (preprocess (pps melange.ppx))
+ (libraries
+  codemirror-ml.merge
+  codemirror-ml.melange
+  codemirror-ml.style-mod
+  codemirror-ml.language_clock_melange
+  codemirror-ml.weak_identity_map_melange))
