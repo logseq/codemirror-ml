@@ -648,6 +648,42 @@ let check_copies parser prefix left right
   expect_indent "Right copy" right_indent (indent b);
   expect_indent "Original state" root_indent (indent state)
 
+let check_paren_alignment (parser : _ Mode.t) prefix =
+  let next state stream =
+    Stream.set_start stream (Stream.pos stream);
+    ignore (parser.token stream state)
+  in
+  let start () =
+    let state = parser.start_state 2 in
+    List.iter
+      (fun line -> ignore (token_spans parser state (Mode.text line)))
+      prefix;
+    let stream =
+      Stream.create ~tab_size:4 ~indent_unit:2 (Mode.text "call(1)")
+    in
+    next state stream;
+    next state stream;
+    (state, stream, parser.copy_state state)
+  in
+  let indent state after =
+    parser.indent state (Mode.text after) ~unit_width:2
+  in
+  (* The default copy from @codemirror/language 6.13.1 shares the paren frame. *)
+  let state, stream, copy = start () in
+  expect_indent "Pending paren alignment" (Some 2) (indent copy "x");
+  next state stream;
+  expect_indent "Aligned paren in original" (Some 5) (indent state "x");
+  expect_indent "Aligned paren in copy" (Some 5) (indent copy "x");
+  expect_indent "Aligned closing paren in copy" (Some 4) (indent copy ")");
+  next state stream;
+  expect_indent "Closed paren in original" (Some 0) (indent state "x");
+  expect_indent "Open paren in copy" (Some 5) (indent copy "x");
+  let state, stream, copy = start () in
+  ignore (token_spans parser copy (Mode.text " "));
+  next state stream;
+  expect_indent "Copy resolved paren alignment at start of line" (Some 2)
+    (indent state "x")
+
 let () =
   let verilog = Verilog.verilog and tlv = Verilog.tlv in
   check_metadata verilog;
@@ -713,19 +749,5 @@ let () =
     [ (2, "keyword") ];
   expect_indent "Statement before a brace" (Some 0) (indent "{");
   expect_indent "Statement before a closing brace" (Some 3) (indent "}");
-  let state = verilog.start_state 2 in
-  let stream = Stream.create ~tab_size:4 ~indent_unit:2 (Mode.text "call(1") in
-  let next () =
-    Stream.set_start stream (Stream.pos stream);
-    ignore (verilog.token stream state)
-  in
-  next ();
-  next ();
-  let checkpoint = verilog.copy_state state in
-  next ();
-  let indent state = verilog.indent state (Mode.text "x") ~unit_width:2 in
-  (* The shared parser contract requires the saved frame's alignment to stay
-     independent. Upstream's shallow default copy shares this mutable frame. *)
-  expect_indent "Pending alignment in saved checkpoint" (Some 2)
-    (indent checkpoint);
-  expect_indent "Resolved alignment in working state" (Some 5) (indent state)
+  check_paren_alignment verilog [];
+  check_paren_alignment tlv [ "\\SV" ]
