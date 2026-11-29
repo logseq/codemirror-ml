@@ -4,5 +4,16 @@
 
 open Lezer_lr
 
+module Terms : sig
+  val t_LineComment : int
+  val t_BlockComment : int
+  val t_Module : int
+  val t_Identifier : int
+  val t_Type : int
+  val t_Keyword : int
+  val t_Number : int
+  val t_String : int
+end
+
 val spec :
   unit -> 'a Parse.spec

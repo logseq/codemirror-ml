@@ -11,12 +11,12 @@ const assets = new Map(
   [...manifest.packages, ...manifest.lezer_packages].flatMap(pkg =>
     (pkg.parser_assets ?? []).map(asset => [asset.path, {asset, pkg}]))
 );
-const waveOne = [
-  ["lezer/json/json.lr.json", "lezer/json/parser_data"],
-  ["lezer/java/java.lr.json", "lezer/java/parser_data"],
-  ["lezer/lezer/lezer.lr.json", "lezer/lezer/parser_data"],
-  ["codemirror/lang-wast/wast.lr.json", "packages/lang-wast/parser_data"],
-];
+const defaultOutputs = [...assets.keys()].map(path => {
+  const [owner, name] = path.split("/");
+  return [path, (owner === "lezer" ? "lezer/" : "packages/") + name + "/parser_data"];
+});
+assert.equal(new Set(defaultOutputs.map(([, stem]) => stem)).size, defaultOutputs.length,
+             "Multiple grammar assets share a default output");
 
 const packed = {states: "states", stateData: "state_data", goto: "goto", tokenData: "token_data"};
 const required = ["version", ...Object.keys(packed), "nodeNames", "maxTerm", "repeatNodeCount",
@@ -97,7 +97,7 @@ function lookupDefinition(name, values) {
   return lines.concat("  | _ -> -1", "").join("\n");
 }
 
-function render(file, {tables, bindings}, asset, pkg) {
+function render(file, {tables, terms, bindings}, asset, pkg) {
   assert.equal(tables.version, 14);
   for (const field of required) assert(Object.hasOwn(tables, field), "Missing LR table field " + field);
   for (const field of Object.keys(tables)) {
@@ -198,11 +198,23 @@ function render(file, {tables, bindings}, asset, pkg) {
     "   SHA-256 " + asset.sha256 + ". See the repository LICENSE. *)";
   const labels = [...args.keys()].map(name => "~" + name).join(" ");
   const used = ["open Lezer_lr", ...(tables.nodeProps || definitions.length ? ["open Lezer_common"] : [])];
-  const implementation = [header, "", ...used, "", ...definitions,
+  // Prefix the source spelling to keep case-distinct terms distinct and
+  // make reserved words valid OCaml value names.
+  const termValues = Object.entries(terms).map(([name, value]) => {
+    assert(/^[a-zA-Z_][a-zA-Z_0-9]*$/.test(name), "Unsupported term name " + name);
+    return ["t_" + name, int(value)];
+  });
+  const termModule = ["module Terms = struct",
+    ...termValues.map(([name, value]) => "  let " + name + " = " + value),
+    "end", ""];
+  const termContract = ["module Terms : sig",
+    ...termValues.map(([name]) => "  val " + name + " : int"),
+    "end", ""];
+  const implementation = [header, "", ...used, "", ...termModule, ...definitions,
     "let spec " + (labels ? labels + " " : "") + "() =",
     "  Parse.spec", ...fields.map(field => "    " + field), "    ()", ""].join("\n");
   const types = [...args].map(([name, type]) => "  " + name + ":" + type + " ->");
-  const contract = [header, "", "open Lezer_lr", "", "val spec :", ...types,
+  const contract = [header, "", "open Lezer_lr", "", ...termContract, "val spec :", ...types,
     "  unit -> 'a Parse.spec", ""].join("\n");
   return [[".ml", implementation], [".mli", contract]];
 }
@@ -231,4 +243,4 @@ const check = args.includes("--check");
 const [dir, file, stem, extra] = args.filter(arg => arg !== "--check");
 assert(dir && Boolean(file) === Boolean(stem) && !extra,
        "Usage: node tooling/lang_packages/generate_ocaml.mjs LR_ASSET_DIR [ASSET OUTPUT_STEM] [--check]");
-for (const [asset, output] of file ? [[file, stem]] : waveOne) generate(dir, asset, output, check);
+for (const [asset, output] of file ? [[file, stem]] : defaultOutputs) generate(dir, asset, output, check);

@@ -4,6 +4,37 @@
 
 open Lezer_lr
 
+module Terms : sig
+  val t_LineComment : int
+  val t_BlockComment : int
+  val t_Grammar : int
+  val t_RuleDeclaration : int
+  val t_RuleName : int
+  val t_Props : int
+  val t_Prop : int
+  val t_AtName : int
+  val t_Name : int
+  val t_Literal : int
+  val t_ParamList : int
+  val t_Body : int
+  val t_CharSet : int
+  val t_AnyChar : int
+  val t_InvertedCharSet : int
+  val t_ScopedName : int
+  val t_ArgList : int
+  val t_PrecedenceName : int
+  val t_topRuleDeclaration : int
+  val t_tokens : int
+  val t_from : int
+  val t_externalTokenSet : int
+  val t_ExternalConflictDeclaration : int
+  val t_prop : int
+  val t_as : int
+  val t_propSource : int
+  val t_extend : int
+  val t_specialize : int
+end
+
 val spec :
   lezer_highlighting:Lezer_common.Node_type.prop_source ->
   unit -> 'a Parse.spec

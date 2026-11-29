@@ -5,6 +5,19 @@
 open Lezer_lr
 open Lezer_common
 
+module Terms = struct
+  let t_JsonText = 1
+  let t_True = 2
+  let t_False = 3
+  let t_Null = 4
+  let t_Number = 5
+  let t_String = 6
+  let t_Object = 9
+  let t_Property = 10
+  let t_PropertyName = 11
+  let t_Array = 16
+end
+
 let spec ~json_highlighting () =
   Parse.spec
     ~version:14

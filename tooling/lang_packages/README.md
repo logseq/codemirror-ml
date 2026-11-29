@@ -85,7 +85,7 @@ deserialization. No JavaScript runs when an OCaml consumer reads the data.
 ## Emit OCaml parser modules
 
 After exporting the inventory, run the emitter to generate or verify the
-checked-in parser data for JSON, Java, the Lezer grammar language, and WAST.
+checked-in parser data for all 22 LR assets.
 
 ```sh
 node tooling/lang_packages/generate_ocaml.mjs ../codemirror-lr-data
@@ -98,6 +98,7 @@ required property source, tokenizer, context tracker, or external
 specializer as a typed argument. Static word specializers match UTF-16 code
 units directly. Wrapper code supplies the exported bindings and deserializes
 the descriptor once. Subsequent parser configurations share the tables.
+Binding code can use `Parser_data.Terms.t_<upstreamName>` for pinned term IDs.
 
 To emit a different inventory asset, supply its relative asset path and the
 output stem after the asset directory.

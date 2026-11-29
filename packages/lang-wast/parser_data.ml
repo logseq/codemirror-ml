@@ -5,6 +5,17 @@
 open Lezer_lr
 open Lezer_common
 
+module Terms = struct
+  let t_LineComment = 1
+  let t_BlockComment = 2
+  let t_Module = 3
+  let t_Identifier = 7
+  let t_Type = 8
+  let t_Keyword = 9
+  let t_Number = 10
+  let t_String = 11
+end
+
 let specialize_0 text _stack =
   match Input.Text.length text with
   | 6 -> (match Input.Text.get text 0 with

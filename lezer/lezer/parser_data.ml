@@ -5,6 +5,37 @@
 open Lezer_lr
 open Lezer_common
 
+module Terms = struct
+  let t_LineComment = 1
+  let t_BlockComment = 2
+  let t_Grammar = 3
+  let t_RuleDeclaration = 4
+  let t_RuleName = 5
+  let t_Props = 8
+  let t_Prop = 9
+  let t_AtName = 10
+  let t_Name = 11
+  let t_Literal = 13
+  let t_ParamList = 18
+  let t_Body = 19
+  let t_CharSet = 20
+  let t_AnyChar = 21
+  let t_InvertedCharSet = 22
+  let t_ScopedName = 23
+  let t_ArgList = 25
+  let t_PrecedenceName = 43
+  let t_topRuleDeclaration = 48
+  let t_tokens = 68
+  let t_from = 74
+  let t_externalTokenSet = 75
+  let t_ExternalConflictDeclaration = 77
+  let t_prop = 80
+  let t_as = 81
+  let t_propSource = 83
+  let t_extend = 85
+  let t_specialize = 86
+end
+
 let specialize_0 text _stack =
   match Input.Text.length text with
   | 12 -> (match Input.Text.get text 0 with

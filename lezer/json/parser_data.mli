@@ -4,6 +4,19 @@
 
 open Lezer_lr
 
+module Terms : sig
+  val t_JsonText : int
+  val t_True : int
+  val t_False : int
+  val t_Null : int
+  val t_Number : int
+  val t_String : int
+  val t_Object : int
+  val t_Property : int
+  val t_PropertyName : int
+  val t_Array : int
+end
+
 val spec :
   json_highlighting:Lezer_common.Node_type.prop_source ->
   unit -> 'a Parse.spec
