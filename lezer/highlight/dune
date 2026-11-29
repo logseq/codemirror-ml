@@ -1,4 +1,6 @@
 (library
  (name codemirror_ml_lezer_highlight)
  (public_name codemirror-ml.lezer_highlight)
- (modes native byte melange))
+ (modes native byte melange)
+ (libraries lezer_common codemirror_unicode weak_identity_map)
+ (private_modules tag tags style_tags))

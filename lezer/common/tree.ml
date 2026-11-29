@@ -138,23 +138,25 @@ let check boundary pos from to_ =
 
 let within side pos from to_ = from <> to_ && check (At side) pos from to_
 
-let find_buffer_child buffer ~first ~stop dir pos boundary =
-  let rec scan index pick =
-    if index = stop then pick
+let rec scan_buffer_child buffer stop dir pos boundary index pick =
+  if index = stop then pick
+  else
+    let hit =
+      match boundary with
+      | Anywhere -> true
+      | _ ->
+          check boundary pos
+            (Tree_buffer.from buffer index)
+            (Tree_buffer.to_ buffer index)
+    in
+    if hit && dir = Forward then index
     else
-      let hit =
-        match boundary with
-        | Anywhere -> true
-        | _ ->
-            check boundary pos
-              (Tree_buffer.from buffer index)
-              (Tree_buffer.to_ buffer index)
-      in
-      if hit && dir = Forward then index
-      else
-        scan (Tree_buffer.end_index buffer index) (if hit then index else pick)
-  in
-  scan first (-1)
+      scan_buffer_child buffer stop dir pos boundary
+        (Tree_buffer.end_index buffer index)
+        (if hit then index else pick)
+
+let find_buffer_child buffer ~first ~stop dir pos boundary =
+  scan_buffer_child buffer stop dir pos boundary first (-1)
 
 let node_from = function
   | Tree_node n -> n.start
@@ -169,7 +171,6 @@ let node_type_of = function
   | Buffer_node n -> Tree_buffer.node_type n.context.buffer n.index
 
 let node_name n = Node_type.name (node_type_of n)
-let is_anonymous n = Node_type.is_anonymous (node_type_of n)
 let node_tree = function Tree_node n -> Some n.storage | Buffer_node _ -> None
 
 let rec significant_parent parent =
@@ -660,18 +661,36 @@ let cursor_at ?side ?mode:_ t pos =
   Atomic.set t.resolved (Some base);
   c
 
-let match_node_context node names =
-  let rec match_reversed node names =
-    match (node, names) with
-    | _, [] -> true
-    | None, _ -> false
-    | Some node, name :: rest ->
-        if is_anonymous node then match_reversed (node_parent node) names
-        else
-          (name = "" || name = node_name node)
-          && match_reversed (node_parent node) rest
-  in
-  match_reversed node (List.rev names)
+let rec match_context_at node = function
+  | [] -> true
+  | name :: rest as names ->
+      let type_ = node_type_of node in
+      if Node_type.is_anonymous type_ then match_context_above node names
+      else
+        (name = "" || name = Node_type.name type_)
+        && match_context_above node rest
+
+and match_context_above node = function
+  | [] -> true
+  | _ :: _ as names -> (
+      match node with
+      | Tree_node { up = None; _ } -> false
+      | Tree_node { up = Some parent; _ }
+      | Buffer_node { up_in_buffer = Some parent; _ } ->
+          match_context_at parent names
+      | Buffer_node { context; _ } -> match_context_at context.owner names)
+
+let rec match_packed_context context stack names =
+  match (stack, names) with
+  | _, [] -> true
+  | [], _ -> match_context_at context.owner names
+  | index :: stack, name :: rest ->
+      let type_ = Tree_buffer.node_type context.buffer index in
+      if Node_type.is_anonymous type_ then
+        match_packed_context context stack names
+      else
+        (name = "" || name = Node_type.name type_)
+        && match_packed_context context stack rest
 
 type node_iterator = { node : syntax_node; next : unit -> node_iterator option }
 
@@ -792,7 +811,12 @@ module Tree_cursor = struct
   let next = cursor_move Forward
   let prev = cursor_move Backward
   let move_to = cursor_move_to
-  let match_context t names = match_node_context (node_parent (node t)) names
+  let match_context_reversed t names =
+    match t.position with
+    | Materialized node -> match_context_above node names
+    | Packed packed -> match_packed_context packed.context packed.stack names
+
+  let match_context t names = match_context_reversed t (List.rev names)
 
   let iterate ?leave ~enter t =
     let rec walk depth =
@@ -857,7 +881,8 @@ module Syntax_node = struct
   let cursor = cursor_from_node
   let resolve ?(side = Neutral) node pos = resolve_node false node pos side
   let resolve_inner ?(side = Neutral) node pos = resolve_node true node pos side
-  let match_context node context = match_node_context (node_parent node) context
+  let match_context_reversed = match_context_above
+  let match_context node names = match_context_reversed node (List.rev names)
 
   let enter_unfinished_nodes_before node pos =
     let rec scan node = function

@@ -2,7 +2,7 @@
  (target output)
  (alias melange-compile)
  (module_systems commonjs)
- (libraries highlight_cases))
+ (libraries highlight_cases codemirror-ml.weak_identity_map_melange))
 
 (rule
  (alias melange-tests)
