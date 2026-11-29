@@ -174,9 +174,18 @@ let lifecycle () =
     "didClose"
 
 let diagnostics () =
-  let fixture = create () in
-  let stop = Diagnostics.server_diagnostics (connection fixture) in
-  let view = editor fixture ~doc:"abc" ~extensions:Diagnostics.extension () in
+  let fixture = create ~support:true () in
+  let field key = function
+    | Json_rpc.Object fields -> List.assoc key fields
+    | _ -> failwith ("Missing object for " ^ key)
+  in
+  let version_support =
+    Option.get (initialization fixture)
+    |> field "capabilities" |> field "textDocument"
+    |> field "publishDiagnostics" |> field "versionSupport"
+  in
+  check (version_support = Bool true) "Configured support advertises versioning";
+  let view = editor fixture ~doc:"abc" () in
   ignore (take_sent fixture);
   let position character = Protocol.encode_position { line = 0; character } in
   let item =
@@ -219,7 +228,6 @@ let diagnostics () =
   check
     (Lint.diagnostic_count (current ()) = 0)
     "Fresh version replaces diagnostics";
-  stop ();
   check (View.Editor_view.destroy view = Ok ()) "Destroy editor"
 
 let cases =

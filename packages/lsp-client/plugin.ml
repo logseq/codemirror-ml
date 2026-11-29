@@ -71,6 +71,7 @@ type connection = {
   client : client;
   host : host;
   scheduler : Client.scheduler;
+  editor_extensions : State.Extension.t;
   views : editor Registry.t ref;
   observers : (string, (unit ref * Client.notification_handler) list) Hashtbl.t;
 }
@@ -128,8 +129,8 @@ let change_ops : (State.Text.t, State.Change_set.t) Workspace.change_ops =
         Change.map_pos_tracked changes ~assoc ~mode pos);
   }
 
-let create ?(config = Client.default_config) ?(host = inert_host) ~scheduler ()
-    =
+let create ?(config = Client.default_config) ?(host = inert_host)
+    ?(editor_extensions = State.Extension.empty) ~scheduler () =
   let workspace = Workspace.create document_ops change_ops in
   let views = ref Registry.empty and observers = Hashtbl.create 4 in
   let on_event event =
@@ -159,7 +160,7 @@ let create ?(config = Client.default_config) ?(host = inert_host) ~scheduler ()
   let client =
     Client.create ~config:{ config with on_event } ~scheduler workspace
   in
-  { client; host; scheduler; views; observers }
+  { client; host; scheduler; editor_extensions; views; observers }
 
 let connection t = t.connection
 let protocol_client connection = connection.client
@@ -247,7 +248,11 @@ let plugin =
   View.Editor_view.Plugin.define ~spec register
 
 let extension connection ~uri ?language_id () =
-  View.Editor_view.Plugin.of_ plugin (connection, uri, language_id)
+  State.Extension.group
+    [
+      View.Editor_view.Plugin.of_ plugin (connection, uri, language_id);
+      connection.editor_extensions;
+    ]
 
 let get view = View.Editor_view.plugin view plugin
 let document t = State.Editor_state.doc (View.Editor_view.state t.view)

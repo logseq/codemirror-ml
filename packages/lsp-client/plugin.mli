@@ -61,6 +61,7 @@ type t
 val create :
   ?config:Client.config ->
   ?host:host ->
+  ?editor_extensions:Codemirror_ml_state.Extension.t ->
   scheduler:Client.scheduler ->
   unit ->
   connection

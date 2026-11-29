@@ -10,6 +10,7 @@ end)
 
 type t = {
   connection : Plugin.connection;
+  initialization : Json_rpc.json option;
   sent : Json_rpc.message Queue.t;
   deliver : Json_rpc.json -> unit;
   now : int ref;
@@ -20,7 +21,7 @@ type t = {
 let check condition message = if not condition then failwith message
 
 let create ?(capabilities = Json_rpc.Object [ ("textDocumentSync", Int 2) ])
-    ?config ?host () =
+    ?config ?host ?(support = false) () =
   let now = ref 0 and next = ref 0 and timers = ref Timers.empty in
   let scheduler : Client.scheduler =
     {
@@ -33,6 +34,7 @@ let create ?(capabilities = Json_rpc.Object [ ("textDocumentSync", Int 2) ])
     }
   in
   let receiver = ref None and sent = Queue.create () in
+  let initialization = ref None in
   let deliver json =
     match !receiver with
     | None -> failwith "Server has no subscribed client"
@@ -52,7 +54,8 @@ let create ?(capabilities = Json_rpc.Object [ ("textDocumentSync", Int 2) ])
             | Error reason -> failwith reason
           in
           (match message with
-          | Request { id; method_ = "initialize"; _ } ->
+          | Request { id; method_ = "initialize"; params } ->
+              initialization := params;
               deliver
                 (Json_rpc.encode
                    (Response
@@ -65,7 +68,10 @@ let create ?(capabilities = Json_rpc.Object [ ("textDocumentSync", Int 2) ])
           Ok ());
     }
   in
-  let connection = Plugin.create ?config ?host ~scheduler () in
+  let connection =
+    if support then Support.create ?config ?host ~scheduler ()
+    else Plugin.create ?config ?host ~scheduler ()
+  in
   Client.connect (Plugin.protocol_client connection) transport
     ~on_initialized:(function
     | Ok () -> ()
@@ -73,9 +79,18 @@ let create ?(capabilities = Json_rpc.Object [ ("textDocumentSync", Int 2) ])
   check
     (Client.status (Plugin.protocol_client connection) = Client.Initialized)
     "Fixture connection is not initialized";
-  { connection; sent; deliver; now; timers; scheduler }
+  {
+    connection;
+    initialization = !initialization;
+    sent;
+    deliver;
+    now;
+    timers;
+    scheduler;
+  }
 
 let connection t = t.connection
+let initialization t = t.initialization
 let client t = Plugin.protocol_client t.connection
 
 let text bytes =
