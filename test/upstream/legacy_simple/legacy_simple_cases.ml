@@ -135,8 +135,58 @@ let test_dockerfile () =
   check_lines "dockerfile" mode Dockerfile_golden.lines;
   check_metadata mode ~name:"" ~line:"#" ()
 
+let test_simple_mode_callback () =
+  let open S in
+  let callback matches =
+    let names =
+      Some
+        [
+          (Mode.text "head", Some (Mode.text "a"));
+          (Mode.text "tail", Some (Mode.text "bc"));
+        ]
+    in
+    let same_group (name, value) (expected_name, expected_value) =
+      Mode.Text.equal name expected_name
+      && Option.equal Mode.Text.equal value expected_value
+    in
+    if
+      (not (Option.equal (List.equal same_group) matches.groups names))
+      || not (Mode.Text.equal matches.input (Mode.text "abc"))
+    then failwith "computed style match payload";
+    matches.captures.(2) <- Some (Mode.text "b");
+    Name "symbol.marker"
+  in
+  let mode =
+    simple_mode_exn ~name:"mutation" ~merge_tokens:false
+      ~dont_indent_states:[ "start" ]
+      ~start:
+        [
+          rule
+            ~regexp:(regexp "(?<head>a)(?<tail>bc)")
+            ~token:(Compute callback) ();
+        ]
+      []
+  in
+  if
+    metadata mode_name mode <> Some "mutation"
+    || metadata merge_tokens mode <> Some false
+    || metadata dont_indent_states mode <> Some [ "start" ]
+  then failwith "metadata from the simple mode declaration";
+  check_lines "simple mode callback" mode
+    [
+      {
+        input = "abc";
+        indents = [];
+        tokens = [ (0, 1, Some "s"); (1, 2, None); (2, 3, None) ];
+      };
+    ];
+  match simple_mode ~start:[ rule ~regexp:(regexp "\255") () ] [] with
+  | Error (Invalid_regexp ("\255", _)) -> ()
+  | _ -> failwith "invalid UTF-8 regex source"
+
 let () =
   test_simple_mode ();
+  test_simple_mode_callback ();
   test_rust ();
   test_factor ();
   test_nsis ();

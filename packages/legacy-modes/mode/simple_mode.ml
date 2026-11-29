@@ -6,6 +6,12 @@ module Stream = Mode.Stream
 module Text = Mode.Text
 module Regexp = Codemirror_regexp
 module States = Map.Make (String)
+module Key = Codemirror_ml_state.Typed_key
+module Data = Codemirror_ml_state.Editor_state.Language_data
+
+let mode_name = Key.create ()
+let merge_tokens = Key.create ()
+let dont_indent_states = Key.create ()
 
 type pattern = { source : string; flags : string; suffix_independent : bool }
 
@@ -83,16 +89,43 @@ type state = {
 
 let regexp_input text = Regexp.Utf16.of_code_units (Text.to_code_units text)
 
+let may_inspect_prefix source =
+  let length = String.length source in
+  let rec scan index =
+    if index = length then false
+    else
+      match source.[index] with
+      | '^' -> true
+      | '\\' when index + 1 < length ->
+          let escaped = source.[index + 1] in
+          escaped = 'b' || escaped = 'B' || scan (index + 2)
+      | '('
+        when index + 3 < length
+             && source.[index + 1] = '?'
+             && source.[index + 2] = '<'
+             && (source.[index + 3] = '=' || source.[index + 3] = '!') ->
+          true
+      | _ -> scan (index + 1)
+  in
+  scan 0
+
 let compile rule =
   let { source; flags; suffix_independent } = rule.pattern in
   let unicode = String.contains flags 'u' in
-  let sticky = suffix_independent && not unicode in
+  let sticky =
+    (not unicode) && (suffix_independent || not (may_inspect_prefix source))
+  in
   let flags =
     (if String.contains flags 'i' then "i" else "")
     ^ if sticky then "y" else if unicode then "u" else ""
   in
   let expression = (if sticky then "(?:" else "^(?:") ^ source ^ ")" in
-  match Regexp.compile ~flags (regexp_input (Mode.text expression)) with
+  let compiled =
+    match Text.of_utf8 expression with
+    | Ok pattern -> Regexp.compile ~flags (regexp_input pattern)
+    | Error _ -> Error (Regexp.Invalid_pattern "malformed UTF-8")
+  in
+  match compiled with
   | Error error -> Error (Invalid_regexp (source, error))
   | Ok re ->
       let normalize = String.map (function '.' -> ' ' | c -> c) in
@@ -180,9 +213,25 @@ let output ~split = function
       invalid_arg "Simple_mode: capture callback returned no style"
   | No_style -> None
   | Name name -> if split then first_style_unit name else Some name
-  | Names styles -> Option.join (List.nth_opt styles 0)
+  | Names [] -> None
+  | Names (style :: _) -> style
+
+let split_captures stream state styles count length_at =
+  let rec pending index rest =
+    if index < 2 then rest
+    else
+      let length = length_at index in
+      let rest =
+        if length = 0 then rest
+        else (length, style_at styles (index - 1)) :: rest
+      in
+      pending (index - 1) rest
+  in
+  state.pending <- Some (ref (pending count []));
+  Stream.back_up stream (length_at 0 - length_at 1)
 
 let apply_rule stream state text from matched base { rule; styles; _ } =
+  Stream.set_pos stream (Stream.pos stream + capture_length matched 0);
   (match rule.transition with
   | Stay -> ()
   | Next name -> state.current <- name
@@ -202,40 +251,29 @@ let apply_rule stream state text from matched base { rule; styles; _ } =
   if rule.dedent then
     state.indentation <-
       (match state.indentation with [] -> [] | _ :: rest -> rest);
-  let count = Regexp.capture_count matched in
-  let whole_length = capture_length matched 0 in
-  let advance count = Stream.set_pos stream (Stream.pos stream + count) in
-  advance whole_length;
-  let split =
-    count > 1
-    && match rule.token with Captures _ | Compute _ -> true | _ -> false
-  in
-  let computed =
-    match rule.token with
-    | Compute callback ->
-        Some (callback (captures_for_callback text from matched base))
-    | _ -> None
-  in
-  if split then (
-    let rec pending index rest =
-      if index < 2 then rest
-      else
-        let length = capture_length matched index in
-        let rest =
-          if length = 0 then rest
-          else (length, style_at styles (index - 1)) :: rest
-        in
-        pending (index - 1) rest
-    in
-    state.pending <- Some (ref (pending count []));
-    Stream.back_up stream (whole_length - capture_length matched 1));
-  match computed with
-  | Some computed -> output ~split computed
-  | None -> (
-      match rule.token with
-      | Style style -> Some style
-      | Captures _ -> style_at styles 0
-      | _ -> None)
+  match rule.token with
+  | Unstyled -> None
+  | Style style -> Some style
+  | Captures _ ->
+      let count = Regexp.capture_count matched in
+      if count > 1 then
+        split_captures stream state styles count (capture_length matched);
+      style_at styles 0
+  | Compute callback ->
+      let matches = captures_for_callback text from matched base in
+      let computed = callback matches in
+      let count = Array.length matches.captures - 1 in
+      let split = count > 1 in
+      (if split then
+         let length_at index =
+           match matches.captures.(index) with
+           | Some text -> Text.length text
+           | None when index = 0 ->
+               invalid_arg "Simple_mode: missing whole capture"
+           | None -> 0
+         in
+         split_captures stream state styles count length_at);
+      output ~split computed
 
 let line_input text state =
   match state.input with
@@ -306,9 +344,10 @@ let indentation phases has_indentation state text ~unit_width:_ =
     in
     scan 0 state.indentation
 
-let simple_mode ?name ?(language_data = []) ?merge_tokens
-    ?(dont_indent_states = []) ~start states =
+let simple_mode ?name ?(language_data = []) ?merge_tokens:merge
+    ?dont_indent_states:excluded ~start states =
   let ( let* ) = Result.bind in
+  let excluded_states = Option.value ~default:[] excluded in
   let all_states = ("start", start) :: states in
   let known =
     List.fold_left
@@ -348,7 +387,7 @@ let simple_mode ?name ?(language_data = []) ?merge_tokens
             {
               rules = Array.of_list rules;
               dedents = Array.of_list dedents;
-              dont_indent = List.mem state dont_indent_states;
+              dont_indent = List.mem state excluded_states;
             }
           in
           phases (States.add state phase result) has_indentation rest
@@ -364,8 +403,17 @@ let simple_mode ?name ?(language_data = []) ?merge_tokens
     }
   in
   let copy_state state = { state with input = None } in
+  let add key value rest =
+    match value with
+    | None -> rest
+    | Some value -> Data.Value (key, value) :: rest
+  in
+  let language_data =
+    language_data |> add mode_name name |> add merge_tokens merge
+    |> add dont_indent_states excluded
+  in
   Ok
-    (Mode.Parser.create ?name ~language_data ?merge_tokens
+    (Mode.Parser.create ?name ~language_data ?merge_tokens:merge
        ~indent:(indentation phases has_indentation)
        ~start_state ~copy_state (tokenize phases))
 

@@ -4,17 +4,19 @@ type state
 type pattern
 
 val regexp : ?flags:string -> ?suffix_independent:bool -> string -> pattern
-(** Upstream keeps only [i] and [u]. A suffix-independent expression must yield
-    identical matches and captures when run at the cursor with sticky matching.
-    This excludes expressions that can inspect text before the cursor.
-    Full-Unicode patterns always use exact suffix matching. *)
+(** Upstream keeps only [i] and [u]. Context-free patterns reuse a prepared line
+    with sticky matching. Set [suffix_independent] to opt in when an expression
+    containing an assertion always yields the same matches and captures against
+    the whole line at the current cursor. Full-Unicode patterns use exact suffix
+    matching to handle cursors inside surrogate pairs. *)
 
 type matches = {
   input : Mode.Text.t;
   captures : Mode.Text.t option array;
   groups : (Mode.Text.t * Mode.Text.t option) list option;
 }
-(** Capture zero is the whole match and [input] starts at the stream cursor. *)
+(** Capture zero is the whole match and [input] starts at the stream cursor.
+    Replacing an entry in [captures] changes how a grouped token is split. *)
 
 type computed = No_style | Name of string | Names of string option list
 
@@ -42,6 +44,13 @@ type error =
   | Duplicate_state of string
   | Undefined_state of string
   | Invalid_regexp of string * Codemirror_regexp.compile_error
+
+val mode_name : string Codemirror_ml_state.Typed_key.t
+(** Metadata keys populated when the corresponding factory argument is provided.
+*)
+
+val merge_tokens : bool Codemirror_ml_state.Typed_key.t
+val dont_indent_states : string list Codemirror_ml_state.Typed_key.t
 
 val simple_mode :
   ?name:string ->
