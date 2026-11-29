@@ -91,6 +91,8 @@ deterministic host observations.
   light/dark classes. Apply styles in extension precedence order within
   the editor's DOM root. Reconfiguration changes the wrapper classes and
   mounts newly applicable styles without touching other editors' wrappers.
+  An external tooltip container receives the owning editor's theme classes
+  at creation and when the theme changes.
 - Reuse unaffected retained render intervals across document and decoration
   changes. Rebuilding one interval must preserve the positions, mappings and
   widget lifetimes of the others. Reuse requires equivalent rendering inputs,
