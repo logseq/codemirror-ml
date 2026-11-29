@@ -587,9 +587,11 @@ tag vocabulary and class fallback, selector precedence and modes, scope and
 span callback order, clipping, mounted-tree traversal, and UTF-16 text
 callbacks on native OCaml and Melange/Node. Its `oracle.mjs` script regenerates
 the expectations. The shared case count tracks the original upstream suites.
-Validation with grammar-produced trees requires the LR runtime and generated
-language tables. Browser computed styles and native theme rendering require
-their respective UI adapters.
+Parser-to-highlight validation for generated syntax trees requires the Lezer
+LR runtime and language-specific generated tables and highlight rules. The
+fixture trees exercise the Highlight callbacks through the same Common
+cursor APIs. Browser computed styles and native theme rendering require their
+respective UI adapters.
 
 The sample benchmark exercises One Dark tag matching with reused inputs,
 including a tag with 32 modifiers, and keeps matcher construction outside
@@ -610,6 +612,20 @@ It reuses packed blocks of alternating tags with parent selectors and checks
 the emitted span count. Use the native and Node commands in
 [benchmark conventions](benchmark-conventions.md#run-the-harness) with
 `--case highlight/packed-selectors --iterations 32 --warmup 8 --samples 7 --retention`.
+
+Release-build medians from an Apple M4 Pro VM with OCaml 5.5.0,
+Melange 7.0.1-55 and Node 24.21.0:
+
+| Tokens per tree | Native million tokens/s | Native bytes/token | Melange million tokens/s |
+| ---: | ---: | ---: | ---: |
+| 16,384 | 11.54 | 0.28 | 2.80 |
+| 65,536 | 11.27 | 0.27 | 2.79 |
+| 262,144 | 11.23 | 0.27 | 2.81 |
+
+The 16-fold input increase took 16.45 times as long on native and 15.94
+times as long on Melange. Post-GC heap growth was 16 bytes in each native
+case and 16 to 19,104 bytes across the Node cases. The Node performance
+adapter reports post-GC heap growth and leaves per-batch allocation unset.
 
 ## `lsp-client` foundations
 
