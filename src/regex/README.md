@@ -15,7 +15,7 @@ arrays with editor text.
 
 The Melange engine uses the host's `RegExp`, with the `d` flag for capture
 ranges. The native engine uses the standalone regexp component described in
-the [native backend](native/README.md). The native engine has its own limits
+the [native backend](../../platform/native/regexp/README.md). The native engine has its own limits
 on capture count, group-name length and nesting. This layer covers normal
 RegExp matching and template expansion. JavaScript object coercions and
 RegExp subclass hooks are outside the OCaml interface.
