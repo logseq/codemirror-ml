@@ -726,15 +726,226 @@
             "binding": "tests",
             "key": "title"
           }
+        },
+        {
+          "cases": [
+            "cm6:6906a361edfbebc6ca26082d4a513a6fcb09bd37520672839eee8242c3ede410",
+            "cm6:f211aaa3ed5175c384682bd617b861a18a480d54691644da6718adbe8d6bc81e",
+            "cm6:3085b6d22b5d42b6006c9b7c1de74569ca787379808d9fb556c26a75ea4f0285",
+            "cm6:f64c12dc0574c48d266e50e6fee17a6247bdde5e48777220ef04f327d5a7cf37",
+            "cm6:d34b05d3381b5fa8cd17f7819fa89791ea1ff8251bffe070908fec366634190e",
+            "cm6:749b920005730dfe62ed28dd44e52f40461b0ba1d0273c191402d7e9221a2226",
+            "cm6:14a774fecc8283fbd2a564c2bdc200281a08e5305da1da08eb3c015f59c50127",
+            "cm6:425b2711f5a197fb855cb71a81719ab8d3bd1f4ffe4fda6691fcf268a72fa631",
+            "cm6:021526be7a43d42f4889f639371d9eeab4bc56cc0b54ef07c7005f8127f2881e",
+            "cm6:1b3148b8fa206bff6c594a529e9d52ce016d3b414c300e1ec4b0dcac1fbb943e",
+            "cm6:f68ce43d60631e8fb8093827a63d3c058d496b007ade560423eb3db47266af06",
+            "cm6:6f7d525b5152a84a2dfa19a7210657fd012cbde84279ff695f47c4c7efc8631e",
+            "cm6:0395458546b2ab54ea91a19f104322c7560f5ed0c41648c589e3b315432bd953",
+            "cm6:d1ffa3eaf8017f8d4932846b5e74df906bf60cdadd2b4e2c7d662523ecb01190",
+            "cm6:91b197f294475cd75a3dfd322d3fec021efad1c5285a3922a2db3d712d15f371",
+            "cm6:183661caf69aaec465cc5765e6452e55509506c9ed99b7ed55cb1628d127e054",
+            "cm6:d496b86e7c705c63e500ff8f12c290e59305b51b144fe9eb41e1f847382f76bc",
+            "cm6:1cd90566782317edd4814c22fc0404adae59e11edb2c355f1d9230e1958950e9"
+          ],
+          "status": "adapted",
+          "reason": "Checks retained rendering with portable host nodes and explicit geometry in place of browser DOM and layout.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/doc_view/test_draw_decoration.ml",
+            "binding": "mark_tests",
+            "key": "title",
+            "prefix": "EditorView decoration "
+          }
+        },
+        {
+          "cases": [
+            "cm6:f1329dccba52ff33bbe932c94a9d69a83c503665621d04c75bc0aadce430101a"
+          ],
+          "status": "adapted",
+          "reason": "Checks retained rendering with portable host nodes and explicit geometry in place of browser DOM and layout.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/doc_view/test_draw_decoration.ml",
+            "binding": "random_mark_tests",
+            "key": "title",
+            "prefix": "EditorView decoration "
+          }
+        },
+        {
+          "cases": [
+            "cm6:39e3c19ca8961a89178fe13482fc9c8c57ffe04dacdbd173ba678704191669f9",
+            "cm6:b24c336f9709b2ee601d316824c87a0e1754a1bb3161fad0e993636b130630e5",
+            "cm6:b579df4c6766237439d22f98052ea36637445d118d319a656dac509b1edbb012",
+            "cm6:b3afb36049dc10113438cae3f4dcb9bdfa15b7b68f0199dd80900831e3ac5f0b",
+            "cm6:2786f0399091349139fc54f5b44af47b22d96d6fd22bbeab29e170db84d6a22e",
+            "cm6:b81f652381321258785e0ea8f35335da5ba4b0c39a5611cf7c43b97e047643f5",
+            "cm6:9858879752605bd0161aeddd472c08497ab39852bb33b204dab8442de30b3e7e",
+            "cm6:dd2e6fda10774c5025533dcb4e8035c2c49f82cb7551b741cfbb9c12f00b7833",
+            "cm6:1ecc49b64e4818c4083f1c5b4a51892737a477c1ba9bd76d8c3a37f5277b8d9b",
+            "cm6:abd4620a3c9d6f1d9bbbf8452d8c6022f1087c32fd18dcfb13f0007e00cd2ab7",
+            "cm6:7d6cb4c3b220daa79a4dfe80b02f939fdc811df443dece477d073ae5996538d2",
+            "cm6:d27148a9152f0b9c670c6749c700666730c17c925e576dfb72485843a5417ff6",
+            "cm6:4bb7109acff5290c06f04c9dd0fbcd05be2f294cb990722a8601ea502a10c39c",
+            "cm6:81e47e3cf211153507568de326619336d5649980a9e807877ee12dcc20ec75f3",
+            "cm6:182d582321cd1f5857cb33a44de2e7cd8841e1965c2f11c994a07c9073c70742",
+            "cm6:609ae3a544fee61da855f7982612d1b58143fdcaa4bf87632d58eebb6319b7f1",
+            "cm6:93dcc6aaa72ce6aa27b2272e7ed5fa437c66f334530eef856c6f1060062bb1af",
+            "cm6:83d769887cae5f1ffd9126f563bf3400756364565baaaaa11a12f4d0fd4709cc",
+            "cm6:d6adce080c0f512b3612f3f45de5d51c38662ca7ca93b40fcd80fb64ef8d32dd",
+            "cm6:a77ba2bc0e4a86a58ad1d6cc2f715d3fe75a4023936eeb2340d47ebae90a1cb1",
+            "cm6:acc2628cfca1e20ad0c284da2175cdfa224eb15541a8a05d62f0f20079d2960b",
+            "cm6:d450881884b02c970ec1a118a01037d23eead95f9e0a02636504f2f04ffd42df",
+            "cm6:a36dc69c612489a7b36ae3764b861c792c4de54003ceb524dfba7b24fb2a9f7b",
+            "cm6:88d5ad717d358ead743586f4d6609bda3d5b8aaa49661fc7beb57a52e04d4495",
+            "cm6:7e1aefc927ae7329620f211c790d4e97c25f2915d7bac24ff84800747d30ae52"
+          ],
+          "status": "adapted",
+          "reason": "Checks retained rendering with portable host nodes and explicit geometry in place of browser DOM and layout.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/doc_view/test_draw_decoration.ml",
+            "binding": "widget_tests",
+            "key": "title",
+            "prefix": "EditorView decoration widget "
+          }
+        },
+        {
+          "cases": [
+            "cm6:58aa72d95577179524b8f751149c948164126afe7c10f10747c921b8a257553c",
+            "cm6:2dcbb2022640d8aef56972c5103ca58aacc1a964972fe406f6face01197fb988",
+            "cm6:1fd1b5de95f712394fc1565c06e67096ae9d63e629cb7b17ad2ebebcaff46ce5"
+          ],
+          "status": "adapted",
+          "reason": "Checks retained rendering with portable host nodes and explicit geometry in place of browser DOM and layout.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/doc_view/test_draw_decoration.ml",
+            "binding": "mixed_widget_tests",
+            "key": "title",
+            "prefix": "EditorView decoration widget "
+          }
+        },
+        {
+          "cases": [
+            "cm6:a7377c99b361c793e8116e7f0965d9244ca43aaaeebd8068402922c7bdb54e82",
+            "cm6:add1f43e8d9265218981c4878a54e9688794ee3f2648dde940599a0c6ac08bde",
+            "cm6:a53c9ced1b0a7fd6815c13568eb8466f51e6df84d9e60ad1016cd851a7b6509d",
+            "cm6:606fbac237da63071cc837442a9562fdf2f9024a11c3a0e17e035011bfaa8362",
+            "cm6:0adfa769251a2e747f5aa5902aa61be28c5b22439f398be3708329e6edec98fa",
+            "cm6:197032f6d297b1741b539fe03f0b21143ebe783b08636be3804bf9e675b7b324",
+            "cm6:e6e4ce6bd355cd52e567cd46dad4d5c2470764391e8fa07a4aefe2fbdc198ea4",
+            "cm6:9797dffd6cb6023bc4df93e71d0ed8cd68f8895f72ca623d7aa47c1db94e3894",
+            "cm6:08791e475081d170469b982b3f930df359141dbe341fa7f3484f24429c9ef37d",
+            "cm6:daf2d51a1195cea2e4ea6d638ea2b71486defa463f3635e30de9ae4f55759a65",
+            "cm6:adf2b19963a95148855ccb8b49edd9a432c6813dde68d8b41a00e8cbbd5a60e4",
+            "cm6:93c795d655bf949a4b83be7db3570af0124bcfec1dcb67a7f4e5d7cee2857c52"
+          ],
+          "status": "adapted",
+          "reason": "Checks retained rendering with portable host nodes and explicit geometry in place of browser DOM and layout.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/doc_view/test_draw_decoration.ml",
+            "binding": "replacement_tests",
+            "key": "title",
+            "prefix": "EditorView decoration replaced "
+          }
+        },
+        {
+          "cases": [
+            "cm6:7da8ddbb6df4228b45110e0044fb1553226b78e1d99d2f5a9a6c356fdacb5ae0",
+            "cm6:49eedeffb118ae74d1b8cfe031d57abdb6dd54ca2abf2c465ccbf332cb648c85",
+            "cm6:6e057dc6ea25149108af3e986a4df4459a6f85f2538b84113e0e1ed0420a22cf",
+            "cm6:47caf2ade6c0ffe932ffd0e3c1d0e70d029606b91e1a3d43e396535ef228683e",
+            "cm6:7b4b4e728d348986200efa995fee7938844647546446cc334b26dc30c43839b0",
+            "cm6:39825b76903c9bad848caf0dae4dd4eb4d3a3635b432f2b161a938be78373047"
+          ],
+          "status": "adapted",
+          "reason": "Checks retained rendering with portable host nodes and explicit geometry in place of browser DOM and layout.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/doc_view/test_draw_decoration.ml",
+            "binding": "line_tests",
+            "key": "title",
+            "prefix": "EditorView decoration line attributes "
+          }
+        },
+        {
+          "cases": [
+            "cm6:600468b6066e05b558843c34fa9d684e1386a37d2923968bc700cca417e604a3",
+            "cm6:eb74bf228d251617b3eb7498dde74fb4fe9fe9bda3408dc3ebcf8ae6fd3095e3",
+            "cm6:ad4d4437d03440698577e886c4668ac569ac418c4981e49f34838d6d92637c87",
+            "cm6:e6ebd1d35214abdfe550d99bd6735ecb28def2d90e8050aeaf4d94a0f95f8b78",
+            "cm6:405d0598fda8c80b203a40ff1d6d8ff0f98f182019238bd84ad087672f2706c9",
+            "cm6:a8b6643dcb3d50e3f31fc512a779e636c84d7554981829e461020857755058f1",
+            "cm6:924ee50682363cb14c7cb57140b58bf1800dfb1d73fad71648c10dec77f3bbfc",
+            "cm6:13f5b2781d9bec2ccaef598e9166b3a7b5ec9dc8253166580385bedd4e255159",
+            "cm6:384274d8f84c8daf423b2bafba1202d0b9c827e0b84842e5f4ec0e0be9d47cfc",
+            "cm6:e7ce5dd280bc99acb3d3c8b7ceb6c328306d364161fcdfc7f7ad660147e915ef",
+            "cm6:09f29010b738f23a0f6e64b3d90ed02c30ab2203c2d9015f9efeb9fff2941085",
+            "cm6:2f18fab4b503e51fc124688e87c6c23c0d1d5fd5614cabf9e7ca165daef2bb8e",
+            "cm6:74c6316aba5dd8cdca991d589bf02e91abc99e30d7c322b95033a304d8443194",
+            "cm6:9ca2a1b38b30bcc4f6205196bbb38732d707872f5a579f5f5d1eff8e27677f22",
+            "cm6:b02a15ce9e9ed832f79273a566b00865873491fddb6c5039908fc66106dfba62"
+          ],
+          "status": "adapted",
+          "reason": "Checks retained rendering with portable host nodes and explicit geometry in place of browser DOM and layout.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/doc_view/test_draw_decoration.ml",
+            "binding": "block_tests",
+            "key": "title",
+            "prefix": "EditorView decoration block widgets "
+          }
+        },
+        {
+          "cases": [
+            "cm6:b3f5abe5742e709156d2f66a4e1ec8c69c537930aa2c075cce9d4cd672720acd",
+            "cm6:905a394a7fca9882dd655053516fe1e3d33dc45b7a430b7cbcb46e5d15c10570",
+            "cm6:fa2f7a4dfadfa495ee0e5ae74b0ae43ba7fad7d8bbfadf93b9837f874f2e88d7",
+            "cm6:6cdb0d0db923d0098402c1b4e291a5903a20a3fafaba560469ea4841546c1755",
+            "cm6:c4abee822dbe7f2b46fa56a0096d6a754455990bb2d0b96055bc73743bd08b7a",
+            "cm6:9b182592aea7fb3f92937ad709f9b2ac464368002317ae397dfc844c4614ab01",
+            "cm6:dd901619eb489a31599ffba438a76a45a3ed968e0b9dfd9308d939861d2a3e48",
+            "cm6:ea64c1c7af59c4f2535a72fcf1e600ef1ae4dc0c54acd07b3e4ae51988409d35",
+            "cm6:cd36ccb41a8bc3a2fef95b8d46569b4671ae222df568fc99cad1775c975f6306",
+            "cm6:6891d3e23737ee83cfcb8107fdf8b438255460911d7da83ce05b1cd9020f306a"
+          ],
+          "status": "adapted",
+          "reason": "Checks retained rendering with portable host nodes and explicit geometry in place of browser DOM and layout.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/doc_view/test_draw_decoration.ml",
+            "binding": "wrapper_tests",
+            "key": "title",
+            "prefix": "EditorView decoration block wrappers "
+          }
         }
-      ],
-      "review": {
-        "reason": "Executable adapted registrations use imperative or parameterized test runners. The exact upstream-title mapping is recorded in docs/view-web-case-coverage.md.",
-        "files": [
-          "test/upstream/view/doc_view/test_draw_decoration.ml",
-          "test/upstream/view/viewport_state/upstream_cases.ml"
-        ]
-      }
+      ]
     },
     {
       "package": "view",
@@ -922,29 +1133,82 @@
             "binding": "tests",
             "key": "title"
           }
+        },
+        {
+          "cases": [
+            "cm6:1bfc266bd4893334dc3b3d94c08964e7679d4677ff94cea6bb3395e60d03a77e",
+            "cm6:f8057992e395c562d8cc8bbcee4a85abeed5180fba76a8133ea68efac5cb310d",
+            "cm6:3a458c211bd79d658e9b96bd8bd805c9aae296059b5e7ae196e4dd30e3437c7d",
+            "cm6:2bc14ac825a1c5cc1044faa944d507ddaa1cc94169579a50a0fba4a7dbe706bc",
+            "cm6:f1e8fd2bd7463563959da2fffd16a52f2436746b9a732af6c56389ccc2dc2839",
+            "cm6:e3e24b712e9cea522290816bf1ce14db38e66a88bcfba6f0a6f061a670d13992",
+            "cm6:6b433c485a4247b7a0f09cec03a5971e252cce3a56ddb940c2b2d06358111cf6",
+            "cm6:fce56c1c17a6624a8c91052f654b35ef0b2594e2ca2df03f9ff0798544b36779",
+            "cm6:631c1e9e49b9c4dec54a88a2be3e8fdb775e0096505af227ba6141316f1072a9",
+            "cm6:cd97a1864f7c21c8ddfa1a47f5211db387a893d642067d1909f0909c8befb574",
+            "cm6:576aaf67ec89347efce47e1f724b69f06dc97bdc37831ddc6973a6b46c04fca5",
+            "cm6:179b3f4a2aa2f93ad17a395206131cfdff1d224b189f0c89f31f5386b36fabed",
+            "cm6:2777fce20c8859034905c1c970c1225d4ca78ecf17d7568f82946f8ad955e5d4"
+          ],
+          "status": "adapted",
+          "reason": "Checks retained rendering with portable host nodes and explicit geometry in place of browser DOM and layout.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/doc_view/test_draw.ml",
+            "binding": "drawing_tests",
+            "key": "title",
+            "prefix": "EditorView drawing "
+          }
+        },
+        {
+          "cases": [
+            "cm6:e63e649a290e135aa8fa6d888c2a5cb9d8a4202d27046da0b666a3d524bd7725"
+          ],
+          "status": "adapted",
+          "reason": "Exercises the shared EditorView contract with deterministic host callbacks in place of browser events and DOM.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/editor_core/editor_core_cases.ml",
+            "binding": "drawing_attributes",
+            "key": "title"
+          }
         }
-      ],
-      "review": {
-        "reason": "Executable adapted registrations use imperative or parameterized test runners. The exact upstream-title mapping is recorded in docs/view-web-case-coverage.md.",
-        "files": [
-          "test/upstream/view/doc_view/test_draw.ml",
-          "test/upstream/view/viewport_state/upstream_cases.ml",
-          "test/upstream/view/surfaces/upstream_scroll_cases.ml",
-          "test/upstream/view/editor_core/editor_core_cases.ml"
-        ]
-      }
+      ]
     },
     {
       "package": "view",
       "path": "test/webtest-events.ts",
       "commit": "139478818ccfd18b2625d3b6a7e5449087065225",
-      "claims": [],
-      "review": {
-        "reason": "Executable adapted registrations use imperative or parameterized test runners. The exact upstream-title mapping is recorded in docs/view-web-case-coverage.md.",
-        "files": [
-          "test/upstream/view/editor_core/editor_core_cases.ml"
-        ]
-      }
+      "claims": [
+        {
+          "cases": [
+            "cm6:fe47446e11a696c7942f1b30e4eabe65255c05c6290ed23f350eefac979a386e",
+            "cm6:ab9da53fcb42cdee815b74ce72f4e194c4f9ad508d77c0fec63a855f74669370",
+            "cm6:8b4c16c19ddb46781db1d1b40f4edd10fb94d87288fc8559e397bfc7d85be26f",
+            "cm6:1f385890c03a1c0809e44d0e2604d0adb10e89ca1dd3705581aea746a3514e4e",
+            "cm6:dfe9fb8b07d536bf56b573218732c6f44b5f6d98d3e08445148d3b3aaabbf050",
+            "cm6:1565a2ea0dc3b3cfa01b954fdbcba75d65a353e95828390eb129236456f62c8a",
+            "cm6:9830b458952cc3bfa0623620bc33b1188a6589ccbd79d1900d153de4e03560e9"
+          ],
+          "status": "adapted",
+          "reason": "Exercises the shared EditorView contract with deterministic host callbacks in place of browser events and DOM.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/editor_core/editor_core_cases.ml",
+            "binding": "event_cases",
+            "key": "title"
+          }
+        }
+      ]
     },
     {
       "package": "view",
@@ -967,15 +1231,28 @@
             "key": "title",
             "name": "calls update when the viewport changes"
           }
+        },
+        {
+          "cases": [
+            "cm6:f31efea4484db34e002300717637de29b6de58a9e043216d55bec92d81ac558c",
+            "cm6:024efb528b0cd3e0edfa563849f1cfdf78c113b5540e998928c9adfb03b1f6b5",
+            "cm6:d1f0ab8cc096788c768ecd19b44f64bfc779d5fffbb55a231f84446645e61f18",
+            "cm6:3e8030b6494c28e0fa14b4600fe8b63f573ffd296637c13fe398bbdc38482ecb",
+            "cm6:f814c2d35fc2f09e7a64a85580e959b8b1e42efcc9077846fe4d6934e914e6cc"
+          ],
+          "status": "adapted",
+          "reason": "Exercises the shared EditorView contract with deterministic host callbacks in place of browser events and DOM.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/editor_core/editor_core_cases.ml",
+            "binding": "extension_cases",
+            "key": "title"
+          }
         }
-      ],
-      "review": {
-        "reason": "Executable adapted registrations use imperative or parameterized test runners. The exact upstream-title mapping is recorded in docs/view-web-case-coverage.md.",
-        "files": [
-          "test/upstream/view/editor_core/editor_core_cases.ml",
-          "test/upstream/view/viewport_state/upstream_cases.ml"
-        ]
-      }
+      ]
     },
     {
       "package": "view",

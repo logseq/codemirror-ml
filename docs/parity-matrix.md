@@ -86,7 +86,7 @@ implementation slices and their recorded runs.
 | Upstream workspace | Covered | Adapted | Blocked | Missing |
 | --- | ---: | ---: | ---: | ---: |
 | state | 172 | 0 | 0 | 0 |
-| view | 122 | 98 | 57 | 116 |
+| view | 122 | 214 | 57 | 0 |
 | language | 11 | 2 | 0 | 0 |
 | commands | 95 | 48 | 57 | 0 |
 | search | 49 | 0 | 0 | 0 |
@@ -105,7 +105,7 @@ implementation slices and their recorded runs.
 | lang-liquid | 0 | 0 | 0 | 26 |
 | lang-less | 0 | 0 | 0 | 21 |
 | lang-jinja | 0 | 0 | 0 | 37 |
-| **Total** | 449 | 180 | 143 | 427 |
+| **Total** | 449 | 296 | 143 | 311 |
 
 <!-- END GENERATED OCAML CASE COVERAGE -->
 
