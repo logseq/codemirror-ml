@@ -7,7 +7,7 @@ type position = int
 type field_range = { field : int; from : position; to_ : position }
 type instance = { lines : text list; ranges : field_range list }
 
-type field = { seq : float option; name : text; mutable index : int }
+type field = { ordinal : float option; mutable index : int }
 type field_position = { stop : field; mutable first : int; mutable last : int }
 type template_line = { body : text; positions : field_position list }
 type template = template_line list
@@ -18,24 +18,25 @@ let escape_at text i =
 
 let unescape_braces text shift_positions =
   let length = Array.length text in
-  let result = Array.make length 0 in
   let rec copy src dst =
-    if src = length then Array.sub result 0 dst
+    if src = length then
+      if dst = length then text else Array.sub text 0 dst
     else if escape_at text src then (
       shift_positions src;
-      result.(dst) <- text.(src + 1);
+      text.(dst) <- text.(src + 1);
       copy (src + 2) (dst + 1))
     else (
-      result.(dst) <- text.(src);
+      if dst <> src then text.(dst) <- text.(src);
       copy (src + 1) (dst + 1))
   in
   copy 0 0
 
 let shift_positions positions after units =
-  List.iter (fun pos ->
+  List.fold_left (fun max_first pos ->
     if pos.first > after then (
       pos.first <- pos.first - units;
-      pos.last <- pos.last - units)) positions
+      pos.last <- pos.last - units);
+    max max_first pos.first) after positions
 
 let split_lines text =
   let length = Array.length text in
@@ -53,125 +54,262 @@ let split_lines text =
 
 let is_digit unit = unit >= 0x30 && unit <= 0x39
 let is_brace unit = unit = 0x7b || unit = 0x7d
+let is_marker unit = unit = 0x24 || unit = 0x23
+
+let first_opener line =
+  let rec scan i =
+    if i + 1 >= Array.length line then None
+    else if is_marker line.(i) && line.(i + 1) = 0x7b then Some i
+    else scan (i + 1)
+  in
+  scan 0
 
 let rec scan_while text predicate i =
   if i < Array.length text && predicate text.(i)
   then scan_while text predicate (i + 1)
   else i
 
-let ordinal text start stop =
+(* A line rewrite only deletes units. Keep the surviving units linked by their
+   original indices so exposing an outer placeholder needs no line copy. The
+   index past the end is the sentinel for both ends of the list. *)
+type linked_line = { units : text; next : int array; previous : int array; sentinel : int }
+
+let link_line units =
+  let sentinel = Array.length units in
+  { units; sentinel;
+    next = Array.init (sentinel + 1) (fun i -> if i = sentinel then 0 else i + 1);
+    previous = Array.init (sentinel + 1) (fun i -> if i = 0 then sentinel else i - 1) }
+
+let unit_at line i unit = i <> line.sentinel && line.units.(i) = unit
+
+let scan_linked line predicate first =
+  let rec scan i length =
+    if i <> line.sentinel && predicate line.units.(i)
+    then scan line.next.(i) (length + 1)
+    else i, length
+  in
+  scan first 0
+
+let unit_reader line start =
+  let cursor = ref start in
+  fun _ ->
+    let unit = line.units.(!cursor) in
+    cursor := line.next.(!cursor);
+    unit
+
+let ordinal line start length =
   (* JS coerces the decimal digits to a double, including rounding and overflow. *)
-  let digits = String.init (stop - start) (fun i -> Char.chr text.(start + i)) in
+  let read = unit_reader line start in
+  let digits = String.init length (fun i -> Char.chr (read i)) in
   let number = float_of_string digits in
   Some (if number = 0. then 1e9 else number)
 
+type placeholder = {
+  close : int;
+  seq : float option;
+  name_start : int;
+  name_length : int;
+  prefix_length : int;
+}
+
 let numeric_placeholder line start =
-  let digits_end = scan_while line is_digit start in
-  if digits_end = start || digits_end = Array.length line then None
+  let digits_end, digits = scan_linked line is_digit start in
+  if digits = 0 || digits_end = line.sentinel then None
   else
-    match line.(digits_end) with
-    | 0x7d -> Some (digits_end, ordinal line start digits_end, [||], 2)
+    match line.units.(digits_end) with
+    | 0x7d ->
+        Some { close = digits_end; seq = ordinal line start digits;
+          name_start = digits_end; name_length = 0; prefix_length = 2 + digits }
     | 0x3a ->
-        let name_start = digits_end + 1 in
-        let close = scan_while line (fun unit -> not (is_brace unit)) name_start in
-        if close = Array.length line || line.(close) <> 0x7d then None
-        else
-          let name = Array.sub line name_start (close - name_start) in
-          let prefix = if close = name_start then 2 else 3 + digits_end - start in
-          Some (close, ordinal line start digits_end, name, prefix)
+        let name_start = line.next.(digits_end) in
+        let close, name_length = scan_linked line (fun unit -> not (is_brace unit)) name_start in
+        if unit_at line close 0x7d then
+          Some { close; seq = ordinal line start digits; name_start; name_length;
+            prefix_length = 3 + digits }
+        else None
     | _ -> None
 
 let named_placeholder line start =
   (* A greedy escaped closing brace can also close the match if the rest
      of the body fails to match. *)
-  let rec scan i fallback =
-    if i = Array.length line then fallback
-    else if escape_at line i then
-      let fallback = if line.(i + 1) = 0x7d then Some (i + 1) else fallback in
-      scan (i + 2) fallback
+  let rec scan i length fallback =
+    if i = line.sentinel then fallback
     else
-      match line.(i) with
-      | 0x7d -> Some i
+      let next = line.next.(i) in
+      match line.units.(i) with
+      | 0x5c when next <> line.sentinel && is_brace line.units.(next) ->
+          let fallback =
+            if unit_at line next 0x7d then Some (next, length + 1) else fallback
+          in
+          scan line.next.(next) (length + 2) fallback
+      | 0x7d -> Some (i, length)
       | 0x7b -> fallback
-      | _ -> scan (i + 1) fallback
+      | _ -> scan next (length + 1) fallback
   in
-  Option.map (fun close -> (close, None, Array.sub line start (close - start), 2))
-    (scan start None)
+  Option.map (fun (close, name_length) ->
+    { close; seq = None; name_start = start; name_length; prefix_length = 2 })
+    (scan start 0 None)
 
-let find_placeholder line =
-  let rec search i =
-    if i + 1 >= Array.length line then None
-    else if (line.(i) = 0x24 || line.(i) = 0x23) && line.(i + 1) = 0x7b then
-      let start = i + 2 in
-      let matched =
-        match numeric_placeholder line start with
-        | Some _ as result -> result
-        | None -> named_placeholder line start
-      in
-      (match matched with Some result -> Some (i, result) | None -> search (i + 1))
-    else search (i + 1)
+let find_placeholder line first first_offset =
+  let rec search i offset first_failed =
+    if i = line.sentinel then None
+    else
+      let next = line.next.(i) in
+      if is_marker line.units.(i) && unit_at line next 0x7b then
+        let start = line.next.(next) in
+        let matched =
+          match numeric_placeholder line start with
+          | Some _ as result -> result
+          | None -> named_placeholder line start
+        in
+        (match matched with
+         | Some result -> Some (i, offset, first_failed, result)
+         | None ->
+             let first_failed =
+               match first_failed with Some _ -> first_failed | None -> Some (i, offset)
+             in
+             search next (offset + 1) first_failed)
+      else search next (offset + 1) first_failed
   in
-  search 0
+  search first first_offset None
+
+module Ordinals = Map.Make (Float)
+
+module Names = Map.Make (struct
+  type t = text
+
+  let compare a b =
+    let length = Array.length a in
+    let length_order = Int.compare length (Array.length b) in
+    if length_order <> 0 then length_order
+    else
+      let rec loop i =
+        if i = length then 0
+        else
+          let order = Int.compare a.(i) b.(i) in
+          if order = 0 then loop (i + 1) else order
+      in
+      loop 0
+end)
+
+type fields = {
+  mutable ordinals : field Ordinals.t;
+  mutable names : field Names.t;
+  mutable named_in_reverse : field list;
+}
 
 let get_field fields seq name =
-  let found =
-    List.fold_left (fun found field ->
-      let matches =
-        match seq, field.seq with
-        | Some ord, Some field_ord -> Float.equal ord field_ord
-        | Some _, None -> false
-        | None, _ ->
-            let length = Array.length name in
-            length > 0 && length = Array.length field.name
-            && Array.for_all2 Int.equal field.name name
-      in
-      if matches then Some field else found) None !fields
+  let create () =
+    { ordinal = seq; index = 0 }
   in
-  match found with
-  | Some field -> field
+  match seq with
+  | Some ordinal ->
+      (match Ordinals.find_opt ordinal fields.ordinals with
+       | Some field -> field
+       | None ->
+           let field = create () in
+           fields.ordinals <- Ordinals.add ordinal field fields.ordinals;
+           if Array.length name > 0 then (
+             (* A later unnumbered reference resolves to the last field with
+                this name in visit order. *)
+             let is_last =
+               match Names.find_opt name fields.names with
+               | None -> true
+               | Some { ordinal = None; _ } -> false
+               | Some { ordinal = Some existing; _ } -> existing < ordinal
+             in
+             if is_last then fields.names <- Names.add name field fields.names);
+           field)
   | None ->
-      let field = { seq; name; index = 0 } in
-      let precedes other =
-        match seq, other.seq with
-        | None, _ -> true
-        | Some ord, Some other_ord -> other_ord < ord
-        | Some _, None -> false
-      in
-      let before, after =
-        let rec split before = function
-          | other :: rest when precedes other -> split (other :: before) rest
-          | after -> before, after
-        in
-        split [] !fields
-      in
-      fields := List.rev_append before (field :: after);
-      field
+      let named = Array.length name > 0 in
+      (match (if named then Names.find_opt name fields.names else None) with
+       | Some field -> field
+       | None ->
+           let field = create () in
+           fields.named_in_reverse <- field :: fields.named_in_reverse;
+           if named then fields.names <- Names.add name field fields.names;
+           field)
+
+let finish_line line length positions =
+  let text = Array.init length (unit_reader line line.next.(line.sentinel)) in
+  let escape_thresholds = ref [] and escapes = ref 0 in
+  let body = unescape_braces text (fun source_index ->
+    escape_thresholds := (source_index + !escapes) :: !escape_thresholds;
+    incr escapes) in
+  (match !escape_thresholds with
+   | [] -> ()
+   | thresholds ->
+       (* Each escape shifts fields strictly after its original source index.
+          After i earlier shifts, that is equivalent to testing the initial
+          position against source_index + i. *)
+       let sorted = Array.of_list (List.rev thresholds) in
+       let rec count_before pos low high =
+         if low = high then low
+         else
+           let mid = low + (high - low) / 2 in
+           if sorted.(mid) < pos then count_before pos (mid + 1) high
+           else count_before pos low mid
+       in
+       List.iter (fun pos ->
+         let count = count_before pos.first 0 !escapes in
+         pos.first <- pos.first - count;
+         pos.last <- pos.last - count) positions);
+  { body; positions = List.rev positions }
+
+let remove_placeholder line start placeholder =
+  let join left right =
+    line.next.(left) <- right;
+    line.previous.(right) <- left
+  in
+  let before = line.previous.(start) and after = line.next.(placeholder.close) in
+  if placeholder.name_length = 0 then join before after
+  else (
+    join before placeholder.name_start;
+    join line.previous.(placeholder.close) after);
+  before
 
 let parse template =
-  let fields = ref [] in
-  let parse_line line =
-    let rec loop line positions =
-      match find_placeholder line with
-      | None ->
-          let body = unescape_braces line (fun index -> shift_positions positions index 1) in
-          { body; positions = List.rev positions }
-      | Some (start, (close, seq, raw_name, prefix)) ->
+  let fields = { ordinals = Ordinals.empty; names = Names.empty; named_in_reverse = [] } in
+  let parse_placeholders text first_opener =
+    let line = link_line text in
+    let rec loop cursor offset length max_first positions =
+      match find_placeholder line cursor offset with
+      | None -> finish_line line length positions
+      | Some (start, first, first_failed, placeholder) ->
+          let raw_name = Array.init placeholder.name_length (unit_reader line placeholder.name_start) in
           let name = unescape_braces raw_name (fun _ -> ()) in
-          let stop = get_field fields seq name in
-          shift_positions positions start prefix;
-          let pos = { stop; first = start; last = start + Array.length name } in
-          let after = close + 1 in
-          let line = Array.concat [
-            Array.sub line 0 start;
-            raw_name;
-            Array.sub line after (Array.length line - after);
-          ] in
-          loop line (pos :: positions)
+          let stop = get_field fields placeholder.seq name in
+          let shift = if placeholder.name_length = 0 then 2 else placeholder.prefix_length in
+          (* Only a backwards rewrite can move a previously parsed field. *)
+          let max_first =
+            if first >= max_first then first else shift_positions positions first shift
+          in
+          let pos = { stop; first; last = first + Array.length name } in
+          let before = remove_placeholder line start placeholder in
+          let cursor, offset =
+            (* A failed opener may become valid after an inner match. Otherwise
+               only a marker immediately before this edit can begin a new
+               earlier match. *)
+            match first_failed with
+            | Some restart -> restart
+            | None when before = line.sentinel -> line.next.(line.sentinel), 0
+            | None -> before, first - 1
+          in
+          loop cursor offset (length - placeholder.prefix_length - 1)
+            max_first (pos :: positions)
     in
-    loop line []
+    loop first_opener first_opener (Array.length text) 0 []
+  in
+  let parse_line text =
+    match first_opener text with
+    | None -> { body = unescape_braces text (fun _ -> ()); positions = [] }
+    | Some first -> parse_placeholders text first
   in
   let lines = List.map parse_line (split_lines template) in
-  List.iteri (fun index field -> field.index <- index) !fields;
+  let index = ref 0 in
+  let assign field = field.index <- !index; incr index in
+  Ordinals.iter (fun _ field -> assign field) fields.ordinals;
+  List.iter assign (List.rev fields.named_in_reverse);
   lines
 
 let is_whitespace = function
