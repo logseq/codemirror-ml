@@ -1,0 +1,47 @@
+(library
+ (name markdown_upstream_suite)
+ (modules
+  markdown_upstream_suite
+  markdown_specs
+  markdown_test_support
+  markdown_incremental)
+ (private_modules markdown_specs markdown_test_support markdown_incremental)
+ (modes native melange)
+ (libraries codemirror-ml.lezer_common codemirror-ml.lezer_markdown))
+
+(test
+ (name markdown_cases)
+ (modules markdown_cases nesting_cases)
+ (package codemirror-ml)
+ (modes native)
+ (libraries
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_html
+  codemirror-ml.lezer_lr
+  codemirror-ml.lezer_markdown
+  codemirror-ml.regexp.native
+  markdown_upstream_suite))
+
+(alias
+ (name native-tests)
+ (deps (alias runtest)))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (modules markdown_cases nesting_cases)
+ (module_systems commonjs)
+ (libraries
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_html
+  codemirror-ml.lezer_lr
+  codemirror-ml.lezer_markdown
+  codemirror-ml.weak_identity_map_melange
+  codemirror-ml.regexp.melange
+  markdown_upstream_suite))
+
+(rule
+ (alias melange-tests)
+ (deps (alias melange-compile))
+ (action
+  (run node %{dep:output/test/upstream/lezer_markdown/markdown_cases.js})))

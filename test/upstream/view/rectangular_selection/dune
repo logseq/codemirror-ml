@@ -1,0 +1,13 @@
+(test
+ (name test_rectangular_selection)
+ (modules test_rectangular_selection)
+ (package codemirror-ml)
+ (modes native)
+ (libraries codemirror-ml.view))
+
+(test
+ (name setup_pointer_native)
+ (modules setup_pointer_native)
+ (package codemirror-ml)
+ (modes native)
+ (libraries codemirror-ml.native codemirror-ml.state codemirror-ml.view))

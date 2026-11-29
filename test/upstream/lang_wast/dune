@@ -1,0 +1,39 @@
+(test
+ (name lang_wast_cases)
+ (package codemirror-ml)
+ (modes native)
+ (libraries
+  codemirror-ml.commands
+  codemirror-ml.lang-wast
+  codemirror-ml.language
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_highlight
+  codemirror-ml.lezer_lr
+  codemirror-ml.state))
+
+(alias
+ (name native-tests)
+ (deps
+  (alias runtest)))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (module_systems commonjs)
+ (libraries
+  codemirror-ml.commands
+  codemirror-ml.lang-wast
+  codemirror-ml.language
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_highlight
+  codemirror-ml.lezer_lr
+  codemirror-ml.state
+  codemirror-ml.language_clock_melange
+  codemirror-ml.weak_identity_map_melange))
+
+(rule
+ (alias melange-tests)
+ (deps
+  (alias melange-compile))
+ (action
+  (run node %{dep:output/test/upstream/lang_wast/lang_wast_cases.js})))

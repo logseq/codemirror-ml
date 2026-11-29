@@ -1,0 +1,56 @@
+#ifndef CM_QUICKJS_REGEXP_NAMESPACE_H
+#define CM_QUICKJS_REGEXP_NAMESPACE_H
+
+/* Keep this vendored engine linkable alongside a host's own QuickJS. */
+#define __dbuf_putc cm_quickjs_dbuf_putc
+#define __dbuf_put_u16 cm_quickjs_dbuf_put_u16
+#define __dbuf_put_u32 cm_quickjs_dbuf_put_u32
+#define __dbuf_put_u64 cm_quickjs_dbuf_put_u64
+#define cr_copy cm_quickjs_cr_copy
+#define cr_free cm_quickjs_cr_free
+#define cr_init cm_quickjs_cr_init
+#define cr_invert cm_quickjs_cr_invert
+#define cr_op cm_quickjs_cr_op
+#define cr_op1 cm_quickjs_cr_op1
+#define cr_realloc cm_quickjs_cr_realloc
+#define cr_regexp_canonicalize cm_quickjs_cr_regexp_canonicalize
+#define cr_regexp_expand_canonical cm_quickjs_cr_regexp_expand_canonical
+#define dbuf_claim cm_quickjs_dbuf_claim
+#define dbuf_free cm_quickjs_dbuf_free
+#define dbuf_init cm_quickjs_dbuf_init
+#define dbuf_init2 cm_quickjs_dbuf_init2
+#define dbuf_printf cm_quickjs_dbuf_printf
+#define dbuf_put cm_quickjs_dbuf_put
+#define dbuf_put_self cm_quickjs_dbuf_put_self
+#define dbuf_putstr cm_quickjs_dbuf_putstr
+#define has_suffix cm_quickjs_has_suffix
+#define lre_canonicalize cm_quickjs_lre_canonicalize
+#define lre_case_conv cm_quickjs_lre_case_conv
+#define lre_check_timeout cm_quickjs_lre_check_timeout
+#define lre_compile cm_quickjs_lre_compile
+#define lre_ctype_bits cm_quickjs_lre_ctype_bits
+#define lre_exec cm_quickjs_lre_exec
+#define lre_get_alloc_count cm_quickjs_lre_get_alloc_count
+#define lre_get_capture_count cm_quickjs_lre_get_capture_count
+#define lre_get_flags cm_quickjs_lre_get_flags
+#define lre_get_groupnames cm_quickjs_lre_get_groupnames
+#define lre_is_case_ignorable cm_quickjs_lre_is_case_ignorable
+#define lre_is_cased cm_quickjs_lre_is_cased
+#define lre_is_id_continue cm_quickjs_lre_is_id_continue
+#define lre_is_id_start cm_quickjs_lre_is_id_start
+#define lre_is_space_non_ascii cm_quickjs_lre_is_space_non_ascii
+#define lre_parse_escape cm_quickjs_lre_parse_escape
+#define lre_realloc cm_quickjs_lre_realloc
+#define pstrcat cm_quickjs_pstrcat
+#define pstrcpy cm_quickjs_pstrcpy
+#define rqsort cm_quickjs_rqsort
+#define strstart cm_quickjs_strstart
+#define unicode_from_utf8 cm_quickjs_unicode_from_utf8
+#define unicode_general_category cm_quickjs_unicode_general_category
+#define unicode_normalize cm_quickjs_unicode_normalize
+#define unicode_prop cm_quickjs_unicode_prop
+#define unicode_script cm_quickjs_unicode_script
+#define unicode_sequence_prop cm_quickjs_unicode_sequence_prop
+#define unicode_to_utf8 cm_quickjs_unicode_to_utf8
+
+#endif

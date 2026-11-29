@@ -1,0 +1,14 @@
+(library
+ (name codemirror_ml_language)
+ (public_name codemirror-ml.language)
+ (modes native byte melange)
+ (private_modules bracket_matching)
+ (libraries
+  codemirror-ml.lezer_highlight
+  codemirror-ml.lezer_lr
+  codemirror-ml.unicode
+  codemirror-ml.style-mod
+  codemirror-ml.view
+  codemirror-ml.state
+  codemirror-ml.lezer_common
+  language_clock))

@@ -1,0 +1,32 @@
+(test
+ (name setup_highlight_cases)
+ (modules setup_highlight_cases)
+ (package codemirror-ml)
+ (modes native)
+ (libraries codemirror-ml.view))
+
+(test
+ (name native_setup_highlight)
+ (modules native_setup_highlight)
+ (package codemirror-ml)
+ (modes native)
+ (libraries codemirror-ml.native codemirror-ml.view))
+
+(rule
+ (target run_melange.ml)
+ (action
+  (copy setup_highlight_cases.ml %{target})))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (module_systems commonjs)
+ (modules run_melange)
+ (libraries codemirror-ml.view))
+
+(rule
+ (alias melange-tests)
+ (deps
+  (alias melange-compile))
+ (action
+  (run node %{dep:output/test/upstream/view/setup_highlight/run_melange.js})))

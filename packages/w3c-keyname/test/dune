@@ -1,0 +1,23 @@
+(test
+ (name keyname_parity)
+ (package codemirror-ml)
+ (modes native)
+ (libraries codemirror-ml.w3c-keyname))
+
+(alias
+ (name native-tests)
+ (deps
+  (alias runtest)))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (module_systems commonjs)
+ (libraries codemirror-ml.w3c-keyname))
+
+(rule
+ (alias melange-tests)
+ (deps
+  (alias melange-compile))
+ (action
+  (run node %{dep:output/packages/w3c-keyname/test/keyname_parity.js})))

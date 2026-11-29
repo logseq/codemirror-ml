@@ -1,0 +1,11 @@
+(library
+ (name codemirror_ml_lang_lezer)
+ (public_name codemirror-ml.lang-lezer)
+ (modes native byte melange)
+ (libraries
+  codemirror-ml.language
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_grammar
+  codemirror-ml.lezer_lr
+  codemirror-ml.state
+  codemirror-ml.unicode))

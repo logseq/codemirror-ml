@@ -1,0 +1,6 @@
+(library
+ (name codemirror_merge_melange)
+ (public_name codemirror-ml.merge_melange)
+ (modes melange)
+ (preprocess (pps melange.ppx))
+ (libraries codemirror-ml.merge codemirror-ml.melange))

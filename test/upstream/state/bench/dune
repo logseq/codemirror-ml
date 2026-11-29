@@ -1,0 +1,8 @@
+(executable
+ (name bench_state)
+ (modes native)
+ (libraries codemirror-ml.state unix))
+
+(rule
+ (alias state-benchmarks)
+ (action (run %{exe:bench_state.exe})))

@@ -1,0 +1,6 @@
+(library
+ (name codemirror_ml_native)
+ (public_name codemirror-ml.native)
+ (modes native byte)
+ (private_modules fake_clock fake_surface retained_layout editor_text_input)
+ (libraries codemirror-ml.unicode codemirror-ml.view unix))

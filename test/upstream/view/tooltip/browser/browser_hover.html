@@ -1,0 +1,32 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CodeMirror Melange browser hover contracts</title>
+<script type="importmap">
+{
+  "imports": {
+    "codemirror-ml.melange/": "./output/node_modules/codemirror-ml.melange/",
+    "codemirror-ml.state/": "./output/node_modules/codemirror-ml.state/",
+    "codemirror-ml.style-mod/": "./output/node_modules/codemirror-ml.style-mod/",
+    "codemirror-ml.typed_key/": "./output/node_modules/codemirror-ml.typed_key/",
+    "codemirror-ml.unicode/": "./output/node_modules/codemirror-ml.unicode/",
+    "codemirror-ml.view/": "./output/node_modules/codemirror-ml.view/",
+    "codemirror-ml.w3c-keyname/": "./output/node_modules/codemirror-ml.w3c-keyname/",
+    "melange/": "./output/node_modules/melange/",
+    "melange.js/": "./output/node_modules/melange.js/"
+  }
+}
+</script>
+<body>
+<div id="workspace"></div>
+<script type="module">
+  const result = "codemirror-ml browser host result"
+  try {
+    const { run } = await import("./output/test/upstream/view/tooltip/browser/browser_hover.mjs")
+    const passed = []
+    run(title => passed.push(title),
+        () => console.log(result, "passed", passed.join("\n")),
+        error => console.log(result, "failed", error))
+  } catch (error) {
+    console.log(result, "failed", error?.stack || JSON.stringify(error) || String(error))
+  }
+</script>

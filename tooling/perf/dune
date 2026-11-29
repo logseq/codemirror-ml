@@ -1,0 +1,10 @@
+(rule
+ (alias perf-check)
+ (deps
+  ; Run with the emitted CommonJS tree, including its node_modules directory.
+  (alias ../../test/perf/node/perf-melange)
+  compare.cjs
+  (sandbox none))
+ (action
+  (run node %{dep:check.cjs} %{exe:../../test/perf/native/main.exe}
+   %{dep:../../test/perf/node/output/test/perf/node/main.js})))

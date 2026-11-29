@@ -1,0 +1,4 @@
+(library
+ (name codemirror_ml_typed_key)
+ (public_name codemirror-ml.typed_key)
+ (modes native byte melange))

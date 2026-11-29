@@ -1,0 +1,6 @@
+(library
+ (name language_clock)
+ (package codemirror-ml)
+ (modes native byte melange)
+ (virtual_modules language_clock)
+ (default_implementation language_clock_native))

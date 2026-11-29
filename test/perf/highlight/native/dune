@@ -1,0 +1,4 @@
+(executable
+ (name run)
+ (modes native)
+ (libraries highlight_perf unix))

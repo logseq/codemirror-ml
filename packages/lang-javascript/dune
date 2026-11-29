@@ -1,0 +1,14 @@
+(library
+ (name codemirror_ml_lang_javascript)
+ (public_name codemirror-ml.lang-javascript)
+ (modes native byte melange)
+ (libraries
+  codemirror-ml.autocomplete
+  codemirror-ml.language
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_javascript
+  codemirror-ml.lezer_lr
+  codemirror-ml.lint
+  codemirror-ml.state
+  codemirror-ml.view)
+ (private_modules javascript))

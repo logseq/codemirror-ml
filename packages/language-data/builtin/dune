@@ -1,0 +1,28 @@
+(library
+ (name codemirror_ml_language_data_builtin)
+ (public_name codemirror-ml.language_data.builtin)
+ (modes native byte melange)
+ (libraries
+  codemirror-ml.lang-angular
+  codemirror-ml.lang-cpp
+  codemirror-ml.lang-css
+  codemirror-ml.lang-go
+  codemirror-ml.lang-html
+  codemirror-ml.lang-java
+  codemirror-ml.lang-javascript
+  codemirror-ml.lang-jinja
+  codemirror-ml.lang-json
+  codemirror-ml.lang-less
+  codemirror-ml.lang-liquid
+  codemirror-ml.lang-markdown
+  codemirror-ml.lang-php
+  codemirror-ml.lang-python
+  codemirror-ml.lang-rust
+  codemirror-ml.lang-sass
+  codemirror-ml.lang-sql
+  codemirror-ml.lang-vue
+  codemirror-ml.lang-wast
+  codemirror-ml.lang-xml
+  codemirror-ml.lang-yaml
+  codemirror-ml.language
+  codemirror-ml.language_data))

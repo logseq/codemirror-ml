@@ -1,0 +1,15 @@
+(library
+ (name codemirror_ml_lang_angular)
+ (public_name codemirror-ml.lang-angular)
+ (modes native byte melange)
+ (libraries
+  codemirror-ml.lang-html
+  codemirror-ml.lang-javascript
+  codemirror-ml.language
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_highlight
+  codemirror-ml.lezer_html
+  codemirror-ml.lezer_lr
+  codemirror-ml.state
+  codemirror-ml.unicode)
+ (private_modules parser_data tokens))

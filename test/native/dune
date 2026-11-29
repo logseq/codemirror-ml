@@ -1,0 +1,22 @@
+(test
+ (name smoke)
+ (modules smoke)
+ (package codemirror-ml)
+ (modes native)
+ (libraries
+  alcotest
+  codemirror-ml.state
+  codemirror-ml.view
+  codemirror-ml.native))
+
+(test
+ (name host_contract)
+ (modules host_contract)
+ (package codemirror-ml)
+ (modes native)
+ (libraries alcotest codemirror-ml.native codemirror-ml.unicode))
+
+(alias
+ (name native-tests)
+ (deps
+  (alias runtest)))

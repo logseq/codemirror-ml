@@ -1,0 +1,30 @@
+(library
+ (name lint_perf)
+ (modules bench)
+ (libraries codemirror-ml.lint)
+ (modes native melange))
+
+(executable
+ (name native_runner)
+ (modules native_runner)
+ (modes native)
+ (libraries lint_perf))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (modules melange_runner)
+ (module_systems commonjs)
+ (libraries lint_perf))
+
+(rule
+ (alias lint-melange-perf)
+ (deps (alias melange-compile))
+ (action (run node %{dep:output/test/perf/lint/melange_runner.js})))
+
+(rule
+ (alias lint-melange-allocation)
+ (deps (alias melange-compile))
+ (action
+  (run node %{dep:../node-allocation.cjs}
+   %{dep:output/test/perf/lint/melange_runner.js})))

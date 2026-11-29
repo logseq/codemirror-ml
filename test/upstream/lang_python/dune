@@ -1,0 +1,42 @@
+(tests
+ (names completion_cases editor_cases indentation_cases)
+ (package codemirror-ml)
+ (modes native)
+ (libraries
+  codemirror-ml.regexp.native
+  codemirror-ml.autocomplete
+  codemirror-ml.lang-python
+  codemirror-ml.language
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_highlight
+  codemirror-ml.state))
+
+(alias
+ (name native-tests)
+ (deps
+  (alias runtest)))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (module_systems commonjs)
+ (libraries
+  codemirror-ml.regexp.melange
+  codemirror-ml.autocomplete
+  codemirror-ml.lang-python
+  codemirror-ml.language
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_highlight
+  codemirror-ml.state
+  codemirror-ml.language_clock_melange
+  codemirror-ml.weak_identity_map_melange))
+
+(rule
+ (alias melange-tests)
+ (deps
+  (alias melange-compile))
+ (action
+  (progn
+   (run node %{dep:output/test/upstream/lang_python/completion_cases.js})
+   (run node %{dep:output/test/upstream/lang_python/editor_cases.js})
+   (run node %{dep:output/test/upstream/lang_python/indentation_cases.js}))))

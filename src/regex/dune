@@ -1,0 +1,5 @@
+(library
+ (name codemirror_regexp)
+ (public_name codemirror-ml.regexp)
+ (modes byte native melange)
+ (virtual_modules regexp_engine))

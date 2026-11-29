@@ -1,0 +1,7 @@
+(library
+ (name highlight_perf)
+ (modes native melange)
+ (libraries
+  codemirror-ml.lezer_highlight
+  codemirror-ml.theme_one_dark
+  codemirror-ml.language))

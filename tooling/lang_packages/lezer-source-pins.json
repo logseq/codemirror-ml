@@ -1,0 +1,18 @@
+{
+  "@lezer/cpp": {"version": "1.1.6", "commit": "c6585ded0c374a238e5deb822df848ee145548f6"},
+  "@lezer/css": {"version": "1.3.9", "commit": "78087d942b033f4e5979ca12dfbea76ea2b881a5"},
+  "@lezer/generator": {"version": "1.8.1", "commit": "fb36fac862d045f012c45b0162c8cd826e5529c0"},
+  "@lezer/go": {"version": "1.0.1", "commit": "a419e05c2a992ffbb53411904ee02dde3e728b37"},
+  "@lezer/html": {"version": "1.3.13", "commit": "36d7e20ef97982ed97e27ab63151326b8ed2ba53"},
+  "@lezer/java": {"version": "1.2.1", "commit": "76c6ff8ca0a565be9fbe813b07ea1407d3f4c1f0"},
+  "@lezer/javascript": {"version": "1.5.7", "commit": "779f6a9fbb302df49457a0e8c58bc7ff14b7ee14"},
+  "@lezer/json": {"version": "1.0.3", "commit": "a48f95d0d403b8b13f14d466216bf017dacd7a34"},
+  "@lezer/lezer": {"version": "1.1.3", "commit": "bd0f0b1b20eaebb680119865400a4b7f5c56602e", "repository": "lezer-grammar"},
+  "@lezer/markdown": {"version": "1.8.2", "commit": "8d0600bd5aaf3b16c54399c0c19aa833079a9534"},
+  "@lezer/php": {"version": "1.0.6", "commit": "5222344cf05e15c86d5bd480e2d523e611a30be5"},
+  "@lezer/python": {"version": "1.1.20", "commit": "411ed29248c897877cec6f81e262057ff869db1d"},
+  "@lezer/rust": {"version": "1.0.3", "commit": "7ed8aa59756e9e4e159988830bac03878a77dca9"},
+  "@lezer/sass": {"version": "1.1.0", "commit": "40ea285acf39d2db4b29c0ddff9f0e7bdeceb471"},
+  "@lezer/xml": {"version": "1.0.6", "commit": "99f043a01c6a034573cafd47f9cf3338744fea5e"},
+  "@lezer/yaml": {"version": "1.0.4", "commit": "07f32307efb7d4968b9e560d32bb110a1c7fccfd"}
+}

@@ -1,0 +1,32 @@
+(test
+ (name test_commands)
+ (package codemirror-ml)
+ (modes native)
+ (libraries
+  codemirror-ml.lang-markdown
+  codemirror-ml.language
+  codemirror-ml.lezer_common
+  codemirror-ml.regexp.native
+  codemirror-ml.state
+  codemirror-ml.view))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (module_systems commonjs)
+ (libraries
+  codemirror-ml.lang-markdown
+  codemirror-ml.language
+  codemirror-ml.language_clock_melange
+  codemirror-ml.lezer_common
+  codemirror-ml.regexp.melange
+  codemirror-ml.state
+  codemirror-ml.view
+  codemirror-ml.weak_identity_map_melange))
+
+(rule
+ (alias melange-tests)
+ (deps
+  (alias melange-compile))
+ (action
+  (run node %{dep:output/test/upstream/lang_markdown/test_commands.js})))

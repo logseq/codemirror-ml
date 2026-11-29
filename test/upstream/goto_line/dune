@@ -1,0 +1,25 @@
+(test
+ (name goto_line_cases)
+ (package codemirror-ml)
+ (modules goto_line_cases)
+ (modes native)
+ (libraries codemirror-ml.search codemirror-ml.view codemirror-ml.regexp.native))
+
+(rule
+ (target run_melange.ml)
+ (action
+  (copy goto_line_cases.ml %{target})))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (module_systems commonjs)
+ (modules run_melange)
+ (libraries codemirror-ml.search codemirror-ml.view codemirror-ml.regexp.melange))
+
+(rule
+ (alias melange-tests)
+ (deps
+  (alias melange-compile))
+ (action
+  (run node %{dep:output/test/upstream/goto_line/run_melange.js})))

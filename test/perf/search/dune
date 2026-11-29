@@ -1,0 +1,30 @@
+(library
+ (name search_workloads)
+ (modules search_workloads)
+ (modes native melange)
+ (libraries codemirror-ml.search))
+
+(executable
+ (name search_perf)
+ (modules search_perf)
+ (modes native)
+ (libraries codemirror-ml.regexp.native search_workloads unix))
+
+(melange.emit
+ (target melange-output)
+ (alias search-perf-melange-compile)
+ (modules search_perf_melange)
+ (module_systems commonjs)
+ (libraries codemirror-ml.regexp.melange search_workloads))
+
+(rule
+ (alias search-benchmarks)
+ (deps (alias search-perf-melange-compile))
+ (action
+  (progn
+   (run %{exe:search_perf.exe})
+   (run
+    node
+    --expose-gc
+    %{dep:../view/run_melange.cjs}
+    %{dep:melange-output/test/perf/search/search_perf_melange.js}))))

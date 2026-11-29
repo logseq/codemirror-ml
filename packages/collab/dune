@@ -1,0 +1,5 @@
+(library
+ (name collab)
+ (public_name codemirror-ml.collab)
+ (libraries codemirror-ml.state)
+ (modes native byte melange))

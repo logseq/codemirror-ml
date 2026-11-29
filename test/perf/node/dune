@@ -1,0 +1,6 @@
+(melange.emit
+ (target output)
+ (alias perf-melange)
+ (module_systems commonjs)
+ (preprocess (pps melange.ppx))
+ (libraries codemirror_perf codemirror_perf_cases codemirror-ml.weak_identity_map_melange))

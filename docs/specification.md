@@ -15,7 +15,7 @@ This is a clean OCaml implementation informed by the MIT-licensed upstream proje
 
 The binding requirements for this repository are:
 
-- Port all CodeMirror functionality.
+- Port all modern CodeMirror functionality. Legacy compatibility packages and CodeMirror 5-era historical baggage are explicitly out of scope.
 - Behavior must be exactly the same as upstream CodeMirror.
 - All meaningful upstream tests must be covered by ported tests.
 - Support both Melange and native targets.
@@ -24,48 +24,61 @@ The binding requirements for this repository are:
 - Maximize parallel Devin child sessions for implementation and verification.
 - A later application shell may provide a simple Lettera-like editing experience using LUI and `codemirror-ml`; it is not an Obsidian clone.
 
+
+### 2.1 Legacy compatibility exclusion
+
+`legacy-modes`, legacy entries in `language-data`, `streamparser`, the
+StreamLanguage driver and other CodeMirror 5-era compatibility behavior
+are outside the supported API, build and test scope. Retain the shared UTF-16
+text, ECMAScript whitespace classification and State column helpers used
+by modern languages. The supported `language-data` scope is the modern
+language catalog and typed provider mechanism.
+
 ## 3. Upstream baseline
 
-The canonical upstream repositories have moved from GitHub to `https://code.haverbeke.berlin/codemirror/<name>`. The baseline is the canonical `main` HEAD shallow-cloned on 2026-11-29, not the stale GitHub mirror. Commit hashes are abbreviated here but must be recorded in full in the parity matrix when implementation starts.
+The canonical upstream repositories have moved from GitHub to `https://code.haverbeke.berlin/codemirror/<name>`. The baseline is the latest release tag for every package as resolved on 2026-11-29, not the stale GitHub mirror and not a moving `main` branch. Commit hashes are abbreviated here but must be recorded in full in the parity matrix when implementation starts. The official development manifest contains 37 packages: 13 core packages and 24 additional packages.
 
-| Upstream repository | Package version | Baseline commit | Test files |
+| Upstream repository | Package version | Release commit | Test files |
 | --- | ---: | --- | ---: |
 | `state` | `6.7.6` | `651084c8a322` | 7 |
-| `view` | `6.44.2` | `8a90c7f7cd11` | 13 |
+| `view` | `6.44.2` | `139478818ccf` | 13 |
 | `language` | `6.13.1` | `21a380682866` | 3 |
+| `streamparser` | `6.0.0` | `9419d08a7c85` | 0 |
 | `commands` | `6.11.2` | `2d2511920a72` | 5 |
 | `search` | `6.7.3` | `d1153bef3f36` | 3 |
 | `autocomplete` | `6.20.4` | `5e4c57ab8d0b` | 1 |
 | `lint` | `6.9.8` | `f71583124fa1` | 1 |
-| `collab` | `6.1.1` | `bf7e21fc94ec` | 2 |
+| `collab` | `6.1.1` | `b793fbc1992b` | 2 |
+| `language-data` | `6.5.2` | `e0a0578fc1d1` | 0 |
 | `merge` | `6.13.0` | `d206cc871bf9` | 2 |
-| `basic-setup` (`codemirror` package) | `6.0.2` | `62c0e6c5249f` | 0 |
-| `legacy-modes` | `6.5.5` | `cee55a6909d5` | 0 |
-| `language-data` | `6.5.2` | `57b6279a0202` | 0 |
-| `theme-one-dark` | `6.1.3` | `c752a5db84fe` | 0 |
-| `lang-angular` | `0.1.4` | `b8c583a32c0b` | 0 |
-| `lang-cpp` | `6.0.3` | `c403d8b81f33` | 0 |
-| `lang-css` | `6.3.1` | `aa4f214bced0` | 0 |
-| `lang-go` | `6.0.1` | `cefe86f7a4ff` | 1 |
+| `lsp-client` | `6.3.1` | `dbb03b05afd3` | 2 |
+| `basic-setup` (`codemirror` package) | `6.0.2` | `76462c05acb1` | 0 |
+| `lang-javascript` | `6.2.5` | `a202a000e8d3` | 2 |
+| `lang-java` | `6.0.2` | `a75c10204fcc` | 0 |
+| `lang-json` | `6.0.2` | `ef0c630e5f37` | 0 |
+| `lang-cpp` | `6.0.3` | `6abf50cbc667` | 0 |
+| `lang-php` | `6.0.2` | `ce25655e29f3` | 0 |
+| `lang-python` | `6.2.1` | `b29a2dd8f52b` | 1 |
+| `lang-go` | `6.0.1` | `b6aa0b765989` | 1 |
+| `lang-css` | `6.3.1` | `253b0baa868d` | 0 |
+| `lang-sass` | `6.0.2` | `ecf8367100b8` | 0 |
 | `lang-html` | `6.4.12` | `de1fbd825c6f` | 1 |
-| `lang-java` | `6.0.2` | `332f8781cfb4` | 0 |
-| `lang-javascript` | `6.2.5` | `752304c598da` | 2 |
-| `lang-jinja` | `6.0.1` | `e317d9b9da2a` | 2 |
-| `lang-json` | `6.0.2` | `2aea18b040b1` | 0 |
-| `lang-liquid` | `6.3.4` | `2afa0e211015` | 1 |
-| `lang-less` | `6.0.2` | `907f1562b01b` | 1 |
+| `lang-sql` | `6.10.0` | `62abf00f18da` | 2 |
+| `lang-rust` | `6.0.2` | `b78f62a7f345` | 0 |
+| `lang-xml` | `6.1.0` | `6fb53b56f591` | 1 |
 | `lang-markdown` | `6.5.3` | `7c1d1986d689` | 1 |
-| `lang-php` | `6.0.2` | `dac51649add5` | 0 |
-| `lang-python` | `6.2.1` | `9a0b77bf20a8` | 1 |
-| `lang-rust` | `6.0.2` | `69962a08f7fd` | 0 |
-| `lang-sass` | `6.0.2` | `dca4bf7f8c7d` | 0 |
-| `lang-sql` | `6.10.0` | `8b1ad59c35d7` | 2 |
-| `lang-vue` | `0.1.3` | `34c857175b11` | 0 |
-| `lang-wast` | `6.0.2` | `fa810c19253e` | 0 |
-| `lang-xml` | `6.1.0` | `6b5db8226c52` | 1 |
-| `lang-yaml` | `6.1.3` | `3dede7cef6b1` | 0 |
+| `lang-lezer` | `6.0.2` | `b963aba946a1` | 0 |
+| `lang-wast` | `6.0.2` | `3739cffcc59c` | 0 |
+| `lang-angular` | `0.1.4` | `55bf1cdebf80` | 0 |
+| `lang-vue` | `0.1.3` | `50efb40d5a53` | 0 |
+| `lang-liquid` | `6.3.4` | `2afa0e211015` | 1 |
+| `lang-less` | `6.0.2` | `a07c8335e609` | 1 |
+| `lang-yaml` | `6.1.3` | `1a5b4f7d1e56` | 0 |
+| `lang-jinja` | `6.0.1` | `e317d9b9da2a` | 2 |
+| `legacy-modes` | `6.5.5` | `cee55a6909d5` | 0 |
+| `theme-one-dark` | `6.1.3` | `5c4c69e48964` | 0 |
 
-The core packages alone contain roughly 1,149 upstream test cases by a conservative syntactic count. That count excludes most tests in upstream Lezer parser repositories. The count must be recomputed against the canonical baseline in the detailed parity matrix before implementation is considered complete.
+The upstream harness inventory found 1,199 executable cases in 20 of the 37 packages: 745 Node cases in 35 files and 454 browser cases in 14 files. That count excludes additional Lezer and utility dependency suites. Some browser bidi cases are live-layout sensitive; this does not permit omission, but requires pinned browser/font/layout qualification.
 
 ### 3.1 External parser/runtime dependencies
 
@@ -97,7 +110,8 @@ For Melange, JavaScript interop may be used only behind typed OCaml interfaces w
 
 ## 4. Functional scope
 
-The full target scope is every public behavior in the upstream packages listed above:
+The target covers public behavior in the upstream packages listed above
+within the modern scope defined in section 2.1:
 
 1. **State and text core**
    - Immutable text tree and text iteration
@@ -145,7 +159,6 @@ The full target scope is every public behavior in the upstream packages listed a
    - Incremental parsing, parse contexts, scheduling, tree access
    - Syntax highlighting and highlight styles
    - Folding, indentation, bracket matching
-   - Stream parsing and legacy modes
    - Language descriptions and language data
    - Official language package integrations
 
@@ -173,7 +186,12 @@ The full target scope is every public behavior in the upstream packages listed a
     - Diffing, presentable diffs, chunks, unified and side-by-side merge views
     - Accept/reject chunk behavior and original-document updates
 
-11. **Preset and themes**
+11. **LSP client**
+    - Typed JSON-RPC/LSP transport and workspace synchronization
+    - Server capabilities, request/notification lifecycle, cancellation and stale-response handling
+    - Position mapping, completion, diagnostics, hover, formatting, rename, and all upstream client behavior
+
+12. **Preset and themes**
     - The `codemirror` meta-package/basic setup behavior
     - One Dark theme
     - Extension composition and ordering identical to upstream
@@ -221,6 +239,8 @@ No behavioral difference is accepted merely because a platform lacks a convenien
 
 ### 6.1 Design principles
 
+- Mirror upstream CodeMirror's implementation modularization. Port package by package and preserve the responsibility boundaries of upstream source modules where feasible; do not recombine unrelated logic merely because it is convenient for one backend.
+- OCaml module names and library boundaries should make the upstream TypeScript module correspondence obvious (for example `State`, `Text`, `Change`, `Selection`, `Rangeset`, `Facet`, `Transaction`, `Editorview`, `Heightmap`, `Decoration`, `Input`). A justified merge or split must be documented in `docs/parity-matrix.md`.
 - Use immutable persistent data structures for document and editor state.
 - Use regular variants for closed state machines and polymorphic variants only for controlled extension points.
 - Use records for stable public configuration objects.
@@ -239,18 +259,25 @@ No behavioral difference is accepted merely because a platform lacks a convenien
 The repository is organized as a set of small composable libraries rather than one monolithic library:
 
 ```text
-src/
-  core/             backend-neutral text, changes, selections, ranges, state
-  view_model/       backend-neutral viewport, layout, decoration, input state machines
-  language/         language integration and parser interfaces
-  commands/         command implementations and history
-  search/           search state machines and query engine
-  autocomplete/     completion state machines and snippets
-  lint/             diagnostic state machines
-  collab/           collaboration/rebasing logic
-  merge/            diff and merge state
-  preset/           upstream basic-setup composition and themes
-  lezer/            OCaml Lezer runtime and parser interfaces required by language packages
+packages/
+  state/            upstream @codemirror/state: text, changes, selections, ranges, transactions, facets
+  view/             upstream @codemirror/view: viewport, layout, decoration, input state machines, view state
+  language/         upstream @codemirror/language integration and parser interfaces
+  language-data/    upstream @codemirror/language-data language discovery catalog
+  commands/         upstream @codemirror/commands and history
+  search/           upstream @codemirror/search state machines and query engine
+  autocomplete/     upstream @codemirror/autocomplete state machines and snippets
+  lint/             upstream @codemirror/lint diagnostic state machines
+  collab/           upstream @codemirror/collab collaboration/rebasing logic
+  merge/            upstream @codemirror/merge diff and merge state
+  lsp-client/       upstream @codemirror/lsp-client
+  lang-*/           upstream language packages, one directory per package
+  codemirror/       upstream basic-setup preset composition
+  theme-one-dark/   upstream One Dark theme data
+lezer/
+  common/           OCaml Lezer common runtime
+  lr/               OCaml Lezer LR runtime
+  highlight/        OCaml Lezer highlight runtime
 platform/
   melange/          DOM/Melange adapter
   native/           native adapter interfaces and reference implementation
@@ -259,6 +286,7 @@ test/
   upstream/         ported upstream tests, organized by upstream package
   parity/           cross-backend parity and golden tests
   property/         property-based invariant tests
+  perf/             throughput, allocation, and memory-regression benchmarks
   melange/          Melange compile/runtime smoke tests
   native/           native-only adapter tests
 docs/
@@ -267,7 +295,7 @@ docs/
   architecture.md   detailed module contracts as they are implemented
 ```
 
-Names may be refined during implementation, but module boundaries must remain explicit.
+Names may be refined only when the upstream package/module correspondence remains explicit. Convenience regrouping that hides upstream responsibility boundaries is not allowed.
 
 ### 6.3 Backend separation
 
@@ -304,11 +332,26 @@ The TypeScript implementation uses dynamically typed values. The OCaml port shou
 
 Melange uses JavaScript promises/callback behavior where upstream behavior requires it. Native uses explicit effectful schedulers or Eio-compatible abstractions behind small interfaces. Shared logic must not hard-code either runtime.
 
+### 6.7 Performance and memory requirements
+
+Performance and memory use are correctness-adjacent requirements, not optional polish:
+
+- Persistent document structures must share unchanged nodes; editing a large document must not copy the whole document.
+- Position/line lookup, insertion, deletion, replacement, mapping, and iteration must match upstream asymptotic behavior and avoid accidental quadratic algorithms.
+- Incremental parsing, heightmap/layout updates, decoration indexing, search scanning, and viewport rendering must reuse prior work where upstream does.
+- Hidden allocation hotspots must be minimized: avoid repeated string concatenation, repeated list append/concat on large inputs, unbounded closure capture, and retaining obsolete document/layout/parser snapshots.
+- Cache boundaries must be explicit and keyed by immutable inputs; invalidation must be precise enough to avoid recomputing whole documents or whole layouts for localized edits.
+- Public operations that necessarily scan a document must expose or document that cost; implementation must not introduce additional asymptotic cost behind convenience wrappers.
+- Native and Melange implementations must include allocation/throughput benchmarks for large-document editing, selection/range mapping, search, parsing/highlighting, viewport updates, and undo history growth. Benchmarks must detect gross regressions even when precise cross-platform timing differs.
+- Memory behavior must preserve correctness first: sharing and caching must never mutate visible immutable values or lose lone-surrogate/UTF-16 semantics.
+
 ## 7. Testing strategy
 
 ### 7.1 Coverage requirements
 
-Every meaningful upstream test must be represented in this repository. A test may be omitted only when all of the following are documented in `docs/parity-matrix.md`:
+Every meaningful upstream test in the supported scope must be represented
+in this repository. A test may be omitted only when all of the following
+are documented in `docs/parity-matrix.md`:
 
 - the precise upstream test name/file;
 - why it is not meaningful in OCaml or on a particular backend;
@@ -372,7 +415,6 @@ Implementation is parallelized with child Devin sessions. Work is split only alo
 - Lezer interfaces and required OCaml runtime.
 - Language abstraction, incremental parsing, highlighting.
 - Folding, indentation, bracket matching.
-- Stream parser and legacy modes.
 
 ### Phase 4 — feature packages
 
@@ -386,6 +428,15 @@ Implementation is parallelized with child Devin sessions. Work is split only alo
 
 ### Phase 5 — official language packages
 
+- Port the modern portion of the pinned language-data catalog with the same ordering, names, aliases,
+  extensions, filename predicates, and loader selection. Use the language
+  core's description types and matching algorithms on lossless UTF-16.
+- Construct the catalog with a host-selected asynchronous type and an optional
+  loader from a typed language request to language support. Hosts can use
+  the bundled modern providers or supply their own. A missing provider
+  returns a typed error naming its request. Loads remain
+  lazy, share a pending operation, cache success per description, and can
+  retry a recoverable failure.
 - Port or generate OCaml implementations of upstream language package integrations.
 - Implement or port required Lezer grammars.
 - Port language tests and parser golden tests.
@@ -418,14 +469,15 @@ Shared foundational types are owned by the coordinator until stabilized. Childre
 
 The port is complete only when:
 
-1. every public upstream API has an OCaml typed equivalent or a documented intentional API difference;
-2. every meaningful upstream test is ported and passing;
+1. every public upstream API in scope has an OCaml typed equivalent or a documented intentional API difference;
+2. every meaningful upstream test in scope is ported and passing;
 3. behavior parity is demonstrated for native and Melange;
 4. language integrations pass parser/highlighting golden tests;
 5. core editor scenarios pass end-to-end tests on both backends;
-6. documentation accurately describes module boundaries, parity status, and remaining platform caveats;
-7. no compiler warnings are disabled and no unsafe casts are used;
-8. CI validates native and Melange builds/tests.
+6. large-document performance and memory benchmarks demonstrate persistent-structure sharing, incremental updates, bounded allocation, and no accidental quadratic behavior;
+7. documentation accurately describes module boundaries, parity status, and remaining platform caveats;
+8. no compiler warnings are disabled and no unsafe casts are used;
+9. CI validates native and Melange builds/tests.
 
 Until all criteria are met, the README and parity matrix must state the exact incomplete areas rather than implying full parity.
 

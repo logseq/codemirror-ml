@@ -1,0 +1,26 @@
+(copy_files ../input_*_test.ml)
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (module_systems commonjs)
+ (libraries codemirror-ml.view codemirror-ml.commands codemirror-ml.language_clock_melange codemirror-ml.weak_identity_map_melange))
+
+(rule
+ (alias melange-tests)
+ (deps
+  (alias melange-compile))
+ (action
+  (progn
+   (run
+    node
+    %{dep:output/test/upstream/view_input/melange/input_composition_test.js})
+   (run
+    node
+    %{dep:output/test/upstream/view_input/melange/input_keymap_test.js})
+   (run
+    node
+    %{dep:output/test/upstream/view_input/melange/input_pointer_test.js})
+   (run
+    node
+    %{dep:output/test/upstream/view_input/melange/input_clipboard_test.js}))))

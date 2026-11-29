@@ -1,0 +1,61 @@
+(library
+ (name html_test_javascript)
+ (wrapped false)
+ (modes native byte melange)
+ (modules javascript_parser)
+ (libraries
+  codemirror-ml.lezer_common
+  (select
+   javascript_parser.ml
+   from
+   (codemirror-ml.lezer_javascript -> javascript_parser.available.ml)
+   (-> javascript_parser.unavailable.ml))))
+
+(rule
+ (target html_fixtures.ml)
+ (action
+  (with-stdout-to
+   %{target}
+   (progn
+    (echo "let tags = {fixture|")
+    (cat tags.txt)
+    (echo "|fixture}\nlet vue = {fixture|")
+    (cat vue.txt)
+    (echo "|fixture}\nlet mixed = {fixture|")
+    (cat mixed.txt)
+    (echo "|fixture}\n")))))
+
+(test
+ (name html_cases)
+ (package codemirror-ml)
+ (modes native)
+ (modules html_cases html_fixtures)
+ (libraries
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_html
+  codemirror-ml.lezer_json
+  codemirror-ml.lezer_lr
+  html_test_javascript))
+
+(alias
+ (name native-tests)
+ (deps (alias runtest)))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (modules html_cases html_fixtures)
+ (module_systems commonjs)
+ (libraries
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_html
+  codemirror-ml.lezer_json
+  codemirror-ml.lezer_lr
+  codemirror-ml.weak_identity_map_melange
+  html_test_javascript))
+
+(rule
+ (alias melange-tests)
+ (deps (alias melange-compile))
+ (action
+  (run node %{dep:output/test/upstream/lezer_html/html_cases.js})))

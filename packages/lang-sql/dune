@@ -1,0 +1,13 @@
+(library
+ (name codemirror_ml_lang_sql)
+ (public_name codemirror-ml.lang-sql)
+ (modes native byte melange)
+ (libraries
+  codemirror-ml.autocomplete
+  codemirror-ml.language
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_highlight
+  codemirror-ml.lezer_lr
+  codemirror-ml.state
+  codemirror-ml.unicode)
+ (private_modules complete dialect_specs keyword_case object_keys parser_data tokens))

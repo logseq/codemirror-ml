@@ -1,0 +1,28 @@
+(library
+ (name view_layout_cases)
+ (modes native melange)
+ (modules test_height_map height_map_invariants view_layout_cases)
+ (libraries codemirror-ml.view))
+
+(test
+ (name run_native)
+ (package codemirror-ml)
+ (modes native)
+ (modules run_native)
+ (libraries view_layout_cases))
+
+(rule
+ (target run_melange.ml)
+ (action (copy run_native.ml %{target})))
+
+(melange.emit
+ (target output)
+ (alias view-layout-melange)
+ (module_systems commonjs)
+ (modules run_melange)
+ (libraries view_layout_cases))
+
+(rule
+ (alias melange-tests)
+ (deps (alias view-layout-melange))
+ (action (run node %{dep:output/test/upstream/view/run_melange.js})))

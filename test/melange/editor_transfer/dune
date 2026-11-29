@@ -1,0 +1,7 @@
+(rule
+ (alias melange-browser-tests)
+ (deps
+  (env_var CHROME_BIN)
+  (alias ../melange-compile))
+ (action
+  (run node %{dep:../run_browser.cjs} %{dep:editor_transfer.html})))

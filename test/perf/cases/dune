@@ -1,0 +1,8 @@
+(library
+ (name codemirror_perf_cases)
+ (modes native melange)
+ (libraries
+  codemirror_perf
+  codemirror-ml.state
+  codemirror-ml.lezer_highlight
+  codemirror-ml.lezer_common))

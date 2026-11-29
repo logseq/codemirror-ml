@@ -1,0 +1,11 @@
+(library
+ (name codemirror_ml_commands)
+ (public_name codemirror-ml.commands)
+ (modes native byte melange)
+ (private_modules command_syntax)
+ (libraries
+  codemirror-ml.language
+  codemirror-ml.lezer_common
+  codemirror-ml.state
+  codemirror-ml.view
+  codemirror-ml.unicode))

@@ -1,0 +1,9 @@
+(test
+ (name retained_setup)
+ (package codemirror-ml)
+ (modes native)
+ (libraries
+  codemirror-ml.codemirror
+  codemirror-ml.native
+  codemirror-ml.regexp.native
+  codemirror-ml.state))

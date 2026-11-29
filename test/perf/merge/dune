@@ -1,0 +1,33 @@
+(library
+ (name merge_perf)
+ (modules merge_perf)
+ (modes native melange)
+ (libraries codemirror-ml.merge codemirror-ml.state))
+
+(executable
+ (name native_main)
+ (modules native_main)
+ (modes native)
+ (libraries merge_perf unix))
+
+(rule
+ (alias merge-perf-native)
+ (action
+  (run %{exe:native_main.exe})))
+
+(melange.emit
+ (target output)
+ (alias merge-perf-compile)
+ (modules node_main)
+ (module_systems commonjs)
+ (preprocess
+  (pps melange.ppx))
+ (libraries merge_perf codemirror-ml.language_clock_melange
+  codemirror-ml.weak_identity_map_melange))
+
+(rule
+ (alias merge-perf-melange)
+ (deps
+  (alias merge-perf-compile))
+ (action
+  (run node %{dep:output/test/perf/merge/node_main.js})))

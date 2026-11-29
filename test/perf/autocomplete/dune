@@ -1,0 +1,34 @@
+(library
+ (name autocomplete_perf)
+ (modules bench bench_filter)
+ (libraries codemirror-ml.autocomplete)
+ (modes native melange))
+
+(executable
+ (name native_runner)
+ (modules native_runner)
+ (modes native)
+ (libraries autocomplete_perf codemirror-ml.regexp.native))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (modules melange_runner)
+ (module_systems commonjs)
+ (libraries
+  autocomplete_perf
+  codemirror-ml.regexp.melange
+  codemirror-ml.language_clock_melange
+  codemirror-ml.weak_identity_map_melange))
+
+(rule
+ (alias autocomplete-melange-perf)
+ (deps (alias melange-compile))
+ (action (run node %{dep:output/test/perf/autocomplete/melange_runner.js})))
+
+(rule
+ (alias autocomplete-melange-allocation)
+ (deps (alias melange-compile))
+ (action
+  (run node %{dep:../node-allocation.cjs}
+   %{dep:output/test/perf/autocomplete/melange_runner.js})))

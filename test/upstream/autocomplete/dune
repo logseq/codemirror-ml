@@ -1,0 +1,28 @@
+(library
+ (name autocomplete_fixtures)
+ (modules test_completion test_completion_match test_snippet test_registration)
+ (libraries codemirror-ml.autocomplete)
+ (modes native melange))
+
+(test
+ (name native_runner)
+ (modules native_runner)
+ (package codemirror-ml)
+ (modes native)
+ (libraries autocomplete_fixtures codemirror-ml.regexp.native))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (modules melange_runner)
+ (module_systems commonjs)
+ (libraries
+  autocomplete_fixtures
+  codemirror-ml.regexp.melange
+  codemirror-ml.language_clock_melange
+  codemirror-ml.weak_identity_map_melange))
+
+(rule
+ (alias melange-tests)
+ (deps (alias melange-compile))
+ (action (run node %{dep:output/test/upstream/autocomplete/melange_runner.js})))

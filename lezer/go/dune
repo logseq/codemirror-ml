@@ -1,0 +1,9 @@
+(library
+ (name lezer_go)
+ (public_name codemirror-ml.lezer_go)
+ (modes native byte melange)
+ (libraries
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_highlight
+  codemirror-ml.lezer_lr)
+ (private_modules parser_data tokens highlight))

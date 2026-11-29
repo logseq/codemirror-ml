@@ -1,0 +1,43 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CodeMirror autocomplete and lint browser contracts</title>
+<script type="importmap">
+{
+  "imports": {
+    "codemirror-ml.autocomplete/": "./output/node_modules/codemirror-ml.autocomplete/",
+    "codemirror-ml.language/": "./output/node_modules/codemirror-ml.language/",
+    "codemirror-ml.language_clock/": "./output/node_modules/codemirror-ml.language_clock/",
+    "codemirror-ml.language_clock_melange/": "./output/node_modules/codemirror-ml.language_clock_melange/",
+    "codemirror-ml.lezer_common/": "./output/node_modules/codemirror-ml.lezer_common/",
+    "codemirror-ml.lezer_highlight/": "./output/node_modules/codemirror-ml.lezer_highlight/",
+    "codemirror-ml.lezer_lr/": "./output/node_modules/codemirror-ml.lezer_lr/",
+    "codemirror-ml.lint/": "./output/node_modules/codemirror-ml.lint/",
+    "codemirror-ml.melange/": "./output/node_modules/codemirror-ml.melange/",
+    "codemirror-ml.regexp/": "./output/node_modules/codemirror-ml.regexp/",
+    "codemirror-ml.regexp.melange/": "./output/node_modules/codemirror-ml.regexp.melange/",
+    "codemirror-ml.state/": "./output/node_modules/codemirror-ml.state/",
+    "codemirror-ml.style-mod/": "./output/node_modules/codemirror-ml.style-mod/",
+    "codemirror-ml.typed_key/": "./output/node_modules/codemirror-ml.typed_key/",
+    "codemirror-ml.unicode/": "./output/node_modules/codemirror-ml.unicode/",
+    "codemirror-ml.view/": "./output/node_modules/codemirror-ml.view/",
+    "codemirror-ml.w3c-keyname/": "./output/node_modules/codemirror-ml.w3c-keyname/",
+    "codemirror-ml.weak_identity_map/": "./output/node_modules/codemirror-ml.weak_identity_map/",
+    "codemirror-ml.weak_identity_map_melange/": "./output/node_modules/codemirror-ml.weak_identity_map_melange/",
+    "autocomplete_fixtures/": "./output/node_modules/autocomplete_fixtures/",
+    "melange/": "./output/node_modules/melange/",
+    "melange.__private__.melange_mini_stdlib/": "./output/node_modules/melange.__private__.melange_mini_stdlib/",
+    "melange.js/": "./output/node_modules/melange.js/"
+  }
+}
+</script>
+<body>
+<script type="module">
+  try {
+    const { run } = await import("./output/test/melange/autocomplete_lint/browser_editor.mjs")
+    await run()
+    console.log("codemirror-ml browser host result", "passed", "Autocomplete and lint retained browser contracts passed")
+  } catch (error) {
+    console.log("codemirror-ml browser host result", "failed",
+      [error?.cause?._1, error?._1, error?.stack].filter(Boolean).join("\n") || String(error))
+  }
+</script>

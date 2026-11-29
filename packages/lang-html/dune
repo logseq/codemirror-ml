@@ -1,0 +1,15 @@
+(library
+ (name codemirror_ml_lang_html)
+ (public_name codemirror-ml.lang-html)
+ (modes native byte melange)
+ (libraries
+  codemirror-ml.autocomplete
+  codemirror-ml.lang-css
+  codemirror-ml.lang-javascript
+  codemirror-ml.language
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_html
+  codemirror-ml.lezer_lr
+  codemirror-ml.state
+  codemirror-ml.view)
+ (private_modules auto_close complete metadata nesting schema schema_data))

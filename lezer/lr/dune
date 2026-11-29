@@ -1,0 +1,6 @@
+(library
+ (name lezer_lr)
+ (public_name codemirror-ml.lezer_lr)
+ (modes native byte melange)
+ (libraries codemirror-ml.lezer_common)
+ (private_modules constants decode fragment_cursor tables token_cache))

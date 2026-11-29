@@ -1,0 +1,60 @@
+(test
+ (name identity)
+ (package codemirror-ml)
+ (modes native)
+ (libraries codemirror-ml.typed_key codemirror-ml.state codemirror-ml.view))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (module_systems commonjs)
+ (modules identity)
+ (libraries codemirror-ml.typed_key codemirror-ml.state codemirror-ml.view))
+
+(rule
+ (alias melange-tests)
+ (deps
+  (alias melange-compile)
+  ; Node resolves the emitted node_modules tree relative to the entry point.
+  (sandbox none))
+ (action
+  (progn
+   (run node %{dep:output/src/typed_key/test/identity.js})
+   (run node %{dep:isolated_runtimes.cjs} output/node_modules))))
+
+(rule
+ (alias runtest)
+ (deps
+  ../.codemirror_ml_typed_key.objs/byte/codemirror_ml_typed_key.cmi
+  (glob_files ../../../packages/state/.codemirror_ml_state.objs/byte/*.cmi)
+  (glob_files ../../../packages/view/.codemirror_ml_view.objs/byte/*.cmi)
+  (:fixtures
+   (glob_files reject/*.ml)))
+ (action
+  (run
+   sh
+   %{dep:reject.sh}
+   %{ocamlc}
+   ../.codemirror_ml_typed_key.objs/byte
+   ../../../packages/state/.codemirror_ml_state.objs/byte
+   ../../../packages/view/.codemirror_ml_view.objs/byte
+   %{fixtures})))
+
+(rule
+ (alias melange-tests)
+ (deps
+  ../.codemirror_ml_typed_key.objs/melange/codemirror_ml_typed_key.cmi
+  (glob_files
+   ../../../packages/state/.codemirror_ml_state.objs/melange/*.cmi)
+  (glob_files ../../../packages/view/.codemirror_ml_view.objs/melange/*.cmi)
+  (:fixtures
+   (glob_files reject/*.ml)))
+ (action
+  (run
+   sh
+   %{dep:reject.sh}
+   %{bin:melc}
+   ../.codemirror_ml_typed_key.objs/melange
+   ../../../packages/state/.codemirror_ml_state.objs/melange
+   ../../../packages/view/.codemirror_ml_view.objs/melange
+   %{fixtures})))

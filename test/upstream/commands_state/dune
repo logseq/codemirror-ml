@@ -1,0 +1,7 @@
+(copy_files# ../commands/test_command_cases.ml)
+
+(test
+ (name test_commands_state)
+ (package codemirror-ml)
+ (modes native)
+ (libraries codemirror-ml.commands codemirror-ml.state))

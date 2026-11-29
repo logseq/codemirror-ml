@@ -1,0 +1,45 @@
+(test
+ (name liquid_cases)
+ (package codemirror-ml)
+ (modes native)
+ (libraries
+  codemirror-ml.autocomplete
+  codemirror-ml.lang-json
+  codemirror-ml.lang-liquid
+  codemirror-ml.language
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_highlight
+  codemirror-ml.lezer_lr
+  codemirror-ml.regexp.native
+  codemirror-ml.state
+  codemirror-ml.view))
+
+(alias
+ (name native-tests)
+ (deps
+  (alias runtest)))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (module_systems commonjs)
+ (libraries
+  codemirror-ml.autocomplete
+  codemirror-ml.lang-json
+  codemirror-ml.lang-liquid
+  codemirror-ml.language
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_highlight
+  codemirror-ml.lezer_lr
+  codemirror-ml.regexp.melange
+  codemirror-ml.state
+  codemirror-ml.view
+  codemirror-ml.language_clock_melange
+  codemirror-ml.weak_identity_map_melange))
+
+(rule
+ (alias melange-tests)
+ (deps
+  (alias melange-compile))
+ (action
+  (run node %{dep:output/test/upstream/lang_liquid/liquid_cases.js})))

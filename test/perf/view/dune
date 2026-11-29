@@ -1,0 +1,18 @@
+(library
+ (name view_workloads)
+ (modules view_workloads)
+ (modes native melange)
+ (libraries codemirror-ml.view))
+
+(executable
+ (name view_perf)
+ (modules view_perf)
+ (modes native)
+ (libraries unix view_workloads))
+
+(melange.emit
+ (target melange-output)
+ (alias view-perf-melange-compile)
+ (modules view_perf_melange)
+ (module_systems commonjs)
+ (libraries view_workloads))

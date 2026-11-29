@@ -1,0 +1,21 @@
+(test
+ (name run_merge_native)
+ (modules run_merge_native run_merge test_chunk test_diff test_navigation)
+ (package codemirror-ml)
+ (modes native)
+ (libraries codemirror-ml.merge codemirror-ml.state unix))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (modules run_merge_melange run_merge test_chunk test_diff test_navigation)
+ (module_systems commonjs)
+ (libraries codemirror-ml.merge codemirror-ml.state
+  codemirror-ml.language_clock_melange codemirror-ml.weak_identity_map_melange))
+
+(rule
+ (alias melange-tests)
+ (deps
+  (alias melange-compile))
+ (action
+  (run node %{dep:output/test/upstream/merge/run_merge_melange.js})))

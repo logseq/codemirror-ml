@@ -1,0 +1,5 @@
+(library
+ (name codemirror_ml_lint)
+ (public_name codemirror-ml.lint)
+ (libraries codemirror-ml.state codemirror-ml.view codemirror-ml.style-mod)
+ (modes native byte melange))

@@ -1,0 +1,11 @@
+(library
+ (name collab_fixtures)
+ (modules client_fixtures fixtures)
+ (modes native melange)
+ (libraries codemirror-ml.collab codemirror-ml.state codemirror-ml.commands))
+
+(test
+ (name run_rebase)
+ (modules run_rebase)
+ (modes native)
+ (libraries collab_fixtures))
