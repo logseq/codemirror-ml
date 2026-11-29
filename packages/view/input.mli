@@ -2,7 +2,6 @@
     document coordinates are zero-based UTF-16 code-unit offsets. *)
 
 type bounds = { from_ : int; to_ : int }
-type range = { anchor : int; head : int }
 type t
 
 val initial : t
@@ -19,7 +18,7 @@ type directive =
 type event =
   | Begin_or_update of {
       read_only : bool;
-      selection : range list;
+      selection : Codemirror_ml_state.Editor_selection.t;
       main_spans_line_blocks : bool;
     }
   | End_observed of {
@@ -37,6 +36,22 @@ val reduce : t -> event -> t * directive list
     Dispatch [Delete_selection] as an [input] user event. Coalesce [Next_frame]
     flushes. Execute delayed refresh only while idle and the host still shows
     composition. *)
+
+val begin_or_update :
+  t ->
+  state:Codemirror_ml_state.Editor_state.t ->
+  main_spans_line_blocks:bool ->
+  t * directive list
+(** Read the current State selection and read-only facet. The host supplies
+    whether the main selection spans rendered line blocks. *)
+
+val directive_transaction :
+  Codemirror_ml_state.Editor_state.t ->
+  directive ->
+  Codemirror_ml_state.Transaction.t option
+(** Apply a composition-start deletion against the same State snapshot that
+    produced the directive. Timing and view refresh directives belong to the
+    host. *)
 
 type key_route = Dispatch | Ignore_for_composition
 
