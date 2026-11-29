@@ -58,6 +58,21 @@ val editable : (bool, bool) State.Facet.t
 val cursor_scroll_margin : (View_host.point, View_host.point) State.Facet.t
 val line_wrapping : State.Extension.t
 
+val style_module : (Style_mod.t, Style_mod.t list) State.Facet.t
+(** Style modules to mount at the editor root, in extension precedence order. *)
+
+val dark_theme : (bool, bool) State.Facet.t
+val theme_classes : t -> string
+
+val theme :
+  ?dark:bool -> Style_mod.spec -> (State.Extension.t, Theme.compile_error) result
+(** Compile and scope a stylesheet to editors using the returned extension. *)
+
+val base_theme :
+  Style_mod.spec -> (State.Extension.t, Theme.compile_error) result
+(** Compile a stylesheet with lowest extension precedence and support for
+    [&light] and [&dark] selectors. *)
+
 module Plugin : sig
   type ('arg, 'value) t
 

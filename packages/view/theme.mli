@@ -44,3 +44,20 @@ type t = { kind : kind; rules : rule list }
 val effective_kind : t list -> kind
 (** Like the upstream dark-theme facet, any dark editor theme makes the
     effective theme dark. *)
+
+type compile_error =
+  | Style_error of Style_mod.error
+  | Unsupported_scope of string
+
+val light_class : string
+val dark_class : string
+
+val compile_theme :
+  class_name:string -> Style_mod.spec -> (Style_mod.t, compile_error) result
+(** Prefix descendant selectors with [class_name]. A bare [&] selects the
+    editor wrapper. *)
+
+val compile_base_theme :
+  Style_mod.spec -> (Style_mod.t, compile_error) result
+(** Scope selectors to the editor. [&light] and [&dark] select the editor
+    wrapper only in the corresponding mode. *)

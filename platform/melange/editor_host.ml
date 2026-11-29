@@ -581,7 +581,9 @@ type retained = {
 }
 
 let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce () =
-  Style_mod_dom.mount root ?nonce [ Lazy.force base_style ];
+  let base_style = Lazy.force base_style in
+  Style_mod_dom.mount root ?nonce [ base_style ];
+  let style_modules = ref [] in
   add_class (class_list scroller) "cm-scroller";
   let document = Dom.document_of_root root in
   let window = Dom.window document in
@@ -594,6 +596,10 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce () =
     destroy_renderer ()
   in
   let render (request : Core.render) =
+    let styles = State.Editor_state.facet request.state E.style_module in
+    if styles != !style_modules then (
+      Style_mod_dom.mount root ?nonce (base_style :: List.rev styles);
+      style_modules := styles);
     if Option.is_none request.changes then (
       destroy_renderer ();
       renderer := make_renderer ());

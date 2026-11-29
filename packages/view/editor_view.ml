@@ -116,6 +116,34 @@ let line_wrapping =
   Facet.of_ content_attributes
     (Static_attributes [ ("class", "cm-lineWrapping") ])
 
+let style_module : (Style_mod.t, _) Facet.t = Facet.define_list ()
+let theme_class : (string, _) Facet.t = Facet.define_list ()
+let dark_theme = Facet.define ~combine:(List.exists Fun.id) ()
+
+let theme_classes t =
+  let mode =
+    if Editor_state.facet t.state dark_theme then Theme.dark_class
+    else Theme.light_class
+  in
+  String.concat " " (mode :: Editor_state.facet t.state theme_class)
+
+let theme ?(dark = false) spec =
+  let class_name = Style_mod.new_name () in
+  Result.map
+    (fun css ->
+      State.Extension.group
+        [
+          Facet.of_ theme_class class_name;
+          Facet.of_ style_module css;
+          (if dark then Facet.of_ dark_theme true else State.Extension.empty);
+        ])
+    (Theme.compile_theme ~class_name spec)
+
+let base_theme spec =
+  Result.map
+    (fun css -> State.Precedence.lowest (Facet.of_ style_module css))
+    (Theme.compile_base_theme spec)
+
 let plugin_sources : (t View_plugin.source, _) Facet.t =
   Facet.define ~combine:View_plugin.unique ~compare:View_plugin.same_sources ()
 
@@ -299,8 +327,8 @@ let update_attributes t =
     |> View_attributes.combine ~base
   in
   let editor =
-    attrs editor_attributes
-      [ ("class", if has_focus t then "cm-editor cm-focused" else "cm-editor") ]
+    let base = if has_focus t then "cm-editor cm-focused " else "cm-editor " in
+    attrs editor_attributes [ ("class", base ^ theme_classes t) ]
   in
   let content =
     let base =
