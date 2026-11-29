@@ -193,6 +193,10 @@ module Frontier = struct
   let advance t ~depth ~len_x ~len_y ~bound ~other ~from_back ~matches =
     reserve t depth;
     let mid = center t in
+    let rec snake k x =
+      let y = x - k in
+      if x < len_x && y < len_y && matches x y then snake k (x + 1) else x
+    in
     let rec diagonal k =
       if k > depth - t.stop then None
       else
@@ -204,11 +208,8 @@ module Frontier = struct
           then t.diagonals.(index + 1)
           else t.diagonals.(index - 1) + 1
         in
-        let rec snake x y =
-          if x < len_x && y < len_y && matches x y then snake (x + 1) (y + 1)
-          else (x, y)
-        in
-        let x, y = snake start_x (start_x - k) in
+        let x = snake k start_x in
+        let y = x - k in
         t.diagonals.(index) <- x;
         if x > len_x then (
           t.stop <- t.stop + 2;
@@ -308,10 +309,11 @@ let find_diff work a b =
       let bound = (len_a + len_b + 1) / 2 in
       Frontier.reset work.front;
       Frontier.reset work.back;
-      let forward_matches x y = equal_ranges a (from_a + x) b (from_b + y) 1 in
-      let reverse_matches x y =
-        equal_ranges a (to_a - x - 1) b (to_b - y - 1) 1
+      let same_unit_at x y =
+        x >= 0 && y >= 0 && x < length a && y < length b && code a x = code b y
       in
+      let forward_matches x y = same_unit_at (from_a + x) (from_b + y) in
+      let reverse_matches x y = same_unit_at (to_a - x - 1) (to_b - y - 1) in
       let odd = (len_a - len_b) mod 2 <> 0 in
       let other_front = if odd then Some work.back else None in
       let other_back = if odd then None else Some work.front in
