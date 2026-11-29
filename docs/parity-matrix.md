@@ -1108,6 +1108,9 @@ block and restoring the original text. The pinned Merge package registers
 all 31 to the Native OCaml and Melange/Node runs, with zero blocked or
 missing upstream cases. Other browser engines and toolkit-specific native
 controls, gutters and scrolling are unverified.
+Unified deletion syntax highlighting uses the editor language parser and a
+registered tag-to-class resolver. Long deletion fragments retain the pinned
+line cutoff and clamp original-document offsets to the deleted fragment.
 
 The two backends matched the pinned JavaScript diff and presentable diff on
 16,000 generated well-formed UTF-16 pairs. A second corpus generated arbitrary
