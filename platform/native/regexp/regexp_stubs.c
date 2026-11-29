@@ -57,6 +57,17 @@ static struct custom_operations bytecode_ops = {
     custom_fixed_length_default
 };
 
+static struct custom_operations capture_scratch_ops = {
+    "codemirror-ml.regexp.capture_scratch",
+    custom_finalize_default,
+    custom_compare_default,
+    custom_hash_default,
+    custom_serialize_default,
+    custom_deserialize_default,
+    custom_compare_ext_default,
+    custom_fixed_length_default
+};
+
 static int compile_flags(value flags)
 {
     int result = 0;
@@ -157,17 +168,23 @@ CAMLprim value cm_regexp_group_names(value bytecode)
 CAMLprim value cm_regexp_exec(value bytecode, value input, value from)
 {
     CAMLparam3(bytecode, input, from);
-    CAMLlocal2(positions, result);
+    CAMLlocal3(positions, result, scratch);
     const uint8_t *program = Bytecode_val(bytecode);
     intnat length = Caml_ba_array_val(input)->dim[0];
     const uint16_t empty_input = 0;
     const uint8_t *units = length ? Caml_ba_data_val(input)
                                   : (const uint8_t *)&empty_input;
     int alloc_count = lre_get_alloc_count(program);
-    uint8_t *captures[alloc_count];
+    uint8_t *small_captures[64];
+    uint8_t **captures = small_captures;
 
     if (length > INT_MAX / 2)
         caml_failwith("regular expression input is too large");
+    if (alloc_count > 64) {
+        scratch = caml_alloc_custom_mem(&capture_scratch_ops,
+                                        alloc_count * sizeof(*captures), 0);
+        captures = Data_custom_val(scratch);
+    }
     int matched = lre_exec(captures, program, units, Int_val(from), (int)length, 1, NULL);
     if (matched == 0)
         CAMLreturn(Val_int(0));
@@ -176,6 +193,8 @@ CAMLprim value cm_regexp_exec(value bytecode, value input, value from)
 
     int slots = 2 * lre_get_capture_count(program);
     positions = caml_alloc(slots, 0);
+    if (alloc_count > 64)
+        captures = Data_custom_val(scratch);
     for (int i = 0; i < slots; ++i)
         Field(positions, i) = Val_long(captures[i] ? (captures[i] - units) / 2 : -1);
     result = caml_alloc_small(1, 0);
