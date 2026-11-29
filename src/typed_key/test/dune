@@ -2,20 +2,14 @@
  (name identity)
  (package codemirror-ml)
  (modes native)
- (libraries
-  codemirror-ml.typed_key
-  codemirror-ml.state.typed_key
-  codemirror-ml.view.typed_key))
+ (libraries codemirror-ml.typed_key codemirror-ml.state codemirror-ml.view))
 
 (melange.emit
  (target output)
  (alias melange-compile)
  (module_systems commonjs)
  (modules identity)
- (libraries
-  codemirror-ml.typed_key
-  codemirror-ml.state.typed_key
-  codemirror-ml.view.typed_key))
+ (libraries codemirror-ml.typed_key codemirror-ml.state codemirror-ml.view))
 
 (rule
  (alias melange-tests)
@@ -32,8 +26,8 @@
  (alias runtest)
  (deps
   ../.codemirror_ml_typed_key.objs/byte/codemirror_ml_typed_key.cmi
-  (glob_files ../state/.codemirror_ml_state_typed_key.objs/byte/*.cmi)
-  (glob_files ../view/.codemirror_ml_view_typed_key.objs/byte/*.cmi)
+  (glob_files ../../../packages/state/.codemirror_ml_state.objs/byte/*.cmi)
+  (glob_files ../../../packages/view/.codemirror_ml_view.objs/byte/*.cmi)
   (:fixtures
    (glob_files reject/*.ml)))
  (action
@@ -42,16 +36,17 @@
    %{dep:reject.sh}
    %{ocamlc}
    ../.codemirror_ml_typed_key.objs/byte
-   ../state/.codemirror_ml_state_typed_key.objs/byte
-   ../view/.codemirror_ml_view_typed_key.objs/byte
+   ../../../packages/state/.codemirror_ml_state.objs/byte
+   ../../../packages/view/.codemirror_ml_view.objs/byte
    %{fixtures})))
 
 (rule
  (alias melange-tests)
  (deps
   ../.codemirror_ml_typed_key.objs/melange/codemirror_ml_typed_key.cmi
-  (glob_files ../state/.codemirror_ml_state_typed_key.objs/melange/*.cmi)
-  (glob_files ../view/.codemirror_ml_view_typed_key.objs/melange/*.cmi)
+  (glob_files
+   ../../../packages/state/.codemirror_ml_state.objs/melange/*.cmi)
+  (glob_files ../../../packages/view/.codemirror_ml_view.objs/melange/*.cmi)
   (:fixtures
    (glob_files reject/*.ml)))
  (action
@@ -60,6 +55,6 @@
    %{dep:reject.sh}
    %{bin:melc}
    ../.codemirror_ml_typed_key.objs/melange
-   ../state/.codemirror_ml_state_typed_key.objs/melange
-   ../view/.codemirror_ml_view_typed_key.objs/melange
+   ../../../packages/state/.codemirror_ml_state.objs/melange
+   ../../../packages/view/.codemirror_ml_view.objs/melange
    %{fixtures})))

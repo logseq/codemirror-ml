@@ -1,1 +1,4 @@
-(** Editor state and text library namespace corresponding to upstream @codemirror/state. *)
+(** Editor state and text library corresponding to [@codemirror/state]. *)
+
+module Facet = Facet
+module Transaction = Transaction

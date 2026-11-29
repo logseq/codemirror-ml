@@ -1,6 +1,6 @@
 open Codemirror_ml_typed_key
-open Codemirror_ml_state_typed_key
-open Codemirror_ml_view_typed_key
+open Codemirror_ml_state
+open Codemirror_ml_view
 
 module Check (Key : S) = struct
   let recover (type a b) (key : a Key.t) (stored_key : b Key.t) (value : b) :

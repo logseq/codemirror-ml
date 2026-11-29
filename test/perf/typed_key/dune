@@ -1,0 +1,12 @@
+(executable
+ (name native_bench)
+ (modules native_bench workload)
+ (modes native)
+ (libraries unix codemirror-ml.state))
+
+(melange.emit
+ (target output)
+ (alias typed-key-melange-compile)
+ (module_systems commonjs)
+ (modules workload)
+ (libraries codemirror-ml.state))

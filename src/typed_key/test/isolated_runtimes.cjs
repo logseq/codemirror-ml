@@ -9,8 +9,7 @@ const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "codemirror-typed-key-"));
 function loadCopy(name) {
   const modules = path.join(scratch, name, "node_modules");
   fs.cpSync(original, modules, { recursive: true, dereference: true });
-  return require(path.join(modules, "codemirror-ml.state.typed_key", "transaction.js"))
-    .State_effect;
+  return require(path.join(modules, "codemirror-ml.state", "transaction.js")).State_effect;
 }
 
 try {

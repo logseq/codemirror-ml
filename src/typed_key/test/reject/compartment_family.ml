@@ -1,4 +1,4 @@
-open Codemirror_ml_state_typed_key
+open Codemirror_ml_state
 open Transaction
 
 let compartment : unit Facet.Compartment.t = Facet.Compartment.create ()

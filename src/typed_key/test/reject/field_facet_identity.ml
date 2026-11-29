@@ -1,4 +1,4 @@
-open Codemirror_ml_state_typed_key.Facet
+open Codemirror_ml_state.Facet
 
 let field : int State_field.t = State_field.create ()
 let facet : int Key.t = Key.create ()
