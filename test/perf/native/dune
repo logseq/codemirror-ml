@@ -1,0 +1,7 @@
+(executable
+ (name main)
+ (modes native)
+ (libraries codemirror_perf codemirror_perf_cases)
+ (foreign_stubs
+  (language c)
+  (names monotonic_clock)))
