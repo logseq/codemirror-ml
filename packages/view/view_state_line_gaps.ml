@@ -44,8 +44,9 @@ let widget = Gap_widget.content
 
 let decorations ~scale_x ~scale_y gaps =
   let range gap =
-    let size = gap.display_size *. if gap.vertical then scale_y else scale_x in
-    let estimated_height = if gap.vertical then size else -1. in
+    let scale = if gap.vertical then scale_y else scale_x in
+    let size = gap.display_size /. scale in
+    let estimated_height = if gap.vertical then gap.display_size else -1. in
     let widget = Gap_widget.create ~estimated_height (size, gap.vertical) in
     Decoration.range (Decoration.replace ~widget ()) ~from:gap.from ~to_:gap.to_
   in

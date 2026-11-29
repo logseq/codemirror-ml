@@ -482,6 +482,7 @@ let create ?(metrics = default_metrics) state ~decorations =
 let compute_anchor t ~offset ~at_bottom =
   if at_bottom then At_end (document_height t)
   else
+    let offset = offset *. t.geometry.scale_y in
     let block =
       line_block_at_height t (offset +. 12. -. t.geometry.padding_top)
     in

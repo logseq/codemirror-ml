@@ -21,6 +21,12 @@ val bind :
 val bind_retained :
   ?editor_node:'node ->
   ?widgets:('custom, 'node) Editor_render.widgets ->
+  ?native_text_input:bool ->
+  ?after_render:
+    (View.View_host.render -> 'node Editor_render.Mounted.t list -> unit) ->
   ('custom, 'node) Host.t ->
   View.View_host.t * (View.Editor_view.t -> unit)
-(** Bind the host's content root to the retained document renderer. *)
+(** Bind the host's content root to the retained document renderer.
+    [native_text_input] enables revisioned surrounding text and default
+    processing of native selection and text proposals after event handlers.
+    [after_render] runs after retained nodes and gap placements are committed. *)

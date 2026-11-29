@@ -42,6 +42,9 @@ let attributes = function
 
 let make_handle key node = { key; node; children = []; placement = None }
 
+let virtual_gap widget =
+  Option.is_some (Codemirror_ml_view.View_state.line_gap_widget widget)
+
 let create ?widgets host =
   let surface = host.Host.surface in
   let next = ref 0 in
@@ -76,20 +79,26 @@ let create ?widgets host =
           Hashtbl.replace pending parent.key (parent, children));
       mount_widget =
         (fun ~block widget ->
-          make
-            (from_custom (Option.bind widgets (fun w -> w.mount ~block widget))));
+          if virtual_gap widget then make Surface.Element
+          else
+            make
+              (from_custom (Option.bind widgets (fun w -> w.mount ~block widget))));
       update_widget =
         (fun handle ~previous widget ->
-          match
-            Option.bind widgets (fun w -> w.update handle.node ~previous widget)
-          with
-          | None -> false
-          | Some custom ->
-              surface.update handle.node (Surface.Custom custom);
-              true);
+          if virtual_gap previous then virtual_gap widget
+          else if virtual_gap widget then false
+          else
+            match
+              Option.bind widgets (fun w -> w.update handle.node ~previous widget)
+            with
+            | None -> false
+            | Some custom ->
+                surface.update handle.node (Surface.Custom custom);
+                true);
       destroy_widget =
         (fun handle widget ->
-          Option.iter (fun w -> w.destroy handle.node widget) widgets);
+          if not (virtual_gap widget) then
+            Option.iter (fun w -> w.destroy handle.node widget) widgets);
     }
   in
   {
@@ -185,6 +194,18 @@ let update t ?changes ?block_wrappers ?allow_block ~doc ~ranges ~decorations ()
 
 let destroy t = ignore (run t (fun () -> Doc_view.destroy t.view))
 
+module Mounted = struct
+  type 'node t = 'node handle Tile.t
+
+  let node tile = (Tile.handle tile).node
+  let content = Tile.content
+  let from = Tile.from
+  let to_ = Tile.to_
+  let children = Tile.children
+end
+
+let tiles t = Doc_view.tiles t.view
+
 let place_gaps t ~rect_for_gap =
   List.iter
     (fun tile ->
@@ -204,23 +225,34 @@ type 'node block = {
   rect : Geometry.rect;
 }
 
-let measure_blocks t =
-  let rec measure reversed (tile : _ handle Tile.t) =
+let measure_blocks ?range t =
+  let exception Stop in
+  let reversed = ref [] in
+  let rec measure (tile : _ handle Tile.t) =
+    let from = Tile.from tile and to_ = Tile.to_ tile in
+    let intersects =
+      Option.for_all (fun (r : Geometry.range) -> from <= r.to_ && to_ >= r.from)
+        range
+    in
+    if intersects then
     match Tile.content tile with
     | Tile.Block_wrapper _ ->
-        List.fold_left measure reversed (Tile.children tile)
-    | Tile.Line _ | Tile.Widget { block = true; _ } -> (
-        let node = (Tile.handle tile).node in
-        match t.host.surface.rect node with
-        | None -> reversed
-        | Some rect ->
-            let range =
-              { Geometry.from = Tile.from tile; to_ = Tile.to_ tile }
-            in
-            { node; range; rect } :: reversed)
-    | _ -> reversed
+        List.iter measure (Tile.children tile)
+    | Tile.Line _ | Tile.Widget { block = true; _ } ->
+        if Option.for_all (fun (r : Geometry.range) -> from >= r.from && to_ <= r.to_)
+             range then (
+          let node = (Tile.handle tile).node in
+          match t.host.surface.rect node with
+          | None -> if Option.is_some range then raise Stop
+          | Some rect ->
+              reversed := { node; range = { Geometry.from; to_ }; rect } :: !reversed)
+    | Tile.Gap _ ->
+        if Option.exists (fun (r : Geometry.range) -> from < r.to_ && to_ > r.from)
+             range then raise Stop
+    | _ -> ()
   in
-  List.rev (List.fold_left measure [] (Doc_view.tiles t.view))
+  (try List.iter measure (Doc_view.tiles t.view) with Stop -> ());
+  List.rev !reversed
 
 let rect_for_range t range = t.host.geometry.rect_for_range range
 

@@ -1,5 +1,6 @@
 type 'custom node = {
   owner : unit ref;
+  id : int;
   root : bool;
   mutable content : 'custom Surface.content option;
   mutable attributes : Surface.attributes;
@@ -14,6 +15,7 @@ type 'custom node = {
 
 type 'custom t = {
   owner : unit ref;
+  mutable next_id : int;
   content : 'custom node;
   top : 'custom node;
   bottom : 'custom node;
@@ -24,15 +26,16 @@ type 'custom t = {
   tooltip : 'custom node;
 }
 
-let node owner ~root content =
-  { owner; root; content = Some content; attributes = []; placement = None;
+let node owner ~id ~root content =
+  { owner; id; root; content = Some content; attributes = []; placement = None;
     rect = None; parent = None; first = None; last = None; prev = None; next = None }
 
 let create () =
   let owner = ref () in
-  let root () = node owner ~root:true Surface.Element in
-  { owner; content = root (); top = root (); bottom = root (); before = root ();
-    after = root (); above = root (); below = root (); tooltip = root () }
+  let root id = node owner ~id ~root:true Surface.Element in
+  { owner; next_id = 8; content = root 0; top = root 1; bottom = root 2;
+    before = root 3; after = root 4; above = root 5; below = root 6;
+    tooltip = root 7 }
 
 let content (t : _ t) (node : _ node) =
   if node.owner != t.owner then invalid_arg "Fake_host surface belongs to another host";
@@ -53,7 +56,14 @@ let root t = function
   | Tooltip -> t.tooltip
   | External node -> check_live t node; node
 
-let create_child t content = node t.owner ~root:false content
+let create_child t content =
+  let id = t.next_id in
+  t.next_id <- id + 1;
+  node t.owner ~id ~root:false content
+
+let node_id t node =
+  check_live t node;
+  node.id
 
 let check_child t node =
   check_live t node;
