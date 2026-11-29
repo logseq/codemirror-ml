@@ -25,6 +25,7 @@ let is_word = function
   | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' -> true
   | _ -> false
 
+let is_digit = function '0' .. '9' -> true | _ -> false
 let is_word_or_hyphen ch = ch = '-' || is_word ch
 
 let rec scan_ascii line check pos =
@@ -59,7 +60,7 @@ let string_token stream state line quote pos =
   Stream.set_pos stream (scan '\000' pos);
   Some "string"
 
-let command stream state line pos =
+let command ~after_digit stream state line pos =
   (* Without this cache, each single-digit token in a long number would
      rescan the same suffix looking for an opening parenthesis. *)
   match state.rejected_word with
@@ -80,7 +81,8 @@ let command stream state line pos =
             Stream.set_pos stream (stop + 1);
             true
         | _ ->
-            state.rejected_word <- Some { line; first; stop };
+            if after_digit && first = pos && is_digit (ascii_at line first) then
+              state.rejected_word <- Some { line; first; stop };
             false)
 
 let token stream state =
@@ -99,7 +101,8 @@ let token stream state =
     else
       match state.quote with
       | Some quote -> string_token stream state line quote first
-      | None when command stream state line pos -> Some "def"
+      | None when command ~after_digit:(is_digit ch) stream state line pos ->
+          Some "def"
       | None -> (
           match ch with
           | '#' ->
