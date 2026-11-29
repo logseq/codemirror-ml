@@ -72,5 +72,47 @@ val set_gap_heights : t -> height:(from:int -> to_:int -> float) -> unit
 (** Apply the host's layout estimates to virtual gaps, without reading layout.
     Call in the write phase, after [update], when estimates change. *)
 
+val restore_dom : t -> unit
+(** Repair pending browser changes against the current retained rendering. Run
+    inside the mutation observer's write exclusion. [update] also repairs dirty
+    retained nodes against the newly supplied document. *)
+
+module Mutation : sig
+  (** Retained coordinates and invalidation for the native DOM reader. *)
+
+  type retained = {
+    parent : Dom.node;
+    from : int;
+    to_ : int;
+    break_after : bool;
+    content : Codemirror_ml_view.Tile.content;
+  }
+
+  type bounds = {
+    from : int;
+    to_ : int;
+    before : Dom.node option;
+    after : Dom.node option;
+  }
+
+  val root : t -> Dom.node
+  val length : t -> int option
+  val is_current : t -> Codemirror_ml_state.Text.t -> bool
+
+  val retained : t -> Dom.node -> retained option
+  (** The last rendering, including nodes temporarily detached by the browser.
+  *)
+
+  val bounds : t -> from:int -> to_:int -> bounds option
+  (** Expand an old-document mutation interval to intact DOM anchors. The
+      anchors themselves are excluded from the read. *)
+
+  val dirty_children : t -> Dom.node -> unit
+  val dirty_text : t -> Dom.node -> unit
+
+  val dirty_attribute :
+    t -> Dom.node -> name:string -> namespace:string option -> unit
+end
+
 val destroy : t -> unit
 (** Idempotently clear rendered children and release mounted widgets. *)
