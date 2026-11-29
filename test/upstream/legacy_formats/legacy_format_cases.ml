@@ -51,6 +51,9 @@ let run parser fixture =
   let { name; prefix; main; fork; line_comment; autocomplete } = fixture in
   check name "mode name" name parser.Mode.Parser.name;
   check name "default token merging" true parser.merge_tokens;
+  check name "language data presence"
+    (Option.is_some line_comment || Option.is_some autocomplete)
+    (Option.is_some parser.language_data);
   let data = Option.value ~default:[] parser.language_data in
   check name "no electric input" None (find_data Mode.electric_input data);
   check name "no indentation trigger" None (find_data Mode.indent_on_input data);
@@ -78,4 +81,12 @@ let () =
   List.iter (run Legacy.Properties.properties) Fixtures.properties;
   List.iter (run Legacy.Protobuf.protobuf) Fixtures.protobuf;
   List.iter (run Legacy.Toml.toml) Fixtures.toml;
-  List.iter (run Legacy.Yaml.yaml) Fixtures.yaml
+  List.iter (run Legacy.Yaml.yaml) Fixtures.yaml;
+  List.iter (run Legacy.Http.http) Fixtures.http;
+  List.iter (run Legacy.Mbox.mbox) Fixtures.mbox;
+  let toml = Legacy.Toml.toml in
+  run_lines toml (toml.start_state 2) "TOML line separator recovery"
+    [
+      (Mode.text "a=\"\u{2028}", "0-1:property 1-2:_ 2-4:string");
+      (Mode.text "end\"", "0-4:string");
+    ]

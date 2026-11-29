@@ -60,6 +60,8 @@ let opening_quote stream = function
   | _ -> None
 
 let read_string stream state text delimiter =
+  (* Direct code-unit scanning also handles a line terminator where
+     upstream's dot-based fallback cannot advance. *)
   let quote, literal =
     match delimiter with
     | Single -> (39, single)
