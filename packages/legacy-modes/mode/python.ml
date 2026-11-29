@@ -11,6 +11,13 @@ type pattern = { regexp : Regexp.t; global : bool }
 let pattern ?(flags = "") source =
   { regexp = Mode.regexp ~flags source; global = String.contains flags 'g' }
 
+let regexp_cache = Stream.cache_key ()
+
+let regexp_line stream =
+  Stream.memoize_line regexp_cache
+    (fun line -> Regexp.Utf16.of_code_units (Text.to_code_units line))
+    stream
+
 let matches ?(consume = true) rule stream =
   if not rule.global then
     Option.is_some (Mode.match_regexp ~consume rule.regexp stream)
@@ -18,11 +25,10 @@ let matches ?(consume = true) rule stream =
     (* String.match with [g] omits the match index. StringStream therefore
        accepts the first match anywhere and advances by its length alone. *)
     let pos = Stream.pos stream in
-    let text = Stream.string stream in
-    let start = min pos (Text.length text) in
-    let suffix = Text.sub text start (Text.length text - start) in
-    let input = Regexp.Utf16.of_code_units (Text.to_code_units suffix) in
-    match fst (Regexp.exec rule.regexp input) with
+    let line = regexp_line stream in
+    let length = Regexp.Utf16.length line in
+    let start = if pos < 0 then max 0 (length + pos) else min pos length in
+    match fst (Regexp.exec_suffix rule.regexp line ~start) with
     | None -> false
     | Some matched ->
         let { Regexp.start; stop } = Regexp.span matched in
