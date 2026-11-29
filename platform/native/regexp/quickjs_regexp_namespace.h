@@ -14,6 +14,7 @@
 #define cr_op1 cm_quickjs_cr_op1
 #define cr_realloc cm_quickjs_cr_realloc
 #define cr_regexp_canonicalize cm_quickjs_cr_regexp_canonicalize
+#define cr_regexp_expand_canonical cm_quickjs_cr_regexp_expand_canonical
 #define dbuf_claim cm_quickjs_dbuf_claim
 #define dbuf_free cm_quickjs_dbuf_free
 #define dbuf_init cm_quickjs_dbuf_init

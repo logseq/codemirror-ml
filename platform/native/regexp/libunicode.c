@@ -741,6 +741,61 @@ int cr_regexp_canonicalize(CharRange *cr, BOOL is_unicode)
     return -1;
 }
 
+static BOOL cr_contains(const CharRange *cr, uint32_t c)
+{
+    int lo = 0, hi = cr->len;
+
+    while (lo < hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (cr->points[mid] <= c)
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+    return lo & 1;
+}
+
+/* Convert a /vi set tested against canonical code points into a set tested
+   against input code points. Complements can include unreachable entries,
+   so replace (add or remove) each noncanonical point's membership. */
+int cr_regexp_expand_canonical(CharRange *cr)
+{
+    CharRange changes;
+    uint32_t idx;
+    int point = 0, ret = -1;
+
+    if (cr->len == 0 ||
+        (cr->len == 2 && cr->points[0] == 0 && cr->points[1] > 0x10ffff))
+        return 0;
+
+    cr_init(&changes, cr->mem_opaque, cr->realloc_func);
+    for (idx = 0; idx < countof(case_conv_table1); idx++) {
+        uint32_t v = case_conv_table1[idx];
+        uint32_t start = v >> (32 - 17);
+        uint32_t len = (v >> (32 - 17 - 7)) & 0x7f;
+        uint32_t c;
+
+        for (c = start; c < start + len; c++) {
+            uint32_t d = lre_case_folding_entry(c, idx, v, TRUE);
+            if (d == c)
+                continue;
+            while (point < cr->len && cr->points[point] <= c)
+                point++;
+            if ((point & 1) == cr_contains(cr, d))
+                continue;
+            if (changes.len != 0 && changes.points[changes.len - 1] == c)
+                changes.points[changes.len - 1] = c + 1;
+            else if (cr_add_interval(&changes, c, c + 1))
+                goto done;
+        }
+    }
+    ret = changes.len == 0 ? 0 :
+        cr_op1(cr, changes.points, changes.len, CR_OP_XOR);
+ done:
+    cr_free(&changes);
+    return ret;
+}
+
 #ifdef CONFIG_ALL_UNICODE
 
 BOOL lre_is_id_start(uint32_t c)

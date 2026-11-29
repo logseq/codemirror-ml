@@ -141,6 +141,7 @@ typedef struct {
        in hash_table[]. The strings in hash_table[] have a length !=
        1. */
     CharRange cr;
+    BOOL exact_chars; /* ranges use input code points, even with /vi */
     uint32_t n_strings;
     uint32_t hash_size;
     int hash_bits;
@@ -160,6 +161,7 @@ static uint32_t re_string_hash(int len, const uint32_t *buf)
 static void re_string_list_init(REParseState *s1, REStringList *s)
 {
     cr_init(&s->cr, s1->opaque, lre_realloc);
+    s->exact_chars = FALSE;
     s->n_strings = 0;
     s->hash_size = 0;
     s->hash_bits = 0;
@@ -305,6 +307,12 @@ static int re_string_list_op(REStringList *a, REStringList *b, int op)
     int i, ret;
     REString *p, **pp;
 
+    if (a->exact_chars != b->exact_chars) {
+        REStringList *folded = a->exact_chars ? b : a;
+        if (cr_regexp_expand_canonical(&folded->cr))
+            return -1;
+        folded->exact_chars = TRUE;
+    }
     if (cr_op1(&a->cr, b->cr.points, b->cr.len, op))
         return -1;
 
@@ -958,11 +966,11 @@ static int parse_unicode_property(REParseState *s, REStringList *cr,
         return re_parse_error(s, "unknown unicode property name");
     }
 
-    /* the ordering of case folding and inversion  differs with
-       unicode_sets. 'unicode_sets' ordering is more consistent */
-    /* XXX: the spec seems incorrect, we do it as the other engines
-       seem to do it. */
-    if (s->ignore_case && s->unicode_sets) {
+    /* V8's LookupSpecialPropertyValueName keeps ASCII in input code points
+       under /vi. This can split a case equivalence class (e.g. K/k vs. K). */
+    cr->exact_chars = s->ignore_case && s->unicode_sets && !strcmp(name, "ASCII");
+    /* /vi folds other properties before inversion; /ui inverts first. */
+    if (s->ignore_case && s->unicode_sets && !cr->exact_chars) {
         if (re_string_list_canonicalize(s, cr, s->is_unicode)) {
             re_string_list_free(cr);
             goto out_of_memory;
@@ -1027,6 +1035,9 @@ static int parse_class_string_disjunction(REParseState *s, REStringList *cr,
     if (s->ignore_case) {
         if (re_string_list_canonicalize(s, cr, TRUE))
             goto fail;
+        /* V8's AddClassString keeps only the canonical code point for a
+           length-one string. Longer strings still match case-insensitively. */
+        cr->exact_chars = cr->cr.len != 0;
     }
     p++; /* skip the '}' */
     dbuf_free(&str);
@@ -1238,7 +1249,7 @@ static int get_class_atom(REParseState *s, REStringList *cr,
     return c;
 }
 
-static int re_emit_range(REParseState *s, const CharRange *cr)
+static int re_emit_range(REParseState *s, const CharRange *cr, BOOL ignore_case)
 {
     int len, i;
     uint32_t high;
@@ -1255,7 +1266,7 @@ static int re_emit_range(REParseState *s, const CharRange *cr)
         if (high <= 0xffff) {
             /* can use 16 bit ranges with the conversion that 0xffff =
                infinity */
-            re_emit_op_u16(s, s->ignore_case ? REOP_range_i : REOP_range, len);
+            re_emit_op_u16(s, ignore_case ? REOP_range_i : REOP_range, len);
             for(i = 0; i < cr->len; i += 2) {
                 dbuf_put_u16(&s->byte_code, cr->points[i]);
                 high = cr->points[i + 1] - 1;
@@ -1264,7 +1275,7 @@ static int re_emit_range(REParseState *s, const CharRange *cr)
                 dbuf_put_u16(&s->byte_code, high);
             }
         } else {
-            re_emit_op_u16(s, s->ignore_case ? REOP_range32_i : REOP_range32, len);
+            re_emit_op_u16(s, ignore_case ? REOP_range32_i : REOP_range32, len);
             for(i = 0; i < cr->len; i += 2) {
                 dbuf_put_u32(&s->byte_code, cr->points[i]);
                 dbuf_put_u32(&s->byte_code, cr->points[i + 1] - 1);
@@ -1294,11 +1305,12 @@ static int re_emit_string_list(REParseState *s, const REStringList *sl)
     REString **tab, *p;
     int i, j, split_pos, last_match_pos, n;
     BOOL has_empty_string, is_last;
+    BOOL fold_input = s->ignore_case && !sl->exact_chars;
     
     //    re_string_list_dump("sl", sl);
     if (sl->n_strings == 0) {
         /* simple case: only characters */
-        if (re_emit_range(s, &sl->cr))
+        if (re_emit_range(s, &sl->cr, fold_input))
             return -1;
     } else {
         /* at least one string list is present : match the longest ones first */
@@ -1347,7 +1359,7 @@ static int re_emit_string_list(REParseState *s, const REStringList *sl)
                 split_pos = re_emit_op_u32(s, REOP_split_next_first, 0);
             else
                 split_pos = 0; /* not used */
-            if (re_emit_range(s, &sl->cr)) {
+            if (re_emit_range(s, &sl->cr, fold_input)) {
                 lre_realloc(s->opaque, tab, 0);
                 return -1;
             }
@@ -1369,6 +1381,28 @@ static int re_emit_string_list(REParseState *s, const REStringList *sl)
 
 static int re_parse_nested_class(REParseState *s, REStringList *cr, const uint8_t **pp);
 
+static int re_add_class_range(REParseState *s, CharRange *cr,
+                              uint32_t start, uint32_t end)
+{
+    CharRange range;
+    int ret;
+
+    if (!s->ignore_case)
+        return cr_union_interval(cr, start, end);
+    if (start == end) {
+        start = lre_canonicalize(start, s->is_unicode);
+        return cr_union_interval(cr, start, start);
+    }
+    cr_init(&range, s->opaque, lre_realloc);
+    ret = cr_add_interval(&range, start, end + 1);
+    if (!ret)
+        ret = cr_regexp_canonicalize(&range, s->is_unicode);
+    if (!ret)
+        ret = cr_op1(cr, range.points, range.len, CR_OP_UNION);
+    cr_free(&range);
+    return ret;
+}
+
 static int re_parse_class_set_operand(REParseState *s, REStringList *cr, const uint8_t **pp)
 {
     int c1;
@@ -1384,9 +1418,7 @@ static int re_parse_class_set_operand(REParseState *s, REStringList *cr, const u
         if (c1 < CLASS_RANGE_BASE) {
             /* create a range with a single character */
             re_string_list_init(s, cr);
-            if (s->ignore_case)
-                c1 = lre_canonicalize(c1, s->is_unicode);
-            if (cr_union_interval(&cr->cr, c1, c1)) {
+            if (re_add_class_range(s, &cr->cr, c1, c1)) {
                 re_string_list_free(cr);
                 return -1;
             }
@@ -1400,13 +1432,14 @@ static int re_parse_nested_class(REParseState *s, REStringList *cr, const uint8_
     const uint8_t *p;
     uint32_t c1, c2;
     int ret;
-    REStringList cr1_s, *cr1 = &cr1_s;
+    REStringList cr1_s, *cr1 = &cr1_s, folded_union;
     BOOL invert, is_first;
 
     if (lre_check_stack_overflow(s->opaque, 0))
         return re_parse_error(s, "stack overflow");
 
     re_string_list_init(s, cr);
+    re_string_list_init(s, &folded_union);
     p = *pp;
     p++;    /* skip '[' */
 
@@ -1419,6 +1452,7 @@ static int re_parse_nested_class(REParseState *s, REStringList *cr, const uint8_
     /* handle unions */
     is_first = TRUE;
     for(;;) {
+        CharRange *union_ranges = cr->exact_chars ? &folded_union.cr : &cr->cr;
         if (*p == ']')
             break;
         if (*p == '[' && s->unicode_sets) {
@@ -1458,33 +1492,20 @@ static int re_parse_nested_class(REParseState *s, REStringList *cr, const uint8_
                     re_parse_error(s, "invalid class range");
                     goto fail;
                 }
-                if (s->ignore_case) {
-                    CharRange cr2_s, *cr2 = &cr2_s;
-                    cr_init(cr2, s->opaque, lre_realloc);
-                    if (cr_add_interval(cr2, c1, c2 + 1) ||
-                        cr_regexp_canonicalize(cr2, s->is_unicode) ||
-                        cr_op1(&cr->cr, cr2->points, cr2->len, CR_OP_UNION)) {
-                        cr_free(cr2);
-                        goto memory_error;
-                    }
-                    cr_free(cr2);
-                } else {
-                    if (cr_union_interval(&cr->cr, c1, c2))
-                        goto memory_error;
-                }
+                if (re_add_class_range(s, union_ranges, c1, c2))
+                    goto memory_error;
                 is_first = FALSE; /* union operation */
             } else {
             class_atom:
                 if (c1 >= CLASS_RANGE_BASE) {
                 class_union:
-                    ret = re_string_list_op(cr, cr1, CR_OP_UNION);
+                    ret = re_string_list_op(cr->exact_chars && !cr1->exact_chars ?
+                                            &folded_union : cr, cr1, CR_OP_UNION);
                     re_string_list_free(cr1);
                     if (ret)
                         goto memory_error;
                 } else {
-                    if (s->ignore_case)
-                        c1 = lre_canonicalize(c1, s->is_unicode);
-                    if (cr_union_interval(&cr->cr, c1, c1))
+                    if (re_add_class_range(s, union_ranges, c1, c1))
                         goto memory_error;
                 }
             }
@@ -1533,6 +1554,10 @@ static int re_parse_nested_class(REParseState *s, REStringList *cr, const uint8_
 
     p++;    /* skip ']' */
     *pp = p;
+    /* Convert the remaining folded operands of a union in one pass. */
+    if ((folded_union.cr.len != 0 || folded_union.n_strings != 0) &&
+        re_string_list_op(cr, &folded_union, CR_OP_UNION))
+        goto memory_error;
     if (invert) {
         /* XXX: add may_contain_string syntax check to be fully
            compliant. The test here accepts more input than the
@@ -1544,10 +1569,13 @@ static int re_parse_nested_class(REParseState *s, REStringList *cr, const uint8_
         if (cr_invert(&cr->cr))
             goto memory_error;
     }
+    if (cr->exact_chars)
+        re_string_list_free(&folded_union);
     return 0;
  memory_error:
     re_parse_out_of_memory(s);
  fail:
+    re_string_list_free(&folded_union);
     re_string_list_free(cr);
     return -1;
 }
