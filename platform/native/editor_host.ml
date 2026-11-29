@@ -60,7 +60,7 @@ let direction = function
   | Geometry.Left_to_right -> Core.Left_to_right
   | Right_to_left -> Right_to_left
 
-let bind ?editor_node ?(measure_blocks = fun _ -> []) ?scroll_into_view
+let bind ?editor_node ?(measure_blocks = fun _ -> []) ?covered ?scroll_into_view
     ?(destroy = fun () -> ()) (native : (_, _) Host.t) ~render =
   let { Host.clock; geometry; input; surface } = native in
   let content = surface.root Surface.Content in
@@ -150,7 +150,8 @@ let bind ?editor_node ?(measure_blocks = fun _ -> []) ?scroll_into_view
   let scroll_into_view =
     Option.value scroll_into_view
       ~default:
-        (Editor_scroll.apply native ~coords_at:geometry.caret_rect ~line_top)
+        (Editor_scroll.apply ?covered native ~coords_at:geometry.caret_rect
+           ~line_top)
   in
   let adjust_scroll adjustment =
     match scroller () with
@@ -221,7 +222,7 @@ let bind ?editor_node ?(measure_blocks = fun _ -> []) ?scroll_into_view
   in
   (host, bind_input)
 
-let bind_retained ?editor_node ?widgets native =
+let bind_retained ?editor_node ?widgets ?covered native =
   let make_renderer () = Editor_render.create ?widgets native in
   let renderer = ref (make_renderer ()) in
   let destroy () = Editor_render.destroy !renderer in
@@ -276,4 +277,4 @@ let bind_retained ?editor_node ?widgets native =
     | block :: _ when block.range.from = range.from -> collect None blocks
     | _ -> []
   in
-  bind ?editor_node ~measure_blocks ~destroy native ~render
+  bind ?editor_node ~measure_blocks ?covered ~destroy native ~render

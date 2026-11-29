@@ -554,6 +554,16 @@ let base_style =
               ];
             rule ".cm-content .cm-line"
               [ ("display", "block"); ("padding", "0 2px 0 6px") ];
+            rule ".cm-panels"
+              [
+                ("box-sizing", "border-box");
+                ("position", "sticky");
+                ("left", "0");
+                ("right", "0");
+                ("z-index", "300");
+              ];
+            rule ".cm-panels-top" [ ("top", "0") ];
+            rule ".cm-panels-bottom" [ ("bottom", "0") ];
             rule ".cm-content .cm-widgetBuffer"
               [
                 ("vertical-align", "text-top");

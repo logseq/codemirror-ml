@@ -133,3 +133,132 @@ let covered_margins ~top ~bottom =
     (fun owner ->
       { Scroll_layout.owner; left = None; right = None; top; bottom })
     owner
+
+module type Backend = sig
+  type node
+  type host
+
+  val same : host -> node -> node -> bool
+
+  val sync :
+    host ->
+    placement ->
+    container:node option ->
+    previous:node list ->
+    node list ->
+    unit
+end
+
+module Make (Backend : Backend) = struct
+  type panel = {
+    dom : Backend.node;
+    top : bool;
+    mount : unit -> unit;
+    update : Editor_view.update -> unit;
+    destroy : unit -> unit;
+  }
+
+  type nonrec constructor = (Editor_view.t, panel) constructor
+
+  let define = define
+  let show_panel = Facet.define_list ()
+  let panels = Facet.define ~combine:combine_config ()
+
+  type instance = {
+    host : Backend.host;
+    mutable input : constructor option list;
+    mutable state : (Editor_view.t, panel) t;
+    mutable config : Backend.node config;
+  }
+
+  let nodes state placement =
+    List.filter_map
+      (fun (_, entry) ->
+        if entry.placement = placement then Some entry.panel.dom else None)
+      state.entries
+
+  let same_container host before after =
+    match (before, after) with
+    | None, None -> true
+    | Some before, Some after -> Backend.same host before after
+    | _ -> false
+
+  let sync instance config next =
+    let before = instance.state and previous_config = instance.config in
+    let group placement from into =
+      if before != next || not (same_container instance.host from into) then
+        Backend.sync instance.host placement ~container:into
+          ~previous:(nodes before placement) (nodes next placement)
+    in
+    group Top previous_config.top_container config.top_container;
+    group Bottom previous_config.bottom_container config.bottom_container;
+    instance.state <- next;
+    instance.config <- config
+
+  let destroy_panels panels =
+    List.fold_left
+      (fun raised panel ->
+        try
+          panel.destroy ();
+          raised
+        with exn -> ( match raised with Some _ -> raised | None -> Some exn))
+      None panels
+
+  let destroy instance =
+    let raised =
+      List.map (fun (_, entry) -> entry.panel) instance.state.entries
+      |> destroy_panels
+    in
+    sync instance instance.config empty;
+    Option.iter raise raised
+
+  let refresh instance view update =
+    let state = Editor_view.state view in
+    let input = Editor_state.facet state show_panel in
+    let config = Editor_state.facet state panels in
+    let update_panel panel = Option.iter panel.update update in
+    if input == instance.input then (
+      List.iter
+        (fun (_, entry) -> update_panel entry.panel)
+        instance.state.entries;
+      sync instance config instance.state)
+    else
+      let next, membership =
+        reconcile ~context:view
+          ~placement:(fun panel -> if panel.top then Top else Bottom)
+          ~update:update_panel instance.state input
+      in
+      let raised =
+        destroy_panels (membership.removed_top @ membership.removed_bottom)
+      in
+      sync instance config next;
+      instance.input <- input;
+      List.iter (fun panel -> panel.mount ()) membership.added;
+      Option.iter raise raised
+
+  let plugin =
+    let spec =
+      {
+        View_plugin.default_spec with
+        update =
+          (fun instance update ->
+            refresh instance (View_update.view update) (Some update));
+        destroy;
+      }
+    in
+    Editor_view.Plugin.define ~spec (fun view host ->
+        let instance =
+          { host; input = []; state = empty; config = combine_config [] }
+        in
+        match refresh instance view None with
+        | () -> instance
+        | exception exn ->
+            (try destroy instance with _ -> ());
+            raise exn)
+
+  let extension host = Editor_view.Plugin.of_ plugin host
+
+  let get_panel view constructor =
+    Option.bind (Editor_view.plugin view plugin) (fun instance ->
+        find instance.state constructor)
+end
