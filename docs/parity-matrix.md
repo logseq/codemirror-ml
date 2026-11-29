@@ -61,6 +61,12 @@ tracked separately below.
 
 ## Port coverage
 
+
+> Scope note: `legacy-modes`, legacy entries in `language-data`, StreamLanguage
+> compatibility used to host those modes, and CodeMirror 5-era compatibility are
+> explicitly excluded from the supported product scope. Rows documenting existing
+> experiments are historical evidence, not remaining required work.
+
 The scaffold contains native and Melange smoke tests. Coverage for the
 runtime regexp primitive, Unicode primitives, streamparser/language slices,
 commands/search slices, rectangular selection, Lezer Common, Merge/Collab computation, State core, typed identity infrastructure, view input primitives, autocomplete/lint cores, runtime utility dependencies, highlighting/theme primitives, and LSP client foundations are recorded below.

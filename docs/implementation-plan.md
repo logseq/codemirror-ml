@@ -33,7 +33,7 @@ This plan operationalizes `docs/specification.md` and the detailed inventories i
 | Collab | `packages/collab` | state core | 24 upstream collab cases |
 | Merge | `packages/merge` | state core, language later | 31 upstream merge cases |
 | LSP client | `packages/lsp-client` | state core, feature packages | upstream LSP cases plus fake-server fixtures |
-| Streamparser/legacy modes | `packages/streamparser`, `packages/legacy-modes` | language core | legacy/stream parser tests and golden modes |
+| Streamparser/legacy modes | Out of scope for product support; existing reference code must not block modern work | none | No new legacy investment |
 | Language packages | `packages/lang-*` | language core, Lezer grammars | per-language upstream tests and parser goldens |
 | Preset/themes | `packages/codemirror` | feature packages | setup composition/order tests |
 | Lettera-like shell | separate application layer after editor core | LUI integration | cross-platform end-to-end workflows |
@@ -69,7 +69,7 @@ Ownership can be subdivided further when a workstream becomes a bottleneck, but 
 3. Language core.
 4. Autocomplete, lint, merge UI state machines.
 5. LSP client codecs and state machines.
-6. Streamparser and legacy modes.
+6. Do not invest in streamparser-hosted legacy modes; they are out of scope.
 
 ### Wave 3 — full feature surface
 
