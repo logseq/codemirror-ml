@@ -1,18 +1,36 @@
-(test
- (name language_test)
+(tests
+ (names
+  language_test
+  test_doc_input
+  test_fold_state
+  test_indent_state
+  test_language_state)
  (package codemirror-ml)
  (modes native)
  (libraries codemirror-ml.language))
+
+(alias
+ (name native-tests)
+ (deps
+  (alias runtest)))
 
 (melange.emit
  (target output)
  (alias melange-compile)
  (module_systems commonjs)
- (libraries codemirror-ml.language))
+ (libraries
+  codemirror-ml.language
+  codemirror-ml.language_clock_melange
+  codemirror-ml.weak_identity_map_melange))
 
 (rule
  (alias melange-tests)
  (deps
   (alias melange-compile))
  (action
-  (run node %{dep:output/test/upstream/language/language_test.js})))
+  (progn
+   (run node %{dep:output/test/upstream/language/language_test.js})
+   (run node %{dep:output/test/upstream/language/test_doc_input.js})
+   (run node %{dep:output/test/upstream/language/test_fold_state.js})
+   (run node %{dep:output/test/upstream/language/test_indent_state.js})
+   (run node %{dep:output/test/upstream/language/test_language_state.js}))))

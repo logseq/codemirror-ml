@@ -8,7 +8,11 @@
  (target output)
  (alias melange-compile)
  (module_systems commonjs)
- (libraries codemirror-ml.language codemirror-ml.streamparser))
+ (libraries
+  codemirror-ml.language
+  codemirror-ml.streamparser
+  codemirror-ml.language_clock_melange
+  codemirror-ml.weak_identity_map_melange))
 
 (rule
  (alias melange-tests)
