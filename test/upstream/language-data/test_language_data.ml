@@ -184,42 +184,11 @@ let check_loading () =
     (Option.is_none (D.support (find (Catalog.languages ~load ()))));
   eq "one provider invocation per attempt" 2 !attempts
 
-let check_bundled_providers () =
-  let module Builtin = Codemirror_ml_language_data_builtin.Make (Async) in
-  let module State = Codemirror_ml_state in
-  let module Language = Codemirror_ml_language.Language in
-  let module Tree = Lezer_common.Tree in
-  let bundled = Builtin.languages () in
-  let check_provider (filename, source, top) =
-    let description = Option.get (D.match_filename bundled (text filename)) in
-    let support =
-      match !(D.load description) with
-      | Async.Done (Ok support) -> support
-      | _ -> failwith ("No bundled support for " ^ filename)
-    in
-    let state =
-      State.Editor_state.create
-        ~doc:(State.Change_set.String (State.Utf16.of_utf8 source))
-        ~extensions:(State.Extension.group
-          [ Language.Support.extension support;
-            State.Facet.of_ Language.parse_clock (fun () -> 0.) ])
-        ()
-    in
-    let tree = Language.syntax_tree state in
-    eq filename top (Tree.Syntax_node.name (Tree.top_node tree));
-    check (filename ^ " UTF-16 length") (Tree.length tree = Utf16.length (text source))
-  in
-  List.iter check_provider
-    [ ("file.java", {|class Example { String value = "🌿"; }|}, "Program");
-      ("file.json", {|{"value": "🌿"}|}, "JsonText");
-      ("file.wat", {|(module (data "🌿"))|}, "Module") ]
-
 let cases =
   [
     ("pinned catalog metadata, discovery and load contracts", fun () ->
       check_catalog ();
       check_loading ());
-    ("bundled catalog installs production parsers", check_bundled_providers);
   ]
 
 let () =

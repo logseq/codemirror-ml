@@ -20,9 +20,16 @@ commit `4fb4bc7` and builds on the first wave's JSON, Java, Lezer and WAST ports
   indentation, folding, comments, close-bracket metadata, completion sources,
   keymaps and other opt-in support. Use the shared editor interfaces for
   extensions and keep UI hosts outside language packages.
+- JavaScript, HTML and XML tag closing run through the view's ordered input
+  handler facet. Handlers receive a UTF-16 replacement and can consult the
+  normal transaction before dispatching their own. Markdown's URL paste
+  extension reads plain clipboard text through the shared view event.
 - Resolve the catalog's typed requests through lazy OCaml language support
   factories. Preserve request options, SQL dialects and host-selected async
   loading semantics, including cached success and recoverable failure.
+
+The wave covers modern language packages. The pinned source and manifest of
+each package can be used without legacy modes or StreamLanguage.
 
 ## Dependency order
 

@@ -304,8 +304,8 @@ All 143 entries can be discovered now. A native or Melange host instantiates
 support directly. The bundled catalog accepts a fallback resolver for
 remaining modern languages and named legacy modes. The shared suite uses
 a stream-backed support fixture to verify deferred execution, shared
-pending loads, cached success and retry after a recoverable error. It loads
-the bundled support into production editor states and checks their parser
+pending loads, cached success and retry after a recoverable error. A separate
+bundled suite loads the production parsers into editor states and checks their
 roots and UTF-16 lengths.
 
 The pinned release registers zero upstream Node and zero browser cases. One

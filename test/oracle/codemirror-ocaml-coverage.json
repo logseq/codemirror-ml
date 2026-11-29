@@ -9,8 +9,8 @@
         "file": "test/upstream/language-data/test_language_data.ml",
         "binding": "cases"
       },
-      "scope": "The pinned package registers no upstream tests. The shared contract suite verifies all 143 catalog rows and typed requests, all declared names and extensions, all 8 filename predicates, fuzzy discovery, and deferred loading, caching and retry with a fixture. It also verifies bundled editor parser loading for Java, JSON and WAST.",
-      "gap": "Other catalog requests need a host provider. The Java, JSON and WAST parser behavior suites are registered separately."
+      "scope": "The pinned package registers no upstream tests. The shared contract suite verifies all 143 catalog rows and typed requests, all declared names and extensions, all 8 filename predicates, fuzzy discovery, and deferred loading, caching and retry with a fixture.",
+      "gap": "Bundled parser installation is verified in a separate suite."
     },
     {
       "package": "lang-java",
