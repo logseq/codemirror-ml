@@ -95,6 +95,7 @@ let take_scroll_target t =
 let update_listener : (update -> unit, _) Facet.t = Facet.define_list ()
 let exception_sink : (exn -> unit, _) Facet.t = Facet.define_list ()
 let panels : (t -> Panel_ui.t option, _) Facet.t = Facet.define_list ()
+let panel_mount_focus : (string * Panel_ui.focus, _) Facet.t = Facet.define_list ()
 let style_modules : (Style_mod.t, _) Facet.t = Facet.define_list ()
 let announce : State.Utf16.t State.State_effect.key = State.State_effect.define ()
 let history_input : [ `Undo | `Redo ] View_event.key =
@@ -234,6 +235,7 @@ let main_selection state =
   State.Editor_selection.main (Editor_state.selection state)
 
 let sync_panels t =
+  let previous = t.current_panels in
   let sources = Editor_state.facet t.state panels in
   let next =
     List.filter_map
@@ -251,10 +253,18 @@ let sync_panels t =
       (fun (a : Panel_ui.t) (b : Panel_ui.t) ->
         a.id = b.id && a.class_name = b.class_name && a.top = b.top
         && a.controls = b.controls)
-      t.current_panels next)
+      previous next)
   in
-  if next <> [] || t.current_panels <> [] then t.host.sync_panels next;
-  t.current_panels <- next;
+  if not (List.equal ( == ) previous next) then (
+    t.host.sync_panels next;
+    t.current_panels <- next;
+    let focus_requests = Editor_state.facet t.state panel_mount_focus in
+    List.iter
+      (fun (id, focus) ->
+        let has_id (panel : Panel_ui.t) = panel.id = id in
+        if List.exists has_id next && not (List.exists has_id previous) then
+          t.host.focus_panel id focus)
+      focus_requests);
   changed
 
 let publish_announcements t transactions =

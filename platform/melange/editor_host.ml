@@ -423,15 +423,50 @@ let base_style =
                 ("flex-direction", "column");
               ];
             rule ".cm-editor.cm-focused" [ ("outline", "1px dotted #212121") ];
-            rule ".cm-panels" [ ("box-sizing", "border-box"); ("position", "relative") ];
-            rule ".cm-announced"
+            rule ".cm-editor .cm-panels"
               [
-                ("position", "absolute");
-                ("top", "-10000px");
-                ("height", "1px");
-                ("width", "1px");
-                ("overflow", "hidden");
+                ("box-sizing", "border-box"); ("position", "sticky");
+                ("left", "0"); ("right", "0"); ("z-index", "300");
+                ("background-color", "#f5f5f5"); ("color", "black");
               ];
+            rule ".cm-editor .cm-panels-top"
+              [ ("top", "0"); ("border-bottom", "1px solid #ddd") ];
+            rule ".cm-editor .cm-panels-bottom"
+              [ ("bottom", "0"); ("border-top", "1px solid #ddd") ];
+            rule ".cm-editor.cm-dark .cm-panels"
+              [ ("background-color", "#333338"); ("color", "white"); ("border", "0") ];
+            rule ".cm-editor .cm-dialog"
+              [ ("padding", "2px 19px 4px 6px"); ("position", "relative") ];
+            rule ".cm-editor .cm-dialog label" [ ("font-size", "80%") ];
+            rule ".cm-editor .cm-dialog-close"
+              [
+                ("position", "absolute"); ("top", "3px"); ("right", "4px");
+                ("background-color", "inherit"); ("border", "none");
+                ("font", "inherit"); ("font-size", "14px"); ("padding", "0");
+              ];
+            rule ".cm-editor .cm-button"
+              [
+                ("vertical-align", "middle"); ("color", "inherit");
+                ("font-size", "70%"); ("padding", ".2em 1em");
+                ("border-radius", "1px"); ("background-image", "linear-gradient(#eff1f5, #d9d9df)");
+                ("border", "1px solid #888");
+              ];
+            rule ".cm-editor .cm-button:active"
+              [ ("background-image", "linear-gradient(#b4b4b4, #d0d3d6)") ];
+            rule ".cm-editor.cm-dark .cm-button"
+              [ ("background-image", "linear-gradient(#393939, #111)") ];
+            rule ".cm-editor.cm-dark .cm-button:active"
+              [ ("background-image", "linear-gradient(#111, #333)") ];
+            rule ".cm-editor .cm-textfield"
+              [
+                ("vertical-align", "middle"); ("color", "inherit");
+                ("font-size", "70%"); ("border", "1px solid silver");
+                ("padding", ".2em .5em"); ("background-color", "white");
+              ];
+            rule ".cm-editor.cm-dark .cm-textfield"
+              [ ("border", "1px solid #555"); ("background-color", "inherit") ];
+            rule ".cm-announced"
+              [ ("position", "fixed"); ("top", "-10000px") ];
             rule ".cm-editor > .cm-scroller"
               [
                 ("display", "flex !important");

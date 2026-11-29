@@ -18,17 +18,10 @@ let is_isolated_surrogate name =
   && Char.code name.[2] land 0xc0 = 0x80
 
 let single_code_point name =
-  match Sys.backend_type with
-  | Other "Melange" ->
-      String.length name = 1
-      || (String.length name = 2
-          && Char.code name.[0] land 0xfc00 = 0xd800
-          && Char.code name.[1] land 0xfc00 = 0xdc00)
-  | _ ->
-      let first = String.get_utf_8_uchar name 0 in
-      (Uchar.utf_decode_is_valid first
-       && Uchar.utf_decode_length first = String.length name)
-      || is_isolated_surrogate name
+  let first = String.get_utf_8_uchar name 0 in
+  (Uchar.utf_decode_is_valid first
+   && Uchar.utf_decode_length first = String.length name)
+  || is_isolated_surrogate name
 
 let key_of_name = function
   | " " | "Space" -> Space

@@ -32,6 +32,40 @@ let detect window =
 
 let platform t = t.platform
 
+(* Shared keymap shortcuts are OCaml byte strings on both backends. Keep an
+   isolated surrogate as its three-byte WTF-8 encoding. *)
+let key_of_browser_name name =
+  let text = Utf16.of_js_string name in
+  let length = Utf16.length text in
+  let rec all_ascii index =
+    index = length || (Utf16.get text index < 0x80 && all_ascii (index + 1))
+  in
+  if all_ascii 0 then Keymap.key_of_name name
+  else
+    let output = Buffer.create (length * 3) in
+    let add_byte byte = Buffer.add_char output (Char.chr byte) in
+    let rec add index =
+      if index < length then (
+        let unit = Utf16.get text index in
+        let next =
+          if unit >= 0xd800 && unit <= 0xdbff && index + 1 < length
+          then Utf16.get text (index + 1) else 0
+        in
+        if next >= 0xdc00 && next <= 0xdfff then (
+          let u = ((unit - 0xd800) lsl 10) + next - 0xdc00 + 0x10000 in
+          Buffer.add_utf_8_uchar output (Uchar.of_int u);
+          add (index + 2))
+        else (
+          if unit >= 0xd800 && unit <= 0xdfff then (
+            add_byte (0xe0 lor (unit lsr 12));
+            add_byte (0x80 lor ((unit lsr 6) land 0x3f));
+            add_byte (0x80 lor (unit land 0x3f)))
+          else Buffer.add_utf_8_uchar output (Uchar.of_int unit);
+          add (index + 1)))
+    in
+    add 0;
+    Keymap.key_of_name (Buffer.contents output)
+
 let normalize t raw =
   let mods = Input.modifiers raw in
   let code = Input.key_code raw in
@@ -41,7 +75,7 @@ let normalize t raw =
         meta_key = mods.meta; ctrl_key = mods.ctrl; alt_key = mods.alt }
   in
   Keymap.{
-    key = key_of_name name;
+    key = key_of_browser_name name;
     modifiers = { alt = mods.alt; ctrl = mods.ctrl; meta = mods.meta; shift = mods.shift };
     base_key = Option.map key_of_name (W3c_keyname.base code);
     shifted_key = Option.map key_of_name (W3c_keyname.shift code);

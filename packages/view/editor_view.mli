@@ -32,6 +32,10 @@ val history_input : [ `Undo | `Redo ] View_event.key
 (** Hosts add the typed history intent to a [beforeinput] event. *)
 
 val panels : (t -> Panel_ui.t option, (t -> Panel_ui.t option) list) State.Facet.t
+val panel_mount_focus :
+  (string * Panel_ui.focus, (string * Panel_ui.focus) list) State.Facet.t
+(** Focus requests by panel ID, applied on mount before update listeners. *)
+
 val style_modules : (Style_mod.t, Style_mod.t list) State.Facet.t
 val current_panels : t -> Panel_ui.t list
 val panel_has_focus : ?field:string -> t -> string -> bool

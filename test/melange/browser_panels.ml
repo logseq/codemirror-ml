@@ -10,9 +10,9 @@ let edit_field : Dom.element -> unit =
     field.dispatchEvent(new InputEvent("input", {bubbles: true}))
   }|}]
 
-let press_f3 : Dom.element -> bool =
+let press_unicode_key : Dom.element -> bool =
   [%mel.raw {|field => field.dispatchEvent(new KeyboardEvent("keydown", {
-    key: "F3", keyCode: 114, bubbles: true, cancelable: true
+    key: "😀", bubbles: true, cancelable: true
   }))|}]
 
 external caret : Dom.element -> int = "selectionStart" [@@mel.get]
@@ -58,7 +58,7 @@ let run () =
     Result.is_ok (Editor.dispatch_specs view
       [State.Transaction.spec ~selection:(State.Editor_selection.single pos) ()])
   in
-  let key = Result.get_ok (View.Keymap.parse_shortcut "F3") in
+  let key = Result.get_ok (View.Keymap.parse_shortcut "\240\159\152\128") in
   let extensions =
     State.Extension.group [
       State.State_field.extension field;
@@ -89,8 +89,8 @@ let run () =
       check "panel input retains its caret when the transaction renders"
         (Dom.same_node (Dom.node_of_element input) (Dom.node_of_element (field_element ()))
          && caret input = 2 && Editor.panel_has_focus ~field:"query" view scope);
-      check "panel key prevents default" (not (press_f3 input));
+      check "panel key prevents default" (not (press_unicode_key input));
       let selection = State.Editor_state.selection (Editor.state view) in
-      check "F3 uses the panel scope"
+      check "a non-BMP key uses the panel scope"
         (State.Selection_range.head (State.Editor_selection.main selection) = 2);
       check "panel command preserves input focus" (Editor.panel_has_focus view scope))

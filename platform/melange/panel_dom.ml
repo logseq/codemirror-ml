@@ -12,6 +12,8 @@ external set_checked : Dom.element -> bool -> unit = "checked" [@@mel.set]
 external select : Dom.element -> unit = "select" [@@mel.send]
 external text_content : Dom.element -> string = "textContent" [@@mel.get]
 external set_text_content : Dom.element -> string -> unit = "textContent" [@@mel.set]
+external set_timeout : Dom.window -> (unit -> unit) -> int -> int = "setTimeout" [@@mel.send]
+external clear_timeout : Dom.window -> int -> unit = "clearTimeout" [@@mel.send]
 
 let node = Dom.node_of_element
 let set = Dom.set_attribute
@@ -97,12 +99,19 @@ type t = {
   mutable panels : panel list;
   mutable top : Dom.element option;
   mutable bottom : Dom.element option;
-  mutable status : Dom.element option;
+  status : Dom.element;
+  mutable clear_announcement : (unit -> unit) option;
 }
 
 let create ~root ~editor ~scroller ~keys ~view =
-  { root; editor; scroller; document = Dom.document_of_root root; keys; view;
-    panels = []; top = None; bottom = None; status = None }
+  let document = Dom.document_of_root root in
+  let status = Dom.create_element document "div" in
+  set status "class" "cm-announced";
+  set status "aria-live" "polite";
+  let children = node editor in
+  Dom.insert_before children (node status) ~before:(Dom.first_child children);
+  { root; editor; scroller; document; keys; view; panels = []; top = None;
+    bottom = None; status; clear_announcement = None }
 
 let emit panel event = panel.model.on_event event
 
@@ -205,6 +214,19 @@ let find_field panel name =
       | _ -> None)
     panel.controls
 
+let read_form panel =
+  List.iter
+    (function
+      | Model.Text { name; value = previous; _ } ->
+          Option.iter
+            (fun field ->
+              let current = state_string (value field) in
+              if not (State_text.equal previous current) then
+                ignore (emit panel (Text_changed (name, current))))
+            (find_field panel name)
+      | _ -> ())
+    panel.model.controls
+
 let target_field panel event =
   Option.bind (Option.bind (Input.target event) Dom.node_of_target) (fun target ->
       List.find_map
@@ -238,14 +260,16 @@ let make_panel t model =
       | Some scope, Some view ->
           Key_event.apply (View.Editor_view.run_scope_handlers ~scope view event) raw
       | _ -> ());
-      if not (Input.default_prevented raw) && emit panel (Key (target_field panel raw, event))
-      then Input.prevent_default raw)
+      if not (Input.default_prevented raw) then (
+        if form && View.Keymap.key_name event.key = "Enter" then read_form panel;
+        if emit panel (Key (target_field panel raw, event)) then Input.prevent_default raw))
   in
   panel.listeners <-
     listen body Input.keydown keydown
     :: (if form then
           [ listen body (Input.plain "submit") (fun event ->
                 Input.prevent_default event;
+                read_form panel;
                 ignore (emit panel Submit)) ]
         else []);
   panel
@@ -345,26 +369,27 @@ let focus t id ({ field; select = select_contents } : Model.focus) =
          if select_contents then select input)
 
 let announce t messages =
-  let status =
-    match t.status with
-    | Some status -> status
-    | None ->
-        let status = Dom.create_element t.document "div" in
-        set status "class" "cm-announced";
-        set status "aria-live" "polite";
-        Dom.append_child (node t.editor) (node status);
-        t.status <- Some status;
-        status
-  in
-  set_text_content status "";
+  Option.iter (fun cancel -> cancel ()) t.clear_announcement;
+  set_text_content t.status "";
+  t.clear_announcement <-
+    Option.map
+      (fun window ->
+        let timer =
+          set_timeout window (fun () ->
+            t.clear_announcement <- None;
+            set_text_content t.status "\u{00A0}") 200
+        in
+        fun () -> clear_timeout window timer)
+      (Dom.window t.document);
   List.iter
     (fun message ->
       let item = Dom.create_element t.document "div" in
       set_text_content item (native_string message);
-      Dom.append_child (node status) (node item))
+      Dom.append_child (node t.status) (node item))
     messages
 
 let destroy t =
   sync t [];
-  Option.iter detach t.status;
-  t.status <- None
+  Option.iter (fun cancel -> cancel ()) t.clear_announcement;
+  t.clear_announcement <- None;
+  detach t.status
