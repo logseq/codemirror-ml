@@ -541,6 +541,7 @@ static __maybe_unused void lre_dump_bytecode(const uint8_t *buf,
             break;
         case REOP_goto:
         case REOP_advance_unicode_search:
+        case REOP_advance_unicode_search_code_point:
         case REOP_split_goto_first:
         case REOP_split_next_first:
         case REOP_lookahead:
@@ -2672,9 +2673,30 @@ static void *lre_bytecode_realloc(void *opaque, void *ptr, size_t size)
     }
 }
 
+static BOOL re_opcode_requires_code_point(int opcode)
+{
+    switch (opcode) {
+    case REOP_char:
+    case REOP_char_i:
+    case REOP_char32:
+    case REOP_char32_i:
+    case REOP_dot:
+    case REOP_any:
+    case REOP_space:
+    case REOP_not_space:
+    case REOP_range:
+    case REOP_range_i:
+    case REOP_range32:
+    case REOP_range32_i:
+        return TRUE;
+    default:
+        return FALSE;
+    }
+}
+
 /* 'buf' must be a zero terminated UTF-8 string of length buf_len.
-   Return NULL if error and allocate an error message in *perror_msg,
-   otherwise the compiled bytecode and its length in plen.
+   Return NULL on error and write the message to error_msg.
+   Otherwise return the compiled bytecode and its length in plen.
 */
 uint8_t *lre_compile(int *plen, char *error_msg, int error_msg_size,
                      const char *buf, size_t buf_len, int re_flags,
@@ -2682,6 +2704,7 @@ uint8_t *lre_compile(int *plen, char *error_msg, int error_msg_size,
 {
     REParseState s_s, *s = &s_s;
     int register_count;
+    size_t body_offset, advance_offset = 0;
     BOOL is_sticky;
 
     memset(s, 0, sizeof(*s));
@@ -2718,6 +2741,7 @@ uint8_t *lre_compile(int *plen, char *error_msg, int error_msg_size,
            implementation */
         if (s->is_unicode) {
             re_emit_op_u32(s, REOP_split_goto_first, 5);
+            advance_offset = s->byte_code.size;
             re_emit_op_u32(s, REOP_advance_unicode_search, -(5 + 5));
         } else {
             re_emit_op_u32(s, REOP_split_goto_first, 1 + 5);
@@ -2726,6 +2750,7 @@ uint8_t *lre_compile(int *plen, char *error_msg, int error_msg_size,
         }
     }
     re_emit_op_u16(s, REOP_save_start, 0);
+    body_offset = s->byte_code.size;
 
     if (re_parse_disjunction(s)) {
     error:
@@ -2753,6 +2778,10 @@ uint8_t *lre_compile(int *plen, char *error_msg, int error_msg_size,
         re_parse_out_of_memory(s);
         goto error;
     }
+
+    /* A leading consuming atom always rejects an interior candidate. */
+    if (advance_offset && re_opcode_requires_code_point(s->byte_code.buf[body_offset]))
+        s->byte_code.buf[advance_offset] = REOP_advance_unicode_search_code_point;
 
     register_count = compute_register_count(s->byte_code.buf, s->byte_code.size);
     put_u16(s->byte_code.buf + RE_HEADER_CAPTURE_COUNT, s->capture_count);
@@ -3206,6 +3235,7 @@ static intptr_t lre_exec_backtrack(REExecContext *s, uint8_t **capture,
             GET_CHAR(c, cptr, cbuf_end, cbuf_type);
             break;
         case REOP_advance_unicode_search:
+        case REOP_advance_unicode_search_code_point:
             if (cptr == cbuf_end)
                 goto no_match;
             if (cbuf_type == 0) {
@@ -3216,8 +3246,12 @@ static intptr_t lre_exec_backtrack(REExecContext *s, uint8_t **capture,
                 /* V8's UnanchoredAdvance tries every UTF-16 position,
                    including the interior of a pair. */
                 if (unlikely(is_hi_surrogate(p[0])) && cptr < cbuf_end &&
-                    is_lo_surrogate(p[1]))
-                    split_surrogate = cptr;
+                    is_lo_surrogate(p[1])) {
+                    if (opcode == REOP_advance_unicode_search_code_point)
+                        cptr += 2;
+                    else
+                        split_surrogate = cptr;
+                }
             }
             goto jump_relative;
         case REOP_space:
