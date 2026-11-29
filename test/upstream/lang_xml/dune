@@ -1,0 +1,34 @@
+(test
+ (name test_lang_xml)
+ (package codemirror-ml)
+ (modes native)
+ (libraries
+  codemirror-ml.autocomplete
+  codemirror-ml.lang-xml
+  codemirror-ml.language
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_highlight
+  codemirror-ml.state
+  codemirror-ml.view))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (module_systems commonjs)
+ (libraries
+  codemirror-ml.autocomplete
+  codemirror-ml.lang-xml
+  codemirror-ml.language
+  codemirror-ml.language_clock_melange
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_highlight
+  codemirror-ml.state
+  codemirror-ml.view
+  codemirror-ml.weak_identity_map_melange))
+
+(rule
+ (alias melange-tests)
+ (deps
+  (alias melange-compile))
+ (action
+  (run node %{dep:output/test/upstream/lang_xml/test_lang_xml.js})))
