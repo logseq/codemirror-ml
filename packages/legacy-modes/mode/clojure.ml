@@ -748,7 +748,7 @@ module Text = Mode.Text
 
 type lexer = Base | String | Comment
 type indentation = Unset | Next | Column of int
-type context = { start : int; indent : indentation }
+type context = { start : int; mutable indent : indentation }
 type token_kind = Space | Open | Close | Symbol | Other
 
 type state = {
@@ -938,7 +938,7 @@ let base stream state =
 let token stream state =
   let context = state.context in
   if Stream.sol stream && (context.indent = Unset || context.indent = Next) then
-    state.context <- { context with indent = Column (context.start + 1) };
+    context.indent <- Column (context.start + 1);
   let kind, style =
     match state.lexer with
     | Base -> base stream state
@@ -954,9 +954,8 @@ let token stream state =
             Column (context.start + Stream.indent_unit stream)
           else Next
         in
-        state.context <- { context with indent }
-    | Next ->
-        state.context <- { context with indent = Column (Stream.column stream) }
+        context.indent <- indent
+    | Next -> context.indent <- Column (Stream.column stream)
     | Unset | Column _ -> ());
     state.after_list_open <-
       Stream.pos stream = Stream.start stream + 1
@@ -982,7 +981,7 @@ let clojure =
         after_list_open = false;
         context = { start = 0; indent = Column 0 };
         parents = [];
-      })
+      }) (* The upstream default copier shares the current and parent frames. *)
     ~copy_state:(fun state -> { state with lexer = state.lexer })
     ~indent:(fun state _ ~unit_width:_ ->
       Some
