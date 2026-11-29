@@ -402,7 +402,8 @@ def validate_supplemental(root, entries, packages):
     require(isinstance(entries, list), "supplemental must be an array")
     supplemental, tokens = {}, {}
     for entry in entries:
-        fields(entry, ("package", "commit", "targets", "registration", "scope", "gap"))
+        fields(entry, ("package", "commit", "targets", "registration", "scope", "gap"),
+               ("additional_suites",))
         package = nonempty(entry["package"], "supplemental.package")
         require(package in packages and entry["commit"] == packages[package],
                 f"supplemental {package}: expected a pinned package and commit")
@@ -412,7 +413,23 @@ def validate_supplemental(root, entries, packages):
         cases = registered_titles(root, entry["registration"], tokens)
         nonempty(entry["scope"], "scope")
         nonempty(entry["gap"], "gap")
-        supplemental[package] = {**entry, "cases": cases}
+        result = {**entry, "cases": cases}
+        if "additional_suites" in entry:
+            additional = entry["additional_suites"]
+            require(isinstance(additional, list), "additional_suites must be an array")
+            suites = []
+            seen = {(entry["registration"]["file"], entry["registration"]["binding"])}
+            for suite in additional:
+                fields(suite, ("targets", "registration"))
+                suite_targets = unique_strings(suite["targets"], "targets")
+                require(set(suite_targets) <= set(TARGETS), f"unknown targets: {suite_targets}")
+                suite_cases = registered_titles(root, suite["registration"], tokens)
+                identity = suite["registration"]["file"], suite["registration"]["binding"]
+                require(identity not in seen, f"duplicate supplemental registration {identity}")
+                seen.add(identity)
+                suites.append({**suite, "cases": suite_cases})
+            result["additional_suites"] = suites
+        supplemental[package] = result
     return supplemental
 
 

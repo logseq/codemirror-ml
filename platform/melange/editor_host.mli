@@ -33,6 +33,7 @@ val bind :
   ?line_at:(int -> Dom.element option) ->
   ?hover_widget_at:(Dom.node -> int option) ->
   ?covered:(unit -> Dom.node View.Scroll_layout.covered list) ->
+  ?vertical_scroller:Dom.element ->
   ?scroll_into_view:
     (View.Scroll_target.t -> [ `Unavailable | `Unchanged | `Scrolled ]) ->
   ?destroy:(unit -> unit) ->
@@ -56,6 +57,7 @@ val bind_retained :
   content:Dom.element ->
   ?widgets:Editor_render.widget_host ->
   ?covered:(unit -> Dom.node View.Scroll_layout.covered list) ->
+  ?vertical_scroller:Dom.element ->
   ?nonce:Js.String.t ->
   ?edit_context:Editor_edit_context.enable ->
   unit ->
