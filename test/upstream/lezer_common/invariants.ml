@@ -111,6 +111,36 @@ let packed_rewrite () =
   check "callers cannot mutate published storage"
     (Tree.to_string tree = "Host(Part(Item,Item,Item),Item)")
 
+let wide_tree_iteration () =
+  let width = 32_768 in
+  let root_type = Node_type.define ~name:"Root" 0 in
+  let leaf_type = Node_type.define ~name:"Leaf" 1 in
+  let leaf = Tree.Node (Tree.make leaf_type [||] ~length:1) in
+  let tree =
+    Tree.make root_type (Array.init width (fun position -> (position, leaf)))
+      ~length:width
+  in
+  let check_iteration iterate =
+    let entered = ref 0 and left = ref 0 in
+    iterate
+      ~enter:(fun cursor ->
+        let index = !entered in
+        incr entered;
+        if index = 0 then check "enter root first" (Tree_cursor.name cursor = "Root")
+        else check "enter leaves in order" (Tree_cursor.from cursor = index - 1);
+        true)
+      ~leave:(fun cursor ->
+        let index = !left in
+        incr left;
+        if index = width then check "leave root last" (Tree_cursor.name cursor = "Root")
+        else check "leave leaves in order" (Tree_cursor.from cursor = index));
+    check "visit all nodes" (!entered = width + 1 && !left = width + 1)
+  in
+  check_iteration (fun ~enter ~leave -> Tree.iterate ~enter ~leave tree);
+  let cursor = Tree.cursor tree in
+  check_iteration (fun ~enter ~leave -> Tree_cursor.iterate ~enter ~leave cursor);
+  check "restore the cursor" (Tree_cursor.name cursor = "Root")
+
 let run () =
   List.iter
     (fun (name, run) ->
@@ -122,4 +152,5 @@ let run () =
         mounts );
       ( "packed rewrite is persistent and preserves unaffected tree identity",
         packed_rewrite );
+      ("tree traversal visits wide trees in order", wide_tree_iteration);
     ]

@@ -773,14 +773,14 @@ let iterate ?(from = 0) ?to_ ?(mode = 0) ?leave ~enter tree =
     cursor.start <= limit && cursor.stop >= from
     && ((not (visible ())) || enter cursor)
   in
+  let rec next entered =
+    if entered && visible () then Option.iter (fun f -> f cursor) leave;
+    cursor_sibling cursor Forward || (cursor_parent cursor && next true)
+  in
   let rec walk () =
     let entered = enter_range () in
-    if entered && cursor_child cursor Forward 0 Anywhere then walk ()
-    else next entered
-  and next entered =
-    if entered && visible () then Option.iter (fun f -> f cursor) leave;
-    if cursor_sibling cursor Forward then walk ()
-    else if cursor_parent cursor then next true
+    if (entered && cursor_child cursor Forward 0 Anywhere) || next entered then
+      walk ()
   in
   walk ()
 
@@ -819,16 +819,20 @@ module Tree_cursor = struct
   let match_context t names = match_context_reversed t (List.rev names)
 
   let iterate ?leave ~enter t =
+    let rec next depth entered =
+      if entered then Option.iter (fun f -> f t) leave;
+      if depth = 0 then -1
+      else if next_sibling t then depth
+      else if parent t then next (depth - 1) true
+      else -1
+    in
     let rec walk depth =
       let anonymous = Node_type.is_anonymous (node_type t) in
       let entered = anonymous || enter t in
       if entered && first_child t then walk (depth + 1)
-      else next depth (entered && not anonymous)
-    and next depth entered =
-      if entered then Option.iter (fun f -> f t) leave;
-      if depth > 0 then
-        if next_sibling t then walk depth
-        else if parent t then next (depth - 1) true
+      else
+        let sibling_depth = next depth (entered && not anonymous) in
+        if sibling_depth >= 0 then walk sibling_depth
     in
     walk 0
 end
