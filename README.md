@@ -5,6 +5,9 @@ repository contains the build scaffold and portable runtime utilities. The
 [specification](docs/specification.md) defines the scope. The
 [parity matrix](docs/parity-matrix.md) tracks progress by package.
 
+The [Lettera-like editor specification](docs/lettera-editor-specification.md)
+defines the product built on the port and LUI.
+
 ## Development
 
 CI uses OCaml 5.5.0, opam, and Node.js 24. Node.js runs the Melange tests.
