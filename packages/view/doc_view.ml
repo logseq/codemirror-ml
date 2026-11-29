@@ -4,7 +4,12 @@
 module State = Codemirror_ml_state
 module Text = State.Text
 module Change_desc = State.Change_desc
+module Range_set = State.Range_set
 module Widget = Decoration.Widget
+module Index = Doc_view_index
+
+type scope = { from : int; to_ : int; window : bool }
+type 'node part = { scope : scope; entries : 'node Index.entry list }
 
 type 'node host = {
   key : 'node -> int;
@@ -21,15 +26,16 @@ type input = {
   ranges : (int * int) list;
   decorations : Decoration.set list;
   wrappers : Tile.Block_wrapper.set list;
-  plain : bool;
+  blocked_sources : int list;
 }
 
 type 'node t = {
   host : 'node host;
   root : 'node;
   mutable tiles : 'node Tile.t list;
-  mutable index : 'node Doc_view_index.t;
-  mutable handles : (int, 'node Tile.t) Hashtbl.t;
+  mutable index : 'node Index.t;
+  mutable parts : 'node part list;
+  handles : (int, 'node Tile.t) Hashtbl.t;
   widgets : (int, 'node * Widget.t) Hashtbl.t;
   mutable previous : input option;
   mutable busy : bool;
@@ -47,6 +53,7 @@ let create host ~root =
     root;
     tiles = [];
     index = Doc_view_index.empty ();
+    parts = [];
     handles = Hashtbl.create 16;
     widgets = Hashtbl.create 8;
     previous = None;
@@ -212,7 +219,7 @@ let equal_children host a b =
     (fun a b -> host.key (Tile.handle a) = host.key (Tile.handle b))
     a b
 
-let sync t pool handles plans =
+let sync t pool ~available handles plans =
   let rec mount (plan : Tile.plan) =
     let previous = find_candidate t pool plan in
     let widget = custom plan.content in
@@ -243,8 +250,8 @@ let sync t pool handles plans =
        if not (equal_children t.host before children) then
          t.host.set_children handle (List.map Tile.handle children));
     let tile = Tile.Internal.mount plan ~handle ~children in
-    if Hashtbl.mem handles key || key = t.host.key t.root then
-      invalid_arg "Doc_view: host returned a duplicate live handle";
+    if Hashtbl.mem handles key || key = t.host.key t.root || not (available key)
+    then invalid_arg "Doc_view: host returned a duplicate live handle";
     Hashtbl.add handles key tile;
     tile
   in
@@ -285,6 +292,7 @@ let protect ~finally run =
 let clear t =
   t.tiles <- [];
   t.index <- Doc_view_index.empty ();
+  t.parts <- [];
   Hashtbl.clear t.handles;
   t.previous <- None;
   let widgets = Hashtbl.to_seq t.widgets |> List.of_seq in
@@ -294,133 +302,345 @@ let clear t =
 
 let same_input (a : input) (b : input) =
   a.doc == b.doc && a.ranges = b.ranges
-  && ((a.plain && b.plain)
-     || List.equal ( == ) a.decorations b.decorations
-        && List.equal ( == ) a.wrappers b.wrappers)
+  && a.blocked_sources = b.blocked_sources
+  && List.equal ( == ) a.decorations b.decorations
+  && List.equal ( == ) a.wrappers b.wrappers
 
-type 'node work = {
-  before_rev : 'node Tile.t list;
-  replaced : 'node Tile.t list;
-  after : 'node Tile.t list;
-  plans : Tile.plan list;
-}
-
-(* With no decoration spans or wrappers, every physical line break resets the
-   window builder. Splice at unchanged breaks so the prefix and suffix keep
-   their complete line subtrees. Absolute tile positions limit suffix reuse
-   to edits that leave the suffix unshifted. *)
-let plain_update previous input edits tiles =
-  match (previous, input.ranges, Array.length edits) with
-  | ( Some { plain = true; ranges = [ (old_from, old_to) ]; _ },
-      [ (from, to_) ],
-      n )
-    when input.plain && from = old_from && n > 0 ->
-      let first = edits.(0) and last = edits.(n - 1) in
-      if first.from_a < from || last.to_a > old_to || last.to_b > to_ then None
-      else
-        let rec prefix before_rev start = function
-          | tile :: rest
-            when Tile.break_after tile && Tile.to_ tile < first.from_a ->
-              prefix (tile :: before_rev) (Tile.to_ tile + 1) rest
-          | rest -> (before_rev, start, rest)
-        in
-        let leading, old_window =
-          match tiles with
-          | tile :: rest when Tile.from tile < from -> ([ tile ], rest)
-          | _ -> ([], tiles)
-        in
-        let before_rev, start, rest = prefix leading from old_window in
-        let rec suffix replaced_rev = function
-          | tile :: _ as after
-            when Tile.from tile > last.to_a && Tile.to_ tile <= old_to ->
-              (List.rev replaced_rev, after)
-          | tile :: rest -> suffix (tile :: replaced_rev) rest
-          | [] -> (rest, [])
-        in
-        let replaced, after =
-          if old_to = to_ && last.to_a = last.to_b then suffix [] rest
-          else (rest, [])
-        in
-        if start = from && after = [] then None
-        else
-          let stop =
-            match after with tile :: _ -> Tile.from tile | [] -> to_
-          in
-          let trailing_line = after = [] in
-          let plans =
-            Build_tile.window ~trailing_line ~doc:input.doc ~decorations:[]
-              ~from:start ~to_:stop ()
-          in
-          let plans =
-            if trailing_line then
-              plans @ Build_tile.gap ~from:to_ ~to_:(Text.length input.doc)
-            else plans
-          in
-          Some { before_rev; replaced; after; plans }
-  | _ -> None
-
-let index_retained host handles =
-  let rec index tile =
-    Hashtbl.add handles (host.key (Tile.handle tile)) tile;
-    List.iter index (Tile.children tile)
+let iter_sources empty old next f =
+  let rec loop a b =
+    match (a, b) with
+    | [], [] -> ()
+    | old :: a, next :: b ->
+        if old != next then f old next;
+        loop a b
+    | old :: a, [] ->
+        if old != empty then f old empty;
+        loop a []
+    | [], next :: b ->
+        if empty != next then f empty next;
+        loop [] b
   in
-  List.iter index
+  loop old next
+
+let wrapper_changes diff before after add =
+  let module Cursor = Range_set.Cursor in
+  let a = Range_set.iter before and b = Range_set.iter after in
+  let old_length = Change_desc.length diff in
+  let old_range () =
+    match Cursor.current a with
+    | Some range when range.from <= old_length ->
+        Some
+          ( Change_desc.map_pos diff ~assoc:(-1) range.from,
+            Change_desc.map_pos diff ~assoc:1 (min old_length range.to_),
+            range.value )
+    | _ -> None
+  in
+  let same a b =
+    let rank value =
+      Tile.Block_wrapper.rank (State.Range_value.payload value)
+    in
+    a == b || (State.Range_value.equal a b && rank a = rank b)
+  in
+  let rec compare () =
+    match (old_range (), Cursor.current b) with
+    | None, None -> ()
+    | Some (from, to_, _), None ->
+        add from to_;
+        Cursor.next a;
+        compare ()
+    | None, Some range ->
+        add range.from range.to_;
+        Cursor.next b;
+        compare ()
+    | Some (from, to_, value), Some range ->
+        if from < range.from then (
+          add from to_;
+          Cursor.next a)
+        else if from > range.from then (
+          add range.from range.to_;
+          Cursor.next b)
+        else (
+          if to_ <> range.to_ || not (same value range.value) then
+            add from (max to_ range.to_);
+          Cursor.next a;
+          Cursor.next b);
+        compare ()
+  in
+  compare ()
+
+let dirty_ranges old input diff edits =
+  let ranges = ref [] in
+  let add from to_ = ranges := (from, to_) :: !ranges in
+  Array.iter (fun edit -> add edit.from_b edit.to_b) edits;
+  (* Tiles contain absolute offsets. Handles in shifted spans can be reused
+     by the reconciliation cache, but the old tile records cannot. *)
+  Change_desc.iter_gaps diff (fun from_a from_b length ->
+      if from_a <> from_b then add from_b (from_b + length));
+  let equal_value a b =
+    let module Value = State.Range_value in
+    (* Mark affinity controls nesting at points in other sources. Equal
+       widget descriptions can keep their host node, but disposal still
+       needs the current value. *)
+    a == b
+    || Value.start_side a = Value.start_side b
+       && Value.end_side a = Value.end_side b
+       && Value.equal a b
+       && Option.equal ( == )
+            (Decoration.widget_of (Value.payload a))
+            (Decoration.widget_of (Value.payload b))
+  in
+  let compare_decorations before after =
+    Range_set.compare ~equal_value
+      ~old_sets:[ Decoration.indexed_ranges before ]
+      ~new_sets:[ Decoration.indexed_ranges after ]
+      ~text_diff:diff
+      {
+        compare_range = (fun from to_ _ _ -> add from to_);
+        compare_point = (fun from to_ _ _ -> add from to_);
+        bound_change = Some (fun pos -> add pos pos);
+      }
+  in
+  iter_sources Decoration.none old.decorations input.decorations
+    compare_decorations;
+  (* Wrappers use their endpoints and rank to open and close tile scopes,
+     even when adjacent ranges have equal attributes. Compare the raw scopes
+     rather than the coverage produced by a range-set sweep. *)
+  iter_sources Range_set.empty old.wrappers input.wrappers (fun before after ->
+      wrapper_changes diff before after add);
+  let rec merge rev = function
+    | [] -> Array.of_list (List.rev rev)
+    | (from, to_) :: rest -> (
+        match rev with
+        | (start, stop) :: tail when from <= stop ->
+            merge ((start, max stop to_) :: tail) rest
+        | _ -> merge ((from, to_) :: rev) rest)
+  in
+  merge [] (List.sort compare !ranges)
+
+let clean ranges ~from ~to_ =
+  let rec search low high =
+    if low = high then low = Array.length ranges || fst ranges.(low) > to_
+    else
+      let mid = low + ((high - low) / 2) in
+      if snd ranges.(mid) < from then search (mid + 1) high else search low mid
+  in
+  search 0 (Array.length ranges)
+
+let scopes ~length ranges =
+  let gap from to_ rev =
+    if from < to_ then { from; to_; window = false } :: rev else rev
+  in
+  let rec scan pos rev = function
+    | [] -> List.rev (gap pos length rev)
+    | (from, to_) :: rest ->
+        scan to_ ({ from; to_; window = true } :: gap pos from rev) rest
+  in
+  scan 0 [] ranges
+
+type 'node piece = Keep of 'node Index.entry list | Draw of Tile.plan list
+type 'node part_plan = { scope : scope; pieces : 'node piece list }
+
+let plan_update input previous_parts dirty =
+  let length = Text.length input.doc in
+  let draw ~trailing_line ~from ~to_ =
+    let allow_block rank = not (List.mem rank input.blocked_sources) in
+    Draw
+      (Build_tile.window ~block_wrappers:input.wrappers ~allow_block
+         ~trailing_line ~doc:input.doc ~decorations:input.decorations ~from ~to_
+         ())
+  in
+  let draw_scope scope =
+    if scope.window then
+      draw ~trailing_line:true ~from:scope.from ~to_:scope.to_
+    else Draw (Build_tile.gap ~from:scope.from ~to_:scope.to_)
+  in
+  let replaced = ref [] in
+  let drop entries =
+    List.iter (fun entry -> replaced := Index.tile entry :: !replaced) entries
+  in
+  (* A line break consumed outside a wrapper resets all builder state. Keep
+     wrapper roots atomic and never cut after one: its scope may continue at
+     the boundary. Marks can cross a cut, since each line opens its own marks.
+     Points at the cut are owned exclusively by the group on the right. *)
+  let splice scope (previous : _ part) =
+    let rec scan ~start ~pending pieces group = function
+      | [] ->
+          finish ~start ~pending ~stop:previous.scope.to_ ~terminal:true pieces
+            group []
+      | entry :: rest -> (
+          let tile = Index.tile entry in
+          let group = entry :: group in
+          let stop = Tile.to_ tile + 1 in
+          match rest with
+          | next :: _
+            when Tile.break_after tile && Tile.from (Index.tile next) = stop ->
+              finish ~start ~pending ~stop ~terminal:false pieces group rest
+          | _ -> scan ~start ~pending pieces group rest)
+    and finish ~start ~pending ~stop ~terminal pieces group rest =
+      let keep =
+        (if terminal then stop = scope.to_ else stop < scope.to_)
+        && clean dirty ~from:start ~to_:stop
+      in
+      let pieces, pending =
+        if keep then
+          let pieces =
+            if pending < start then
+              draw ~trailing_line:false ~from:pending ~to_:start :: pieces
+            else pieces
+          in
+          (Keep (List.rev group) :: pieces, stop)
+        else (
+          drop (List.rev group);
+          (pieces, pending))
+      in
+      if terminal then
+        List.rev
+          (if keep then pieces
+           else draw ~trailing_line:true ~from:pending ~to_:scope.to_ :: pieces)
+      else scan ~start:stop ~pending pieces [] rest
+    in
+    scan ~start:scope.from ~pending:scope.from [] [] previous.entries
+  in
+  let key scope = (scope.from, not scope.window) in
+  let rec plan previous next rev =
+    match (previous, next) with
+    | [], [] -> List.rev rev
+    | (part : _ part) :: rest, [] ->
+        drop part.entries;
+        plan rest [] rev
+    | (part : _ part) :: rest, scope :: more ->
+        let order = compare (key part.scope) (key scope) in
+        if order < 0 then (
+          drop part.entries;
+          plan rest next rev)
+        else if order > 0 then
+          plan previous more ({ scope; pieces = [ draw_scope scope ] } :: rev)
+        else
+          let pieces =
+            if
+              part.scope.to_ = scope.to_
+              && ((not scope.window)
+                 || clean dirty ~from:scope.from ~to_:scope.to_)
+            then [ Keep part.entries ]
+            else if scope.window then splice scope part
+            else (
+              drop part.entries;
+              [ draw_scope scope ])
+          in
+          plan rest more ({ scope; pieces } :: rev)
+    | [], scope :: more ->
+        plan [] more ({ scope; pieces = [ draw_scope scope ] } :: rev)
+  in
+  let planned = plan previous_parts (scopes ~length input.ranges) [] in
+  (planned, List.rev !replaced)
+
+let reconcile t edits planned replaced =
+  let pool = candidates edits replaced in
+  let retired = Hashtbl.create 16 and handles = Hashtbl.create 16 in
+  let rec retire tile =
+    Hashtbl.add retired (t.host.key (Tile.handle tile)) ();
+    List.iter retire (Tile.children tile)
+  in
+  List.iter retire replaced;
+  let available key =
+    (not (Hashtbl.mem t.handles key)) || Hashtbl.mem retired key
+  in
+  let parts, entries, next =
+    try
+      let part { scope; pieces } =
+        let entries =
+          match pieces with
+          | [ Keep entries ] -> entries
+          | _ ->
+              List.concat_map
+                (function
+                  | Keep entries -> entries
+                  | Draw plans ->
+                      List.map Index.entry
+                        (sync t pool ~available handles plans))
+                pieces
+        in
+        ({ scope; entries } : _ part)
+      in
+      let parts = List.map part planned in
+      let entries =
+        List.concat_map (fun (part : _ part) -> part.entries) parts
+      in
+      let next = List.map Index.tile entries in
+      if not (equal_children t.host t.tiles next) then
+        t.host.set_children t.root (List.map Tile.handle next);
+      (parts, entries, next)
+    with exn ->
+      (try clear t with _ -> ());
+      raise exn
+  in
+  let removed = dropped_widgets t replaced (Hashtbl.mem handles) in
+  Hashtbl.iter (fun key () -> Hashtbl.remove t.handles key) retired;
+  Hashtbl.iter (Hashtbl.add t.handles) handles;
+  t.tiles <- next;
+  t.parts <- parts;
+  t.index <- Index.build entries;
+  removed
 
 let update t ?changes ?(block_wrappers = []) ?allow_block ~doc ~ranges
     ~decorations () =
   if t.busy || t.destroyed then invalid_arg "Doc_view.update: unavailable view";
-  let length = Text.length doc in
-  let ranges = Build_tile.normalize ~length ranges in
-  (* Decoration constructors canonicalize empty sets to [Decoration.none]. *)
-  let plain =
-    List.for_all (fun set -> set == Decoration.none) decorations
-    && List.for_all State.Range_set.is_empty block_wrappers
-  in
-  let input = { doc; ranges; decorations; wrappers = block_wrappers; plain } in
-  (match (t.previous, changes) with
-  | Some before, Some changes
-    when Change_desc.length changes <> Text.length before.doc
-         || Change_desc.new_length changes <> length ->
-      invalid_arg "Doc_view.update: change lengths do not match the documents"
-  | _ -> ());
-  if
-    (Option.is_some allow_block && not plain)
-    || not (Option.fold ~none:false ~some:(same_input input) t.previous)
-  then (
-    t.busy <- true;
-    protect
-      ~finally:(fun () -> t.busy <- false)
-      (fun () ->
+  t.busy <- true;
+  protect
+    ~finally:(fun () -> t.busy <- false)
+    (fun () ->
+      let length = Text.length doc in
+      let ranges = Build_tile.normalize ~length ranges in
+      (match (t.previous, changes) with
+      | Some before, Some changes
+        when Change_desc.length changes <> Text.length before.doc
+             || Change_desc.new_length changes <> length ->
+          invalid_arg
+            "Doc_view.update: change lengths do not match the documents"
+      | _ -> ());
+      let blocked_sources =
+        match allow_block with
+        | None -> []
+        | Some allow ->
+            List.filter_map Fun.id
+              (List.mapi
+                 (fun rank set ->
+                   if set != Decoration.none && not (allow rank) then Some rank
+                   else None)
+                 decorations)
+      in
+      let input =
+        { doc; ranges; decorations; wrappers = block_wrappers; blocked_sources }
+      in
+      if not (Option.fold ~none:false ~some:(same_input input) t.previous) then (
         let edits = edits changes in
-        let work =
-          match plain_update t.previous input edits t.tiles with
-          | Some work -> work
+        let diff =
+          match (t.previous, changes) with
+          | Some old, Some diff when old.blocked_sources = blocked_sources ->
+              Some (old, diff)
+          | Some old, None
+            when old.doc == doc && old.blocked_sources = blocked_sources ->
+              Some (old, State.Change_set.desc (State.Change_set.empty length))
+          | _ -> None
+        in
+        let planned, replaced =
+          match diff with
+          | Some (old, diff) ->
+              plan_update input t.parts (dirty_ranges old input diff edits)
           | None ->
-              let plans =
-                Build_tile.build ~block_wrappers ?allow_block ~doc ~decorations
-                  ~ranges ()
-              in
-              { before_rev = []; replaced = t.tiles; after = []; plans }
+              let planned, _ = plan_update input [] [||] in
+              (planned, t.tiles)
         in
-        let pool = candidates edits work.replaced in
-        let handles = Hashtbl.create (Hashtbl.length t.handles) in
-        index_retained t.host handles work.before_rev;
-        index_retained t.host handles work.after;
-        let next =
-          try
-            let dirty = sync t pool handles work.plans in
-            let next = List.rev_append work.before_rev (dirty @ work.after) in
-            if not (equal_children t.host t.tiles next) then
-              t.host.set_children t.root (List.map Tile.handle next);
-            next
-          with exn ->
-            (try clear t with _ -> ());
-            raise exn
+        let unchanged =
+          replaced = []
+          && List.for_all
+               (fun part ->
+                 match part.pieces with [ Keep _ ] -> true | _ -> false)
+               planned
         in
-        let removed = dropped_widgets t work.replaced (Hashtbl.mem handles) in
-        t.tiles <- next;
-        t.index <- Doc_view_index.build next;
-        t.handles <- handles;
+        let removed =
+          if unchanged then [] else reconcile t edits planned replaced
+        in
         t.previous <- Some input;
         dispose t removed))
 
@@ -431,6 +651,7 @@ let destroy t =
     let widgets = dropped_widgets t t.tiles (fun _ -> false) in
     t.tiles <- [];
     t.index <- Doc_view_index.empty ();
+    t.parts <- [];
     Hashtbl.clear t.handles;
     t.previous <- None;
     protect

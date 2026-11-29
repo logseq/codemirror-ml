@@ -919,11 +919,11 @@ let active_for_point sweep point =
 
 let open_end sweep to_ = count_open sweep (fun range -> range.to_ > to_)
 
-let same_active a b =
+let same_active equal_value a b =
   let count = a.active_count in
   let rec loop i =
     i = count
-    || Range_value.equal (active_at a i).range.value (active_at b i).range.value
+    || equal_value (active_at a i).range.value (active_at b i).range.value
        && loop (i + 1)
   in
   count = b.active_count && loop 0
@@ -990,14 +990,14 @@ let shared_chunks ?text_diff a b =
           if matches then Chunk_table.replace shared placed.chunk.id ());
   Chunk_table.mem shared
 
-let rec same_values a b =
+let rec same_values equal_value a b =
   match (a, b) with
   | [], [] -> true
   | a :: more_a, b :: more_b ->
-      Range_value.equal a b && same_values more_a more_b
+      equal_value a b && same_values equal_value more_a more_b
   | _ -> false
 
-let compare_in_gap a start_a b start_b length comparator =
+let compare_in_gap ~equal_value a start_a b start_b length comparator =
   sweep_goto a start_a;
   sweep_goto b start_b;
   let end_b = start_b + length in
@@ -1012,7 +1012,7 @@ let compare_in_gap a start_a b start_b length comparator =
       | None, None ->
           if bound_changed then
             Option.iter (fun f -> f pos) comparator.bound_change;
-          if clip_end > pos && not (same_active a b) then
+          if clip_end > pos && not (same_active equal_value a b) then
             comparator.compare_range pos clip_end (active_values a)
               (active_values b);
           Option.is_some comparator.bound_change
@@ -1022,8 +1022,9 @@ let compare_in_gap a start_a b start_b length comparator =
           let same_cover =
             match (point_a, point_b) with
             | Some x, Some y ->
-                Range_value.equal x.range.value y.range.value
-                && same_values (active_for_point a x) (active_for_point b y)
+                equal_value x.range.value y.range.value
+                && same_values equal_value (active_for_point a x)
+                     (active_for_point b y)
             | _ -> false
           in
           (if not same_cover then
@@ -1041,8 +1042,9 @@ let compare_in_gap a start_a b start_b length comparator =
   in
   scan start_b false
 
-let compare_observing ~on_chunk_access ?(min_point_size = -1) ~old_sets
-    ~new_sets ~text_diff comparator =
+let compare_observing ~on_chunk_access ?(min_point_size = -1)
+    ?(equal_value = Range_value.equal) ~old_sets ~new_sets ~text_diff comparator
+    =
   let relevant set =
     max_point set > 0
     || ((not (is_empty set)) && max_point set >= min_point_size)
@@ -1054,13 +1056,15 @@ let compare_observing ~on_chunk_access ?(min_point_size = -1) ~old_sets
   in
   let old_sweep = create a and new_sweep = create b in
   Change_desc.iter_gaps text_diff (fun from_a from_b length ->
-      compare_in_gap old_sweep from_a new_sweep from_b length comparator);
+      compare_in_gap ~equal_value old_sweep from_a new_sweep from_b length
+        comparator);
   if Change_desc.is_empty text_diff && Change_desc.length text_diff = 0 then
-    compare_in_gap old_sweep 0 new_sweep 0 0 comparator
+    compare_in_gap ~equal_value old_sweep 0 new_sweep 0 0 comparator
 
-let compare ?min_point_size ~old_sets ~new_sets ~text_diff comparator =
-  compare_observing ~on_chunk_access:ignore ?min_point_size ~old_sets ~new_sets
-    ~text_diff comparator
+let compare ?min_point_size ?equal_value ~old_sets ~new_sets ~text_diff
+    comparator =
+  compare_observing ~on_chunk_access:ignore ?min_point_size ?equal_value
+    ~old_sets ~new_sets ~text_diff comparator
 
 let equal ?(from = 0) ?(to_ = far - 1) old_sets new_sets =
   let distinct other set =
@@ -1088,7 +1092,11 @@ let equal ?(from = 0) ?(to_ = far - 1) old_sets new_sets =
         | Some a, Some b -> Range_value.equal a.range.value b.range.value
         | Some _, None -> false
       in
-      if a.to_ <> b.to_ || (not (same_active a b)) || not same_point then false
+      if
+        a.to_ <> b.to_
+        || (not (same_active Range_value.equal a b))
+        || not same_point
+      then false
       else if a.to_ > to_ then true
       else (
         sweep_next a;
@@ -1108,5 +1116,9 @@ module For_testing = struct
         Array.to_list (Array.map (fun placed -> placed.chunk.id) layer.chunks)
 
   let next_layer = function Empty -> Empty | Layer layer -> layer.next
-  let compare = compare_observing
+
+  let compare ~on_chunk_access ?min_point_size ~old_sets ~new_sets ~text_diff
+      comparator =
+    compare_observing ~on_chunk_access ?min_point_size ~old_sets ~new_sets
+      ~text_diff comparator
 end

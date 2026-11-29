@@ -2,12 +2,13 @@
    2018-2021 by Marijn Haverbeke and others, MIT license. *)
 
 type 'node block = { tile : 'node Tile.t; leaves : 'node Tile.t array }
-type 'node t = 'node block array
+type 'node entry = { top : 'node Tile.t; blocks : 'node block array }
+type 'node t = 'node entry array
 type 'node target = { tile : 'node Tile.t; offset : int }
 
 let empty () = [||]
 
-let build tiles =
+let entry top =
   let rec leaves rev tile =
     match Tile.content tile with
     | Tile.Mark _ -> List.fold_left leaves rev (Tile.children tile)
@@ -20,7 +21,10 @@ let build tiles =
         let leaves = List.fold_left leaves [] (Tile.children tile) in
         { tile; leaves = Array.of_list (List.rev leaves) } :: rev
   in
-  Array.of_list (List.rev (List.fold_left blocks [] tiles))
+  { top; blocks = Array.of_list (List.rev (blocks [] top)) }
+
+let tile entry = entry.top
+let build entries = Array.of_list entries
 
 let first_ending_at_or_after tile_at length pos =
   let rec search low high =
@@ -38,9 +42,9 @@ let choose ~side before after =
   | before, None -> before
   | Some _, Some _ -> if side < 0 then before else after
 
-let block_target (blocks : _ t) ~pos ~side =
-  let length = Array.length blocks in
-  let first = first_ending_at_or_after (fun i -> blocks.(i).tile) length pos in
+let block_target (entries : _ t) ~pos ~side =
+  let length = Array.length entries in
+  let first = first_ending_at_or_after (fun i -> entries.(i).top) length pos in
   let prefer (existing : _ block option) (block : _ block) =
     match (existing, Tile.content block.tile) with
     | None, _ -> Some block
@@ -50,15 +54,26 @@ let block_target (blocks : _ t) ~pos ~side =
         | _ -> existing)
     | _ -> existing
   in
-  let rec scan index before after =
-    if index = length then choose ~side before after
+  let rec groups index before after =
+    if index = length || Tile.from entries.(index).top > pos then
+      choose ~side before after
+    else
+      let blocks = entries.(index).blocks in
+      let first =
+        first_ending_at_or_after
+          (fun i -> blocks.(i).tile)
+          (Array.length blocks) pos
+      in
+      scan index blocks first before after
+  and scan group blocks index before after =
+    if index = Array.length blocks then groups (group + 1) before after
     else
       let block = blocks.(index) in
       let from = Tile.from block.tile and to_ = Tile.to_ block.tile in
       if from > pos then choose ~side before after
       else
         match Tile.content block.tile with
-        | Tile.Gap _ -> scan (index + 1) before after
+        | Tile.Gap _ -> scan group blocks (index + 1) before after
         | Tile.Widget { placement = Tile.Point { after = true }; _ }
           when -1 <= side && side <= 1 ->
             choose ~side before after
@@ -94,9 +109,9 @@ let block_target (blocks : _ t) ~pos ~side =
               then prefer after block
               else after
             in
-            scan (index + 1) before after
+            scan group blocks (index + 1) before after
   in
-  scan first None None
+  groups first None None
 
 let resolve_block t ~pos ~side =
   Option.map
