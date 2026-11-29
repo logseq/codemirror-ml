@@ -70,5 +70,6 @@ DEF(set_char_pos, 2) /* store the character position to a register */
 DEF(check_advance, 2) /* check that the register is different from the character position */
 DEF(prev, 1) /* go to the previous char */
 DEF(advance_unicode_search, 5) /* advance one code unit and jump to the next attempt */
+DEF(advance_unicode_search_code_point, 5) /* advance one code point and jump */
 
 #endif /* DEF */
