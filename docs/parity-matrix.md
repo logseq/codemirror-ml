@@ -100,7 +100,7 @@ implementation slices and their recorded runs.
 | lint | 0 | 7 | 0 | 0 |
 | collab | 0 | 8 | 15 | 1 |
 | merge | 0 | 17 | 0 | 14 |
-| lsp-client | 0 | 0 | 13 | 14 |
+| lsp-client | 0 | 27 | 0 | 0 |
 | lang-javascript | 0 | 0 | 0 | 22 |
 | lang-python | 0 | 0 | 0 | 16 |
 | lang-go | 0 | 0 | 0 | 13 |
@@ -111,7 +111,7 @@ implementation slices and their recorded runs.
 | lang-liquid | 0 | 0 | 0 | 26 |
 | lang-less | 0 | 0 | 0 | 21 |
 | lang-jinja | 0 | 0 | 0 | 37 |
-| **Total** | 506 | 343 | 39 | 311 |
+| **Total** | 506 | 370 | 26 | 297 |
 
 <!-- END GENERATED OCAML CASE COVERAGE -->
 
@@ -866,21 +866,29 @@ times as long on Melange. Post-GC heap growth was 16 bytes in each native
 case and 16 to 19,104 bytes across the Node cases. The Node performance
 adapter reports post-GC heap growth and leaves per-batch allocation unset.
 
-## `lsp-client` foundations
+## `lsp-client` 6.3.1
 
 The Dune library is `codemirror-ml.lsp_client` in `packages/lsp-client`.
 
 | Upstream source | OCaml module | Scope |
 | --- | --- | --- |
 | `src/client.ts` | `Client`, `Json_rpc`, `Protocol` | The lifecycle, notification routing, sync policy, and workspace mappings stay in `Client`. The envelopes and typed LSP descriptors are split out so they can be reused and validated independently of any runtime or editor. |
-| `src/workspace.ts` | `Workspace` | File registry, versions, synchronized snapshots, and staged changes. View selection, dispatch, and opening files through host UI are pending. |
+| `src/workspace.ts` | `Workspace`, `Plugin` | Persistent synchronized snapshots and staged changes stay in Workspace. Plugin owns the view registry and gives the host typed file-open and transaction hooks. |
 | `src/pos.ts` | `Pos` | UTF-16 position conversions over an editor-supplied document index. `Pos.Snapshot` is a standalone line index for callers without an editor document. |
-| `src/index.ts` | `Codemirror_ml_lsp_client` | Dune's package namespace exposes the modules available in this slice. |
-| `src/plugin.ts`, `src/text.ts`, `src/theme.ts`, `src/completion.ts`, `src/definition.ts`, `src/diagnostics.ts`, `src/formatting.ts`, `src/hover.ts`, `src/references.ts`, `src/rename.ts`, `src/signature.ts` | Pending | These modules depend on the editor, feature, and view layers. |
+| `src/plugin.ts` | `Plugin` | EditorView lifecycle, workspace attachment, transaction synchronization, UI callbacks, and typed command bindings. |
+| `src/text.ts`, `src/theme.ts` | `Text`, `Theme` | Lossless editor strings and documentation rendering use a host Markdown callback and the production Lezer parser/highlighter. The base style passes through a typed host mount callback. |
+| `src/completion.ts` | `Completion` | Completion queries, source and popup state, mapped edits, and snippets reuse the Autocomplete core. The host renders the popup and provides platform collation. |
+| `src/definition.ts`, `src/formatting.ts`, `src/references.ts`, `src/rename.ts` | `Definition`, `Formatting`, `References`, `Rename` | View commands and workspace edits dispatch typed transactions. The host presents rename prompts and reference panels and can display unopened files. |
+| `src/diagnostics.ts` | `Diagnostics` | Configurable client capability, notification handler, and editor extension. Published ranges map from the synchronized document into current lint state and inline decorations. The 500 ms quiet timer synchronizes local edits. |
+| `src/hover.ts`, `src/signature.ts` | `Hover`, `Signature` | Requests, triggers, anchored payloads, and key bindings run in EditorView. The host supplies hover hits and renders tooltips. |
+| `src/index.ts` | `Codemirror_ml_lsp_client`, `Support` | Dune's package namespace exposes the typed modules. Support bundles the default editor extensions, bindings, and diagnostics client setup. |
 
 The [upstream webtest file](https://code.haverbeke.berlin/codemirror/lsp-client/src/commit/dbb03b05afd3f7f356dc88c3dc5fbfe81a9a3eed/test/webtest-client.ts)
-is paired with the shared `test/lsp-client/lsp_cases.ml`. The upstream
-`test/server.ts` fixture is adapted to a deterministic fake transport and clock.
+is paired with shared native and Melange/Node suites in `test/lsp-client` and
+`test/lsp-client-editor`. The upstream `test/server.ts` fixture is adapted to a
+deterministic fake transport and clock. The second suite runs real EditorView
+transactions against typed fake UI hosts. The [case ledger](../test/oracle/codemirror-ocaml-coverage.json)
+records the assertion and environment adaptations.
 
 | Upstream webtest lines | Cases | Native | Melange |
 | --- | --- | --- | --- |
@@ -888,20 +896,23 @@ is paired with the shared `test/lsp-client/lsp_cases.ml`. The upstream
 | 94, 109 | Mapping and mapping across syncs | Pass | Pass |
 | 126, 136, 146, 164 | Invalid method, custom notification, unhandled notification, send exception | Pass | Pass |
 | 195, 203 | Positions to and from LSP coordinates | Pass | Pass |
-| 154, 179, 185, 210 | Editor messages and errors, Markdown rendering and highlighting | Pending | Pending |
-| 219, 234, 251 | Rename, rename across concurrent edits, formatting command | Pending | Pending |
-| 261, 285, 301, 318, 343, 363 | Completions, snippets, additional edits and their mapping, hover, signature help | Pending | Pending |
+| 154, 210 | Warning and error labels, classes, and top placement through the dialog host | Adapted | Adapted |
+| 179, 185 | Markdown rendering then sanitation, fenced-code highlighting through a test language and production Lezer highlighting | Adapted | Adapted |
+| 219, 234, 251 | Rename through typed prompt submission, rename across concurrent edits, and formatting | Adapted | Adapted |
+| 261, 285, 301, 318 | Completion selection and documentation, snippet escaping, additional edits, and mapping while the popup is open | Adapted | Adapted |
+| 343, 363 | Hover request, anchor and highlighting from a typed document hit, and signature selection and active-parameter HTML | Adapted | Adapted |
 
 Additional shared checks cover surrogate pairs and lone surrogates, the
 incremental sync cutoff, request cancellation and timeouts, connection failure
-and recovery, and JSON-RPC optional values. Pending cases remain requirements
-for the editor integration.
+and recovery, JSON-RPC optional values, EditorView open/edit/sync/close and theme
+mount, diagnostics versioning and auto-sync, formatting under concurrent edits,
+definition navigation, and references panel selection and disposal.
 
 Integration assumes immutable document and ChangeSet snapshots, an indexed
 UTF-16 line API with normalized LF separators, and a continuous ChangeSet
 history while mapping positions for an open URI. Adapters supply JSON text
-serialization, string conversion (including lone-surrogate escapes), transport
-framing, and a serialized scheduler. Negotiated server encodings are visible
+serialization (including lone-surrogate escapes), transport framing, and a
+serialized scheduler. Negotiated server encodings are visible
 through `Protocol.position_encoding`. Wire positions use UTF-16 as in 6.3.1.
 Passing a request handle replaces upstream's parameter-object identity
 for cancellation. The handle only sends a cancellation notification.
@@ -912,18 +923,43 @@ JavaScript `undefined`. The adapted fixture sends an explicit JSON `null`.
 Transport errors are reported through typed outcomes and events. Disconnect
 settles outstanding work, and failed request sends release their timers
 immediately. Upstream 6.3.1 can leave these requests or initialization promises
-pending and retains its transport reference after disconnect. The host still
-needs to present `window/showMessage` in an active editor to complete that
-upstream behavior. No real LSP server or production editor adapter is exercised
-by this slice.
+pending and retains its transport reference after disconnect.
+
+Browser-only observations still require a UI host. These include dialog and
+form DOM, focus and submission, tooltip and reference panel mounting, pointer
+hit testing and placement, completion documentation DOM, and visual styling.
+LSP commands use the shared EditorView keymap with the normalized keyboard
+events published by both host adapters. UI hosts supply the panel, tooltip,
+and completion surfaces and mount the base style in the appropriate root.
+They supply the Markdown engine and sanitizer, resolve language parsers and
+highlighting, and deliver hover hits. Without a Markdown engine,
+documentation displays escaped text.
+Fixtures at lines 185 and 343 use deterministic keyword/string tokenizers.
+Full Marked and JavaScript grammar behavior, browser completion focus/IME and
+pointer behavior, empty snippet placeholders, and unified scheduling across
+multiple asynchronous completion sources remain parity gaps. Browser-specific
+Unicode casing and collation require a host adapter.
+
+Formatting checks the affected ranges against the request snapshot and maps
+untouched edits once. A touched range invalidates the entire response. This
+corrects the upstream implementation's second offset mapping after an edit.
+References outside the request snapshot use the workspace document for preview
+and the opened view's document for navigation. Like 6.3.1, rename applies the
+`WorkspaceEdit.changes` form, and definition navigation uses the server's first
+`Location`.
+
+The editor cases use the repository's real EditorView state and plugin
+lifecycle with simulated server replies. WebSocket/stdio framing, actual
+server implementations, and live server-to-editor behavior remain unverified.
 
 `dune build @lsp-perf @lsp-perf-melange` runs a localized edit, sync, and mapping
 benchmark for 4 KiB and 1 MiB documents and a workspace with 1,024 open files.
-The timed edit loop uses prebuilt, structurally shared snapshots and excludes
-initial opening and wire serialization. Both targets check that each edit
-emits a one-byte patch and never invokes whole-document serialization. Native
-reports OCaml heap allocations per edit. Melange reports sampled V8 heap
-allocations from the Node inspector in a separate pass.
+The workspace workload uses prebuilt, structurally shared snapshots and
+instruments full-document serialization. The EditorView workload measures real
+transactions, workspace synchronization, and position mapping with a detached
+render host. The timed loops exclude initial opening and external framing and
+assert a one-byte patch per edit. Native reports OCaml heap allocations per
+edit. Melange reports sampled V8 heap allocations in a separate pass.
 
 ## Lezer Common
 

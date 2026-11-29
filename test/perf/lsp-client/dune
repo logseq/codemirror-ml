@@ -8,7 +8,7 @@
  (name native_bench)
  (modules native_bench)
  (modes native)
- (libraries lsp_workload))
+ (libraries lsp_workload codemirror-ml.regexp.native))
 
 (melange.emit
  (target output)
@@ -17,7 +17,11 @@
  (modules melange_bench)
  (preprocess
   (pps melange.ppx))
- (libraries lsp_workload))
+ (libraries
+  lsp_workload
+  codemirror-ml.regexp.melange
+  codemirror-ml.language_clock_melange
+  codemirror-ml.weak_identity_map_melange))
 
 (rule
  (alias lsp-perf)
