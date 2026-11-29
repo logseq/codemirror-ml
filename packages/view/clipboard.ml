@@ -125,8 +125,8 @@ let shift_cursor shift range =
       Selection_range.cursor
         ~assoc:(Selection_range.assoc range)
         ?bidi_level:(Selection_range.bidi_level range)
-        ?goal_column_px:(Selection_range.goal_column_px range)
         pos
+      |> Selection_range.copy_goal_column ~from:range
 
 (* The selection ranges and change specs are in document order. Accumulate the
    displacement of preceding edits so each cursor is mapped once. *)

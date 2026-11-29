@@ -14,10 +14,14 @@ val assoc : t -> int
 val is_undirectional : t -> bool
 val bidi_level : t -> int option
 val goal_column : t -> int option
-(** Legacy integer projection of the vertical movement goal. *)
+(** Legacy integer goal. Pixel goals within the integer range are truncated
+    toward zero. *)
 
 val goal_column_px : t -> float option
 (** Horizontal client pixels from the content edge, including fractional positions. *)
+
+val copy_goal_column : from:t -> t -> t
+(** Copy the vertical movement goal while preserving its stored precision. *)
 
 val cursor :
   ?assoc:int -> ?bidi_level:int -> ?goal_column:int -> ?goal_column_px:float -> int -> t
