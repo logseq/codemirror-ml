@@ -4,6 +4,7 @@
 
 module Stream = Mode.Stream
 module Text = Stream.Text
+module Regexp = Codemirror_regexp
 
 type phase =
   | Start
@@ -24,13 +25,10 @@ type state = {
   mutable last_indent : int;
   mutable last_text : Text.t;
   mutable heregex_miss : heregex_miss option;
+  mutable regexp_line : (Text.t * Regexp.Utf16.t) option;
 }
 
-type rule = {
-  pattern : Codemirror_regexp.t;
-  style : string option;
-  next : phase option;
-}
+type rule = { pattern : Regexp.t; style : string option; next : phase option }
 
 let identifier =
   {|(?![\d\s])[$\w\xAA-\uFFDC](?:(?!\s)[$\w\xAA-\uFFDC]|-[A-Za-z])*|}
@@ -127,17 +125,27 @@ let rules = function
   | Backtick -> backtick_rules
   | Words -> words_rules
 
-let rec match_token stream state = function
+let regexp_input stream state =
+  let line = Stream.string stream in
+  match state.regexp_line with
+  | Some (previous, input) when previous == line -> input
+  | _ ->
+      let input = Regexp.Utf16.of_code_units (Text.to_code_units line) in
+      state.regexp_line <- Some (line, input);
+      input
+
+let rec match_token stream state input = function
   | rule :: rest -> (
-      match Mode.match_regexp rule.pattern stream with
-      | None -> match_token stream state rest
-      | Some _ ->
+      match Regexp.exec ~last_index:(Stream.pos stream) rule.pattern input with
+      | None, _ -> match_token stream state input rest
+      | Some _, stop ->
+          Stream.set_pos stream stop;
           Option.iter (fun phase -> state.phase <- phase) rule.next;
           rule.style)
   | [] when state.phase = Key ->
       (* The upstream key fallback changes state with a zero-width match. *)
       state.phase <- Start;
-      match_token stream state start_rules
+      match_token stream state input start_rules
   | [] ->
       ignore (Stream.next stream);
       Some "error"
@@ -185,9 +193,14 @@ let close_heregex stream state =
   | _ -> scan from
 
 let token stream state =
+  (match state.regexp_line with
+  | Some (previous, _) when previous != Stream.string stream ->
+      state.regexp_line <- None
+  | _ -> ());
   let style =
     if state.phase = Heregex && close_heregex stream state then Some "regexp"
-    else match_token stream state (rules state.phase)
+    else
+      match_token stream state (regexp_input stream state) (rules state.phase)
   in
   state.last_indent <- Stream.indentation stream;
   state.last_text <- Stream.current stream;
@@ -199,10 +212,16 @@ let start_state _ =
     last_indent = 0;
     last_text = Text.empty;
     heregex_miss = None;
+    regexp_line = None;
   }
 
 let copy_state state =
-  { state with last_text = Text.compact state.last_text; heregex_miss = None }
+  {
+    state with
+    last_text = Text.compact state.last_text;
+    heregex_miss = None;
+    regexp_line = None;
+  }
 
 let indent state _ ~unit_width:_ =
   let extra = if Mode.test indenter state.last_text then 2 else 0 in
