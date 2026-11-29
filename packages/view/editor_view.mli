@@ -204,8 +204,8 @@ val move_to_line_boundary :
   start:State.Selection_range.t ->
   forward:bool ->
   State.Selection_range.t
-(** The next wrap boundary, or the start or end of the current line block.
-    Set [include_wrap] to false to always use the block boundary. *)
+(** The next wrap boundary, or the start or end of the current line block. Set
+    [include_wrap] to false to always use the block boundary. *)
 
 val move_vertically :
   ?distance:float ->
@@ -213,8 +213,8 @@ val move_vertically :
   start:State.Selection_range.t ->
   forward:bool ->
   State.Selection_range.t
-(** Move by a visual line or by the given client-pixel distance, retaining
-    the horizontal pixel goal across repeated movements. *)
+(** Move by a visual line or by the given client-pixel distance, retaining the
+    horizontal pixel goal across repeated movements. *)
 
 val skip_atomic_for_deletion : t -> forward:bool -> int -> int
 (** Expand a deletion endpoint across overlapping atomic ranges. *)

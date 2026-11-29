@@ -87,6 +87,7 @@ val inverted_effects :
 val history_field : t Codemirror_ml_state.State_field.t
 (** Pass this field to [Editor_state.to_json] and [Editor_state.from_json] to
     preserve both branches. Effects and grouping metadata are transient. *)
+
 val history : ?config:config -> unit -> Codemirror_ml_state.Extension.t
 (** Installs history storage, configuration and the EditorView handler for
     typed undo and redo input intents. *)

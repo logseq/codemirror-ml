@@ -294,6 +294,9 @@ let syntax_tree state =
   | Some field -> field.tree
   | None -> Tree.empty
 
+(* CodeMirror Language, matchbrackets.ts (MIT, see LICENSE). *)
+let bracket_matching_handle = Lezer_common.Node_prop.create ()
+
 let parse_context state =
   Option.map (fun field -> field.context) (language_state_opt state)
 

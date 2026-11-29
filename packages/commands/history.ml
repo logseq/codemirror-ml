@@ -637,7 +637,8 @@ let history ?(config = default_config) () =
   let history_input view event =
     let run command =
       View.View_event.prevent_default event;
-      command ~state:(state view) ~dispatch:(fun tr -> ignore (dispatch view tr))
+      command ~state:(state view) ~dispatch:(fun tr ->
+          ignore (dispatch view tr))
     in
     match View.View_event.get history_input event with
     | Some `Undo -> run undo
@@ -645,9 +646,11 @@ let history ?(config = default_config) () =
     | None -> false
   in
   Extension.group
-    [ State_field.extension history_field;
+    [
+      State_field.extension history_field;
       Facet.of_ history_config config;
-      event_handlers [ ("beforeinput", history_input) ] ]
+      event_handlers [ ("beforeinput", history_input) ];
+    ]
 
 let undo_selection = command Undo Selection_first
 let redo_selection = command Redo Selection_first

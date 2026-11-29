@@ -69,7 +69,6 @@ val delete_line_boundary_forward : View.command
 val delete_line : View.command
 val toggle_tab_focus_mode : View.command
 val temporarily_set_tab_focus_mode : View.command
-
 val binding : Command_descriptor.binding -> View.key_binding
 val emacs_style_keymap : View.key_binding list
 val standard_keymap : View.key_binding list
