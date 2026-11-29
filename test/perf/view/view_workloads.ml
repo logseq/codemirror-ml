@@ -126,15 +126,20 @@ let multilayer_sweep layers =
   let viewport_start = bands_per_side * band_stride in
   let replacement = Decoration.replace ~inclusive:true () in
   let far_ranges =
-    List.init (2 * bands_per_side * layers) (fun i ->
+    List.init
+      (2 * bands_per_side * layers)
+      (fun i ->
         let band = i / layers in
         (* Reserve the middle band for the visible widgets. *)
         let slot = band + Bool.to_int (band >= bands_per_side) in
         let start = slot * band_stride in
-        Decoration.range replacement ~from:(start + (i mod layers))
+        Decoration.range replacement
+          ~from:(start + (i mod layers))
           ~to_:(start + 512))
   in
-  let widgets = widget_points viewport_points (viewport_start + widget_stride) in
+  let widgets =
+    widget_points viewport_points (viewport_start + widget_stride)
+  in
   sweep (widgets @ far_ranges) ~from:(viewport_start + 1)
 
 let document_scales iterations =
