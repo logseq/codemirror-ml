@@ -479,10 +479,12 @@ still follows the upstream checkpoints and is a best-effort budget.
 The upstream `@codemirror/view` package corresponds to `codemirror-ml.view` under
 `packages/view`. Rendering and input use the platform adapters. The original
 layout modules keep their upstream responsibilities. The core document will
-provide UTF-16 line geometry through `Heightmap.Document.Source`. View state
-will supply sorted changed ranges covering text and height-relevant decoration
-updates. It will also select wrapping metrics and provide measurements in visual
-block order. The decoration point sweep is scoped to height-map construction.
+provide UTF-16 line geometry through `Heightmap.Document.Source`. The State
+adapter needs geometry-only lookups to avoid materializing the contents of long
+lines. View state will supply sorted changed ranges covering text and
+height-relevant decoration updates. It will also select wrapping metrics and
+provide measurements in visual block order. The decoration point sweep is
+scoped to height-map construction.
 The full `@codemirror/state` range-set API and transaction mapping remain state
 workstream responsibilities.
 
@@ -502,3 +504,14 @@ adapter so the benchmark measures View work independently of the State text
 implementation. It keeps the local edit and measurement windows fixed while
 scaling the document. The decoration workloads cover dense overlap and both
 single-layer and multi-layer viewport sweeps.
+
+In a macOS arm64 release run, building 4,096 fully overlapping ranges
+allocated 1.77 MB per operation on native OCaml after indexing, compared with
+674 MB before. Melange on Node 24 sampled 4.89 MB after indexing and 1.76 GB
+before. Native allocation for a fixed single-layer viewport stayed at 536
+bytes per sweep from 16,384 to 1,048,576 ranges. Multi-layer sweeps still
+initialize one cursor per point-containing layer to preserve upstream ordering.
+With the same 16 visible points, native allocation rose from 2.72 KB at 16
+layers to 35.36 KB at 256 layers. The Melange estimates rose from 6.56 KB to
+71.50 KB. A differential run matched upstream point ordering and clipping on
+625 generated fixtures, including multiple sets and chunk boundaries.
