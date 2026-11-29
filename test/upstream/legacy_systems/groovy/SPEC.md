@@ -19,12 +19,12 @@ The reference is [Legacy Modes 6.5.5, mode/groovy.js][upstream] at
 - Maintain delimiter and statement contexts for indentation, including inline
   alignment, automatic semicolon insertion, map labels, and closure arrows.
   Use the caller's indent unit and preserve tab-expanded columns. Return no
-  indentation inside non-base scanners. Copying state preserves the current
-  context and scanner stack so that subsequent parsing leaves checkpoints
-  independent, as required by the repository's stream-language contract.
-  Upstream Language's default shallow copy can share interpolation depth and
-  alignment with its original. Checkpoint fixtures use a fresh upstream
-  replay of the prefix for each continuation.
+  indentation inside non-base scanners. The raw mode's copy callback matches
+  upstream Language's default shallow copy. Each branch can replace its active
+  scanner or context independently, and existing nodes share interpolation
+  depth and context alignment. Branches can observe increments and decrements
+  to the shared depth, alignment resolved on the same or following line, and
+  alignment reset by a closure arrow.
 - Expose comment delimiters, the bracket and quote list, and the
   `/^\s*[{}]$/` indentation-on-input trigger as typed metadata. Adjacent
   equal styles are merged by the driver by default.

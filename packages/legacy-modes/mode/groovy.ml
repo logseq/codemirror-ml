@@ -33,7 +33,7 @@ type token =
 type scanner =
   | Base
   | Quoted of { quote : quote; triple : bool; previous : scanner }
-  | Interpolated of { depth : int; previous : scanner }
+  | Interpolated of { mutable depth : int; previous : scanner }
   | Dereference of scanner
   | Block_comment of scanner
 
@@ -44,7 +44,7 @@ type context = {
   kind : context_kind;
   indented : int;
   column : int;
-  alignment : alignment;
+  mutable alignment : alignment;
   previous : context option;
 }
 
@@ -70,8 +70,9 @@ let start_state unit_width =
     last_token = Plain;
   }
 
-(* The scanner and context chains are immutable, including interpolation depth
-   and alignment. Checkpoints share their tails in constant time. *)
+(* Upstream's default copy clones the tokenizer array and shares its closures
+   and context nodes. The heads belong to each state, while interpolation
+   depth and alignment in existing nodes are shared. *)
 let copy_state { scanner; context; indented; last_token } =
   { scanner; context; indented; last_token }
 
@@ -287,16 +288,16 @@ let rec scan_token stream state =
   | Base -> token_base stream state
   | Quoted { quote; triple; previous } ->
       scan_quoted stream state quote triple previous
-  | Interpolated { depth; previous } -> (
+  | Interpolated interpolation -> (
       match ascii (peek stream) with
-      | '}' when depth = 1 ->
-          state.scanner <- previous;
-          scan_token stream state
       | '}' ->
-          state.scanner <- Interpolated { depth = depth - 1; previous };
-          token_base stream state
+          interpolation.depth <- interpolation.depth - 1;
+          if interpolation.depth = 0 then (
+            state.scanner <- interpolation.previous;
+            scan_token stream state)
+          else token_base stream state
       | '{' ->
-          state.scanner <- Interpolated { depth = depth + 1; previous };
+          interpolation.depth <- interpolation.depth + 1;
           token_base stream state
       | _ -> token_base stream state)
   | Dereference previous ->
@@ -336,8 +337,7 @@ let pop_context state =
       | _ -> ());
       state.context <- parent
 
-let set_alignment state alignment =
-  state.context <- { state.context with alignment }
+let set_alignment state alignment = state.context.alignment <- alignment
 
 let rec pop_statements state =
   if state.context.kind = Statement then (
