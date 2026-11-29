@@ -417,7 +417,7 @@ DOM identity cases run against the mounted EditorView in [the retained Chromium 
  · [`surfaces/upstream_scroll_cases.ml`](../test/upstream/view/surfaces/upstream_scroll_cases.ml)
  · [`editor_core/editor_core_cases.ml`](../test/upstream/view/editor_core/editor_core_cases.ml)
 
-[`browser_editor_lifecycle.ml`](../test/melange/browser_editor_lifecycle.ml) drives late DOM attachment, shadow-root theme realization asynchronous widget growth, range scrolling, selection render windows, scroll anchoring, and viewport gaps for hidden text. The widget-height adaptation also runs in the deterministic viewport suite.
+[`browser_editor_lifecycle.ml`](../test/melange/browser_editor_lifecycle.ml) drives late DOM attachment, shadow-root themes, asynchronous widget growth, range scrolling, selection render windows, scroll anchoring, and viewport gaps for hidden text. The widget-height adaptation also runs in the deterministic viewport suite.
 
 DOM identity cases run against the mounted EditorView in [the retained Chromium suite](../test/upstream/view/retained/browser/retained_browser.ml).
 
