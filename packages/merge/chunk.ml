@@ -60,51 +60,43 @@ let offset chunk offset_a offset_b =
       to_b = chunk.to_b + offset_b;
     }
 
-let relative_change (change : Diff.change) offset_a offset_b =
-  let open Diff in
-  if offset_a = 0 && offset_b = 0 then change
-  else
-    {
-      from_a = change.from_a + offset_a;
-      to_a = change.to_a + offset_a;
-      from_b = change.from_b + offset_b;
-      to_b = change.to_b + offset_b;
-    }
-
 let update_margin = 1000
 
 (* Snap overlapping positions to the chosen end of the chunk. In a gap, use
    the offset from the previous corresponding chunk ends. *)
-let find_pos chunks pos side boundary =
-  let rec search low high =
-    if low = high then
-      let ref_a, ref_b =
-        if low = 0 then (0, 0)
-        else
-          let previous = chunks.(low - 1) in
-          (previous.to_a, previous.to_b)
-      in
-      let delta = pos - match side with A -> ref_a | B -> ref_b in
-      (ref_a + delta, ref_b + delta)
-    else
-      let mid = low + ((high - low) / 2) in
-      let chunk = chunks.(mid) in
-      let from, to_ =
-        match side with
-        | A -> (chunk.from_a, chunk.to_a)
-        | B -> (chunk.from_b, chunk.to_b)
-      in
-      if pos < from then search low mid
-      else if pos >= to_ then search (mid + 1) high
-      else
-        match boundary with
-        | Start -> (chunk.from_a, chunk.from_b)
-        | End -> (chunk.to_a, chunk.to_b)
+let position_cursor chunks side boundary =
+  let remaining = ref chunks and last_a = ref 0 and last_b = ref 0 in
+  let at_gap pos =
+    let delta = pos - match side with A -> !last_a | B -> !last_b in
+    (!last_a + delta, !last_b + delta)
   in
-  search 0 (Array.length chunks)
+  let rec find pos =
+    match !remaining with
+    | [] -> at_gap pos
+    | chunk :: rest -> (
+        let from, to_ =
+          match side with
+          | A -> (chunk.from_a, chunk.to_a)
+          | B -> (chunk.from_b, chunk.to_b)
+        in
+        if pos < from then at_gap pos
+        else if pos >= to_ then (
+          remaining := rest;
+          last_a := chunk.to_a;
+          last_b := chunk.to_b;
+          find pos)
+        else
+          match boundary with
+          | Start -> (chunk.from_a, chunk.from_b)
+          | End -> (chunk.to_a, chunk.to_b))
+  in
+  find
 
 let find_update_ranges chunks changes side other_length =
-  let chunks = lazy (Array.of_list chunks) in
+  (* The change iterator supplies ranges in order. Walk the existing persistent
+     list with independent cursors for the starts and ends of those ranges. *)
+  let find_start = position_cursor chunks side Start in
+  let find_end = position_cursor chunks side End in
   let old_length = changes.old_length in
   let length_a, length_b =
     match side with
@@ -115,14 +107,12 @@ let find_update_ranges chunks changes side other_length =
   changes.iter_changed_ranges (fun change ->
       let start_a, start_b =
         if change.from_old > update_margin then
-          find_pos (Lazy.force chunks)
-            (change.from_old - update_margin)
-            side Start
+          find_start (change.from_old - update_margin)
         else (0, 0)
       in
       let end_a, end_b =
         if change.to_old < old_length - update_margin then
-          find_pos (Lazy.force chunks) (change.to_old + update_margin) side End
+          find_end (change.to_old + update_margin)
         else (length_a, length_b)
       in
       let delta =
@@ -183,7 +173,7 @@ module Make (Text : Text) = struct
           else
             let new_to_a, new_to_b = change_end next in
             let relative =
-              relative_change next (offset_a - from_a) (offset_b - from_b)
+              Diff.offset ~offset_b:(offset_b - from_b) next (offset_a - from_a)
             in
             extend from_a from_b new_to_a new_to_b (relative :: changes_rev)
               rest
@@ -195,7 +185,7 @@ module Make (Text : Text) = struct
           let from_a, from_b = change_start first in
           let to_a, to_b = change_end first in
           let relative =
-            relative_change first (offset_a - from_a) (offset_b - from_b)
+            Diff.offset ~offset_b:(offset_b - from_b) first (offset_a - from_a)
           in
           let to_a, to_b, changes_rev, rest =
             extend from_a from_b to_a to_b [ relative ] rest
@@ -240,6 +230,7 @@ module Make (Text : Text) = struct
       | remaining -> remaining
     in
     let rec update offset_a offset_b acc chunks = function
+      | [] when offset_a = 0 && offset_b = 0 -> List.rev_append acc chunks
       | [] ->
           List.rev
             (List.fold_left

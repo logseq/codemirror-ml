@@ -2,10 +2,7 @@
  (target output)
  (alias melange-compile)
  (module_systems commonjs)
- (libraries
-  codemirror-ml.state
-  codemirror-ml.view
-  codemirror-ml.melange))
+ (libraries codemirror-ml.state codemirror-ml.view codemirror-ml.melange))
 
 (rule
  (alias melange-tests)

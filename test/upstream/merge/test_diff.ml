@@ -70,11 +70,11 @@ let random_word draw alphabet len =
 
 let check_generated seed index original changed check =
   let a = Utf16.of_utf8 original and b = Utf16.of_utf8 changed in
-  try check a b with
-  | Failure reason ->
-      failwith
-        (Printf.sprintf "seed 0x%lx, case %d, A=%S, B=%S: %s" seed index
-           original changed reason)
+  try check a b
+  with Failure reason ->
+    failwith
+      (Printf.sprintf "seed 0x%lx, case %d, A=%S, B=%S: %s" seed index original
+         changed reason)
 
 let close_to_minimal () =
   let seed = 0x5eed_1234l in
@@ -147,13 +147,22 @@ let check_disjoint a b precise (result : Diff.result) =
   check_exact a b [ change 0 (Utf16.length a) 0 (Utf16.length b) ] result;
   check_precision precise result.precise
 
-(* The upstream wall-clock limits are represented by observable budget cutoffs. *)
-let scan_depth () =
+let check_wall_clock ~now_ms a b config =
+  let start = now_ms () in
+  let result = Diff.diff ~config a b in
+  let elapsed = now_ms () -. start in
+  if elapsed >= 100. then failwith (Printf.sprintf "diff took %.1f ms" elapsed);
+  check_disjoint a b false result
+
+let scan_depth ~now_ms () =
   let a, b = disjoint 10_000 in
   let config = Diff.config ~scan_limit:500 () in
-  check_disjoint a b false (Diff.diff ~config a b)
+  check_wall_clock ~now_ms a b config
 
-let timeout () =
+let timeout ~now_ms () =
+  let a, b = disjoint 10_000 in
+  let config = Diff.config ~timeout_ms:50 ~now_ms () in
+  check_wall_clock ~now_ms a b config;
   let a, b = disjoint 10_000 in
   let reads = ref 0 in
   let now_ms () =
@@ -285,14 +294,14 @@ let override () =
   check_exact a b [ change 2 3 2 3 ] normal;
   check_precision true normal.precise
 
-let () =
+let run ~now_ms =
   let upstream_raw =
     [
       ("diff produces close to minimal diffs", close_to_minimal);
       ("diff doesn't cut in the middle of surrogate pairs", surrogate_pairs);
       ("diff handles random input", random_input);
-      ("diff can limit scan depth", scan_depth);
-      ("diff can time out diffs", timeout);
+      ("diff can limit scan depth", scan_depth ~now_ms);
+      ("diff can time out diffs", timeout ~now_ms);
     ]
   in
   let portable_contracts =
@@ -305,7 +314,6 @@ let () =
   let tests = upstream_raw @ presentable_tests @ portable_contracts in
   List.iter
     (fun (name, test) ->
-      try test () with
-      | Failure reason -> failwith (name ^ ": " ^ reason))
+      try test () with Failure reason -> failwith (name ^ ": " ^ reason))
     tests;
   Printf.printf "merge diff: %d tests passed\n%!" (List.length tests)
