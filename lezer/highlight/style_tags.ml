@@ -1,5 +1,6 @@
 (* Adapted from Lezer Highlight, highlight.ts at 411321ba. See LICENSE. *)
 open Lezer_common
+module Tag = Highlight.Tag
 
 type style = { tags : Tag.t list; opaque : bool; inherit_ : bool }
 type error = Invalid_path of string | Invalid_json_string of string

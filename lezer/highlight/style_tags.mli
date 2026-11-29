@@ -1,5 +1,7 @@
 (** Compiled node selectors for syntax highlighting. *)
 
+module Tag = Highlight.Tag
+
 type style = { tags : Tag.t list; opaque : bool; inherit_ : bool }
 type error = Invalid_path of string | Invalid_json_string of string
 

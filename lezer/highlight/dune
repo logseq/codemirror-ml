@@ -1,4 +1,5 @@
 (library
  (name codemirror_ml_lezer_highlight)
  (public_name codemirror-ml.lezer_highlight)
- (modes native byte melange))
+ (modes native byte melange)
+ (libraries codemirror-ml.lezer_common))
