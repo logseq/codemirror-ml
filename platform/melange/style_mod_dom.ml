@@ -20,8 +20,6 @@ external stylesheet_constructor : Dom.window -> sheet_constructor option = "CSSS
 [@@mel.get] [@@mel.return nullable]
 external create_stylesheet : sheet_constructor -> unit array -> stylesheet = "construct"
 [@@mel.scope "Reflect"]
-external insert_rule : stylesheet -> Js.String.t -> int -> unit = "insertRule" [@@mel.send]
-
 external insert_rule : stylesheet -> Js.String.t -> int -> unit = "insertRule"
 [@@mel.send]
 
