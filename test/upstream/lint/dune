@@ -1,6 +1,6 @@
 (library
  (name lint_fixtures)
- (modules test_diagnostic)
+ (modules test_diagnostic test_editor)
  (libraries codemirror-ml.lint)
  (modes native melange))
 
