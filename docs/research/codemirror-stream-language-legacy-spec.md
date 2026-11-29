@@ -14,11 +14,15 @@ revisions in the [parity matrix](../parity-matrix.md).
   UTF-16 code units, and merge adjacent equal styles only when requested.
   Keep line breaks as gaps, dispatch the blank-line callback for parseable
   empty lines, and enforce the upstream maximum line scan boundary.
-- Snapshot mutable parser state with the supplied copy callback. A retained
-  checkpoint must not be changed by subsequent parses or indentation queries.
+- Snapshot mutable parser state with the supplied copy callback. Preserve
+  snapshot isolation for modes whose upstream copies are independent. If the
+  upstream mode shares mutable state across copies and the sharing changes
+  public behavior, preserve it and record the specific case in the parity matrix.
   Reuse completed prefix chunks after a document edit and preserve upstream
   indentation replay limits. Keep the compact style spans independent of a
   future Lezer highlight and parse context adapter.
+- Respect the initial viewport size, map viewport updates through edits and
+  restart at distant viewports. Resume skipped regions when they come into view.
 - Expose language metadata via typed EditorState data keys at the same
   precedence as other metadata contributors. Retain the distinction between
   a mode's electric metadata and the indentation-on-input property consumed
@@ -42,7 +46,8 @@ revisions in the [parity matrix](../parity-matrix.md).
   files of their own. Derive supplemental fixtures by running the pinned
   tokenizer and preserve upstream results, including counterintuitive results.
   Port the Language package's stream-language assertions at the same observable
-  boundary where possible, and track assertions requiring syntax trees.
+  boundary where possible. Verify tree text, node positions, and custom
+  token tags against the Lezer tree built from the stream parser.
 
 ## Acceptance
 
