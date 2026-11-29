@@ -1,0 +1,6 @@
+(library
+ (name codemirror_ml_lang_css_melange)
+ (public_name codemirror-ml.lang-css-melange)
+ (modes melange)
+ (preprocess (pps melange.ppx))
+ (libraries codemirror-ml.lang-css codemirror-ml.state))
