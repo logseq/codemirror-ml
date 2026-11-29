@@ -1,5 +1,27 @@
 {
   "schema_version": 1,
+  "supplemental_suites": [
+    {
+      "package": "lang-java",
+      "commit": "a75c10204fccf9b42d1172208a5eb7799a54c11e",
+      "targets": ["native", "melange-node"],
+      "registration": {
+        "file": "test/upstream/lang_java/java_cases.ml",
+        "binding": "cases"
+      },
+      "case_count": 5
+    },
+    {
+      "package": "lang-wast",
+      "commit": "3739cffcc59c4c0a443ef78329a2b281fe71ab7c",
+      "targets": ["native", "melange-node"],
+      "registration": {
+        "file": "test/upstream/lang_wast/lang_wast_cases.ml",
+        "binding": "cases"
+      },
+      "case_count": 4
+    }
+  ],
   "lezer_dependency_suites": [
     {
       "package": "@lezer/json",
