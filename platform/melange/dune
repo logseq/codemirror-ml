@@ -1,0 +1,5 @@
+(library
+ (name codemirror_ml_melange)
+ (public_name codemirror-ml.melange)
+ (modes melange)
+ (libraries codemirror-ml.view_model))
