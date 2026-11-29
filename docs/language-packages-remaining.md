@@ -28,8 +28,7 @@ commit `4fb4bc7` and builds on the first wave's JSON, Java, Lezer and WAST ports
   factories. Preserve request options, SQL dialects and host-selected async
   loading semantics, including cached success and recoverable failure.
 
-The wave covers modern language packages. The pinned source and manifest of
-each package can be used without legacy modes or StreamLanguage.
+The wave covers the modern language packages in the pinned language inventory.
 
 ## Dependency order
 
