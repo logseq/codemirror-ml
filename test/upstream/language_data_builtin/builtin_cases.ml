@@ -39,8 +39,10 @@ let check_bundled_providers () =
       failwith ("Unexpected bundled parse for " ^ filename)
   in
   List.iter check_provider
-    [ ("file.java", {|class Example { String value = "🌿"; }|}, "Program");
+    [ ("file.css", {|.x { content: "🌿"; }|}, "StyleSheet");
+      ("file.java", {|class Example { String value = "🌿"; }|}, "Program");
       ("file.json", {|{"value": "🌿"}|}, "JsonText");
+      ("file.rs", {|fn main() { let v = "🌿"; }|}, "SourceFile");
       ("file.wat", {|(module (data "🌿"))|}, "Module") ]
 
 let cases =
