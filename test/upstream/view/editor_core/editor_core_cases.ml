@@ -98,8 +98,9 @@ let harness () =
 let case name f =
   try f () with exn -> failwith (name ^ ": " ^ Printexc.to_string exn)
 
-let extensions () =
-  case "calls update when the viewport changes" (fun () ->
+let viewport_changes =
+  ( "EditorView extension calls update when the viewport changes",
+    fun () ->
       let harness = harness () in
       let seen = ref [] in
       let record view = seen := !seen @ [ E.viewport view ] in
@@ -127,84 +128,98 @@ let extensions () =
       let before = List.length !seen in
       E.measure view;
       expect (List.length !seen > before);
-      ok (E.destroy view));
-  case "calls update on plugins" (fun () ->
-      let updates = ref 0 in
-      let plugin =
-        E.Plugin.define
-          ~spec:
-            {
-              P.default_spec with
-              update =
-                (fun prev u ->
-                  expect (S.Editor_state.doc (U.start_state u) == !prev);
-                  expect
-                    (S.Editor_state.doc (U.state u)
-                    == S.Editor_state.doc (E.state (U.view u)));
-                  prev := S.Editor_state.doc (E.state (U.view u));
-                  incr updates);
-            }
-          (fun view () -> ref (S.Editor_state.doc (E.state view)))
-      in
-      let view = create ~doc:"xyz" (E.Plugin.extension plugin) in
-      expect (!updates = 0);
-      dispatch view (change 1 2 "u");
-      expect (!updates = 1);
-      dispatch view
-        (S.Transaction.spec ~selection:(S.Editor_selection.single 3) ());
-      expect (!updates = 2);
-      ok (E.destroy view));
-  case "allows content attributes to be changed through effects" (fun () ->
-      let harness = harness () in
-      let extension =
-        S.Facet.of_ E.content_attributes
-          (Static_attributes [ ("spellcheck", "true") ])
-      in
-      let view = create ~host:harness.host extension in
-      expect (List.assoc_opt "spellcheck" !(harness.content) = Some "true");
-      ok (E.destroy view));
-  case "allows editor attributes to be changed through effects" (fun () ->
-      let harness = harness () in
-      let extension =
-        S.Facet.of_ E.editor_attributes
-          (Static_attributes [ ("class", "something") ])
-      in
-      let view = create ~host:harness.host extension in
-      expect
-        (List.assoc_opt "class" !(harness.editor) = Some "cm-editor something");
-      ok (E.destroy view));
-  case "redraws the view when phrases change" (fun () ->
-      let greeting = ref None in
-      let plugin =
-        E.Plugin.define
-          ~spec:{ P.default_spec with destroy = (fun () -> greeting := None) }
-          (fun view () ->
-            greeting := Some (S.Editor_state.phrase (E.state view) "Hello"))
-      in
-      let lang = S.Compartment.create () in
-      let view =
-        create ~doc:"one"
-          (S.Extension.group
+      ok (E.destroy view) )
+
+let extension_cases =
+  [
+    ( "EditorView extension calls update on plugins",
+      fun () ->
+        let updates = ref 0 in
+        let plugin =
+          E.Plugin.define
+            ~spec:
+              {
+                P.default_spec with
+                update =
+                  (fun prev u ->
+                    expect (S.Editor_state.doc (U.start_state u) == !prev);
+                    expect
+                      (S.Editor_state.doc (U.state u)
+                      == S.Editor_state.doc (E.state (U.view u)));
+                    prev := S.Editor_state.doc (E.state (U.view u));
+                    incr updates);
+              }
+            (fun view () -> ref (S.Editor_state.doc (E.state view)))
+        in
+        let view = create ~doc:"xyz" (E.Plugin.extension plugin) in
+        expect (!updates = 0);
+        dispatch view (change 1 2 "u");
+        expect (!updates = 1);
+        dispatch view
+          (S.Transaction.spec ~selection:(S.Editor_selection.single 3) ());
+        expect (!updates = 2);
+        ok (E.destroy view) );
+    ( "EditorView extension allows content attributes to be changed through \
+       effects",
+      fun () ->
+        let harness = harness () in
+        let extension =
+          S.Facet.of_ E.content_attributes
+            (Static_attributes [ ("spellcheck", "true") ])
+        in
+        let view = create ~host:harness.host extension in
+        expect (List.assoc_opt "spellcheck" !(harness.content) = Some "true");
+        ok (E.destroy view) );
+    ( "EditorView extension allows editor attributes to be changed through \
+       effects",
+      fun () ->
+        let harness = harness () in
+        let extension =
+          S.Facet.of_ E.editor_attributes
+            (Static_attributes [ ("class", "something") ])
+        in
+        let view = create ~host:harness.host extension in
+        expect
+          (List.assoc_opt "class" !(harness.editor) = Some "cm-editor something");
+        ok (E.destroy view) );
+    ( "EditorView extension redraws the view when phrases change",
+      fun () ->
+        let greeting = ref None in
+        let plugin =
+          E.Plugin.define
+            ~spec:{ P.default_spec with destroy = (fun () -> greeting := None) }
+            (fun view () ->
+              greeting := Some (S.Editor_state.phrase (E.state view) "Hello"))
+        in
+        let lang = S.Compartment.create () in
+        let view =
+          create ~doc:"one"
+            (S.Extension.group
+               [
+                 E.Plugin.extension plugin;
+                 S.Compartment.of_ lang S.Extension.empty;
+               ])
+        in
+        expect (!greeting = Some "Hello");
+        dispatch view
+          (with_effects
              [
-               E.Plugin.extension plugin;
-               S.Compartment.of_ lang S.Extension.empty;
-             ])
-      in
-      expect (!greeting = Some "Hello");
-      dispatch view
-        (with_effects
-           [
-             S.Compartment.reconfigure lang
-               (S.Facet.of_ S.Editor_state.phrases [ ("Hello", "Bonjour") ]);
-           ]);
-      expect (!greeting = Some "Bonjour");
-      ok (E.destroy view));
-  case "supports plugins with arguments" (fun () ->
-      let plugin = E.Plugin.define (fun _ arg -> arg) in
-      let view = create (E.Plugin.of_ plugin 20) in
-      expect (E.plugin view plugin = Some 20);
-      ok (E.destroy view));
-  case "allows editor attributes to override each other" (fun () ->
+               S.Compartment.reconfigure lang
+                 (S.Facet.of_ S.Editor_state.phrases [ ("Hello", "Bonjour") ]);
+             ]);
+        expect (!greeting = Some "Bonjour");
+        ok (E.destroy view) );
+    ( "EditorView extension supports plugins with arguments",
+      fun () ->
+        let plugin = E.Plugin.define (fun _ arg -> arg) in
+        let view = create (E.Plugin.of_ plugin 20) in
+        expect (E.plugin view plugin = Some 20);
+        ok (E.destroy view) );
+  ]
+
+let drawing_attributes =
+  ( "EditorView drawing allows editor attributes to override each other",
+    fun () ->
       let harness = harness () in
       let attribute value =
         S.Facet.of_ E.content_attributes
@@ -216,119 +231,120 @@ let extensions () =
       in
       let view = create ~host:harness.host extensions in
       expect (List.assoc_opt "data-x" !(harness.content) = Some "z");
-      ok (E.destroy view))
+      ok (E.destroy view) )
 
-let handlers () =
-  let signal view name =
-    ignore (E.handle_event view (V.View_event.plain name))
+let signal view name = ignore (E.handle_event view (V.View_event.plain name))
+
+let with_handlers fn () =
+  let log = ref [] in
+  let push event tag =
+    log :=
+      (V.View_event.name event ^ if tag = "" then "" else "-" ^ tag) :: !log
   in
-  case "runs built-in handlers" (fun () ->
-      let harness = harness () in
-      let view = create ~host:harness.host S.Extension.empty in
-      signal view "focus";
-      expect (Option.value ~default:0. (E.last_focus_time view) > 0.);
-      ok (E.destroy view));
-  let check name fn =
-    case name (fun () ->
-        let log = ref [] in
-        let push event tag =
-          log :=
-            (V.View_event.name event ^ if tag = "" then "" else "-" ^ tag)
-            :: !log
-        in
-        let handler ?(result = false) tag _ event =
-          push event tag;
-          result
-        in
-        let handler_ext ?result event tag =
-          E.event_handlers [ (event, handler ?result tag) ]
-        in
-        let observer_ext event tag =
-          E.event_observers [ (event, fun _ event -> push event tag) ]
-        in
-        let with_view contributions run =
-          let view = create (S.Extension.group contributions) in
-          run view;
-          ok (E.destroy view)
-        in
-        let trace expected =
-          expect (String.concat " " (List.rev !log) = expected)
-        in
-        fn handler_ext observer_ext with_view trace)
+  let handler ?(result = false) tag _ event =
+    push event tag;
+    result
   in
-  check "runs custom handlers" (fun handler _ with_view trace ->
-      with_view
-        [ handler ?result:None "focus" "" ]
-        (fun view ->
-          signal view "focus";
-          trace "focus"));
-  check "runs handlers in the right order" (fun handler _ with_view trace ->
-      with_view
-        [
-          S.Extension.group
-            [ handler ?result:None "x" "a"; handler ?result:None "y" "?" ];
-          handler ?result:None "x" "b";
-          S.Precedence.high (handler ?result:None "x" "c");
-        ]
-        (fun view ->
-          signal view "x";
-          trace "x-c x-a x-b"));
-  check "stops running handlers on handled events"
-    (fun handler _ with_view trace ->
-      with_view
-        [ handler ~result:true "x" "a"; handler ?result:None "x" "b" ]
-        (fun view ->
-          signal view "x";
-          trace "x-a"));
-  check "runs observers before handlers"
-    (fun handler observer with_view trace ->
-      with_view
-        [ handler ?result:None "x" "a"; observer "x" "b" ]
-        (fun view ->
-          signal view "x";
-          trace "x-b x-a"));
-  check "can dynamically change event handlers"
-    (fun handler _ with_view trace ->
-      let compartment = S.Compartment.create () in
-      with_view
-        [
-          handler ?result:None "x" "a";
-          S.Compartment.of_ compartment (handler ?result:None "x" "b");
-        ]
-        (fun view ->
-          signal view "x";
-          dispatch view
-            (with_effects
-               [
-                 S.Compartment.reconfigure compartment S.Extension.empty;
-                 S.State_effect.of_ S.State_effect.append_config
-                   (handler ?result:None "y" "c");
-               ]);
-          signal view "x";
-          signal view "y";
-          signal view "z";
-          trace "x-a x-b x-a y-c"));
-  case "runs handlers with this bound to the plugin" (fun () ->
-      let called = ref "" in
-      let plugin =
-        E.Plugin.define
-          ~spec:
-            {
-              P.default_spec with
-              event_handlers =
-                [
-                  ( "x",
-                    fun value _ _ ->
-                      called := "yes " ^ value;
-                      false );
-                ];
-            }
-          (fun _ () -> "!")
-      in
-      let view = create (E.Plugin.extension plugin) in
-      signal view "x";
-      expect (!called = "yes !");
-      ok (E.destroy view))
+  let handler_ext ?result event tag =
+    E.event_handlers [ (event, handler ?result tag) ]
+  in
+  let observer_ext event tag =
+    E.event_observers [ (event, fun _ event -> push event tag) ]
+  in
+  let with_view contributions run =
+    let view = create (S.Extension.group contributions) in
+    run view;
+    ok (E.destroy view)
+  in
+  let trace expected = expect (String.concat " " (List.rev !log) = expected) in
+  fn handler_ext observer_ext with_view trace
+
+let event_cases =
+  [
+    ( "EditorView events runs built-in handlers",
+      fun () ->
+        let harness = harness () in
+        let view = create ~host:harness.host S.Extension.empty in
+        signal view "focus";
+        expect (Option.value ~default:0. (E.last_focus_time view) > 0.);
+        ok (E.destroy view) );
+    ( "EditorView events runs custom handlers",
+      with_handlers (fun handler _ with_view trace ->
+          with_view
+            [ handler ?result:None "focus" "" ]
+            (fun view ->
+              signal view "focus";
+              trace "focus")) );
+    ( "EditorView events runs handlers in the right order",
+      with_handlers (fun handler _ with_view trace ->
+          with_view
+            [
+              S.Extension.group
+                [ handler ?result:None "x" "a"; handler ?result:None "y" "?" ];
+              handler ?result:None "x" "b";
+              S.Precedence.high (handler ?result:None "x" "c");
+            ]
+            (fun view ->
+              signal view "x";
+              trace "x-c x-a x-b")) );
+    ( "EditorView events stops running handlers on handled events",
+      with_handlers (fun handler _ with_view trace ->
+          with_view
+            [ handler ~result:true "x" "a"; handler ?result:None "x" "b" ]
+            (fun view ->
+              signal view "x";
+              trace "x-a")) );
+    ( "EditorView events runs observers before handlers",
+      with_handlers (fun handler observer with_view trace ->
+          with_view
+            [ handler ?result:None "x" "a"; observer "x" "b" ]
+            (fun view ->
+              signal view "x";
+              trace "x-b x-a")) );
+    ( "EditorView events can dynamically change event handlers",
+      with_handlers (fun handler _ with_view trace ->
+          let compartment = S.Compartment.create () in
+          with_view
+            [
+              handler ?result:None "x" "a";
+              S.Compartment.of_ compartment (handler ?result:None "x" "b");
+            ]
+            (fun view ->
+              signal view "x";
+              dispatch view
+                (with_effects
+                   [
+                     S.Compartment.reconfigure compartment S.Extension.empty;
+                     S.State_effect.of_ S.State_effect.append_config
+                       (handler ?result:None "y" "c");
+                   ]);
+              signal view "x";
+              signal view "y";
+              signal view "z";
+              trace "x-a x-b x-a y-c")) );
+    ( "EditorView events runs handlers with this bound to the plugin",
+      fun () ->
+        let called = ref "" in
+        let plugin =
+          E.Plugin.define
+            ~spec:
+              {
+                P.default_spec with
+                event_handlers =
+                  [
+                    ( "x",
+                      fun value _ _ ->
+                        called := "yes " ^ value;
+                        false );
+                  ];
+              }
+            (fun _ () -> "!")
+        in
+        let view = create (E.Plugin.extension plugin) in
+        signal view "x";
+        expect (!called = "yes !");
+        ok (E.destroy view) );
+  ]
 
 let supplemental () =
   case "transaction batches publish a composed update after a valid state chain"
@@ -436,7 +452,8 @@ let supplemental () =
       expect (!destroyed = 1))
 
 let () =
-  extensions ();
-  handlers ();
+  List.iter
+    (fun (name, run) -> case name run)
+    ((viewport_changes :: extension_cases) @ (drawing_attributes :: event_cases));
   supplemental ();
   print_endline "Editor view lifecycle: 17 cases"
