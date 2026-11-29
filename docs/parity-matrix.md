@@ -356,6 +356,11 @@ and the release revisions above. The differences in the inspected view input
 files between HEAD and the release affect Android selection handling, which
 still needs a host implementation.
 
+`Keymap` exposes the binding and State facet API for extension authors.
+The `Input`, `Domchange`, `Pointer`, and `Clipboard` interfaces are
+exported for EditorView and platform hosts to supply observations and apply
+transactions. The reducers keep their state and transport markers abstract.
+
 | Upstream module | Shared OCaml module | Responsibility |
 | --- | --- | --- |
 | `src/keymap.ts` | `Keymap` | Typed shortcuts, platform variants, scopes, precedence, catch-alls, chord state, and event effects. A State facet orders registered binding groups and caches compilation by platform. Typed callbacks receive the latest State and can synchronously dispatch original transactions. |
