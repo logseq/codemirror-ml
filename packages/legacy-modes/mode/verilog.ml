@@ -63,7 +63,7 @@ type context = {
   kind : kind;
   indented_at_open : int;
   column : int;
-  alignment : alignment;
+  mutable alignment : alignment;
   previous : context option;
 }
 
@@ -364,8 +364,7 @@ let closes_word matches = function
 
 let handle_action stream state action =
   let context = state.context in
-  if context.alignment = Undecided then
-    state.context <- { context with alignment = Aligned };
+  if context.alignment = Undecided then context.alignment <- Aligned;
   match action with
   | Mark ch when context.kind = Bracket ch -> pop state
   | Mark ';' when context.kind = Statement -> pop_statements state
@@ -568,8 +567,7 @@ let tlv_token stream state tlv text =
 let token stream state =
   if Stream.sol stream then (
     let context = state.context in
-    if context.alignment = Undecided then
-      state.context <- { context with alignment = Unaligned };
+    if context.alignment = Undecided then context.alignment <- Unaligned;
     state.indented <- Stream.indentation stream);
   let text = Stream.string stream in
   let override =
@@ -678,8 +676,7 @@ let copy_state state =
       scopes = tlv.scopes;
     }
   in
-  (* Context frames are immutable. A pending alignment decision in a copy
-     replaces its own top frame without mutating a saved checkpoint. *)
+  (* Upstream's shallow copy shares pending alignment on existing frames. *)
   let tlv_state = Option.map copy state.tlv_state in
   { state with tlv_state }
 
