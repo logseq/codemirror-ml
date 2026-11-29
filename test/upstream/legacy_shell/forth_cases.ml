@@ -2,7 +2,19 @@
    (cee55a6909d5497a48960d19ed7d53ce8e5d59a7). *)
 open Oracle_cases
 
+let copied_definitions () =
+  let mode = Codemirror_ml_legacy_modes.Forth.forth in
+  let original = mode.start_state 2 in
+  assert (snapshots mode original (text "VARIABLE existing") = "17:def");
+  let copy = mode.copy_state original in
+  assert (snapshots mode copy (text "VARIABLE newvar") = "15:def");
+  assert (
+    snapshots mode copy (text "existing newvar") = "9:variable 15:variable");
+  assert (
+    snapshots mode original (text "existing newvar") = "9:variable 15:atom")
+
 let run () =
+  copied_definitions ();
   check_mode "forth" Codemirror_ml_legacy_modes.Forth.forth
     [
       [
