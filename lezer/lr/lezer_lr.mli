@@ -17,6 +17,10 @@ module Token : sig
     val advance : ?count:int -> t -> int
     (** Consume code units (default one) and return the new [next]. *)
 
+    val read : t -> from:int -> to_:int -> Lezer_common.Input.Text.t
+    (** Read the included code units between two absolute positions without
+        moving the cursor. *)
+
     val accept_token : ?end_offset:int -> t -> int -> unit
     (** Accept a term at the cursor or at the given relative offset. *)
 

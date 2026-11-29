@@ -1,0 +1,14 @@
+(library
+ (name codemirror_ml_lang_jinja)
+ (public_name codemirror-ml.lang-jinja)
+ (modes native byte melange)
+ (libraries
+  codemirror-ml.autocomplete
+  codemirror-ml.lang-html
+  codemirror-ml.language
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_highlight
+  codemirror-ml.lezer_lr
+  codemirror-ml.state
+  codemirror-ml.view)
+ (private_modules complete parser_data tokens))
