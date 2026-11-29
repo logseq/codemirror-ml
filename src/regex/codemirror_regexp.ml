@@ -14,6 +14,7 @@ module Utf16 = struct
 
   let to_code_units text = Array.copy text.units
   let length text = Array.length text.units
+  let equal left right = left.units = right.units
   let get text index = text.units.(index)
   let sub text ~start ~stop = own (Array.sub text.units start (stop - start))
 
@@ -198,7 +199,7 @@ let replace regexp input replacement =
                     let name = Utf16.sub replacement ~start:(index + 2) ~stop in
                     let captured =
                       List.find_opt
-                        (fun (key, _) -> key.Utf16.units = name.Utf16.units)
+                        (fun (key, _) -> Utf16.equal key name)
                         names
                     in
                     emit (stop - index + 1) (fun () ->

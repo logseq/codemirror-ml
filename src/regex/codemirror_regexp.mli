@@ -11,6 +11,7 @@ module Utf16 : sig
   val to_code_units : t -> int array
 
   val length : t -> int
+  val equal : t -> t -> bool
   val sub : t -> start:int -> stop:int -> t
 end
 
