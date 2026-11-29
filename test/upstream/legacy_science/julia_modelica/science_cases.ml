@@ -288,4 +288,276 @@ let julia_cases () =
       ("weekend", false);
     ]
 
-let () = julia_cases ()
+let modelica = Legacy.Modelica.modelica
+
+let modelica_cases () =
+  check "Modelica name" "modelica" modelica.name;
+  check "Modelica mergeTokens" true modelica.merge_tokens;
+  trace "lexical classes" modelica (modelica.start_state 2)
+    [
+      (Mode.text "package P", "7:keyword 8:- 9:variable");
+      (Mode.text "\009model M", "1:- 6:keyword 7:- 8:variable");
+      ( Mode.text "Real x := abs(-1.5e+2) .^ 1E- + .5;",
+        "4:atom 5:- 6:variable 7:- 9:operator 10:- 13:builtin 14:operator \
+         15:operator 21:number 22:operator 23:- 25:operator 26:- 29:number \
+         30:- 31:operator 32:- 33:operator 34:number 35:operator" );
+      ( Mode.text "Boolean b = true and not false; String s = getInstanceName();",
+        "7:atom 8:- 9:variable 10:- 11:operator 12:- 16:keyword 17:- \
+         20:keyword 21:- 24:keyword 25:- 30:keyword 31:operator 32:- 38:atom \
+         39:- 40:variable 41:- 42:operator 43:- 58:builtin 59:operator \
+         60:operator 61:operator" );
+      ( Mode.text "x <= y >= z <> w == v .+ 1 .- 2 .* 3 ./ 4 ^ 5 : q, {6}[7]",
+        "1:variable 2:- 4:operator 5:- 6:variable 7:- 9:operator 10:- \
+         11:variable 12:- 14:operator 15:- 16:variable 17:- 19:operator 20:- \
+         21:variable 22:- 24:operator 25:- 26:number 27:- 29:operator 30:- \
+         31:number 32:- 34:operator 35:- 36:number 37:- 39:operator 40:- \
+         41:number 42:- 43:operator 44:- 45:number 46:- 47:operator 48:- \
+         49:variable 50:operator 51:- 52:operator 53:number 54:operator \
+         55:operator 56:number 57:operator" );
+      (Mode.text "end M;", "3:keyword 4:- 5:variable 6:operator");
+      (Mode.text "end P;", "3:keyword 4:- 5:variable 6:operator");
+    ];
+  trace "line-leading and continued block state" modelica
+    (modelica.start_state 2)
+    [
+      (Mode.text "  /* comment", "2:- 12:comment");
+      (Mode.text "", "");
+      ( Mode.text "continued */ when x then // tail",
+        "12:comment 13:- 17:keyword 18:- 19:variable 20:- 24:keyword 25:- \
+         32:comment" );
+      ( Mode.text " ; end when;",
+        "1:- 2:operator 3:- 6:keyword 7:- 11:keyword 12:operator" );
+      ( Mode.text " model M /* block",
+        "1:- 6:keyword 7:- 8:variable 9:- 17:comment" );
+      ( Mode.text " */ model ThisIsNotFirst",
+        "3:comment 4:- 9:keyword 10:- 24:variable" );
+      ( Mode.text " end M; model AlsoNotFirst",
+        "1:- 4:keyword 5:- 6:variable 7:operator 8:- 13:keyword 14:- \
+         26:variable" );
+    ];
+  trace "strings and identifiers" modelica (modelica.start_state 2)
+    [
+      ( Mode.text "operator : 'class name' ''",
+        "8:keyword 9:- 10:operator 11:- 23:variable 24:- 25:error 26:error" );
+      (Mode.text "\"start \\", "8:string");
+      (Mode.text "\" then_end ", "1:string 2:- 10:variable 11:-");
+      ( Mode.text "\"a\\\"b\" 'raw\\' x",
+        "6:string 7:- 13:variable 14:- 15:variable" );
+      (Mode.text "'unterminated quoted identifier", "31:error");
+      ( Mode.text "constructor toString __proto__ 0xAB 9. 1e 2e+ 3e-",
+        "11:variable 12:- 20:variable 21:- 30:variable 31:- 32:number \
+         35:variable 36:- 38:number 39:- 41:number 42:- 45:number 46:- \
+         49:number" );
+    ];
+  trace "lossless UTF-16 and whitespace" modelica (modelica.start_state 2)
+    [
+      ( utf16
+          [
+            0xa0;
+            0x2003;
+            0xfeff;
+            0x63;
+            0x6f;
+            0x6e;
+            0x6e;
+            0x65;
+            0x63;
+            0x74;
+            0xd83d;
+            0xde00;
+            0x20;
+            0x27;
+            0xd800;
+            0x27;
+            0x20;
+            0xdc00;
+            0x20;
+            0x0;
+          ],
+        "3:- 10:keyword 11:error 12:error 13:- 16:variable 17:- 18:error 19:- \
+         20:error" );
+      (Mode.text "'single' ''", "8:variable 9:- 10:error 11:error");
+    ];
+
+  check_indents modelica (modelica.start_state 2)
+    [
+      ("", Some 0);
+      ("algorithm", Some 0);
+      ("equation", Some 0);
+      ("initial algorithm", Some 0);
+      ("initial equation", Some 0);
+      ("end", Some 0);
+      ("weekend", Some 0);
+      ("endend", Some 0);
+      ("initial algorithm initial equation end", Some 0);
+    ];
+  let in_string = modelica.start_state 2 in
+  trace "open string" modelica in_string [ (Mode.text "\"opened", "7:string") ];
+  check_indents modelica in_string [ ("", None); ("end", None) ];
+
+  let state = modelica.start_state 2 in
+  trace "checkpoint prefix" modelica state
+    [
+      (Mode.text "package P", "7:keyword 8:- 9:variable");
+      (Mode.text " model M", "1:- 6:keyword 7:- 8:variable");
+      (Mode.text " when x then", "1:- 5:keyword 6:- 7:variable 8:- 12:keyword");
+      (Mode.text "  connector C", "2:- 11:keyword 12:- 13:variable");
+      (Mode.text "  package Q", "2:- 9:keyword 10:- 11:variable");
+      (Mode.text "/* first", "8:comment");
+    ];
+  let saved = modelica.copy_state state in
+  trace "edited branch" modelica state
+    [
+      ( Mode.text "*/ end Q;",
+        "2:comment 3:- 6:keyword 7:- 8:variable 9:operator" );
+      (Mode.text "end C;", "3:keyword 4:- 5:variable 6:operator");
+    ];
+  check_indents modelica state [ ("", Some 9); ("end", Some 6) ];
+  check_indents modelica saved [ ("", None); ("end", None) ];
+  trace "checkpoint replay" modelica saved
+    [
+      ( Mode.text "second */ model New",
+        "9:comment 10:- 15:keyword 16:- 19:variable" );
+      (Mode.text "end New;", "3:keyword 4:- 7:variable 8:operator");
+    ];
+  check_indents modelica saved
+    [
+      ("", Some 15);
+      ("algorithm", Some 12);
+      ("equation", Some 12);
+      ("initial algorithm", Some 9);
+      ("initial equation", Some 9);
+      ("end", Some 12);
+      ("weekend", Some 12);
+      ("endend", Some 12);
+      ("initial algorithm initial equation end", Some 0);
+    ];
+
+  check "Modelica commentTokens"
+    (Some
+       {
+         Mode.line = Some "//";
+         block = Some { Mode.open_ = "/*"; close = "*/" };
+       })
+    (metadata Mode.comment_tokens modelica);
+  let keywords =
+    [
+      "algorithm";
+      "and";
+      "annotation";
+      "assert";
+      "block";
+      "break";
+      "class";
+      "connect";
+      "connector";
+      "constant";
+      "constrainedby";
+      "der";
+      "discrete";
+      "each";
+      "else";
+      "elseif";
+      "elsewhen";
+      "encapsulated";
+      "end";
+      "enumeration";
+      "equation";
+      "expandable";
+      "extends";
+      "external";
+      "false";
+      "final";
+      "flow";
+      "for";
+      "function";
+      "if";
+      "import";
+      "impure";
+      "in";
+      "initial";
+      "inner";
+      "input";
+      "loop";
+      "model";
+      "not";
+      "operator";
+      "or";
+      "outer";
+      "output";
+      "package";
+      "parameter";
+      "partial";
+      "protected";
+      "public";
+      "pure";
+      "record";
+      "redeclare";
+      "replaceable";
+      "return";
+      "stream";
+      "then";
+      "true";
+      "type";
+      "when";
+      "while";
+      "within";
+    ]
+  in
+  let builtins =
+    [
+      "abs";
+      "acos";
+      "actualStream";
+      "asin";
+      "atan";
+      "atan2";
+      "cardinality";
+      "ceil";
+      "cos";
+      "cosh";
+      "delay";
+      "div";
+      "edge";
+      "exp";
+      "floor";
+      "getInstanceName";
+      "homotopy";
+      "inStream";
+      "integer";
+      "log";
+      "log10";
+      "mod";
+      "pre";
+      "reinit";
+      "rem";
+      "semiLinear";
+      "sign";
+      "sin";
+      "sinh";
+      "spatialDistribution";
+      "sqrt";
+      "tan";
+      "tanh";
+    ]
+  in
+  let atoms = [ "Real"; "Boolean"; "Integer"; "String" ] in
+  check "Modelica autocomplete"
+    (Some (keywords @ builtins @ atoms))
+    (metadata Mode.autocomplete modelica);
+  List.iter
+    (fun (style, words) ->
+      List.iter
+        (fun word ->
+          check ("Modelica word " ^ word)
+            [ (String.length word, Some style) ]
+            (tokenize modelica (modelica.start_state 2) (Mode.text word)))
+        words)
+    [ ("keyword", keywords); ("builtin", builtins); ("atom", atoms) ];
+  check "Modelica closeBrackets" None (metadata Mode.close_brackets modelica);
+  check "Modelica electricInput" None (metadata Mode.electric_input modelica);
+  check "Modelica indentOnInput" None (metadata Mode.indent_on_input modelica)
+
+let () =
+  julia_cases ();
+  modelica_cases ()
