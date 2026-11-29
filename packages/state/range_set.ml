@@ -1032,7 +1032,11 @@ let compare_in_gap ~equal_value a start_a b start_b length comparator =
                Option.map (fun point -> point.range.value) point
              in
              comparator.compare_point pos clip_end (value point_a)
-               (value point_b));
+               (value point_b)
+           else if end_a <> b.to_ && endpoint < end_b then
+             (* Adjacent equal replacements can cover the same text while
+                producing distinct rendered points. Report their boundary. *)
+             Option.iter (fun f -> f endpoint) comparator.bound_change);
           false
     in
     if endpoint <= end_b then (
