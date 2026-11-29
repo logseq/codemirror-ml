@@ -24,7 +24,9 @@ let entry top =
   { top; blocks = Array.of_list (List.rev (blocks [] top)) }
 
 let tile entry = entry.top
-let build entries = Array.of_list entries
+let build entries =
+  List.filter (fun entry -> Array.length entry.blocks <> 0) entries
+  |> Array.of_list
 
 let first_index length skip =
   let rec search low high =
@@ -35,10 +37,20 @@ let first_index length skip =
   in
   search 0 length
 
-let first_block (blocks : _ t) ~skip =
-  let length = Array.length blocks in
-  let index = first_index length (fun index -> skip blocks.(index).tile) in
-  if index = length then None else Some blocks.(index).tile
+let first_block (entries : _ t) ~skip =
+  let length = Array.length entries in
+  let group =
+    first_index length (fun index ->
+        let blocks = entries.(index).blocks in
+        skip blocks.(Array.length blocks - 1).tile)
+  in
+  if group = length then None
+  else
+    let blocks = entries.(group).blocks in
+    let index =
+      first_index (Array.length blocks - 1) (fun i -> skip blocks.(i).tile)
+    in
+    Some blocks.(index).tile
 
 let first_ending_at_or_after tile_at length pos =
   first_index length (fun index -> Tile.to_ (tile_at index) < pos)
