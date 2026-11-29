@@ -1,4 +1,4 @@
-open Command_descriptor
+open Codemirror_ml_commands.Command_descriptor
 
 let check label condition = if not condition then failwith label
 

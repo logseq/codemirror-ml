@@ -1,7 +1,7 @@
 (* Source-derived cases for CodeMirror View 6.44.2. The upstream view test
    tree has no named rectangular-selection or crosshair cases. *)
 
-open Rectangular_selection
+open Codemirror_ml_view.Rectangular_selection
 
 let ascii text = Array.init (String.length text) (fun offset -> Char.code text.[offset])
 

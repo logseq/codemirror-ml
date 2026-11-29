@@ -2,7 +2,7 @@
    2d2511920a7201ba65e3a9d86e5bd941aef8dc25, test/test-commands.ts
    (MIT, see LICENSE). The numeric fixture ID is the upstream source line. *)
 
-open Command_pure_edit
+open Codemirror_ml_commands.Command_pure_edit
 
 let cursor pos = { anchor = pos; head = pos; assoc = Neutral }
 let span from to_ = { from; to_ }

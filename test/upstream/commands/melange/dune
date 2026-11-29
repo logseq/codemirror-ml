@@ -1,0 +1,15 @@
+(copy_files# ../test_*.ml)
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (module_systems commonjs)
+ (libraries codemirror-ml.commands))
+
+(rule
+ (alias melange-tests)
+ (deps (alias melange-compile))
+ (action
+  (progn
+   (run node %{dep:output/test/upstream/commands/melange/test_command_descriptor.js})
+   (run node %{dep:output/test/upstream/commands/melange/test_command_pure_edit.js}))))
