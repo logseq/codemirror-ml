@@ -1,5 +1,0 @@
-(library
- (name codemirror_ml_state_typed_key)
- (public_name codemirror-ml.state.typed_key)
- (modes native byte melange)
- (libraries codemirror-ml.typed_key))

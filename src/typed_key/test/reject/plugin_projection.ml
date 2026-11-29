@@ -1,4 +1,4 @@
-open Codemirror_ml_view_typed_key.Extension
+open Codemirror_ml_view.Extension
 
 let plugin : string View_plugin.t = View_plugin.create ()
 

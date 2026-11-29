@@ -1,5 +1,5 @@
-open Codemirror_ml_state_typed_key.Transaction
+open Codemirror_ml_state
 
-let annotation : int Annotation.t = Annotation.create ()
-let effect_key : int State_effect.t = State_effect.create ()
-let rejected = Annotation.project annotation (State_effect.pack effect_key 42)
+let annotation : int Annotation.key = Annotation.define ()
+let effect_key : int State_effect.key = State_effect.define ()
+let rejected = Annotation.get annotation (State_effect.of_ effect_key 42)
