@@ -88,6 +88,7 @@ Start only after the editor vertical slice is real. Build a simple Lettera-like 
 
 The following invariants are mandatory across all workstreams:
 
+- Mirror upstream CodeMirror implementation modularization package by package and source module by source module where feasible. OCaml module names should make the upstream correspondence obvious; any justified merge/split is documented in the parity matrix.
 - Editor offsets are zero-based UTF-16 code-unit positions.
 - Lines are one-based.
 - Lone surrogates must not be silently lost.
