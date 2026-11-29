@@ -41,6 +41,7 @@ const rows = [
 ];
 for (const file of yaml.upstream_test_sources.filter(file => file.path.endsWith(".txt"))) {
   const suite = /^test\/([^.]*)/.exec(file.path)[1];
+  const occurrences = new Map();
   for (const test of fileTests(source(file), file.path)) {
     assert.equal(test.config, null, file.path + " / " + test.name);
     // Every fixture uses a tree of word-named nodes, with punctuation
@@ -57,8 +58,17 @@ for (const file of yaml.upstream_test_sources.filter(file => file.path.endsWith(
     const tree = parser.configure({strict: test.strict}).parse(test.text);
     const positions = [];
     tree.iterate({enter: ({from, to}) => { positions.push(from + ":" + to); }});
+    const title = suite + " " + test.name;
+    // The coverage ledger reads these literals as JSON strings. Keep the UTF-8
+    // title intact so a named case can be registered without OCaml byte escapes.
+    assert(!/[\x00-\x1f]/.test(title));
+    // The upstream runner registers the same Flow Sequence title twice.
+    // Keep both cases and distinguish repeated names by their occurrence.
+    const occurrence = (occurrences.get(title) ?? 0) + 1;
+    occurrences.set(title, occurrence);
+    const registration = occurrence === 1 ? title : title + " (registration " + occurrence + ")";
     rows.push(
-      "    (" + ocamlString(suite + " " + test.name) + ",",
+      "    (" + JSON.stringify(registration) + ",",
       "     (" + ocamlString(test.text) + ", " + test.strict + ",",
       "      " + ocamlString(test.expected) + ",",
       "      " + (failure === undefined ? "None" : "Some " + ocamlString(failure)) + ",",
