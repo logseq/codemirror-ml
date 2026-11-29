@@ -31,6 +31,7 @@ val range :
   int ->
   t
 (** If both goal arguments are given, the pixel value takes precedence. *)
+
 val undirectional : from:int -> int -> t
 
 val map : t -> ?assoc:int -> Change_desc.t -> t

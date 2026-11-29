@@ -76,6 +76,6 @@ val indent_less : Editor_state.command
 val insert_tab : Editor_state.command
 
 val find : Command_descriptor.t -> Editor_state.command option
-(** Resolve a descriptor to an implemented non-history state command,
-    including the comment and syntax commands. History and view-only
-    commands return [None]. *)
+(** Resolve a descriptor to an implemented non-history state command, including
+    the comment and syntax commands. History and view-only commands return
+    [None]. *)

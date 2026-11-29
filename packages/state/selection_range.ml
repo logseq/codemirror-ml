@@ -56,7 +56,14 @@ let range ?goal_column ?goal_column_px ?bidi_level ?(assoc = 0) ~anchor head =
   }
 
 let undirectional ~from to_ =
-  { from; to_; direction = Undirectional; assoc = 0; bidi_level = Some 0; goal_column_px = None }
+  {
+    from;
+    to_;
+    direction = Undirectional;
+    assoc = 0;
+    bidi_level = Some 0;
+    goal_column_px = None;
+  }
 
 let map range ?(assoc = -1) changes =
   let from, to_ =
@@ -77,8 +84,10 @@ let extend selection ?(assoc = 0) ?to_ from =
     range ~assoc ~anchor head
 
 let equal left right ?(include_assoc = false) () =
-  anchor left = anchor right && head left = head right && left.goal_column_px = right.goal_column_px
-  && (not include_assoc || not (is_empty left) || left.assoc = right.assoc)
+  anchor left = anchor right
+  && head left = head right
+  && left.goal_column_px = right.goal_column_px
+  && ((not include_assoc) || (not (is_empty left)) || left.assoc = right.assoc)
 
 let to_json selection =
   Json.Object [ ("anchor", Int (anchor selection)); ("head", Int (head selection)) ]

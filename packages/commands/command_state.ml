@@ -266,9 +266,12 @@ let group_services state doc at skip_atomic =
   { cluster_break = (fun ~line ~pos direction ->
         cluster_break ~direction (Planner_text.text_line doc line.number) pos);
     categorize;
-    skip_atomic = (fun ~pos direction -> skip_atomic ~forward:(forward direction) pos) }
+    skip_atomic =
+      (fun ~pos direction -> skip_atomic ~forward:(forward direction) pos);
+  }
 
-let delete_group_with ~skip_atomic ~announce_view ~forward:forward_ ~state ~dispatch =
+let delete_group_with ~skip_atomic ~announce_view ~forward:forward_ ~state
+    ~dispatch =
   let direction = if forward_ then Forward else Backward in
   if Editor_state.read_only state then false
   else
@@ -287,17 +290,22 @@ let delete_group_with ~skip_atomic ~announce_view ~forward:forward_ ~state ~disp
           range_change original edit)
     in
     !changed
-    && let effects =
-         if !event = "delete.selection" then
-           let phrase = Editor_state.phrase state "Selection deleted" in
-           let effects = [ State_effect.of_ announce phrase ] in
-           Option.fold ~none:effects ~some:(fun emit -> emit phrase :: effects) announce_view
-         else []
-       in
-       dispatch_ranges state dispatch ranges ~event:!event ~scroll:true ~effects ()
+    &&
+    let effects =
+      if !event = "delete.selection" then
+        let phrase = Editor_state.phrase state "Selection deleted" in
+        let effects = [ State_effect.of_ announce phrase ] in
+        Option.fold ~none:effects
+          ~some:(fun emit -> emit phrase :: effects)
+          announce_view
+      else []
+    in
+    dispatch_ranges state dispatch ranges ~event:!event ~scroll:true ~effects ()
 
 let delete_group ~forward =
-  delete_group_with ~skip_atomic:(fun ~forward:_ pos -> pos) ~announce_view:None ~forward
+  delete_group_with
+    ~skip_atomic:(fun ~forward:_ pos -> pos)
+    ~announce_view:None ~forward
 
 let delete_group_backward = delete_group ~forward:false
 let delete_group_forward = delete_group ~forward:true
@@ -444,7 +452,11 @@ let newline_and_indent ~at_line_end ~state ~dispatch =
           | None -> Command_syntax.matching_bracket_gap state ~pos
       in
       let indent_at_break break =
-        match List.find_map (fun service -> service state (Simulated_break break)) services with
+        match
+          List.find_map
+            (fun service -> service state (Simulated_break break))
+            services
+        with
         | Some _ as columns -> columns
         | None ->
             Indent.get_indentation
@@ -504,7 +516,9 @@ let plan_indent_selection state config doc ranges =
     | Some _ as columns -> columns
     | None ->
         Indent.get_indentation
-          (Indent.Indent_context.create ~override_indentation:(fun line_start -> previous ~line_start) state)
+          (Indent.Indent_context.create
+             ~override_indentation:(fun line_start -> previous ~line_start)
+             state)
           line.line_span.from
   in
   Edit.indent_selection config service doc ranges
@@ -570,19 +584,21 @@ let find descriptor =
   | BlockUncomment -> Some Comment.block_uncomment
   | ToggleBlockCommentByLine -> Some Comment.toggle_block_comment_by_line
   | CursorCharLeft | CursorCharRight | CursorCharForward | CursorCharBackward
-  | CursorGroupLeft | CursorGroupRight | CursorGroupForward | CursorGroupBackward
-  | CursorGroupForwardWin | CursorSubwordForward | CursorSubwordBackward
-  | CursorSyntaxLeft | CursorSyntaxRight | CursorLineUp | CursorLineDown | CursorPageUp
-  | CursorPageDown | CursorLineBoundaryForward | CursorLineBoundaryBackward
-  | CursorLineBoundaryLeft | CursorLineBoundaryRight | CursorLineStart | CursorLineEnd
-  | SelectCharLeft | SelectCharRight
-  | SelectCharForward | SelectCharBackward | SelectGroupLeft | SelectGroupRight
-  | SelectGroupForward | SelectGroupBackward | SelectGroupForwardWin | SelectSubwordForward
-  | SelectSubwordBackward | SelectSyntaxLeft | SelectSyntaxRight | SelectLineUp | SelectLineDown
-  | SelectPageUp | SelectPageDown | SelectLineBoundaryForward | SelectLineBoundaryBackward
-  | SelectLineBoundaryLeft | SelectLineBoundaryRight | SelectLineStart | SelectLineEnd
-  | AddCursorAbove | AddCursorBelow | DeleteCharBackward
-  | DeleteCharBackwardStrict | DeleteCharForward | DeleteGroupForwardWin | DeleteToLineEnd
+  | CursorGroupLeft | CursorGroupRight | CursorGroupForward
+  | CursorGroupBackward | CursorGroupForwardWin | CursorSubwordForward
+  | CursorSubwordBackward | CursorSyntaxLeft | CursorSyntaxRight | CursorLineUp
+  | CursorLineDown | CursorPageUp | CursorPageDown | CursorLineBoundaryForward
+  | CursorLineBoundaryBackward | CursorLineBoundaryLeft
+  | CursorLineBoundaryRight | CursorLineStart | CursorLineEnd | SelectCharLeft
+  | SelectCharRight | SelectCharForward | SelectCharBackward | SelectGroupLeft
+  | SelectGroupRight | SelectGroupForward | SelectGroupBackward
+  | SelectGroupForwardWin | SelectSubwordForward | SelectSubwordBackward
+  | SelectSyntaxLeft | SelectSyntaxRight | SelectLineUp | SelectLineDown
+  | SelectPageUp | SelectPageDown | SelectLineBoundaryForward
+  | SelectLineBoundaryBackward | SelectLineBoundaryLeft
+  | SelectLineBoundaryRight | SelectLineStart | SelectLineEnd | AddCursorAbove
+  | AddCursorBelow | DeleteCharBackward | DeleteCharBackwardStrict
+  | DeleteCharForward | DeleteGroupForwardWin | DeleteToLineEnd
   | DeleteToLineStart | DeleteLineBoundaryBackward | DeleteLineBoundaryForward
   | DeleteLine | ToggleTabFocusMode | TemporarilySetTabFocusMode
   | Undo | Redo | UndoSelection | RedoSelection -> None
