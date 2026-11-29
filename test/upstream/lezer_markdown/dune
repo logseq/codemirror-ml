@@ -1,4 +1,3 @@
-; This suite can be cherry-picked before the Markdown library is present.
 (library
  (name markdown_upstream_suite)
  (modules
@@ -8,19 +7,14 @@
   markdown_incremental)
  (private_modules markdown_specs markdown_test_support markdown_incremental)
  (modes native melange)
- (optional)
  (libraries codemirror-ml.lezer_common codemirror-ml.lezer_markdown))
 
 (test
  (name markdown_cases)
- (modules markdown_cases markdown_entry)
+ (modules markdown_cases)
  (package codemirror-ml)
  (modes native)
- (enabled_if %{lib-available:codemirror-ml.lezer_markdown})
- (libraries
-  (select markdown_entry.ml from
-   (markdown_upstream_suite -> markdown_entry.available.ml)
-   (-> markdown_entry.unavailable.ml))))
+ (libraries codemirror-ml.regexp.native markdown_upstream_suite))
 
 (alias
  (name native-tests)
@@ -29,19 +23,15 @@
 (melange.emit
  (target output)
  (alias melange-compile)
- (modules markdown_cases markdown_entry)
+ (modules markdown_cases)
  (module_systems commonjs)
- (enabled_if %{lib-available:codemirror-ml.lezer_markdown})
  (libraries
   codemirror-ml.weak_identity_map_melange
   codemirror-ml.regexp.melange
-  (select markdown_entry.ml from
-   (markdown_upstream_suite -> markdown_entry.available.ml)
-   (-> markdown_entry.unavailable.ml))))
+  markdown_upstream_suite))
 
 (rule
  (alias melange-tests)
- (enabled_if %{lib-available:codemirror-ml.lezer_markdown})
  (deps (alias melange-compile))
  (action
   (run node %{dep:output/test/upstream/lezer_markdown/markdown_cases.js})))

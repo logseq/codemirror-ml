@@ -1,1 +1,1 @@
-let () = Markdown_entry.run ()
+let () = Markdown_upstream_suite.run ()
