@@ -105,6 +105,10 @@ val join : set list -> set
 (** Combine sources at the same rendering precedence, as used for outer
     decorations. *)
 
+val indexed_ranges : set -> t Codemirror_ml_state.Range_set.t
+(** The shared persistent index, with point values already tagged for
+    point-restricted range-set sweeps. *)
+
 val iter_render_spans :
   set list ->
   from:int ->

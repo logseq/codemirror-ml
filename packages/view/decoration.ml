@@ -294,6 +294,7 @@ module Range_set = State.Range_set
 type set = { render : t Range_set.t; height : layer list Lazy.t }
 
 let none = { render = Range_set.empty; height = lazy [] }
+let indexed_ranges set = set.render
 let chunk_size = 250
 
 type layer_builder = {
