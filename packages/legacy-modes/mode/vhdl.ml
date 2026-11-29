@@ -15,7 +15,7 @@ type context =
       delimiter : delimiter;
       indented : int;
       column : int;
-      alignment : alignment;
+      mutable alignment : alignment;
       parent : context;
     }
 
@@ -198,7 +198,7 @@ let consume stream text length from code =
 let set_alignment state alignment =
   match state.context with
   | Delimited ({ alignment = Pending; _ } as context) ->
-      state.context <- Delimited { context with alignment }
+      context.alignment <- alignment
   | _ -> ()
 
 let rec drop_statements = function
