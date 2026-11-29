@@ -70,3 +70,12 @@ and TypeScript module paths alongside their OCaml counterparts, with the
 reason for any module merge or split. Record any approved omission
 with the upstream test file and name, the reason, the equivalent invariant
 covered, and the approval reference.
+
+## JavaScript runtime primitive
+
+| Upstream boundary | OCaml module | Scope |
+| --- | --- | --- |
+| ECMAScript `RegExp`, used by `search/src/regexp.ts`, language modules and legacy modes | [`Codemirror_regexp`](../src/regex/README.md) | A shared typed interface for the JavaScript runtime primitive, with separate native and Melange engines. The search cursor in `search/src/regexp.ts` and the search query and replacement policy in `search/src/search.ts` retain their own upstream module boundaries. |
+
+The differential regexp tests qualify the runtime primitive and do not count as
+ported CodeMirror package tests.
