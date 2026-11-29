@@ -108,6 +108,37 @@ let first_match pattern start size text from_text to_text =
       false);
   !found
 
+(* Index the common prefix of a pattern and each suffix of the search text.
+   The Z algorithm reuses known matches in pattern + separator + text. *)
+let index_extensions pattern_len pattern_at text_len text_at =
+  let text_start = pattern_len + 1 in
+  let len = text_start + text_len in
+  let matches = Array.make len 0 in
+  let unit_at pos =
+    if pos < pattern_len then pattern_at pos
+    else if pos = pattern_len then -1
+    else text_at (pos - text_start)
+  in
+  let rec extend pos count =
+    if
+      count < pattern_len && pos + count < len
+      && pattern_at count = unit_at (pos + count)
+    then extend pos (count + 1)
+    else count
+  in
+  let left = ref 0 and right = ref 0 in
+  for pos = 1 to len - 1 do
+    let known =
+      if pos < !right then min (!right - pos) matches.(pos - !left) else 0
+    in
+    let count = extend pos known in
+    matches.(pos) <- count;
+    if pos + count > !right then (
+      left := pos;
+      right := pos + count)
+  done;
+  fun pos -> if pos = text_len then 0 else matches.(text_start + pos)
+
 let find_match a from_a to_a b from_b to_b ~size ~min_size =
   let rec seeds size =
     if size < min_size || size = 0 then None
@@ -123,15 +154,64 @@ let find_match a from_a to_a b from_b to_b ~size ~min_size =
         in
         if stop < to_a then (
           let seed_length = stop - start in
-          iter_matches a start seed_length b from_b to_b (fun found ->
-              let after =
-                common_prefix a stop to_a b (found + seed_length) to_b
-              in
+          let text_len = to_b - from_b in
+          let prefix_len = to_a - stop and suffix_len = start - from_a in
+          let indexed_after =
+            lazy
+              (index_extensions prefix_len (fun i -> code a (stop + i))
+                 text_len (fun i -> code b (from_b + i)))
+          in
+          let indexed_before =
+            lazy
+              (index_extensions suffix_len (fun i -> code a (start - 1 - i))
+                 text_len (fun i -> code b (to_b - 1 - i)))
+          in
+          (* Extend sparse matches directly. Once extensions have scanned a
+             full range's worth of units, index the remaining candidates. *)
+          let scanned = ref 0 in
+          let direct_limit = max (to_a - from_a) text_len in
+          let extend found after_seed =
+            if !scanned < direct_limit then (
+              let after = common_prefix a stop to_a b after_seed to_b in
               let before = common_suffix a from_a start b from_b found in
-              let matched = seed_length + after + before in
+              scanned := !scanned + after + before + 2;
+              (before, after))
+            else
+              let after =
+                if stop = to_b then 0
+                else
+                  let matched = Lazy.force indexed_after (after_seed - from_b) in
+                  if
+                    matched > 0 && matched < min prefix_len (to_b - after_seed)
+                    && not (valid_index a (stop + matched))
+                  then matched - 1
+                  else matched
+              in
+              let before =
+                let matched = Lazy.force indexed_before (to_b - found) in
+                if
+                  matched > 0 && matched < min suffix_len (found - from_b)
+                  && not (valid_index a (start - matched))
+                then matched - 1
+                else matched
+              in
+              (before, after)
+          in
+          iter_matches a start seed_length b from_b to_b (fun found ->
+              let after_seed = found + seed_length in
+              let upper =
+                seed_length + min prefix_len (to_b - after_seed)
+                + min suffix_len (found - from_b)
+              in
               (match !best with
-              | Some (_, _, previous) when previous >= matched -> ()
-              | _ -> best := Some (start - before, found - before, matched));
+              | Some (_, _, previous) when previous >= upper -> ()
+              | previous ->
+                  let before, after = extend found after_seed in
+                  let matched = seed_length + after + before in
+                  (match previous with
+                  | Some (_, _, size) when size >= matched -> ()
+                  | _ ->
+                      best := Some (start - before, found - before, matched)));
               true);
           search stop)
       in
