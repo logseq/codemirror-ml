@@ -155,54 +155,24 @@ let completion_keymap =
     bind "Enter" accept_completion;
   ]
 
-let compile_keymap platform bindings =
+let editor_key_bindings bindings =
   let parse text =
     match Keymap.parse_shortcut text with
     | Ok shortcut -> shortcut
     | Error _ -> invalid_arg ("Invalid completion shortcut " ^ text)
   in
-  let commands = Hashtbl.create (List.length bindings) in
-  let compiled =
-    List.mapi
-      (fun index binding ->
-        let id = string_of_int index in
-        Hashtbl.add commands id binding.run;
-        Keymap.binding
-          ?key:(Option.map parse binding.key)
-          ?mac:(Option.map parse binding.mac)
-          ~run:id ())
-      bindings
-  in
-  match Keymap.compile ~platform compiled with
-  | Error (Keymap.Prefix_conflict prefix) ->
-      invalid_arg ("Conflicting autocomplete shortcut " ^ prefix)
-  | Ok keymap -> (keymap, commands)
+  List.map
+    (fun binding ->
+      Editor_view.key_binding
+        ?key:(Option.map parse binding.key)
+        ?mac:(Option.map parse binding.mac)
+        ~run:binding.run ())
+    bindings
 
 let keymap bindings =
-  let run (keymap, commands, context, editor) view event =
-    match Event.get Event.keyboard event with
-    | None -> false
-    | Some event ->
-        let result =
-          Keymap.dispatch keymap context ~now_ms:(Editor_view.now_ms view)
-            ~editor event ~run:(fun id _ ->
-              if (Hashtbl.find commands id) view then Keymap.Handled
-              else Keymap.Pass)
-        in
-        result.prevent_default
-  in
-  let spec =
-    {
-      Host_view.View_plugin.default_spec with
-      event_handlers = [ ("keydown", run) ];
-    }
-  in
-  Editor_view.Plugin.extension
-    (Editor_view.Plugin.define ~spec (fun view () ->
-         let keymap, commands =
-           compile_keymap (Editor_view.keyboard_platform view) bindings
-         in
-         (keymap, commands, Keymap.create_context (), Keymap.create_editor_id ())))
+  Editor.Facet.of_ Editor_view.keymap (editor_key_bindings bindings)
+
+let completion_editor_keymap = editor_key_bindings completion_keymap
 
 type composition = Idle | Started | Changed | Changed_and_moved
 
@@ -584,19 +554,11 @@ let commit_extension =
     ]
 
 let default_keymap_extension =
-  let bindings =
-    List.map
-      (fun binding ->
-        {
-          binding with
-          run =
-            (fun view ->
-              (Config.get (Editor_view.state view)).default_keymap
-              && binding.run view);
-        })
-      completion_keymap
-  in
-  keymap bindings
+  let enabled = [ completion_editor_keymap ] in
+  Editor.Precedence.highest
+    (Editor.Facet.compute_n Editor_view.keymap
+       [ Editor.Facet.dependency Config.facet ]
+       (fun state -> if (Config.get state).default_keymap then enabled else []))
 
 let presentation = Tooltip.extension ~apply_option
 
@@ -608,5 +570,5 @@ let autocompletion ?(config = Config.make ()) () =
       Editor.Facet.of_ Config.facet config;
       Editor_view.Plugin.extension plugin;
       presentation;
-      Editor.Precedence.highest default_keymap_extension;
+      default_keymap_extension;
     ]

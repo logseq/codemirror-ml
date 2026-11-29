@@ -12,6 +12,11 @@ module Widget : sig
   val attributes : t -> View_attributes.t option
   (** Attributes for the default noneditable host element, when provided by
       the widget family. *)
+  val text : t -> Codemirror_ml_state.Utf16.t option
+  (** Text content of the default noneditable host element. *)
+
+  val text_widget : attributes:View_attributes.t -> Codemirror_ml_state.Utf16.t -> t
+  (** A noneditable single-line text widget. *)
   val equal : t -> t -> bool
 
   val same_family : t -> t -> bool
@@ -30,8 +35,9 @@ module Widget : sig
       () : sig
     val create :
       ?estimated_height:float -> ?line_breaks:int ->
-      ?attributes:View_attributes.t -> Content.t -> t
-    (** Supply the same attributes for equal widget-family contents. *)
+      ?attributes:View_attributes.t -> ?text:Codemirror_ml_state.Utf16.t ->
+      Content.t -> t
+    (** Supply the same attributes and text for equal widget-family contents. *)
     val content : t -> Content.t option
   end
 end
@@ -106,6 +112,10 @@ val set : range list -> set
     order within each nonoverlapping layer. *)
 
 val map : set -> Codemirror_ml_state.Change_desc.t -> set
+
+val replace_within : set -> from:int -> to_:int -> range list -> set
+(** Remove ranges contained in [[from, to_]] and insert the supplied sorted
+    ranges, preserving untouched portions of the index. *)
 
 val join : set list -> set
 (** Combine sources at the same rendering precedence, as used for outer

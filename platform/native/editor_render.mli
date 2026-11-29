@@ -52,6 +52,9 @@ module Mounted : sig
 end
 
 val tiles : ('custom, 'node) t -> 'node Mounted.t list
+
+val widget_target :
+  ('custom, 'node) t -> 'node -> Codemirror_ml_view.View_event.widget_target option
 (** An immutable view of the current retained render tree. Node handles are
     live until the next reconciliation or destruction. *)
 (** Place gap nodes using parent-local coordinates supplied by layout. Call

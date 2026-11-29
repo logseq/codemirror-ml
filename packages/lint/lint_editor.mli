@@ -71,6 +71,7 @@ type key_binding = {
 }
 
 val lint_keymap : key_binding list
+val lint_editor_keymap : View.Editor_view.key_binding list
 val keymap : key_binding list -> State.Extension.t
 (** Install lint view commands in the editor's keyboard event path. *)
 

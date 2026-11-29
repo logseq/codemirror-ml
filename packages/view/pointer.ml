@@ -74,12 +74,18 @@ let selection_user_event = "select.pointer"
 type scroll_delta = { dx : float; dy : float }
 type phase = Pending | Selecting | Host_dragging
 
+type selection_style = {
+  select : Editor_state.t -> point -> multiple:bool -> Editor_selection.t;
+  map : before:Editor_state.t -> after:Editor_state.t -> Change_desc.t -> selection_style;
+}
+
 type gesture = {
   phase : phase;
   start_point : point;
   last_point : point;
   start_hit : hit;
   start_selection : Editor_selection.t;
+  style : selection_style option;
   click : click;
   extend : bool;
   multiple : bool;
@@ -225,10 +231,8 @@ let selection_for_hit context gesture hit =
       | None -> Editor_selection.add_range base candidate
     else Editor_selection.create [ candidate ]
 
-let select context gesture hit =
-  let candidate =
-    gesture.adjust_selection (selection_for_hit context gesture hit)
-  in
+let select context gesture selection =
+  let candidate = gesture.adjust_selection selection in
   let include_assoc = gesture.phase = Selecting in
   let transaction =
     if
@@ -249,9 +253,14 @@ let select context gesture hit =
   ({ gesture with must_select = false }, { no_effects with transaction })
 
 let select_at context gesture =
-  match context.layout.hit_test gesture.last_point with
-  | None -> (gesture, no_effects)
-  | Some hit -> select context gesture hit
+  match gesture.style with
+  | Some style ->
+      select context gesture
+        (style.select context.state gesture.last_point ~multiple:gesture.multiple)
+  | None -> (
+      match context.layout.hit_test gesture.last_point with
+      | None -> (gesture, no_effects)
+      | Some hit -> select context gesture (selection_for_hit context gesture hit))
 
 let distance a b = max (abs_float (a.x -. b.x)) (abs_float (a.y -. b.y))
 
@@ -267,7 +276,7 @@ let scroll_for_point bounds point =
   | Some { left; top; right; bottom } ->
       { dx = axis point.x left right; dy = axis point.y top bottom }
 
-let map_gesture changes gesture =
+let map_gesture ~before ~after changes gesture =
   let start_selection = Editor_selection.map gesture.start_selection changes in
   let start_hit =
     {
@@ -277,7 +286,8 @@ let map_gesture changes gesture =
       offset = Change_desc.map_pos changes gesture.start_hit.offset;
     }
   in
-  { gesture with start_hit; start_selection }
+  let style = Option.map (fun style -> style.map ~before ~after changes) gesture.style in
+  { gesture with start_hit; start_selection; style }
 
 let apply_transactions state transactions =
   match state.gesture with
@@ -296,14 +306,16 @@ let apply_transactions state transactions =
           | None -> Some next
           | Some changes -> Some (Change_desc.compose changes next)
       in
-      match List.fold_left append None transactions with
-      | None -> state
-      | Some changes ->
-          { state with gesture = Some (map_gesture changes gesture) })
+      match (transactions, List.fold_left append None transactions) with
+      | first :: rest, Some changes ->
+          let before = Transaction.start_state first in
+          let after = Transaction.state (List.fold_left (fun _ tr -> tr) first rest) in
+          { state with gesture = Some (map_gesture ~before ~after changes gesture) }
+      | _ -> state)
 
 let pointer_origin = { no_effects with record_pointer_origin = true }
 
-let mouse_down context state (down : mouse_down) =
+let mouse_down context state style (down : mouse_down) =
   let recent_touch =
     match state.last_touch_time with
     | None -> false
@@ -336,6 +348,7 @@ let mouse_down context state (down : mouse_down) =
             last_point = down.at;
             start_hit;
             start_selection = selection;
+            style;
             click = down.click;
             extend = down.modifiers.shift;
             multiple =
@@ -349,7 +362,12 @@ let mouse_down context state (down : mouse_down) =
         in
         let gesture, effects =
           if draggable then (gesture, no_effects)
-          else select context gesture start_hit
+          else
+            match style with
+            | Some style ->
+                select context gesture
+                  (style.select context.state down.at ~multiple:gesture.multiple)
+            | None -> select context gesture (selection_for_hit context gesture start_hit)
         in
         let effects =
           {
@@ -360,10 +378,10 @@ let mouse_down context state (down : mouse_down) =
         in
         ({ state with gesture = Some gesture }, effects)
 
-let step context state event =
+let step ?style context state event =
   let stop = { state with gesture = None } in
   match (event, state.gesture) with
-  | Mouse_down down, _ -> mouse_down context state down
+  | Mouse_down down, _ -> mouse_down context state style down
   | Touch_start { time_ms; at }, _ ->
       let last_touch_point =
         if Option.is_some at then at else state.last_touch_point

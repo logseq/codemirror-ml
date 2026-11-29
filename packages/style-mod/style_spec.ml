@@ -60,3 +60,31 @@ type declaration =
   | Text_decoration of text_decoration
 
 type t = declaration list
+
+let css_color = function
+  | Color.Hex hex -> Color.hex_literal hex
+  | Black -> "black"
+  | Transparent -> "transparent"
+
+let css_border = function
+  | No_border -> "none"
+  | Solid { width_px; color } ->
+      string_of_int width_px ^ "px solid " ^ css_color color
+
+let css_declaration = function
+  | Foreground color -> ("color", css_color color)
+  | Background color -> ("background-color", css_color color)
+  | Caret_color color -> ("caret-color", css_color color)
+  | Border_left_color color -> ("border-left-color", css_color color)
+  | Border_top_color color -> ("border-top-color", css_color color)
+  | Border_bottom_color color -> ("border-bottom-color", css_color color)
+  | Border border -> ("border", css_border border)
+  | Border_top border -> ("border-top", css_border border)
+  | Border_bottom border -> ("border-bottom", css_border border)
+  | Outline border -> ("outline", css_border border)
+  | Font_weight Bold -> ("font-weight", "bold")
+  | Font_style Italic -> ("font-style", "italic")
+  | Text_decoration Underline -> ("text-decoration", "underline")
+  | Text_decoration Line_through -> ("text-decoration", "line-through")
+
+let to_css = List.map css_declaration

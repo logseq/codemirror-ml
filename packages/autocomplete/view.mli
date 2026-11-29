@@ -31,6 +31,8 @@ val set_selected_completion : int -> Editor.State_effect.t
 type key_binding = { key : string option; mac : string option; run : command }
 
 val completion_keymap : key_binding list
+val completion_editor_keymap : Host_view.Editor_view.key_binding list
+(** Shared View bindings for composition with other package keymaps. *)
 
 val keymap : key_binding list -> Editor.Extension.t
 (** To override an enabled built-in binding use higher precedence, or disable it

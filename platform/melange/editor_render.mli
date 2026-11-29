@@ -54,6 +54,7 @@ val pos_from_dom : t -> Dom.point -> int option
 *)
 
 val widget_at : t -> Dom.node -> int option
+val widget_target : t -> Dom.node -> Codemirror_ml_view.View_event.widget_target option
 (** Start position of the nearest retained widget ancestor. *)
 
 val coords_at_pos :

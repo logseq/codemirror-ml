@@ -47,10 +47,18 @@ let get (type a) (key : a key) t : a option =
   find t.payloads
 
 type pointer = { x : float; y : float; button : int }
+type widget_target = { widget : Decoration.Widget.t; from : int }
 
 let keyboard : Keymap.event key = define "keydown"
 let pointer_down : pointer key = define "pointerdown"
 let pointer_move : pointer key = define "pointermove"
 let pointer_leave : pointer key = define "pointerleave"
+let cursor_key_down : Rectangular_selection.key_event key = define "keydown"
+let cursor_key_up : Rectangular_selection.key_event key = define "keyup"
+let cursor_mouse_move : Rectangular_selection.modifiers key = define "mousemove"
+let cursor_pointer_move : Rectangular_selection.modifiers key = define "pointermove"
+let drop_cursor_over : (float * float) key = define "dragover"
+let drop_cursor_leave : bool key = define "dragleave"
 let before_input : Codemirror_ml_state.Utf16.t key = define "beforeinput"
 let paste : Clipboard.paste_payload key = define "paste"
+let widget_click : widget_target key = define "click"

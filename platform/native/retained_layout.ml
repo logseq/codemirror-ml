@@ -85,9 +85,22 @@ let widget t tile w =
       in
       let fallback = { G.x = 0.; y = max 0. hint } in
       let size =
-        match Fake_host.content t.fake node with
-        | Surface.Custom payload -> t.widget_size payload
-        | Element | Text _ -> fallback
+        match Option.bind w View.Decoration.Widget.text with
+        | Some text ->
+            let rows =
+              t.shaper.shape ~direction:t.direction ~tab_size:t.tab_size
+                ~wrap_width:None ~first_x:0. text
+            in
+            let width =
+              Array.fold_left
+                (fun width (row : Layout_shaper.row) -> max width row.advance)
+                0. rows
+            in
+            { G.x = width; y = max fallback.y (line_height t) }
+        | None ->
+            (match Fake_host.content t.fake node with
+            | Surface.Custom payload -> t.widget_size payload
+            | Element | Text _ -> fallback)
       in
       if not (Float.is_finite size.x && Float.is_finite size.y
               && size.x >= 0. && size.y >= 0.) then

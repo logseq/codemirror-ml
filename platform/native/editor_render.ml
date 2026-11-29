@@ -17,6 +17,7 @@ type 'node handle = {
   node : 'node;
   mutable children : 'node handle list;
   mutable placement : Geometry.rect option;
+  mutable widget_text : 'node option;
 }
 
 type ('custom, 'node) t = {
@@ -40,7 +41,8 @@ let attributes = function
   | Tile.Gap _ -> [ ("class", "cm-gap"); ("aria-hidden", "true") ]
   | Tile.Break | Tile.Text _ | Tile.Widget _ -> []
 
-let make_handle key node = { key; node; children = []; placement = None }
+let make_handle key node =
+  { key; node; children = []; placement = None; widget_text = None }
 
 let virtual_gap widget =
   Option.is_some (Codemirror_ml_view.View_state.line_gap_widget widget)
@@ -59,6 +61,23 @@ let create ?widgets host =
   let from_custom = function
     | Some custom -> Surface.Custom custom
     | None -> Surface.Element
+  in
+  let clear_widget_text handle =
+    Option.iter
+      (fun node ->
+        surface.detach node;
+        surface.release node)
+      handle.widget_text;
+    handle.widget_text <- None
+  in
+  let sync_widget_text handle widget =
+    match (handle.widget_text, Decoration.Widget.text widget) with
+    | _, None -> clear_widget_text handle
+    | Some node, Some text -> surface.update node (Surface.Text text)
+    | None, Some text ->
+        let node = surface.create (Surface.Text text) in
+        surface.insert ~parent:handle.node ~before:None node;
+        handle.widget_text <- Some node
   in
   let adapter : _ Doc_view.host =
     {
@@ -86,6 +105,7 @@ let create ?widgets host =
             | Some attrs ->
                 let handle = make Surface.Element in
                 surface.set_attributes handle.node attrs;
+                sync_widget_text handle widget;
                 handle);
       update_widget =
         (fun handle ~previous widget ->
@@ -95,6 +115,7 @@ let create ?widgets host =
             match Decoration.Widget.attributes previous, Decoration.Widget.attributes widget with
             | Some _, Some attrs ->
                 surface.set_attributes handle.node attrs;
+                sync_widget_text handle widget;
                 true
             | Some _, None | None, Some _ -> false
             | None, None ->
@@ -105,6 +126,7 @@ let create ?widgets host =
                     true));
       destroy_widget =
         (fun handle widget ->
+          clear_widget_text handle;
           if not (virtual_gap widget)
              && Option.is_none (Decoration.Widget.attributes widget)
           then
@@ -215,6 +237,24 @@ module Mounted = struct
 end
 
 let tiles t = Doc_view.tiles t.view
+
+let widget_target t node =
+  let surface = t.host.surface in
+  let rec ancestors node =
+    if surface.same t.root.node node then [ node ]
+    else node :: Option.fold ~none:[] ~some:ancestors (surface.parent node)
+  in
+  let targets = ancestors node in
+  let rec find tile =
+    match Tile.content tile with
+    | Widget { value = Some widget; _ }
+      when List.exists (surface.same (Mounted.node tile)) targets ->
+        Some { Codemirror_ml_view.View_event.widget; from = Tile.from tile }
+    | _ -> List.find_map find (Tile.children tile)
+  in
+  if List.exists (surface.same t.root.node) targets then
+    List.find_map find (tiles t)
+  else None
 
 let place_gaps t ~rect_for_gap =
   List.iter

@@ -2,6 +2,17 @@
   "schema_version": 1,
   "supplemental": [
     {
+      "package": "codemirror",
+      "commit": "76462c05acb10fe77e0f04edd7fcddfeb9987abd",
+      "targets": ["native", "melange-node"],
+      "registration": {
+        "file": "test/upstream/codemirror_setup/setup_cases.ml",
+        "binding": "cases"
+      },
+      "scope": "The pinned package registers zero upstream tests. The supplemental shared contracts cover the production View export, ordered and repeated keymap bindings, precedence and duplicate preset identities, and basic versus minimal editor behavior.",
+      "gap": "Host integration has separate native retained and Melange/Chromium regressions. Pixel-level parity and actual native toolkit rendering are outside these tests."
+    },
+    {
       "package": "language-data",
       "commit": "e0a0578fc1d1d678bec348fd409d0100a834be34",
       "targets": ["native", "melange-node"],

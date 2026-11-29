@@ -219,13 +219,29 @@ let create ?widgets ~root () =
     in
     [ ("contenteditable", "false"); ("aria-hidden", "true"); ("style", style) ]
   in
+  let sync_widget_text node widget =
+    let child = Dom.first_child node.dom in
+    match Decoration.Widget.text widget with
+    | None -> Option.iter (Dom.remove_child node.dom) child
+    | Some source ->
+        let source = to_dom_text source in
+        (match Option.bind child Dom.as_text with
+        | Some text -> Dom.set_text text source
+        | None ->
+            Option.iter (Dom.remove_child node.dom) child;
+            Dom.append_child node.dom (Dom.node_of_text (Dom.create_text document source)))
+  in
   let mount_widget ~block widget =
     match (View.View_state.line_gap_widget widget, widgets) with
     | Some gap, _ -> new_element "div" (gap_attributes gap)
     | None, _ when Option.is_some (Decoration.Widget.attributes widget) ->
         let attrs = Option.get (Decoration.Widget.attributes widget) in
-        new_element (if block then "div" else "span")
-          (("contenteditable", "false") :: attrs)
+        let node =
+          new_element (if block then "div" else "span")
+            (("contenteditable", "false") :: attrs)
+        in
+        sync_widget_text node widget;
+        node
     | None, Some host -> (
         match host.mount widget with
         | None -> placeholder ~block
@@ -260,6 +276,7 @@ let create ?widgets ~root () =
             Option.iter
               (fun element -> set_attributes node element (("contenteditable", "false") :: attrs))
               (Dom.as_element node.dom);
+            sync_widget_text node widget;
             true
         | _ -> false)
     | None, None -> (
@@ -396,18 +413,27 @@ let update t ?changes ?block_wrappers ?allow_block ?composition ~doc ~ranges
 
 let contains t node = Dom.contains t.root.dom node
 
-let widget_at t node =
+let widget_tile_at t node =
   let rec nearest node =
     if Dom.same_node node t.root.dom then None
     else
       match lookup t node with
       | Some tile -> (
           match Tile.content tile with
-          | Tile.Widget _ -> Some (Tile.from tile)
+          | Tile.Widget _ -> Some tile
           | _ -> None)
       | None -> Option.bind (Dom.parent node) nearest
   in
   if contains t node then nearest node else None
+
+let widget_at t node = Option.map Tile.from (widget_tile_at t node)
+
+let widget_target t node =
+  Option.bind (widget_tile_at t node) (fun tile ->
+      match Tile.content tile with
+      | Widget { value = Some widget; _ } ->
+          Some { View.View_event.widget; from = Tile.from tile }
+      | _ -> None)
 
 let point node offset : Dom.point = { node; offset }
 let clip ~limit offset = max 0 (min limit offset)

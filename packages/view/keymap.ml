@@ -561,6 +561,8 @@ let keymap =
   let compare a b = List.equal ( == ) a.groups b.groups in
   State.Facet.define ~combine ~compare ()
 
+let binding_groups keymaps = keymaps.groups
+
 let same_context_command first second =
   match (first, second) with
   | Context_command (first_key, first_run), Context_command (second_key, second_run) -> (

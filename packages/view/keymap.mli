@@ -166,6 +166,9 @@ val keymap : (state_binding list, state_keymaps) Codemirror_ml_state.Facet.t
 (** Each input is one ordered binding group. State extension precedence orders
     the groups, then dispatch respects the order inside each group. *)
 
+val binding_groups : state_keymaps -> state_binding list list
+(** The ordered facet value before platform-specific compilation. *)
+
 type state_map
 
 val state_map :

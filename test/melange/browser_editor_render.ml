@@ -224,8 +224,101 @@ let widget_lifecycle () =
         && Render.pos_from_dom t { node = root_node; offset = 0 } = None);
       Render.destroy t)
 
+external click : Dom.element -> unit = "click" [@@mel.send]
+
+let fold_placeholder () =
+  with_root (fun document editor root ->
+      let module Editor = View.Editor_view in
+      let module Language = Codemirror_ml_language in
+      let scroller = Dom.create_element document "div" in
+      let content = Dom.create_element document "div" in
+      let dom_root = Dom.Document document in
+      Dom.set_attribute editor "id" "fold-render-contract";
+      Dom.append_child root (Dom.node_of_element scroller);
+      Dom.append_child
+        (Dom.node_of_element scroller)
+        (Dom.node_of_element content);
+      let host =
+        Browser.Editor_host.bind_retained ~root:dom_root ~editor ~scroller
+          ~content ()
+      in
+      let view =
+        Editor.create ~host:host.host
+          ~doc:(String (State.Utf16.of_utf8 "{\nx\n}"))
+          ~extensions:
+            (State.Extension.group
+               [
+                 State.Facet.of_ Language.Fold.fold_service (fun _ from _ ->
+                     if from = 0 then Some { Language.Fold.from = 1; to_ = 4 }
+                     else None);
+                 State.Facet.of_ Editor.keymap Language.Editor_fold.fold_keymap;
+                 Language.Editor_fold.fold_gutter ();
+               ])
+          ()
+      in
+      host.attach view;
+      Fun.protect
+        ~finally:(fun () -> ignore (Editor.destroy view))
+        (fun () ->
+          let result =
+            Editor.handle_keydown view
+              {
+                View.Keymap.key = View.Keymap.key_of_name "[";
+                base_key = None;
+                shifted_key = None;
+                is_modifier = false;
+                modifiers =
+                  { View.Keymap.no_modifiers with ctrl = true; alt = true };
+              }
+          in
+          check "fold all keyboard shortcut" result.handled;
+          let placeholder =
+            get "rendered fold replacement"
+              (Dom.query_selector dom_root
+                 "#fold-render-contract .cm-foldPlaceholder")
+          in
+          let label =
+            get "placeholder text"
+              (Dom.as_text (child (Dom.node_of_element placeholder) 0))
+          in
+          check "the browser drew the fold glyph"
+            (Utf16.to_code_units (Dom.text label) = [| 0x2026 |]);
+          click placeholder;
+          let unfolded () =
+            State.Range_set.is_empty
+              (Language.Fold.folded_ranges (Editor.state view))
+          in
+          check "a browser click unfolds the replacement" (unfolded ());
+          Editor.measure view;
+          let find_marker title =
+            let selector =
+              Printf.sprintf
+                "#fold-render-contract .cm-foldGutter span[title='%s']" title
+            in
+            get selector (Dom.query_selector dom_root selector)
+          in
+          click (find_marker "Fold line");
+          check "clicking the open fold marker collapses the line"
+            (not (unfolded ()));
+          Editor.measure view;
+          let column =
+            get "fold gutter column"
+              (Dom.query_selector dom_root
+                 "#fold-render-contract .cm-foldGutter")
+          in
+          let row_count = Dom.child_count (Dom.node_of_element column) in
+          let collapsed_row =
+            child (Dom.node_of_element column) (row_count - 1)
+          in
+          let collapsed_marker =
+            get "closed fold marker" (Dom.as_element (child collapsed_row 0))
+          in
+          click collapsed_marker;
+          check "clicking the closed fold marker unfolds the line" (unfolded ())))
+
 let run () =
   incremental_points ();
   virtual_gap_measurement ();
   (snd non_rendered_character_coords) ();
-  widget_lifecycle ()
+  widget_lifecycle ();
+  fold_placeholder ()

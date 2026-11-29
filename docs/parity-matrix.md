@@ -115,6 +115,23 @@ implementation slices and their recorded runs.
 
 <!-- END GENERATED OCAML CASE COVERAGE -->
 
+### CodeMirror setup presets
+
+[`packages/codemirror`](../packages/codemirror) mirrors `src/codemirror.ts`
+from `codemirror` 6.0.2. The public library `codemirror-ml.codemirror`
+exports the shared `Editor_view` and typed `basic_setup` and `minimal_setup`
+extensions. The [preset specification](specs/codemirror-setup.md) records
+registration order, keymap order, and duplicate extension semantics.
+
+The upstream package has zero executable registrations. The supplemental
+[shared suite](../test/upstream/codemirror_setup/setup_cases.ml) registers
+three cases for OCaml native and Melange/Node. It covers the View alias,
+keymap grouping and precedence, repeat installation, and editor defaults.
+Separate [native retained](../test/native/codemirror_setup/retained_setup.ml)
+and [Chromium](../test/melange/codemirror_setup/browser_setup.ml) regressions
+exercise host integration and preset reconfiguration. Native rendering is
+verified with the repository's retained reference host. These tests do not
+compare pixels or exercise a native desktop toolkit.
 
 ### State core
 

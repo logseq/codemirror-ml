@@ -236,6 +236,64 @@ let overlay_focus () =
   s.release external_node;
   destroy t
 
+let fold_placeholder () =
+  let module Language = Codemirror_ml_language in
+  let module Editor = View.Editor_view in
+  let service _state from _to =
+    if from = 0 then Some { Language.Fold.from = 1; to_ = 4 } else None
+  in
+  let t =
+    Host.create ~bounds:(bounds 0. 0. 80. 40.) ~doc:(doc "{\nx\n}")
+      ~extensions:
+        (State.Extension.group
+           [
+             State.Facet.of_ Language.Fold.fold_service service;
+             State.Facet.of_ Editor.keymap Language.Editor_fold.fold_keymap;
+           ])
+      ()
+  in
+  let view = editor t in
+  run t;
+  let result =
+    Editor.handle_keydown view
+      {
+        View.Keymap.key = View.Keymap.key_of_name "[";
+        base_key = None;
+        shifted_key = None;
+        is_modifier = false;
+        modifiers = { View.Keymap.no_modifiers with ctrl = true; alt = true };
+      }
+  in
+  check result.handled "fold all keyboard shortcut";
+  run t;
+  let first = List.hd (Host.children t (root t)) in
+  let node =
+    List.find (fun node -> Host.children t node <> []) (Host.children t first)
+  in
+  let label = List.hd (Host.children t node) in
+  let rect = Option.get ((surface t).rect node) in
+  check (rect.right > rect.left) "fold replacement occupies visible width";
+  let at = point ((rect.left +. rect.right) /. 2.) ((rect.top +. rect.bottom) /. 2.) in
+  let disposition =
+    Host.emit t ~target:label
+      (Input.Pointer
+         ( Up,
+           {
+             pointer_id = 1;
+             device = Mouse;
+             at;
+             button = Some Primary;
+             buttons = [];
+             click_count = 1;
+             modifiers = { ctrl = false; meta = false; shift = false; alt = false };
+           } ))
+  in
+  check disposition.prevent_default "the fold placeholder handles the click";
+  check
+    (State.Range_set.is_empty (Language.Fold.folded_ranges (Editor.state view)))
+    "pointer activation unfolds the retained replacement";
+  destroy t
+
 let main () =
   layout_and_retention ();
   scrolling ();
@@ -243,6 +301,7 @@ let main () =
   scaled_scroll_anchor ();
   auxiliary_surfaces ();
   input_and_ime ();
-  overlay_focus ()
+  overlay_focus ();
+  fold_placeholder ()
 
 let () = main ()

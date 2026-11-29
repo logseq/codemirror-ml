@@ -16,6 +16,8 @@ module Highlight_style = struct
     rules : rule list;
     style : Lezer.Tag.t list -> rule list;
     theme_type : Theme.kind option;
+    classes : string array;
+    style_module : Style_mod.t option;
   }
 
   let define ?all ?theme_type specs =
@@ -40,11 +42,53 @@ module Highlight_style = struct
     let rules =
       match all with Some rule -> rule :: tag_rules | None -> tag_rules
     in
-    { specs; rules; style = Lezer.tag_highlighter ?all bindings; theme_type }
+    let css = ref [] in
+    let classes =
+      Array.of_list
+        (List.map
+           (fun rule ->
+             match rule.presentation with
+             | Class cls -> cls
+             | Declarations declarations ->
+                 let cls = Style_mod.new_name () in
+                 let values =
+                   List.map
+                     (fun (name, value) -> (name, Style_mod.Value value))
+                     (Spec.to_css declarations)
+                 in
+                 css := ("." ^ cls, Some values) :: !css;
+                 cls)
+           rules)
+    in
+    let style_module =
+      match !css with
+      | [] -> None
+      | rules -> Some (Result.get_ok (Style_mod.create (List.rev rules)))
+    in
+    {
+      specs;
+      rules;
+      style = Lezer.tag_highlighter ?all bindings;
+      theme_type;
+      classes;
+      style_module;
+    }
 
   let specs style = style.specs
   let rules style = style.rules
   let style style tags = style.style tags
+  let style_module style = style.style_module
+  let theme_type style = style.theme_type
+
+  let to_highlighter ?scope style =
+    Lezer.Highlighter.make ?scope () ~style:(fun tags ->
+        match style.style tags with
+        | [] -> None
+        | [ rule ] -> Some style.classes.(rule.index)
+        | rules ->
+            Some
+              (String.concat " "
+                 (List.map (fun rule -> style.classes.(rule.index)) rules)))
 end
 
 type 'scope registration = {

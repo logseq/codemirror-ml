@@ -3,6 +3,7 @@ type rect = { left : float; top : float; right : float; bottom : float }
 type direction = Left_to_right | Right_to_left
 type point = { x : float; y : float }
 type hit = { pos : int; assoc : int }
+type drop_cursor = Hidden | At of rect
 
 type motion_geometry = {
   editor_rect : rect;
@@ -159,6 +160,8 @@ type t = {
   hit_test : precise:bool -> point -> hit option;
   caret_rect : assoc:int -> int -> rect option;
   grapheme_rect : int -> rect option;
+  measure_drop_cursor : rect -> rect;
+  draw_drop_cursor : drop_cursor option -> unit;
   line_direction : int -> direction option;
   adjust_scroll : [ `By of float | `To_bottom ] -> bool;
   scroll_into_view :
@@ -196,6 +199,8 @@ let inert =
     hit_test = (fun ~precise:_ _ -> None);
     caret_rect = (fun ~assoc:_ _ -> None);
     grapheme_rect = (fun _ -> None);
+    measure_drop_cursor = Fun.id;
+    draw_drop_cursor = (fun _ -> ());
     line_direction = (fun _ -> None);
     adjust_scroll = (fun _ -> false);
     scroll_into_view = (fun _ -> `Unavailable);
