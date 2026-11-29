@@ -32,10 +32,11 @@ val update :
 (** Replace the document and render windows. [changes] relates the last document
     to [doc] and is used to retain handles over moved content. The first update
     can omit it. Decorations and wrappers use new-document offsets;
-    shorter-lived decoration sources may be checked with [allow_block]. In a
-    single window with empty decoration and wrapper sources, unchanged line
-    subtrees can remain physically shared at their original offsets. Reentrant
-    calls and updates after destruction raise [Invalid_argument]. *)
+    [allow_block] is a predicate on nonempty decoration source ranks. Unchanged
+    subtrees can remain physically shared in windows with stable starts at their
+    original offsets. Within a window, the renderer splices only at line breaks
+    outside a wrapper. Reentrant calls and updates after destruction raise
+    [Invalid_argument]. *)
 
 val tiles : 'node t -> 'node Tile.t list
 
