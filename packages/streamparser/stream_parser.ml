@@ -9,11 +9,19 @@ type ('state, 'language_data) t = {
   blank_line : 'state -> int -> unit;
   copy_state : 'state -> 'state;
   indent : 'state -> String_stream.Text.t -> unit_width:int -> int option;
+  indent_number : 'state -> String_stream.Text.t -> unit_width:int -> float option;
   language_data : 'language_data option;
   merge_tokens : bool;
 }
 
 let create ?(name = "") ?(blank_line = fun _ _ -> ())
-    ?(indent = fun _ _ ~unit_width:_ -> None) ?language_data ?(merge_tokens = true)
+    ?(indent = fun _ _ ~unit_width:_ -> None) ?indent_number ?language_data
+    ?(merge_tokens = true)
     ~start_state ~copy_state token =
-  { name; start_state; token; blank_line; copy_state; indent; language_data; merge_tokens }
+  let indent_number = match indent_number with
+    | Some callback -> callback
+    | None -> fun state after ~unit_width ->
+        Option.map float_of_int (indent state after ~unit_width)
+  in
+  { name; start_state; token; blank_line; copy_state; indent; indent_number;
+    language_data; merge_tokens }

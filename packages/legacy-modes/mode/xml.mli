@@ -16,7 +16,7 @@ val mk_xml :
   ?allow_missing_tag_name:bool ->
   ?match_closing:bool ->
   ?multiline_tag_indent_past_tag:bool ->
-  ?multiline_tag_indent_factor:int ->
+  ?multiline_tag_indent_factor:float ->
   ?align_cdata:bool ->
   unit ->
   mode

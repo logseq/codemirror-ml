@@ -98,9 +98,9 @@ let run_unicode_case () =
 let run_malformed_indent_case () =
   let state = ruby.start_state 2 in
   ignore (tokens state (Mode.text "%{#{(})"));
-  (* The pinned tokenizer produces NaN after this malformed interpolation.
-     The shared OCaml contract represents an unavailable indent with None. *)
-  assert (ruby.indent state (Mode.text "x") ~unit_width:2 = None)
+  let after = Mode.text "x" in
+  assert (ruby.indent state after ~unit_width:2 = None);
+  assert (Float.is_nan (Option.get (ruby.indent_number state after ~unit_width:2)))
 
 let run_exhausted_stream_case () =
   let state = ruby.start_state 2 in

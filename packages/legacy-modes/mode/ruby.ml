@@ -627,6 +627,11 @@ let indent state after ~unit_width =
 
 let trigger_words = [ "end"; "rescue"; "elsif"; "else"; "}" ]
 
+let indent_number state after ~unit_width =
+  match state.tokenize, state.context with
+  | [], Paused_quote _ -> Some nan
+  | _ -> Option.map float_of_int (indent state after ~unit_width)
+
 let indent_on_input line =
   let start = scan line 0 Stream.is_whitespace_code_unit in
   let remaining = Text.length line - start in
@@ -635,7 +640,7 @@ let indent_on_input line =
     trigger_words
 
 let ruby =
-  Mode.Parser.create ~name:"ruby" ~start_state ~copy_state ~indent
+  Mode.Parser.create ~name:"ruby" ~start_state ~copy_state ~indent ~indent_number
     ~language_data:
       (Mode.data ~line:"#" ~indent_on_input
          ~autocomplete:(List.map fst keywords) [])

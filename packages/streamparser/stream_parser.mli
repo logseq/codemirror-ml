@@ -7,6 +7,7 @@ type ('state, 'language_data) t = {
   blank_line : 'state -> int -> unit;
   copy_state : 'state -> 'state;
   indent : 'state -> String_stream.Text.t -> unit_width:int -> int option;
+  indent_number : 'state -> String_stream.Text.t -> unit_width:int -> float option;
   language_data : 'language_data option;
   merge_tokens : bool;
 }
@@ -15,6 +16,7 @@ val create :
   ?name:string ->
   ?blank_line:('state -> int -> unit) ->
   ?indent:('state -> String_stream.Text.t -> unit_width:int -> int option) ->
+  ?indent_number:('state -> String_stream.Text.t -> unit_width:int -> float option) ->
   ?language_data:'language_data ->
   ?merge_tokens:bool ->
   start_state:(int -> 'state) ->
@@ -22,4 +24,6 @@ val create :
   (String_stream.t -> 'state -> string option) ->
   ('state, 'language_data) t
 (** Stateful tokenizers supply a copy operation for their OCaml state.
-    Immutable states can use [Fun.id], and stateless tokenizers can use [unit]. *)
+    Immutable states can use [Fun.id], and stateless tokenizers can use [unit].
+    [indent_number] preserves the upstream numeric result, including fractional
+    columns and NaN. It defaults to converting [indent] to floats. *)

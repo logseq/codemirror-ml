@@ -11,7 +11,7 @@ let parser = function
       let mode =
         Xml.mk_xml ~allow_missing_tag_name:true ~align_cdata:true
           ~match_closing:false ~multiline_tag_indent_past_tag:false
-          ~multiline_tag_indent_factor:3 ()
+          ~multiline_tag_indent_factor:3. ()
       in
       (mode.parser, mode.configuration)
   | Override_html ->
@@ -25,7 +25,7 @@ let parser = function
             ]
           ~do_not_indent:[ text "QUIET" ]
           ~allow_unquoted:false ~allow_missing:false
-          ~multiline_tag_indent_past_tag:false ~multiline_tag_indent_factor:0 ()
+          ~multiline_tag_indent_past_tag:false ~multiline_tag_indent_factor:0. ()
       in
       (mode.parser, mode.configuration)
 
@@ -135,4 +135,15 @@ let check_fixture preset label lines =
 let () =
   List.iter
     (fun (preset, label, lines) -> check_fixture preset label lines)
-    scenarios
+    scenarios;
+  let { Xml.parser; _ } =
+    Xml.mk_xml ~multiline_tag_indent_past_tag:false
+      ~multiline_tag_indent_factor:1.25 ()
+  in
+  let state = parser.start_state 2 in
+  let stream = Stream.create ~tab_size:4 ~indent_unit:2 (text "<tag") in
+  while not (Stream.eol stream) do
+    Stream.set_start stream (Stream.pos stream);
+    ignore (parser.token stream state)
+  done;
+  assert (parser.indent_number state (text "attr='value'") ~unit_width:2 = Some 2.5)

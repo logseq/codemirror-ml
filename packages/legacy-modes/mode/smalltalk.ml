@@ -219,8 +219,17 @@ let indent_on_input text =
   in
   scan 0
 
+let indent_number state text ~unit_width =
+  let delta =
+    if state.context = Base && at text 0 = 93 then -1.
+    else if state.user_column <= 0 then 0.
+    else float_of_int state.user_column /. float_of_int state.user_unit
+         -. float_of_int state.user_depth
+  in
+  Some ((float_of_int state.depth +. delta) *. float_of_int unit_width)
+
 let smalltalk =
-  Mode.Parser.create ~name:"smalltalk" ~start_state ~copy_state ~indent
+  Mode.Parser.create ~name:"smalltalk" ~start_state ~copy_state ~indent ~indent_number
     ~blank_line:(fun state unit -> user_indent state 0 unit)
     ~language_data:(Mode.data ~indent_on_input [])
     token

@@ -97,6 +97,8 @@ let () =
   assert (trace ~unit:3 state "\t[" = "1 2:bracket");
   check_indent ~unit:3 state "open" 7;
   check_indent ~unit:6 state "open" 14;
+  assert (mode.indent_number state (Mode.text "open") ~unit_width:2
+          = Some 4.666666666666666);
 
   let state = mode.start_state 2 in
   check_token state ("|", "1");

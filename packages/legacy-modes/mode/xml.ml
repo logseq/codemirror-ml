@@ -157,7 +157,7 @@ type config = {
   allow_missing_tag_name : bool;
   match_closing : bool;
   multiline_tag_indent_past_tag : bool;
-  multiline_tag_indent_factor : int;
+  multiline_tag_indent_factor : float;
   align_cdata : bool;
 }
 
@@ -659,7 +659,8 @@ let indent_parent config after context =
     if closing then closing_parent config name context
     else skip_grabbers (Lowercase.to_lowercase name) context
 
-let indent config state after ~unit_width =
+let indent_number config state after ~unit_width =
+  let int n = Some (float_of_int n) in
   let context = state.context in
   match state.lexer with
   | In_attribute { column; _ } ->
@@ -668,8 +669,8 @@ let indent config state after ~unit_width =
         | Tag_name column | Attributes ({ column; _ }, _) -> Some column
         | _ -> None
       in
-      if tag_column = Some state.indented then Some (column + 1)
-      else Some (state.indented + unit_width)
+      if tag_column = Some state.indented then int (column + 1)
+      else int (state.indented + unit_width)
   | In_block _ | In_doctype _ -> None
   | In_text | In_tag -> (
       if
@@ -679,24 +680,29 @@ let indent config state after ~unit_width =
         match name_of_grammar state.grammar with
         | Some opening ->
             if config.multiline_tag_indent_past_tag then
-              Some (opening.column + Text.length opening.name + 2)
+              int (opening.column + Text.length opening.name + 2)
             else
               Some
-                (opening.column
-                + (unit_width * config.multiline_tag_indent_factor))
+                (float_of_int opening.column
+                +. (float_of_int unit_width *. config.multiline_tag_indent_factor))
         | None ->
             if
               config.align_cdata
               && Option.is_some (find_literal after ~start:0 cdata_open)
-            then Some 0
+            then int 0
             else
               let parent =
                 aligned_parent (indent_parent config after context)
               in
-              Some
+              int
                 (Option.fold ~none:0
                    ~some:(fun context -> context.indent + unit_width)
                    parent))
+
+let indent config state after ~unit_width =
+  match indent_number config state after ~unit_width with
+  | Some column when Float.is_finite column -> Some (int_of_float column)
+  | _ -> None
 
 let language_data =
   let closing_input = Mode.regexp {|</[\s\w:]+>$|} in
@@ -706,7 +712,7 @@ let mk_xml ?(html_mode = false) ?auto_self_closers ?implicitly_closed
     ?context_grabbers ?do_not_indent ?(allow_unquoted = html_mode)
     ?(allow_missing = html_mode) ?(allow_missing_tag_name = false)
     ?(match_closing = true) ?(multiline_tag_indent_past_tag = true)
-    ?(multiline_tag_indent_factor = 1) ?(align_cdata = false) () =
+    ?(multiline_tag_indent_factor = 1.) ?(align_cdata = false) () =
   let set override html_default =
     match override with
     | Some names -> Names.of_list names
@@ -733,7 +739,7 @@ let mk_xml ?(html_mode = false) ?auto_self_closers ?implicitly_closed
       match_closing;
       multiline_tag_indent_past_tag;
       multiline_tag_indent_factor =
-        (if multiline_tag_indent_factor = 0 then 1
+        (if multiline_tag_indent_factor = 0. || Float.is_nan multiline_tag_indent_factor then 1.
          else multiline_tag_indent_factor);
       align_cdata;
     }
@@ -741,7 +747,8 @@ let mk_xml ?(html_mode = false) ?auto_self_closers ?implicitly_closed
   {
     parser =
       Mode.Parser.create ~name:"xml" ~start_state ~copy_state
-        ~indent:(indent config) ~language_data (token config);
+        ~indent:(indent config) ~indent_number:(indent_number config) ~language_data
+        (token config);
     configuration = (if html_mode then Html else Xml);
   }
 
