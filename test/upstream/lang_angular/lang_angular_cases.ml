@@ -569,7 +569,8 @@ let configured_html_support () =
   assert (Indent.get_indentation_at state 6 = Some 2);
   assert
     (Editor_state.language_data_at state Data.close_brackets 2
-    = [ { brackets = [ "["; "{"; "\"" ]; before = None; string_prefixes = [] } ]);
+    = [ { brackets = Some (List.map Codemirror_ml_state.Utf16.of_utf8 [ "["; "{"; "\"" ]);
+         before = None; string_prefixes = None } ]);
   assert
     (Editor_state.language_data_at state Data.comment_tokens 2
     = [ { line = None; block = Some { opening = text "<!--"; closing = text "-->" } } ]);

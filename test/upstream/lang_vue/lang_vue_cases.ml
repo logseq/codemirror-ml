@@ -301,13 +301,13 @@ let mixed_template () =
   let open Language.Data in
   assert (
     language_data close_brackets 2
-    = [ { brackets = [ "{"; "\"" ]; before = None; string_prefixes = [] } ]);
+    = [ { brackets = Some (List.map Utf16.of_utf8 [ "{"; "\"" ]); before = None; string_prefixes = None } ]);
   let javascript_brackets =
     [
       {
-        brackets = [ "("; "["; "{"; "'"; "\""; "`" ];
+        brackets = Some (List.map Utf16.of_utf8 [ "("; "["; "{"; "'"; "\""; "`" ]);
         before = None;
-        string_prefixes = [];
+        string_prefixes = None;
       };
     ]
   in
@@ -405,7 +405,7 @@ let custom_html_base () =
   let node = Tree.resolve_inner ~side:Tree.Right tree 21 in
   assert ((Syntax_node.name node, Syntax_node.from node, Syntax_node.to_ node) = ("let", 20, 23));
   let pos = Tree.length tree in
-  let context : (Editor_state.t, unit) Completion.context =
+  let context : Completion.editor_context =
     {
       state;
       pos;
@@ -424,7 +424,7 @@ let custom_html_base () =
           let kind = Some (Utf16.to_code_units (utf16 "type")) in
           assert (
             List.exists
-              (fun (option : (unit, unit) Completion.t) ->
+              (fun (option : Completion.editor_completion) ->
                 option.label = label && option.kind = kind)
               result.options)
       | _ -> failwith "expected synchronous custom HTML completion")

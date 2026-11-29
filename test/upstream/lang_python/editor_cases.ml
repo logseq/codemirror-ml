@@ -182,6 +182,8 @@ let local_scopes () =
     (names edited_result =
      List.map (function "system", kind -> ("platform", kind) | entry -> entry) expected)
     "Updated scope results after a neighboring edit";
+  let local_completion_source = Editor.bind local_completion_source in
+  let global_completion = Editor.bind global_completion in
   let suppressed =
     [
       ("foo.bar", 7); ("\"text\"", 5); ("# text", 6); ("f\"text\"", 6);

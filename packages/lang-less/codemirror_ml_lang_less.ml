@@ -7,7 +7,7 @@ open Codemirror_ml_language
 open Codemirror_ml_state
 open Lezer_common
 
-module Editor = Codemirror_ml_autocomplete.Editor
+module Autocomplete = Codemirror_ml_autocomplete
 
 (* ECMAScript [\s], including BOM and excluding NEL, unlike the tokenizers. *)
 let is_indent_whitespace = function
@@ -59,15 +59,16 @@ let less_language =
       |> Language.Lr_language.define ~name:"less" ~language_data
 
 let less_completion_source =
-  Codemirror_ml_lang_css.define_css_completion_source (fun node ->
+  Autocomplete.Editor.bind
+    (Codemirror_ml_lang_css.define_css_completion_source (fun node ->
       match Syntax_node.name node with
       | "VariableName" | "AtKeyword" -> true
-      | _ -> false)
+      | _ -> false))
 
 let less () =
   let language = Language.Lr_language.language less_language in
   let data =
-    Language.Data.set Codemirror_ml_autocomplete.Completion.language_data (Editor.bind less_completion_source)
+    Language.Data.set Autocomplete.Completion.language_data less_completion_source
       Language.Data.empty
   in
   let support = Facet.of_ (Language.data language) data in

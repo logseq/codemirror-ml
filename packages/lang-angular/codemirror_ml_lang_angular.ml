@@ -134,7 +134,8 @@ let indent_on_input text =
 let angular_data =
   Language.Data.empty
   |> Language.Data.set Language.Data.close_brackets
-       { brackets = [ "["; "{"; "\"" ]; before = None; string_prefixes = [] }
+       { brackets = Some (List.map Codemirror_ml_state.Utf16.of_utf8 [ "["; "{"; "\"" ]);
+         before = None; string_prefixes = None }
   |> Language.Data.set Indent.indent_on_input_rule indent_on_input
 
 let angular ?base () =

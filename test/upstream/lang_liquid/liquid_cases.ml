@@ -336,7 +336,7 @@ let completions () =
     in
     let source =
       match Completion_editor.sources_at state ~pos with
-      | [ source ] -> Completion.run_source source
+      | [ source ] -> Codemirror_ml_autocomplete.Completion.run_source source
       | _ -> failwith ("Unexpected completion sources for " ^ doc)
     in
     match source context with

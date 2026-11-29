@@ -116,9 +116,9 @@ let language_data =
        }
   |> set close_brackets
        {
-         brackets = [ "("; "["; "{"; "'"; "\""; "`" ];
+         brackets = Some (List.map utf16 [ "("; "["; "{"; "'"; "\""; "`" ]);
          before = None;
-         string_prefixes = [];
+         string_prefixes = None;
        }
 
 let define spec =

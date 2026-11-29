@@ -16,29 +16,28 @@ let annotated_cases parser cases =
           compare_tree (parse parser doc) expected ))
     cases
 
-let custom_cases =
-  let parser = Markdown.parser in
-  let annotated = annotated_cases parser Markdown_specs.custom in
-  let first, last = (List.take 4 annotated, List.drop 4 annotated) in
-  first
-  @ [
+let custom_behavior_cases =
+  [
       ( "Doesn't get confused by tabs indenting a list item",
         fun () ->
           let doc = text " - a\n\t\tb" in
-          let tree = parse parser doc in
+          let tree = parse Markdown.parser doc in
           if Tree.length tree > Input.Text.length doc then
             failwith "Wrong tree length" );
       ( "Parses horizontal rules when setext headers are disabled",
         fun () ->
           let parser =
-            Markdown.configure parser
+            Markdown.configure Markdown.parser
               (Markdown.config ~remove:[ "SetextHeading" ] ())
           in
           let tree = parse_string parser "abc\n---" in
           equal_string "tree" "Document(Paragraph,HorizontalRule)"
             (Tree.to_string tree) );
-    ]
-  @ last
+  ]
+
+let custom_cases =
+  let annotated = annotated_cases Markdown.parser Markdown_specs.custom in
+  List.take 4 annotated @ custom_behavior_cases @ List.drop 4 annotated
 
 let extension_cases =
   let abbreviations =

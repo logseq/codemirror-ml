@@ -101,17 +101,17 @@ implementation slices and their recorded runs.
 | collab | 0 | 8 | 15 | 1 |
 | merge | 0 | 17 | 0 | 14 |
 | lsp-client | 0 | 0 | 13 | 14 |
-| lang-javascript | 0 | 0 | 0 | 22 |
-| lang-python | 0 | 0 | 0 | 16 |
-| lang-go | 0 | 0 | 0 | 13 |
-| lang-html | 0 | 0 | 0 | 17 |
-| lang-sql | 0 | 0 | 0 | 56 |
-| lang-xml | 0 | 0 | 0 | 17 |
-| lang-markdown | 0 | 0 | 0 | 57 |
-| lang-liquid | 0 | 0 | 0 | 26 |
-| lang-less | 0 | 0 | 0 | 21 |
-| lang-jinja | 0 | 0 | 0 | 37 |
-| **Total** | 506 | 343 | 39 | 311 |
+| lang-javascript | 22 | 0 | 0 | 0 |
+| lang-python | 16 | 0 | 0 | 0 |
+| lang-go | 13 | 0 | 0 | 0 |
+| lang-html | 17 | 0 | 0 | 0 |
+| lang-sql | 56 | 0 | 0 | 0 |
+| lang-xml | 17 | 0 | 0 | 0 |
+| lang-markdown | 57 | 0 | 0 | 0 |
+| lang-liquid | 26 | 0 | 0 | 0 |
+| lang-less | 21 | 0 | 0 | 0 |
+| lang-jinja | 37 | 0 | 0 | 0 |
+| **Total** | 788 | 343 | 39 | 29 |
 
 <!-- END GENERATED OCAML CASE COVERAGE -->
 

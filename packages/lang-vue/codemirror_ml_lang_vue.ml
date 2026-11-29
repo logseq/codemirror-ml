@@ -50,7 +50,7 @@ let vue_language = make_vue base_language
 let vue_close_brackets =
   let open Language.Data in
   set close_brackets
-    { brackets = [ "{"; "\"" ]; before = None; string_prefixes = [] }
+    { brackets = Some (List.map Codemirror_ml_state.Utf16.of_utf8 [ "{"; "\"" ]); before = None; string_prefixes = None }
     empty
 
 let vue ?(base = base_html) () =

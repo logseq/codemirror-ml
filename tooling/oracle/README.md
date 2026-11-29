@@ -198,6 +198,7 @@ inside a single registration are outside the case totals.
 
 The optional `lezer_dependency_suites` array records parser dependencies'
 test registrations. Each entry records the package, pinned commit, targets,
-registration file and binding, and case count. The validator checks these
+registration and case count. A registration can point to an OCaml file and
+binding or to a text fixture with `# ` headings. The validator checks these
 pins against the language inventory, and the JSON report includes each
 registered case title and line number.

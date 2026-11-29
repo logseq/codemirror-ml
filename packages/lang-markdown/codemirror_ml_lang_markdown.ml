@@ -88,7 +88,7 @@ let html_tag_completion =
     in
     Html_completion.source (fun () -> Lazy.force options)
   in
-  { Autocomplete.Editor.run }
+  Autocomplete.Editor.bind { run }
 
 let markdown ?(base = commonmark_parser) ?(extensions = []) ?code_languages
     ?default_code_language ?(add_keymap = true) ?(complete_html_tags = true)
@@ -131,7 +131,7 @@ let markdown ?(base = commonmark_parser) ?(extensions = []) ?code_languages
     if complete_html_tags then
       [
         Facet.of_ Markdown.data
-          (Language.Data.set Autocomplete.Editor.language_data
+          (Language.Data.set Autocomplete.Completion.language_data
              html_tag_completion Language.Data.empty);
       ]
     else []

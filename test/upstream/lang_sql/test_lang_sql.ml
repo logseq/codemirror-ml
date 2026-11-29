@@ -94,9 +94,9 @@ let editor_properties () =
     language_data close_brackets
     = [
         {
-          brackets = [ "("; "["; "{"; "'"; "\""; "`" ];
+          brackets = Some (List.map utf16 [ "("; "["; "{"; "'"; "\""; "`" ]);
           before = None;
-          string_prefixes = [];
+          string_prefixes = None;
         };
       ]);
   assert (Indent.get_indentation_at state 25 = Some 2);

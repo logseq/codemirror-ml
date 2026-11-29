@@ -185,14 +185,14 @@ def registrants(tokens, binding, key):
     return names
 
 
-def source_file(root, file):
+def source_file(root, file, suffix=".ml"):
     nonempty(file, "file")
     path = Path(file)
     require(file.startswith("test/") and path.as_posix() == file and ".." not in path.parts
-            and path.suffix == ".ml", f"expected a repository-relative OCaml file under test/: {file}")
+            and path.suffix == suffix, f"expected a repository-relative {'OCaml' if suffix == '.ml' else suffix} file under test/: {file}")
     path = (root / path).resolve()
     require(path.is_relative_to((root / "test").resolve()) and path.is_file(),
-            f"OCaml file does not exist: {file}")
+            f"{'OCaml' if suffix == '.ml' else 'test'} file does not exist: {file}")
     return path
 
 
@@ -349,6 +349,23 @@ def registered_titles(root, registration, tokens):
     return [{"title": title, "line": lines[0]} for title, lines in names.items()]
 
 
+def lezer_registration(root, registration, tokens):
+    if "fixture" not in registration:
+        cases = registered_titles(root, registration, tokens)
+        return registration["file"], registration["binding"], cases
+    fields(registration, ("fixture",))
+    file = registration["fixture"]
+    path = source_file(root, file, ".txt")
+    cases = [
+        {"title": line[2:], "line": number}
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+        if line.startswith("# ")
+    ]
+    require(cases and len({case["title"] for case in cases}) == len(cases),
+            f"{file}: expected unique fixture titles")
+    return file, None, cases
+
+
 def validate_lezer_dependencies(root, entries):
     group = "lezer_dependency_suites"
     require(isinstance(entries, list), f"{group} must be an array")
@@ -368,8 +385,8 @@ def validate_lezer_dependencies(root, entries):
             targets = unique_strings(entry["targets"], "targets")
             require(set(targets) <= set(TARGETS), "unknown target")
             registration = entry["registration"]
-            cases = registered_titles(root, registration, tokens)
-            identity = package, registration["file"], registration["binding"]
+            file, binding, cases = lezer_registration(root, registration, tokens)
+            identity = package, file, binding
             require(identity not in seen, f"duplicate suite {identity}")
             seen.add(identity)
             count = entry["case_count"]

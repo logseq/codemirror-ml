@@ -35,9 +35,6 @@ let check_grammar_cases () =
     Python_data.cases
 
 let check_incremental_indentation () =
-  let name =
-    "test/test-incremental.js / doesn't reuse statements in the wrong body"
-  in
   let before = "class StreamWriter:\n    def __init__(self):\n        " in
   let after =
     "pass\n\ndef a():\n    pass\n\ndef b(self):\n    \"\"\" "
@@ -57,18 +54,18 @@ let check_incremental_indentation () =
       (input (before ^ " " ^ after))
   in
   if Tree.to_string ast2 <> Tree.to_string ast then
-    failwith (name ^ ": malformed tree");
+    failwith "Malformed incremental tree";
   let last_function tree =
     let cursor = Tree.cursor_at tree (Tree.length tree) in
     while Tree_cursor.name cursor <> "FunctionDefinition" do
       if not (Tree_cursor.prev cursor) then
-        failwith (name ^ ": no FunctionDefinition")
+        failwith "No FunctionDefinition"
     done;
     match Tree_cursor.tree cursor with
     | Some tree -> tree
-    | None -> failwith (name ^ ": final FunctionDefinition is not a heap tree")
+    | None -> failwith "Final FunctionDefinition is not a heap tree"
   in
-  if last_function ast != last_function ast2 then failwith (name ^ ": no reuse")
+  if last_function ast != last_function ast2 then failwith "No reuse"
 
 let check_highlight_spans () =
   let open Codemirror_ml_lezer_highlight.Highlight in
@@ -134,10 +131,15 @@ let check_highlight_spans () =
       ("Python highlight spans differ: "
       ^ String.concat "; " (List.map describe actual))
 
+let incremental_cases = [ ("test/test-incremental.js / doesn't reuse statements in the wrong body", check_incremental_indentation) ]
+
 let () =
   check_grammar_cases ();
-  check_incremental_indentation ();
-  let count = List.length Python_data.cases + 1 in
+  List.iter
+    (fun (title, run) ->
+      try run () with Failure error -> failwith (title ^ ": " ^ error))
+    incremental_cases;
+  let count = List.length Python_data.cases + List.length incremental_cases in
   Printf.printf "%d/%d pinned @lezer/python parser cases passed\n%!" count count;
   check_highlight_spans ();
   Printf.printf "1 supplemental Python highlighting/UTF-16 case passed\n%!"

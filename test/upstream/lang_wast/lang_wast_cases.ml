@@ -131,7 +131,7 @@ let api_smoke () =
       ]);
   assert (
     language_data close_brackets
-    = [ { brackets = [ "("; "\"" ]; before = None; string_prefixes = [] } ]);
+    = [ { brackets = Some (List.map Codemirror_ml_state.Utf16.of_utf8 [ "("; "\"" ]); before = None; string_prefixes = None } ]);
   assert (language_data Indent.indent_on_input_rule = []);
   let line n = Text.line_bounds (Editor_state.doc state) n in
   let indentation n = Indent.get_indentation_at state (line n).from in

@@ -55,6 +55,118 @@
       },
       "scope": "Two reference parses, one wrapper API case and one editor comment command integration case.",
       "gap": "Automatic bracket insertion requires the shared close-brackets extension."
+    },
+    {
+      "package": "lang-angular",
+      "commit": "55bf1cdebf806484d223c694f8b84584a54d5794",
+      "targets": [
+        "native",
+        "melange-node"
+      ],
+      "registration": {
+        "file": "test/upstream/lang_angular/lang_angular_cases.ml",
+        "binding": "supplemental_cases"
+      },
+      "scope": "Template parsing, nested expressions, UTF-16 metadata, and incremental edits.",
+      "gap": "The pinned CodeMirror package registers no runnable cases."
+    },
+    {
+      "package": "lang-cpp",
+      "commit": "6abf50cbc667c1fcebbf37d6d70c8e159eb41090",
+      "targets": [
+        "native",
+        "melange-node"
+      ],
+      "registration": {
+        "file": "test/upstream/lang_cpp/cpp_cases.ml",
+        "binding": "supplemental_cpp_cases"
+      },
+      "scope": "C++ language metadata, folding, indentation, and incremental parsing.",
+      "gap": "The pinned CodeMirror package registers no runnable cases."
+    },
+    {
+      "package": "lang-css",
+      "commit": "253b0baa868d87d0a57fd9e1ac5415b20881ccaf",
+      "targets": [
+        "native",
+        "melange-node"
+      ],
+      "registration": {
+        "file": "test/upstream/lang_css/test_lang_css.ml",
+        "binding": "supplemental_cases"
+      },
+      "scope": "CSS indentation, folding, embedded styles, and completion including CSSOM properties.",
+      "gap": "The pinned CodeMirror package registers no runnable cases."
+    },
+    {
+      "package": "lang-php",
+      "commit": "ce25655e29f32714d3f9b7b3732084445821907d",
+      "targets": [
+        "native",
+        "melange-node"
+      ],
+      "registration": {
+        "file": "test/upstream/lang_php/lang_php_cases.ml",
+        "binding": "supplemental_cases"
+      },
+      "scope": "PHP editor metadata, indentation, folding, and mixed HTML.",
+      "gap": "The pinned CodeMirror package registers no runnable cases."
+    },
+    {
+      "package": "lang-rust",
+      "commit": "b78f62a7f3457c876f823460dc1123130a96ffa0",
+      "targets": [
+        "native",
+        "melange-node"
+      ],
+      "registration": {
+        "file": "test/upstream/lang_rust/rust_editor_cases.ml",
+        "binding": "rust_editor_cases"
+      },
+      "scope": "Rust reference trees, highlighting, editor metadata, and incremental reuse.",
+      "gap": "The pinned CodeMirror package registers no runnable cases."
+    },
+    {
+      "package": "lang-sass",
+      "commit": "ecf8367100b898a2ee8b0ba9fdeda787d0acced6",
+      "targets": [
+        "native",
+        "melange-node"
+      ],
+      "registration": {
+        "file": "test/upstream/lang_sass/sass_cases.ml",
+        "binding": "supplemental_cases"
+      },
+      "scope": "SCSS and indented Sass editor behavior, CSS completion and indentation.",
+      "gap": "The pinned CodeMirror package registers no runnable cases."
+    },
+    {
+      "package": "lang-vue",
+      "commit": "50efb40d5a538b9397953b4eb51d94d984ab9efa",
+      "targets": [
+        "native",
+        "melange-node"
+      ],
+      "registration": {
+        "file": "test/upstream/lang_vue/lang_vue_cases.ml",
+        "binding": "supplemental_cases"
+      },
+      "scope": "Vue HTML and JavaScript embedding, UTF-16 syntax spans, and editor metadata.",
+      "gap": "The pinned CodeMirror package registers no runnable cases."
+    },
+    {
+      "package": "lang-yaml",
+      "commit": "1a5b4f7d1e5692181aa55c2dbad94da07b8ed944",
+      "targets": [
+        "native",
+        "melange-node"
+      ],
+      "registration": {
+        "file": "test/upstream/lang_yaml/yaml_cases.ml",
+        "binding": "supplemental_cases"
+      },
+      "scope": "YAML highlighting, indentation, folding, and frontmatter support.",
+      "gap": "The pinned CodeMirror package registers no runnable cases."
     }
   ],
   "lezer_dependency_suites": [
@@ -97,6 +209,276 @@
         "binding": "workspace_grammars"
       },
       "case_count": 14
+    },
+    {
+      "package": "@lezer/cpp",
+      "commit": "c6585ded0c374a238e5deb822df848ee145548f6",
+      "targets": [
+        "native",
+        "melange-node"
+      ],
+      "registration": {
+        "file": "test/upstream/lezer_cpp/cpp_grammar_data.ml",
+        "binding": "upstream_cpp_cases"
+      },
+      "case_count": 116
+    },
+    {
+      "package": "@lezer/css",
+      "commit": "78087d942b033f4e5979ca12dfbea76ea2b881a5",
+      "targets": [
+        "native",
+        "melange-node"
+      ],
+      "registration": {
+        "file": "test/upstream/lezer_css/css_cases.ml",
+        "binding": "upstream_cases"
+      },
+      "case_count": 52
+    },
+    {
+      "package": "@lezer/go",
+      "commit": "a419e05c2a992ffbb53411904ee02dde3e728b37",
+      "targets": [
+        "native",
+        "melange-node"
+      ],
+      "registration": {
+        "file": "test/upstream/lezer_go/go_grammar_data.ml",
+        "binding": "go_grammar_cases"
+      },
+      "case_count": 66
+    },
+    {
+      "package": "@lezer/html",
+      "commit": "36d7e20ef97982ed97e27ab63151326b8ed2ba53",
+      "targets": [
+        "native",
+        "melange-node"
+      ],
+      "registration": {
+        "file": "test/upstream/lezer_html/html_cases.ml",
+        "binding": "incremental_cases"
+      },
+      "case_count": 4
+    },
+    {
+      "package": "@lezer/html",
+      "commit": "36d7e20ef97982ed97e27ab63151326b8ed2ba53",
+      "targets": [
+        "native",
+        "melange-node"
+      ],
+      "registration": {
+        "fixture": "test/upstream/lezer_html/tags.txt"
+      },
+      "case_count": 35
+    },
+    {
+      "package": "@lezer/html",
+      "commit": "36d7e20ef97982ed97e27ab63151326b8ed2ba53",
+      "targets": [
+        "native",
+        "melange-node"
+      ],
+      "registration": {
+        "fixture": "test/upstream/lezer_html/vue.txt"
+      },
+      "case_count": 5
+    },
+    {
+      "package": "@lezer/html",
+      "commit": "36d7e20ef97982ed97e27ab63151326b8ed2ba53",
+      "targets": [
+        "native",
+        "melange-node"
+      ],
+      "registration": {
+        "fixture": "test/upstream/lezer_html/mixed.txt"
+      },
+      "case_count": 7
+    },
+    {
+      "package": "@lezer/javascript",
+      "commit": "779f6a9fbb302df49457a0e8c58bc7ff14b7ee14",
+      "targets": [
+        "native",
+        "melange-node"
+      ],
+      "registration": {
+        "file": "test/upstream/lezer_javascript/javascript_data.ml",
+        "binding": "cases"
+      },
+      "case_count": 114
+    },
+    {
+      "package": "@lezer/markdown",
+      "commit": "8d0600bd5aaf3b16c54399c0c19aa833079a9534",
+      "targets": [
+        "native",
+        "melange-node"
+      ],
+      "registration": {
+        "file": "test/upstream/lezer_markdown/markdown_specs.ml",
+        "binding": "commonmark"
+      },
+      "case_count": 649
+    },
+    {
+      "package": "@lezer/markdown",
+      "commit": "8d0600bd5aaf3b16c54399c0c19aa833079a9534",
+      "targets": [
+        "native",
+        "melange-node"
+      ],
+      "registration": {
+        "file": "test/upstream/lezer_markdown/markdown_specs.ml",
+        "binding": "extensions"
+      },
+      "case_count": 53
+    },
+    {
+      "package": "@lezer/markdown",
+      "commit": "8d0600bd5aaf3b16c54399c0c19aa833079a9534",
+      "targets": [
+        "native",
+        "melange-node"
+      ],
+      "registration": {
+        "file": "test/upstream/lezer_markdown/markdown_specs.ml",
+        "binding": "custom"
+      },
+      "case_count": 7
+    },
+    {
+      "package": "@lezer/markdown",
+      "commit": "8d0600bd5aaf3b16c54399c0c19aa833079a9534",
+      "targets": [
+        "native",
+        "melange-node"
+      ],
+      "registration": {
+        "file": "test/upstream/lezer_markdown/markdown_incremental.ml",
+        "binding": "cases"
+      },
+      "case_count": 26
+    },
+    {
+      "package": "@lezer/markdown",
+      "commit": "8d0600bd5aaf3b16c54399c0c19aa833079a9534",
+      "targets": [
+        "native",
+        "melange-node"
+      ],
+      "registration": {
+        "file": "test/upstream/lezer_markdown/nesting_cases.ml",
+        "binding": "cases"
+      },
+      "case_count": 7
+    },
+    {
+      "package": "@lezer/php",
+      "commit": "5222344cf05e15c86d5bd480e2d523e611a30be5",
+      "targets": [
+        "native",
+        "melange-node"
+      ],
+      "registration": {
+        "file": "test/upstream/lezer_php/php_corpus.ml",
+        "binding": "upstream_cases"
+      },
+      "case_count": 92
+    },
+    {
+      "package": "@lezer/python",
+      "commit": "411ed29248c897877cec6f81e262057ff869db1d",
+      "targets": [
+        "native",
+        "melange-node"
+      ],
+      "registration": {
+        "file": "test/upstream/lezer_python/python_data.ml",
+        "binding": "cases"
+      },
+      "case_count": 46
+    },
+    {
+      "package": "@lezer/python",
+      "commit": "411ed29248c897877cec6f81e262057ff869db1d",
+      "targets": [
+        "native",
+        "melange-node"
+      ],
+      "registration": {
+        "file": "test/upstream/lezer_python/python_cases.ml",
+        "binding": "incremental_cases"
+      },
+      "case_count": 1
+    },
+    {
+      "package": "@lezer/rust",
+      "commit": "7ed8aa59756e9e4e159988830bac03878a77dca9",
+      "targets": [
+        "native",
+        "melange-node"
+      ],
+      "registration": {
+        "file": "test/upstream/lezer_rust/rust_cases_data.ml",
+        "binding": "rust_cases"
+      },
+      "case_count": 217
+    },
+    {
+      "package": "@lezer/sass",
+      "commit": "40ea285acf39d2db4b29c0ddff9f0e7bdeceb471",
+      "targets": [
+        "native",
+        "melange-node"
+      ],
+      "registration": {
+        "file": "test/upstream/lezer_sass/sass_data.ml",
+        "binding": "upstream_cases"
+      },
+      "case_count": 51
+    },
+    {
+      "package": "@lezer/xml",
+      "commit": "99f043a01c6a034573cafd47f9cf3338744fea5e",
+      "targets": [
+        "native",
+        "melange-node"
+      ],
+      "registration": {
+        "file": "test/upstream/lezer_xml/test_lezer_xml.ml",
+        "binding": "lezer_xml_cases"
+      },
+      "case_count": 15
+    },
+    {
+      "package": "@lezer/yaml",
+      "commit": "07f32307efb7d4968b9e560d32bb110a1c7fccfd",
+      "targets": [
+        "native",
+        "melange-node"
+      ],
+      "registration": {
+        "file": "test/upstream/lezer_yaml/yaml_grammar_data.ml",
+        "binding": "upstream_cases"
+      },
+      "case_count": 129
+    },
+    {
+      "package": "@lezer/markdown",
+      "commit": "8d0600bd5aaf3b16c54399c0c19aa833079a9534",
+      "targets": [
+        "native",
+        "melange-node"
+      ],
+      "registration": {
+        "file": "test/upstream/lezer_markdown/markdown_upstream_suite.ml",
+        "binding": "custom_behavior_cases"
+      },
+      "case_count": 2
     }
   ],
   "suites": [
@@ -2330,6 +2712,589 @@
           "test/lsp-client/lsp_cases.ml"
         ]
       }
+    },
+    {
+      "package": "lang-javascript",
+      "path": "test/test-indent.ts",
+      "commit": "a202a000e8d3d107d1c340db933d9f09a828308a",
+      "claims": [
+        {
+          "cases": [
+            "cm6:78de91bac7edc8014266ad0b8b5385ee4a72192c997ffdbe0c63a585114bf238",
+            "cm6:116e4cc8a380441100d912187df1927407874b597744489183993bc040ff83bb",
+            "cm6:6554873a9d6615c3a6414e445eebd53362b71d162e49a5ffd0b153b42d9172d9",
+            "cm6:c09fadc26a97992369c77b747fd564c4478b901d04523685331799632825bc0a",
+            "cm6:89b66e636581956c0189533c25497d5cd9231b3f78729b4e7ba71160777ed04a",
+            "cm6:6aef674189a444b906559ffcdd241654407768ef04b1ca376ceef00663e53865",
+            "cm6:dd81ba1fa1958bf2cc71514fec5c7cb8f6c9c6b4beabdde05e789626a07abef6",
+            "cm6:c36b43c2273d49a79a343876bfaf06328e6c6aa5b8a7dc749193a3f575bc0056",
+            "cm6:a61cc0b4f9449d615b44025d4f461c6590d57069a7103f8092eec48698d12791",
+            "cm6:2e1b94d77a4195c9c6c019b82888ada0a94dd9ba7c8947da2d1e31021a955c98",
+            "cm6:48f9dbbb8e1f400212a3ef7a1843ac1ae3c10f12eaa9d1d5397d0cf263b16895",
+            "cm6:54a24be72021756ea60f2893e30129f6f905a0cac02276d42a3fdfa2848ff523",
+            "cm6:693ca96b65894f53f8fc353afe4961e7011698c4ab0e7277625e841dc3abe79e",
+            "cm6:96655fa4c0e6e2f2450c76e699f5c69e9e2bb4aa9d7e9d6dd93cbba277e35842",
+            "cm6:199ccf42f3136361493404dc7f5e8381b8c858537a659d4cb5835c95dffb65cd",
+            "cm6:4b8541e3542b6ae77febb11c2419b17f9a7b7f64eaf4ef6070fa3ca62ed7f070",
+            "cm6:6fc5573e8ae7419aa95c45490d46769c8b8eb9ffe1932fedd270c481967da228",
+            "cm6:f2e760c2bd1a2b19f3b257ca4c4427bed28d5b701b325914c73ac5d455263dfb",
+            "cm6:42ec3259f982a9906bbe6650c958536a6a98cd961b68164937b184c56de4a059"
+          ],
+          "status": "covered",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/lang_javascript/editor_cases.ml",
+            "binding": "indentation_cases",
+            "key": "title"
+          }
+        }
+      ]
+    },
+    {
+      "package": "lang-javascript",
+      "path": "test/test-syntax.ts",
+      "commit": "a202a000e8d3d107d1c340db933d9f09a828308a",
+      "claims": [
+        {
+          "cases": [
+            "cm6:0a92b75140204cedef40184fa9baaddbd3b8b4244898d702aeae69b0e3be75be",
+            "cm6:b61a9b44e3e64db12242bde4b37cb99b72d74842d5e5a9c86af413be0d183b26",
+            "cm6:5877285b3bfd703c8efe10cdd4ab156fc3bfa7eb2d7e3d5254b718c7bd1a442a"
+          ],
+          "status": "covered",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/lang_javascript/editor_cases.ml",
+            "binding": "syntax_cases",
+            "key": "title"
+          }
+        }
+      ]
+    },
+    {
+      "package": "lang-python",
+      "path": "test/test-indent.ts",
+      "commit": "b29a2dd8f52bd1f3194d9a0d1d65631cda1c3c47",
+      "claims": [
+        {
+          "cases": [
+            "cm6:1d6371d3002a90df87970dec33e24138d9833bb17ffb376dd4c994481d75d612",
+            "cm6:023a9e0fc6e3934998200b7427db8914d07c99b03204a3a1cbb102d7ff58fb1e",
+            "cm6:772286ae229d89ef9fd9f06f7c65f5ed90f87747bd9ce8518c3f57f881516ac9",
+            "cm6:475ba796eef256f35e2edcde64d114bea30be9138ff2f03f1f7202f8888fa31e",
+            "cm6:21dce71d3c4e59323dae56f79c6ce7f27f87a3bc3981d90fc559424face42492",
+            "cm6:daef8c6007fdd2f002ccf62ffa746cf95fd1f06829b8cde294a11f4754132970",
+            "cm6:888c24a134121c84e6a5579fbcffeb929442fdb41b5e376e00e4c97b9f61afbd",
+            "cm6:bf0cd916d6f2b6a2790dbabd4131913cab5fbbd61999d56852736b8802267715",
+            "cm6:89f1b30b50a96d90e364cee149be5cb2ce85596a2ceee64e46dce689ce0e4ffc",
+            "cm6:6db3ed33b35d4b856bc128d3c66ca943aefb51e1704f1b78479e09b22d4e8939",
+            "cm6:8315da52ca766c813d61638df36845f18fb0d4c50da31f120a2103c1770c2e15",
+            "cm6:76e03f4074618e3b13f43a3049a53c1a1ed8e49886cb046dd6f03d6033cd3f6b",
+            "cm6:079e01c153adffd83f1661124e555d5034a5d42658967582d50cf985407ca6ae",
+            "cm6:5817545871bed04e48fae78c79c9c77eaf967285cdc6800dfa07684754b0b35a",
+            "cm6:65e5b185c5fdbc2f4f652a09cb4c31b5bc108255acabcd36cad3e6dc15cab158",
+            "cm6:84cb945592f190ecc0ef089ecb0962ba181e3ba40cc9ec3017079acebbeb5344"
+          ],
+          "status": "covered",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/lang_python/indentation_cases.ml",
+            "binding": "upstream_indentation_cases",
+            "key": "title"
+          }
+        }
+      ]
+    },
+    {
+      "package": "lang-go",
+      "path": "test/test-complete.ts",
+      "commit": "b6aa0b765989c9bc0924def77fdef2f25be5ca70",
+      "claims": [
+        {
+          "cases": [
+            "cm6:0757ac0cbfea7fba1b347227124e7d4c15bee6d543fcf4f90af5d4588cd6fcc3",
+            "cm6:a347f21573003d2751c87a9940df0f549450e11f70d9fdd58e039ff63654f5e9",
+            "cm6:ac8ff89e83a94b436383352cbd3eb281662594f9e81cff41a80e1c9d9b7db5a0",
+            "cm6:21663a4924909dce57ecd0857af6fa282b5960975487d8398c66c3964a1e2253",
+            "cm6:6fcb94120011db1e89a725ac7c3877a814975b722203fc41ddaf0302592b081d",
+            "cm6:4888bbcde659abbb4d3addabbe5d516844b7ab49bcb3d3c12556370c47b6f196",
+            "cm6:1697a9854eb163a73088048553de9e99c5232541b942432c3b293ba860f7e7b0",
+            "cm6:0b68c2c0016125a2769e4bfde5735a2fbcf1a3d66aaf241ea44fabeb131543d4",
+            "cm6:0c30e8aab96adc987eb79b5efe44cc36de47f944f5765a89ffe26a420479934b",
+            "cm6:8136e167e0d4cfbde6896026b445a48ef7cc7cf6a2fe7142e79adbfc04e68b77",
+            "cm6:ac72d75192f2f8e35d446a3f117fbdff23213fc0b0d91cd2ade02195d8f0e5fc",
+            "cm6:2a0e94d94207ddd8a4ede0918c9fc8ef72d262869cdb09977d0aa5612322f536",
+            "cm6:347bf5c4efb0adb06171cd43ad6f5ced56cff1098598b328356e54573623620c"
+          ],
+          "status": "covered",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/lang_go/go_cases.ml",
+            "binding": "go_completion_cases",
+            "key": "title"
+          }
+        }
+      ]
+    },
+    {
+      "package": "lang-html",
+      "path": "test/test-complete.ts",
+      "commit": "de1fbd825c6f5b2a3d4c7a6bceba328b8e4ad036",
+      "claims": [
+        {
+          "cases": [
+            "cm6:5597ca54d9483b022107680d1980e1de2374cf73134687d61c0fa0e44a6dcc8d",
+            "cm6:b20e299ad8bec394160c79dd5ab9088ff766c9758051671fd8fbc356b077d754",
+            "cm6:e6604652e78ddac92cbcdba88c9016c01222eabfeb1fb35a0fff54dbc3c827f5",
+            "cm6:43d832e59dc7e98342fd385024e9ed2ec843a2edcc293acc59e0f1bfde452ff9",
+            "cm6:f6c117a7a299f591fed9c7f071e6fc02a22f358189730b3837c8b3d3a7c81e7a",
+            "cm6:3af2aa771b78b04b2b4919138d9f0d59b7fe47686081e60e5ea12cff0090d00b",
+            "cm6:ea87824e39bd05b6b3fc0061bd14e8e90dcf6c3d2daa0a9e73fd825a44da1a5c",
+            "cm6:44c17b0959ad569b8b70459c584e7ff9feacd0add4ec4144d4bcfcfb50052efc",
+            "cm6:43ddb27db1bc65ab5765fc750b19173634f5285c49425ab512325e0d9d5abb19",
+            "cm6:e86598dcca8e4560e79e71bd32ebff4c932a46ff3cb5762c8e042b4c049c4088",
+            "cm6:630085d0dec8ef946b4cf54aea75d11efbd6124decc58906cc330c1ac48fa3ae",
+            "cm6:83aa11420eca82b3c68c86430844436bd2bad7fa39e8a885f06360a955ebd912",
+            "cm6:e0286decfc6f15caf81a5390c78b2ef28aa92b6f62c0ba387921b6bbfd4b6a9a",
+            "cm6:6b18b1192d1fe17780e3ac112f2a282a839fa434fb2aeb02168905ac90f84e20",
+            "cm6:c0b372ccd52f14e46236547382ae95ea447093de0be40fb747b03fb3c21b2f2c",
+            "cm6:16b0d4c9069387b489be98d2669fb6ce97afbd2baa9fa426f45d0746d374a81b",
+            "cm6:9609db802d6f75cd540731e18240ac51668dfdc8bcd65b4e6d50c7ee8271dc4a"
+          ],
+          "status": "covered",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/lang_html/html_completion_cases.ml",
+            "binding": "html_completion_cases",
+            "key": "title"
+          }
+        }
+      ]
+    },
+    {
+      "package": "lang-sql",
+      "path": "test/test-complete.ts",
+      "commit": "62abf00f18da6146b8de63f654a48b0faabd9f7a",
+      "claims": [
+        {
+          "cases": [
+            "cm6:4545c5b6c46a81ec340d0e18e2ccffaea286a875652bea06894c2310887bf173",
+            "cm6:b5367ea818c160ffdef644eddec5e8459bc4d75ee278c651a17bdd26d4f61f4c",
+            "cm6:f3ebed0ff93b75dffc6cf43d43e30c9c1eeef09a1c165c86d6c120a222fc2bf8",
+            "cm6:3454a633bec9627f9ef8b8bcc3d9169d99571a6b5dadfc631ddba47e87c05165",
+            "cm6:95fc3a428fe12ff3d83a6c98848068f422acddcab67a9216d43bc68d6906c190",
+            "cm6:000b55dab0ebcde948ec990666fadb38f618747fc1e53eb65b1648ad0cebb72e",
+            "cm6:67b1039f6fdde2c2a31b9f895e95baa67b008e317b0021a590042a7aa1bba442",
+            "cm6:6df1d07fd495a13bc0e0eae7e9d4b82b2060c9c90fc824f0db1ac140b2f8c250",
+            "cm6:6a8b5fae039705950406812d7794349dc573f0c178132a55244ef401f3a549db",
+            "cm6:071780339ae37c7d3a4c797482a59a8c6809d82aa0946c1253d3ab2bec6b2a17",
+            "cm6:c4c40e80c205a46c3868b01afd020f04fcf94b10d3324875ac832525d0183e9f",
+            "cm6:6d3b35dabe6b7f3c3e5139607ed92358751b52cb09314d8626bd2d32168e3021",
+            "cm6:381e2b012f823dfa161637d7fdc170d8b88afabf4dfeab2a4519472e61e3a25b",
+            "cm6:e50846c5ffbdfbe4403f3eab5ced3306eaf7b7ef049f3261eab1b59915656917",
+            "cm6:1b6f1341becfdf1dfea4037d0f927df4826c29d60d0b9b58dd678960b958055c",
+            "cm6:1f225887729dfb26ffa6c3e64d6488fe2a3f72b6bb2942cd62df2cf6df03129d",
+            "cm6:826bf7d08cc771f12cdd4b0e67e1cd13f62d46e4050c3f50b22e5db75987baea",
+            "cm6:5eb04228419dbfabf6b9f9eaeb2d2b939aa3b15781b6307aefd91d8bdc0c656a",
+            "cm6:7ebcd111e6ce28e57461ac4e5a5f7fdbf86429e1a23c7f35c2ce823256169378",
+            "cm6:7c17fd3049df7c7a6c3d84bcd2ccc7bb13f96b7b4eadfca2609c20184fb0f07f",
+            "cm6:e3bfda441b0ad4e29feafe3e3a5bbd3b70e9dcf539b73ad1fe5c3410dde44914",
+            "cm6:e687a7c8365e954be707b1d8b2dc5ec14967011c02d6b22999782d0fdd34a08e",
+            "cm6:c9f0f0b2eccfd7f2f68d991a53f523c8a821aa7ee0443d2a9bcd039b110ef263",
+            "cm6:1e0b8850027700bfe45ec92a24d8d971a80201bb180ca235fba83a95eaccf743",
+            "cm6:70d40a60e510c2116aa908548a9dc6c75c09d0a2f10c71ac21d60bcf199d1b64",
+            "cm6:3b12d975cbd70f4574b879bd47613af4a917ef02d843037c6b3c09fe2e5d8bd0",
+            "cm6:235289c5bf09285a657f2a2da1a3923bbe43d3851812595af84aa0a4bc4bbfca",
+            "cm6:8282807bd8b028d8e2c5ffbf30a0b742b1f94abe99bda39de22a742be8df33dc",
+            "cm6:3fa85f39e22963ddb79c78619e27f598fef1bd337f92001b5d50f23cf47fe630",
+            "cm6:a0611ac9a30d30c5a979d8c4928549d602e43a86abfe22d21d9efe96d0449bc5",
+            "cm6:016cef659d26f0b55cede40acaaf244046358f01899dcaa795b8f2d4e12f00a2",
+            "cm6:702f3382c96fc343c7ddeaa57359b5a2a9bb15562448e796af800b3344d39a90",
+            "cm6:cd73e66a1e5a2b247de9cf34de9a15c58cbe40656d0979b37848f00aacb75d68",
+            "cm6:64c6dc039c351301e895624524fe75c6f289943b64a5a3ef079e4e4554d93160",
+            "cm6:fd3a8d2bc54fadc077ee18798368adf5254e50b98231baf06c799b3902da1b58",
+            "cm6:4f73605beb38edd10ef636b660872b1dd0ca06e3acc6ae1226e14ddf0120eee5",
+            "cm6:2d9ec4fe4f5c6c3184e730f7881d9d68cc5e7c7101a0744625257711acef7ae0",
+            "cm6:1560e35650abe8208ebaf8e02ef4236454c6f7a4167a137751787ed80d5415ef"
+          ],
+          "status": "covered",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/lang_sql/completion_cases.ml",
+            "binding": "completion_cases",
+            "key": "title"
+          }
+        }
+      ]
+    },
+    {
+      "package": "lang-sql",
+      "path": "test/test-tokens.ts",
+      "commit": "62abf00f18da6146b8de63f654a48b0faabd9f7a",
+      "claims": [
+        {
+          "cases": [
+            "cm6:b33a0d095d29ce35395fe1aad51329c2caa6886a7fc7430e3d2730f917338157",
+            "cm6:3d2ad843b6497d680e17e9165215150923f6ff730642e29717993f381e7874bd",
+            "cm6:3a4af4cd79732179290ca16f1cce94989e79ea446141324538a8e6b425757132",
+            "cm6:0ca0f9d64c17633f294926f453a7438752e659a2b887d4bba968f1d57fc115cd",
+            "cm6:28ff4a6081d7cf40a96afc0fdf4493caf27d0d93cc95f8189d27db18194c38b9",
+            "cm6:92f9e29f8a7665b58c0d9f1d31ae2b25946b630a5bc6c4c6e039c5cbd002ea4a",
+            "cm6:e05c476e116474d3d5b3366f406c7b20c5dd1575fd50722c024aa127000f92b7",
+            "cm6:a79562d763bb86d1ced86d369de207ce2d4b0873dfe037f0f4bf0daff1f616d4",
+            "cm6:81acd7968d12d11babfeb6122d9d9de9b0bdbd87619fbb90247e0f6cef5fd7c7",
+            "cm6:7914842dff64e6371321b41c7737dfe50bac93ba4b76208348f32347297a6c07",
+            "cm6:ba28b05257eecefd51df563d39d2ff833646cbf348acbe4ba16f7714de1f3956",
+            "cm6:394a371b3f7e592b9df396746802039d5cfb0218863272ab7768a4e0e71db0d7",
+            "cm6:7058107a1e753d1184c27f3236ed29f72c907849f36ea0da8ea35f175120dbe6",
+            "cm6:96647816fd60578de8a9fdc9fc1ca9bed6be9ea294e8dbf8424385076a1f61f3",
+            "cm6:732ca3087a0dde7d7a02a637a997be4d288d12af9c6edd9850f99a89e2cbc310",
+            "cm6:56b5ccd352c214d51467558822185c1f5832be8946d2c8d88bc2d412f59a39e4"
+          ],
+          "status": "covered",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/lang_sql/token_cases.ml",
+            "binding": "token_cases",
+            "key": "title"
+          }
+        },
+        {
+          "cases": [
+            "cm6:7a5a0f354b440ce3d5277f1bf497398af696e366e7b4ea23fbac3f5c2ba931de",
+            "cm6:e10a1053130a393f49caf19cbd0cee91b56cd5be524d0eac68ef68364166207e"
+          ],
+          "status": "covered",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/lang_sql/token_cases.ml",
+            "binding": "token_duplicate_cases",
+            "key": "line"
+          }
+        }
+      ]
+    },
+    {
+      "package": "lang-xml",
+      "path": "test/test-complete.ts",
+      "commit": "6fb53b56f59167def8d13f6838113c7f09c70984",
+      "claims": [
+        {
+          "cases": [
+            "cm6:0ea5c5680ff68e698ef81434c943dba290fd3d88fca40ae24a8557683caeaf57",
+            "cm6:e4316782a30ce3688732d131a38ae08f275dbff668cbdf3e04166d5b72493771",
+            "cm6:6aea84fab28e16098330d2e35814ba6e4324ce6257f3d087ea0746bb3f25a40e",
+            "cm6:3cc72cb51d24b8090efe605cb0bcc766ef36971e7f2bd45dc53f1c8af795dfcc",
+            "cm6:53df06b1b24a15a8dc49781ac26fbe853f603fefb53998c8a4729c818b309e0d",
+            "cm6:3227300154d3c5558dc6eb863cd7b826ef90049e8bb7711d26aa5a5dd850ecaa",
+            "cm6:3d788fbdd1ab6a3782dd6181a17d7bf8098d636dd8517745f77038bcb3d7394f",
+            "cm6:a6921c4f134395ded1d3e2b0f0636e0a97c56eb9574c62a09a4420162fb7b088",
+            "cm6:f6bc15a024ec521381e4c3c709f23fda5a5b0fed7b0b8c9fa95624f6c4bbed25",
+            "cm6:edd318f81bfdb020a074c1a229e3b7c1b84cc348f31e1250a26710a21ad1e233",
+            "cm6:7c619dced632953a20eeeb180ef6faae018590ddaeb4c866a2dad0f04fb42aaf",
+            "cm6:0526451e9315f9ee0be808feda33b5b09d2198da0ed9790ecdd1187f9b2c9664",
+            "cm6:62bde0aad8e1930b4d818d197063d8ac20715a434169aecbda84a389d73fad74",
+            "cm6:27c9b37e9a1ccb77578f06adf0693885df6baf7a7f3fc47195036649902c65d6",
+            "cm6:147cf8284bbeb3835f22e5f1eb6bdf482c00ace1117bda25212aee6386e556c3",
+            "cm6:37b925c46220352e37d8ba837dd7ab762139f70ebd749924151963909fa66077",
+            "cm6:f2d01d7560e25168e33f7daeccd074c09b44d095a4bfae409d78ded1ab4a543d"
+          ],
+          "status": "covered",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/lang_xml/test_lang_xml.ml",
+            "binding": "lang_xml_cases",
+            "key": "title"
+          }
+        }
+      ]
+    },
+    {
+      "package": "lang-markdown",
+      "path": "test/test-commands.ts",
+      "commit": "7c1d1986d689b603d4e65e2b578a008321e764b4",
+      "claims": [
+        {
+          "cases": [
+            "cm6:8021aed06ebc62c71e7a5b4ef57f984cd5cc58a6865ed286dc3eec83f23da32b",
+            "cm6:5a44efd7cf4ce23a69a75d844fc61d34d06f6c0c6801a53b53bc32bee46b1068",
+            "cm6:f0cd602e7a39088731ee82014411639b0d24d8e3ee18a5d2e34869b70ff83b26",
+            "cm6:6a181813601707952f86fb6a72d7026d3224662baff93edb75a2445d3b4c2738",
+            "cm6:479c584be39aa2661afc18083e74d84e8f8b4520b4ff985036de323c73d07fdc",
+            "cm6:8ce6a4ae35983a5a2e7d59faf1d1050b2f97312a6230b4ce1b552a80b5f46ee9",
+            "cm6:58b4cbd9a77579926161cb4188b4685bf026a371c47aaec5474453de45e44699",
+            "cm6:e1bb009155837bc45ee6145c19929d93c4d06fce409bc34d1a9229cadb7a466d",
+            "cm6:6b4bf4bafcc7afe6a0c587b93477287c5e2d4d532fc6edde9db1d71b4ee3fe07",
+            "cm6:c8d22ebdf1d6c495f60f6115b3eb3ed45dec46c2c0b79613bde3baafee80ec91",
+            "cm6:7a4ab68eaa0a4f05771900be526afab3609d7f6a1b7dabf9ce8ef1c26f985a61",
+            "cm6:4168dc88c71de192bbf584fd6accba16ec0f61dbf4d8a1ccfebd3d7bafc83797",
+            "cm6:b700182732076868882b20a443e2934eaee779cc28d39ed646074728a7de8113",
+            "cm6:805e7e5c730d7df94c1688437553c4f5bf3da10a446fc370cdac2236fd2fea1f",
+            "cm6:8cadd37469d4965a2529b66f949db8f9489cf326d1267f108b93ed482cbe2290",
+            "cm6:2f77cac00d8be455e297ee750f444ac13976bb9bb0699947a503cfe7ea9c131e",
+            "cm6:49a224992c5cc61587fe3f3c5d15d248d54b5911a6a416881c1225dc48e69952",
+            "cm6:6c3471fe7cf2781e70e2a1d401bbca7c68edc76d44fa7079e72f47ed6ef74af9",
+            "cm6:7906e8a896eb4faeb864af1ae138c222b3a4042fd33fc02746a4675d5f212e1f",
+            "cm6:93f2f4162797dcdb39e4ad2beca0bb33fa0bb1a2d42caa9e05428ded95e0cce7",
+            "cm6:5b7b0423e0b14e301d1cc58354ec6903debf1a261074710a46a7dd8a4cec99e6",
+            "cm6:b9b023047153bd6a8537c41f5b8153a96c37f4ebf1262ddd0d39dfb8962d49aa",
+            "cm6:dad2f19f73485516a1c6a365bd870e5fcba7c68883f5d48d0cbf3149b4e05e19",
+            "cm6:e3c4ba795f7b67b1e4acbe3321acb553c762b99cb8d814fa21736ae5c890886a",
+            "cm6:dc2caa401d8c1fcde16103157182666472a960a143f333ce02cbec906f939d96",
+            "cm6:720f460c0eaf732cf8132a0409237c07246da6a3db8feebe08cfd729a0aa9d43",
+            "cm6:2f8596d0fd8f422485577e51a6014bfa9d0b993f986aca0815670c98f225b5da",
+            "cm6:4107188938c8e32f5ea4fe359eed0799a358f8285e5125528fc8a30826191350",
+            "cm6:29ad62958a88a313ff976dc48706ade9a4eb5da5d6c6bbd196eaabb4c8135bee",
+            "cm6:9757b9a80a4bfed1b5c4ff93a6e9f533dc58ed3421a4fd9ef1875ccdd098e731",
+            "cm6:0618616a73ea28a7a68aceefa40e42372fe8e232d69fa6eb705ea77626adc460",
+            "cm6:bb12a1a3ed1a2c47d20d33238b58b5eb2c2107cd52dfb577d6975032814368d0",
+            "cm6:d29575969c070d1eba593487e0d0d6b36d44d9cd49f7c6d65d8abf0c5fa90d1c",
+            "cm6:8c29ad71fc75476a98d086d043d4cc7f62f2b5ee2f1253a44b81f953f110e7eb",
+            "cm6:7730b9f566318b18694ee95f592b753cbe6d159520773f1cccda2540a4c21061",
+            "cm6:e46edaf05c23ff33b4e08f56e2480e60296042542c751c6f11e360224e5e6ac7",
+            "cm6:207ae3b5bfe74964af90c08554c463f976427c4d616581adc74e4bea60f415b1",
+            "cm6:f71e179a1376abad1af2a71cfea184cd351c600d37f904c9c3199c1cab23d1f1",
+            "cm6:539e5f195775167eee575bfaa4af8e5e784caeaee77fd196c91b0735b384e9bf",
+            "cm6:5ea1e6e3da8eed85934c7564c02185c146a97cbd3fcf743a7faf5fe9f7120b0c"
+          ],
+          "status": "covered",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/lang_markdown/test_commands.ml",
+            "binding": "insert_newline_continue_markup_cases",
+            "key": "title"
+          }
+        },
+        {
+          "cases": [
+            "cm6:53378c4f9ef7f8c0c534361ace865bc75349a3a38c30ca5d1a44634ba1e0de1d",
+            "cm6:157378e1fe5737aa9d2248809481df48da683a2f421b6ac656c0d75043efc7fb",
+            "cm6:d34f71ab094c72f1c16fdb0e6e5ff4d0c0d1466667fff58625535310120d6fce",
+            "cm6:ee691b274a1d5ccbbf5715e17558193c519b2c6728c9d700e1d55eaf9b5d58e3",
+            "cm6:ba9964ca2fdb1381c392560f8275843bed498a6b0953d2cad2ba5d620a5dad2a",
+            "cm6:b8e66f972f9c15e993e1a6b27444ee3a394776a5bee6ac7c008794420d412521",
+            "cm6:882d2254b6f63eea71b331b0f7c255d506ec2b5b710d564bbae2747735ef2d04",
+            "cm6:34b5f1f900f4c8c9bebf92402ad090fc6c82d8decdf61683e45c3b1ca6da647e",
+            "cm6:c9d7cdb1a528f2dd38b64fc6f0f6b233e196381e20e210d6734c1c51fc4492ad",
+            "cm6:c6b98c07e99bc2061c09f7dd982a29b724ee469729c28ef76a92aff5a0027134",
+            "cm6:1bda76bea343adff4f43f46f42b61bee1d446141f3d324ad39d9f0f0448a5723",
+            "cm6:5a9bd8d0d35f11578d64aae5f79104a1efa24828aba1a6fa86684a88d94dd8db",
+            "cm6:21bc980565fa014c31e8e58a372f7b11c280d315861df77d91805868dc55f0a7",
+            "cm6:2554b2092a0657a120fed939dc63ca670d59e739cc4bf5138adc7764cd1e0048",
+            "cm6:458ebd84d7ad658361af5f367f4bd62b47d454a5f58bbe886a6021478c76a41d",
+            "cm6:72c28b76e320d0420d25af25235b1d07e0f53a3f1670b9f0ac41ba8599b4dc1e",
+            "cm6:ff8ea9dc88e99798ddc1b60889fa14b0f71241c5a71547718b54e99567b18364"
+          ],
+          "status": "covered",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/lang_markdown/test_commands.ml",
+            "binding": "delete_markup_backward_cases",
+            "key": "title"
+          }
+        }
+      ]
+    },
+    {
+      "package": "lang-liquid",
+      "path": "test/test-liquid.ts",
+      "commit": "2afa0e21101505fdf5f433c14c5f757f90115179",
+      "claims": [
+        {
+          "cases": [
+            "cm6:47388dab78fd07d0cdd0ba3993849806cdb21fb99cc3c278e7f4c16a7166c3c0",
+            "cm6:1a995763f4804f58501642863bc4f1a6403469c6d24751d64c576e97d1edb2a8",
+            "cm6:eaf19e6bea250bb9d7237c008143772d59f6b2b36a6cf45ab955f4a019996387",
+            "cm6:2ebecabf7bb033a2f75fd7aa0514c4e095d08169baa822d1962e84bddd468e14",
+            "cm6:e77683e3bf7f97bc95bbceafb957d4c66b267cad23304b610a7d2e47aa9195ba",
+            "cm6:592a17b72a7eb4eb49339163126f3769bec163ef5b7c3f3f31cbcf766776c428",
+            "cm6:40b349b65e12dcae5b73e4dfba6e5f71e046025cf93fb8753bb07b0395bfe724",
+            "cm6:d92e9f83c806f76f903dd94a9342dd250f357dc5ef650a0eec6b4410c7d4ff1d",
+            "cm6:4452fee900cfd121079b8eb4464d8acb62d81f7d82f1ddba1372533e4a2e04f6",
+            "cm6:2ef0bb931f8636fd6b46479646d346de3790de8d404223e218d1076f47af5bc7",
+            "cm6:dfafca67079f23467bca0d7da2329f19562dd62fb640cea08ef0da6a091665e9",
+            "cm6:03b0d969992f1e03e21f448595c1ca94868a24bd9803d14499f4542d704fe26e",
+            "cm6:7524382df39210ed72ecfa49073631589b5adf55fe200da2fa6c1b9329bde128",
+            "cm6:41c4fcfc6014961d0d78a59792085670dad007600d8895400314bdedda312491",
+            "cm6:89fca958a930bde63098212807c7a0459d99a1300ed32d4d23b6059eeee2fec6",
+            "cm6:bb7f8980687ecc8c1c751191d9f4a2da3d6ba6dfae78f4c7e69d5d8c9552aee8",
+            "cm6:3eaa4f9d224754d2567f586d3f06ec42665ccfa667790db51db051d5a0ed3313",
+            "cm6:3bbdd2ed87d4b6a25cc593c71a32a281f5592a72f0fe52713bc3d60a226a47db",
+            "cm6:7482cb7b8a1125f1a4dd6ae180f6030f9ec51edc876f7e93634081103e08ca8d",
+            "cm6:98fdc57d6b4185f5d3f6a7bcc46babbf9404400397f7b63ca5612d3980accaef",
+            "cm6:89595bd18b2b4a14601ae5504179e0d7db6607338ab734cd39e399e6060f80da",
+            "cm6:773ccfaeedde481ff9f7ae4358509468d5d2a182f5211e6202ebbfedf008663a",
+            "cm6:633655df4ed729913a1aa5bff23edc985a89adca9fbff37b656176a6578b0b32",
+            "cm6:734412cabc8aa280ed6480fb7259b48f5775a8ad1ada556cbb0edada3939c20d",
+            "cm6:0cbfb0bdf98efd1f48fa7c6fa2a6843be89edf228f5cd1d431d783234564fbd6",
+            "cm6:5bbc584a94571e1ec0c592b4c1dbaee773122f8335006b46ba236713ea1a2ac8"
+          ],
+          "status": "covered",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/lang_liquid/liquid_cases.ml",
+            "binding": "upstream_cases",
+            "key": "title"
+          }
+        }
+      ]
+    },
+    {
+      "package": "lang-less",
+      "path": "test/test-parse-error.ts",
+      "commit": "a07c8335e6094ec8ebf297c37d27f1fdbfacfc9c",
+      "claims": [
+        {
+          "cases": [
+            "cm6:04bb10fdd13a6d2e30281cba62d1c66e2bc6327b3d5e736ab0f0b87eebdb09d3",
+            "cm6:55c5f83baf2c2cfa55778bc37964f1c76e4a33faccebb7bdf96cc15854a98bce",
+            "cm6:c05581510581333a95741fdaa25ce8bc17e1c1c1e9580fa8a3f96f98c5ce580b",
+            "cm6:05625b351f8bd77413b6b14491a1665d0f61e597b7704bdcba8571b5a275db57",
+            "cm6:428d0e2795f5faadc83447a870b5ebde703046da0478b1c9e36621cb3f0872c8",
+            "cm6:7ce0b67e83f647e6f6247cb0d058dfea143774def19ccf77745336b3829fda69",
+            "cm6:4d56b4b35e1de1ea7b7097180da7c6b3e866dd9f162063eaa1cfb6d60704cd77",
+            "cm6:2a4bc034d04d2769df16bcf47b4caf4410bbe839e46a2436a0ef8f071c7e575b",
+            "cm6:362abf9641ca0f0a1ec2992af797d449f1525e0b509e89f9acfe224594fe9d0c",
+            "cm6:7de61c5d0e9696e71d122342ba8b78cb97c7079e9c9c193e11f9a9b42f76c67e",
+            "cm6:d86c0c9f265ab2006efd8b49ca816a90c17253dee3eca78113d191c818258f40",
+            "cm6:34c2a6ecec8133b613a0a9ebedf1fd2bfbefa18e8631a51c95b8bab9a6e67c02",
+            "cm6:88595b13325d7dc17e85047bc303adde5395a633aef5fa82154feba8c856603d",
+            "cm6:ed7df17f6dc74da62418edfea83a5255a8beed806eb4e58fa7691ab6e47f39b4",
+            "cm6:e1ccded243e30c0518de4715f426fc0210d71f61e28664e5fa99f9b8775ba285",
+            "cm6:726bc71c0ea4562c574c90c15d6e600c515f957624d63a9d30568b255fc02728",
+            "cm6:ca3850b2a5636e25c6611721ecf44c2ba8e87f6688e89262b4cb9c8f832f5f39",
+            "cm6:b5b6fece996da7152925c23033c2d6023bfba1e02f99b01afdaba435215ff7a0",
+            "cm6:a87475f09db915ee9e63dd0baf69dfb358ff670471972c85d4f769919831f1af",
+            "cm6:e85b205c37c0c250ad5ce9415079a3d9af2bcf901706a8de7b216a957f6dd03b",
+            "cm6:a8a6735b661c18e57e6e555c8e7a0da0e92b41f2d70658c1ea9c27e9c8a7ec1e"
+          ],
+          "status": "covered",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/lang_less/lang_less_cases.ml",
+            "binding": "test_parse_error_cases",
+            "key": "title"
+          }
+        }
+      ]
+    },
+    {
+      "package": "lang-jinja",
+      "path": "test/test-complete.ts",
+      "commit": "e317d9b9da2ab0e04ad8f181348870ca44c18e1c",
+      "claims": [
+        {
+          "cases": [
+            "cm6:73d6a35ac8dc1cc85cc12db3cecd7524251230a1959d4f15cb4e45de2ae323e5",
+            "cm6:32a2a2506b43df39a134a6aa6d4d7f9d9eaa6e2440f74091b373025ee70bcec9",
+            "cm6:ad2d2b55a534ed013406d87686f3ce75405898e2a40e613f31fcc15c557b7b40",
+            "cm6:9def9a580c2890be22b94671fec5d9a98212903b6d13a7478b061ca009e4cc8c",
+            "cm6:1af730261759a3d155b980713c4aae84aaf7e411e4b39901e7f3901ef03a10a6",
+            "cm6:55f506b2eca5344a32a8cd64da5f777e1ef0d89e4ec0172a16dbaeb6ff74f7e5",
+            "cm6:5c8159be6cfe7b0382164a6d7da52ca546a03b5fbf3db4a3bf5f17cedd0a2f6d",
+            "cm6:5551001ec917557c0cd84023036eb7991dc55782a0f1024381530e5b743c06cf",
+            "cm6:75688eb1528294b83bcae9c5d760d697f98f4e8e39ac2bd97bc88e7a93965152",
+            "cm6:69534261c8ceaf4b936f1792c789b93df9fb05996e63130bf5f33fcf53b32bf3",
+            "cm6:a9bd387313ce1d6e6dc89728a0097f16b34db379c52d8e343eea272eb662cb75",
+            "cm6:68b4d5c108d4bf9809d6972517f4b389ad59b239b39e2776e1f1d414ee6065c5"
+          ],
+          "status": "covered",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/lang_jinja/lang_jinja_cases.ml",
+            "binding": "completion_cases",
+            "key": "title"
+          }
+        }
+      ]
+    },
+    {
+      "package": "lang-jinja",
+      "path": "test/test-syntax.ts",
+      "commit": "e317d9b9da2ab0e04ad8f181348870ca44c18e1c",
+      "claims": [
+        {
+          "cases": [
+            "cm6:a711daf23356f8756b23767c01f3040e576f5af686f5218a3babca5eaaa268c7",
+            "cm6:15aaf1a8a549f7e05c84ab9de157bad87a386c03e33db856b22d8953678f7031",
+            "cm6:8d1d99843a53f14789fa8505331263dd4b48bdc7b2301d8db9d80a3b9614ac27",
+            "cm6:7629c1a5c5286a897652af1da4a64339b0033584fd37ef0ee0a753a0899077a6",
+            "cm6:b801bd7a24faba79bb159e2e51134f31dd8d79fa08073f70a9ebf49dbf745776",
+            "cm6:5aa0b099f0e5c88394162b9e01901f735492d536b88e0d7963fa48055ab25a81",
+            "cm6:5d4e7d91109b7801a33db83db4ec25f9cf4c612271c54397efea8713272f6815",
+            "cm6:f1bdceb38946f034bad5b00eebd0820baae2af02e00ea47f2ce0f8b973ca4a2d",
+            "cm6:0b0213467eba35437241fa45b94e26f99a7ebeb9cd88616f321b3e8b52aaff20",
+            "cm6:8db4f0814697950b462953916e534825ecfffb7486e1b509939aeb5cbefb3b8d",
+            "cm6:916cc961b2646c9e817e743fa9ee00883c97aa24ab730db53b3f8660e39a32e7",
+            "cm6:a736f53a92a049900a3a8aa9a9755ebf22f332913e6ae83b1a34b9752cfa50d2",
+            "cm6:8c860d555cd839904d6ba3bb60bba38a31dfb12e99bd01ec520953cc350504f6",
+            "cm6:3f3be3a690b664e2c99602e1ddf12d95db555ec32ceba633c17270779cb1f9f8",
+            "cm6:601991cafd57d7ce938994f9a957053b4fd79227b57cdbda2ea02b280f16dd02",
+            "cm6:b00e28a4167dd06cf88d5fdb66eb52a6b17ed859bbc8f50cbf9f8a9a2d75704a",
+            "cm6:3c84a69c3ec249cb48925887a80f6414fd493d5968640a5d7f7d297ecb565743",
+            "cm6:ba239fe3819e2cf49e78a2d3904065afa1b0e39741ebb95582878a6e9c83b2b1",
+            "cm6:f5a420355706cb02cfe061b26b42946b57ac33aa642377f51b9a3f09a953baed",
+            "cm6:6175c795464d2f98609efb855c8e5fa65005b3620161395fc86fd2699021ca31",
+            "cm6:1f74d8e9dca28559acf81b449684d22a571fd7ad840065aa36f107e760ec7583",
+            "cm6:74bd9fba0e184894295ae638e47887e3921aa8e77c724e0e718d8467c047570e",
+            "cm6:c5c0c9e849b5ab73c9c956b2cf32be6259c2a837dceb3a3a39ff1dcf401d3746",
+            "cm6:2b6e2048f1fab4000eac2524de9a6149940491b8b1a2c52f0202996497c4abf2",
+            "cm6:5b17dd797d0dde0be33a8b1fbb203feee4ba6bcb9c32f69dd46fee1eb7a9202a"
+          ],
+          "status": "covered",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/lang_jinja/syntax_cases.ml",
+            "binding": "examples_cases",
+            "key": "title"
+          }
+        }
+      ]
     }
   ]
 }

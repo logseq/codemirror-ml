@@ -428,7 +428,7 @@ let reference_completion () =
   let complete ?pos ?extension doc =
     let state = create_state ~doc ?extension () in
     let pos = Option.value pos ~default:(Text.length (Editor_state.doc state)) in
-    let context : (Editor_state.t, unit) Completion.context =
+    let context : Completion.editor_context =
       {
         state;
         pos;
@@ -463,7 +463,7 @@ let reference_completion () =
   | Some { from = 21; to_ = None; options; _ } ->
       assert (List.length options = 561);
       assert (List.exists
-        (fun (option : (unit, unit) Completion.t) ->
+        (fun (option : Completion.editor_completion) ->
           option.label = text "red" && option.kind = Some (text "constant"))
         options)
   | _ -> failwith "expected the pinned Less value completions");
@@ -476,7 +476,7 @@ let reference_completion () =
   | Some { from = 8; to_ = None; options; _ } ->
       let properties =
         List.map
-          (fun (option : (unit, unit) Completion.t) ->
+          (fun (option : Completion.editor_completion) ->
             (option.label, option.kind, option.apply))
           options
       in

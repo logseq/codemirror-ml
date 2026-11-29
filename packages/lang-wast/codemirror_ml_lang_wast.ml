@@ -55,7 +55,7 @@ let language_data =
   |> set comment_tokens
        { line = Some (utf16 ";;"); block = Some { opening = utf16 "(;"; closing = utf16 ";)" } }
   |> set close_brackets
-       { brackets = [ "("; "\"" ]; before = None; string_prefixes = [] }
+       { brackets = Some (List.map Codemirror_ml_state.Utf16.of_utf8 [ "("; "\"" ]); before = None; string_prefixes = None }
 
 let wast_language =
   match Lezer_lr.Parse.deserialize (Parser_data.spec ()) with
