@@ -1,0 +1,29 @@
+(executable
+ (name language_bench)
+ (modes native)
+ (libraries codemirror-ml.language))
+
+(rule
+ (alias language-perf-native)
+ (action
+  (run ./language_bench.exe)))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (module_systems commonjs)
+ (libraries codemirror-ml.language))
+
+(rule
+ (alias language-perf-melange)
+ (deps
+  (alias melange-compile))
+ (action
+  (run node %{dep:output/test/perf/language/language_bench.js})))
+
+(rule
+ (alias language-perf-melange-alloc)
+ (deps
+  (alias melange-compile))
+ (action
+  (run node %{dep:sample_allocations.cjs} %{dep:output/test/perf/language/language_bench.js})))
