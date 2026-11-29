@@ -182,6 +182,24 @@ let decorations () =
     (match Merge_deco.gutter view with
     | Some ranges -> Range_set.size ranges = 1
     | None -> false);
+  ignore (Editor_view.destroy view);
+  let large =
+    Text.of_lines (List.init 10_000 (fun _ -> Utf16.of_utf8 "line"))
+  in
+  let chunks = Chunk.build Text.empty large in
+  let view =
+    Editor_view.create ~doc:(Change_set.Text large) ~extensions:(input chunks)
+      ()
+  in
+  let viewport = Editor_view.viewport view in
+  let first = (Text.line_bounds_at large viewport.from).number in
+  let last = (Text.line_bounds_at large viewport.to_).number in
+  check "only lines in the viewport get gutter markers inside a large change"
+    (match Merge_deco.gutter view with
+    | Some ranges ->
+        let size = Range_set.size ranges in
+        size = last - first + 1 && size < Text.lines large
+    | None -> false);
   ignore (Editor_view.destroy view)
 
 let run () =
