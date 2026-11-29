@@ -9,4 +9,7 @@ val make :
   editor:Dom.element ->
   scroller:Dom.element ->
   covered:(unit -> Dom.node Codemirror_ml_view.Scroll_layout.covered list) ->
-  Tip.t * (Dom.node -> Tip.node)
+  theme_classes:(unit -> string) ->
+  Tip.t * (Dom.node -> Tip.node) * (unit -> unit)
+(** The final callback refreshes classes on the active external tooltip
+    container after the editor theme changes. *)

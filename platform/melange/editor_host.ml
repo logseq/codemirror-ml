@@ -178,9 +178,12 @@ let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
   let node = Dom.node_of_element content in
   let content_target = Dom.target_of_node node in
   let editor_target = Dom.target_of_node (Dom.node_of_element editor) in
-  let tooltip_surface, tooltip_target =
+  let view = ref None in
+  let tooltip_surface, tooltip_target, sync_tooltip_theme =
     Tooltip_host.make ~root ~editor ~scroller
       ~covered:(Option.value covered ~default:(fun () -> []))
+      ~theme_classes:(fun () ->
+        Option.fold ~none:"" ~some:E.theme_classes !view)
   in
   let event_target name =
     if name = "scroll" then Dom.target_of_node (Dom.node_of_element scroller)
@@ -189,7 +192,6 @@ let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
   let editor_attrs = ref [] and content_attrs = ref [] in
   let subscriptions = Hashtbl.create 12 in
   let disposed = ref false in
-  let view = ref None in
   let names = ref [] in
   let has_focus () =
     Dom.has_focus document
@@ -526,6 +528,7 @@ let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
         (fun ~editor:outer ~content:inner ->
           sync_attributes editor !editor_attrs outer;
           sync_attributes content !content_attrs inner;
+          sync_tooltip_theme ();
           editor_attrs := outer;
           content_attrs := inner);
       set_selection;
@@ -556,6 +559,7 @@ let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
   let bind_view editor =
     if (not !disposed) && Option.is_none !view then (
       view := Some editor;
+      sync_tooltip_theme ();
       set_event_names !names)
   in
   (host, bind_view)

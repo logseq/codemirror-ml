@@ -125,7 +125,8 @@ let theme_classes t =
     if Editor_state.facet t.state dark_theme then Theme.dark_class
     else Theme.light_class
   in
-  String.concat " " (mode :: Editor_state.facet t.state theme_class)
+  String.concat " "
+    (Theme.base_class :: mode :: Editor_state.facet t.state theme_class)
 
 let theme ?(dark = false) spec =
   let class_name = Style_mod.new_name () in

@@ -131,7 +131,7 @@ let fixed_space window doc =
   in
   ({ Core.left; right; top = 0.; bottom = height } : Core.rect)
 
-let make ~root ~editor ~scroller ~covered =
+let make ~root ~editor ~scroller ~covered ~theme_classes =
   let document = Dom.document_of_root root in
   let window = Dom.window document in
   let item_key = Tip.key () and target_key = Tip.key () in
@@ -145,12 +145,25 @@ let make ~root ~editor ~scroller ~covered =
     | Some item -> item
     | None -> invalid_arg "Tooltip node belongs to another browser host"
   in
+  let active_portal = ref None in
+  let previous_classes = ref "" in
+  let sync_theme () =
+    Option.iter
+      (fun div ->
+        let classes = "cm-tooltip-portal " ^ theme_classes () in
+        if classes <> !previous_classes then (
+          Dom.set_attribute div "class" (Utf16.decode_utf8 classes);
+          previous_classes := classes))
+      !active_portal
+  in
   let container parent =
     match Option.bind parent (Tip.unpack element_key) with
     | None -> wrap editor
     | Some portal ->
         let div = element () in
-        add_class (tokens div) "cm-tooltip-portal";
+        active_portal := Some div;
+        previous_classes := "";
+        sync_theme ();
         set (style div) "position" "relative";
         Dom.append_child (node portal) (node div);
         wrap ~portal div
@@ -422,7 +435,13 @@ let make ~root ~editor ~scroller ~covered =
       release_container =
         (fun item ->
           let item = unpack item in
-          if Option.is_some item.portal then detach item.element);
+          if Option.is_some item.portal then (
+            if
+              Option.exists
+                (fun div -> Dom.same_node (node div) (node item.element))
+                !active_portal
+            then active_portal := None;
+            detach item.element));
       create;
       remove =
         (fun item ->
@@ -445,4 +464,5 @@ let make ~root ~editor ~scroller ~covered =
       place;
       watch;
     },
-    target )
+    target,
+    sync_theme )

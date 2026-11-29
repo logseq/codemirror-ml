@@ -42,6 +42,7 @@ type compile_error =
   | Style_error of Style_mod.error
   | Unsupported_scope of string
 
+let base_class = Style_mod.new_name ()
 let light_class = Style_mod.new_name ()
 let dark_class = Style_mod.new_name ()
 
@@ -88,5 +89,5 @@ let compile ~main ~scopes spec =
 let compile_theme ~class_name = compile ~main:("." ^ class_name) ~scopes:[]
 
 let compile_base_theme =
-  compile ~main:".cm-editor"
+  compile ~main:("." ^ base_class)
     ~scopes:[ ("light", "." ^ light_class); ("dark", "." ^ dark_class) ]

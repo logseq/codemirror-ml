@@ -27,6 +27,12 @@ type style
 external style : Dom.element -> style = "style" [@@mel.get]
 external position : style -> string = "position" [@@mel.get]
 
+external computed_style : Dom.window -> Dom.element -> style
+  = "getComputedStyle"
+[@@mel.send]
+
+external color : style -> string = "color" [@@mel.get]
+
 external query : Dom.element -> string -> Dom.element option = "querySelector"
 [@@mel.send] [@@mel.return null_to_opt]
 
@@ -129,7 +135,11 @@ let positioning () =
     in
     State.Facet.of_ E.show_tooltip (Some (T.make ~pos:0 ~arrow create))
   in
-  let placement = State.Compartment.create () in
+  let placement = State.Compartment.create ()
+  and theme = State.Compartment.create () in
+  let tooltip_color rgb =
+    [ (".cm-tooltip", Some [ ("color", Style_mod.Value rgb) ]) ]
+  in
   let config parent =
     E.tooltips
       (T.config ?parent
@@ -141,6 +151,8 @@ let positioning () =
       [
         tip ~arrow:true first;
         tip second;
+        E.base_theme (tooltip_color "rgb(11, 22, 33)") |> Result.get_ok;
+        State.Compartment.of_ theme State.Extension.empty;
         State.Compartment.of_ placement
           (config (Some (Browser.Editor_host.tooltip_parent portal)));
       ]
@@ -166,6 +178,23 @@ let positioning () =
          (Geometry.bottom first_box));
   if not (Dom.contains (node portal) (node first)) then
     failwith "Tooltip was not mounted in the portal";
+  let color () =
+    color (computed_style (Option.get (Dom.window document)) first)
+  in
+  if color () <> "rgb(11, 22, 33)" then
+    failwith "Portal tooltip did not receive the base theme";
+  let themed =
+    E.theme ~dark:true (tooltip_color "rgb(44, 55, 66)") |> Result.get_ok
+  in
+  E.dispatch_specs view
+    [
+      State.Transaction.spec
+        ~effects:[ State.Compartment.reconfigure theme themed ]
+        ();
+    ]
+  |> Result.get_ok;
+  if color () <> "rgb(44, 55, 66)" then
+    failwith "Portal tooltip did not update its theme";
   let reconfigure = State.Compartment.reconfigure placement (config None) in
   E.dispatch_specs view [ State.Transaction.spec ~effects:[ reconfigure ] () ]
   |> Result.get_ok;
@@ -183,5 +212,6 @@ let positioning () =
 let run passed finished on_error =
   Test.run (setup on_error) passed (fun () ->
       positioning ();
-      passed "Scaled portal positioning, collision, retention and teardown";
+      passed
+        "Scaled portal positioning, collision, theme, retention and teardown";
       finished ())

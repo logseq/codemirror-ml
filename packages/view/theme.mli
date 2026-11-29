@@ -49,6 +49,7 @@ type compile_error =
   | Style_error of Style_mod.error
   | Unsupported_scope of string
 
+val base_class : string
 val light_class : string
 val dark_class : string
 
