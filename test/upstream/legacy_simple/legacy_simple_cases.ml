@@ -125,11 +125,23 @@ let test_nsis () =
       ]
     ()
 
+let test_wast () =
+  let mode = Wast.wast in
+  check_lines "wast" mode Wast_golden.lines;
+  check_metadata mode ~name:"wast" ()
+
+let test_dockerfile () =
+  let mode = Dockerfile.docker_file in
+  check_lines "dockerfile" mode Dockerfile_golden.lines;
+  check_metadata mode ~name:"" ~line:"#" ()
+
 let () =
   test_simple_mode ();
   test_rust ();
   test_factor ();
   test_nsis ();
+  test_wast ();
+  test_dockerfile ();
   let counts =
     List.map List.length
       [
@@ -137,6 +149,8 @@ let () =
         Rust_golden.lines;
         Factor_golden.lines;
         Nsis_golden.lines;
+        Wast_golden.lines;
+        Dockerfile_golden.lines;
       ]
   in
   Printf.printf "legacy simple modes: %d pinned lines\n"
