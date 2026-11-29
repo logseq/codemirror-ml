@@ -563,6 +563,7 @@ and View code will be wired to those modules during editor integration.
 | `filter.ts` | `Codemirror_ml_autocomplete.Filter` | Strict and fuzzy matching, scores and UTF-16 highlight spans. |
 | `state.ts` | `Codemirror_ml_autocomplete.State` | Per-source range and result updates, ranking, section order, deduplication and application dispatch. Completion field publication, dialog state and extension wiring remain. |
 | `snippet.ts` | `Codemirror_ml_autocomplete.Snippet` | Parsing, insertion, linked selection, field navigation, pointer hit testing and tracked range mapping. The host installs extensions and renders fields. |
+| Language source integration | `Codemirror_ml_autocomplete.Editor` | Typed language-data contributions, UTF-16 editor document slices, and a host adapter for applying snippet completions. |
 | `config.ts`, `view.ts`, `tooltip.ts`, `theme.ts`, `word.ts`, `closebrackets.ts`, `index.ts` | Pending | Facets, completion commands and scheduling, UI, word completion, bracket closing and package exports. |
 
 The 38 upstream scenarios run inside a single Mocha case. The shared OCaml
@@ -572,7 +573,7 @@ covering ranking, source and result updates, static lists and application.
 case for selecting the first field and using `${0}` as the final stop. The
 native and Melange runners use the same fixtures. [Pinned upstream test](https://code.haverbeke.berlin/codemirror/autocomplete/src/commit/5e4c57ab8d0bfd0a8428c6c129741f4a47faa8fc/test/webtest-autocomplete.ts)
 
-Supplemental coverage includes eight completion fixtures and eleven snippet
+Supplemental coverage includes nine completion fixtures and eleven snippet
 fixtures. `test_completion_match.ml` adds 32 matcher fixture groups with
 88 candidate checks. Eight of those groups isolate matcher behavior from
 scenarios already counted above. The remaining 24 cover strict matching,

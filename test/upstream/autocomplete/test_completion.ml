@@ -376,9 +376,42 @@ let test_core_edges () =
     apply_to_range ~view:() ~insert custom ~from:4 ~to_:7;
     check (!seen = Some (4, 7)))
 
+let test_editor_source () =
+  extra "editor language data resolves a snippet source at a UTF-16 cursor" (fun () ->
+    let module S = Codemirror_ml_state in
+    let module Data = S.Editor_state.Language_data in
+    let template = Snippet.parse (text "call(${value})") in
+    let source =
+      { Editor.run = fun host ->
+          Editor.complete_from_list [ Editor.snippet_completion host template (item "call") ] }
+    in
+    let provider _ pos _ =
+      if pos = 6 then [ [ Data.Value (Editor.language_data, source) ] ] else []
+    in
+    let state =
+      S.Editor_state.create
+        ~doc:(S.Change_set.String (S.Utf16.of_utf8 "🌿\n ca"))
+        ~extensions:(S.Facet.of_ S.Editor_state.language_data provider) ()
+    in
+    let host =
+      { Editor.apply_snippet = fun template insert picked ~from ~to_ ->
+          let snippet = Snippet.instantiate template ~at:from ~line_text:[||] ~indent_unit:[||] in
+          insert snippet.lines picked.label from to_ }
+    in
+    let configured = Editor.sources_at state ~pos:6 in
+    let result = Option.get (ask ((List.hd configured).run host) state 6 Implicit) in
+    let insert lines label from to_ =
+      check (lines = [ text "call(value)" ] && label = text "call");
+      check (from = 4 && to_ = 6)
+    in
+    let fallback _ ~from:_ ~to_:_ ~picked:_ = failwith "expected snippet application" in
+    apply_to_range ~view:insert ~insert:fallback (List.hd result.options)
+      ~from:result.from ~to_:6)
+
 let run_tests () =
   test_ranking ();
   test_sources ();
   test_text_application ();
   test_core_edges ();
+  test_editor_source ();
   Printf.printf "completion: %d upstream cases, %d extra cases\n" !upstream_count !extra_count
