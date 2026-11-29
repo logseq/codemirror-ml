@@ -104,6 +104,7 @@ let bind ~root ~editor ~scroller ~content ?nonce ?(measure_blocks = fun _ -> [])
   let subscriptions = Hashtbl.create 12 in
   let disposed = ref false in
   let view = ref None in
+  let panels = Panel_dom.create ~root ~editor ~scroller ~keys ~view:(fun () -> !view) in
   let names = ref [] in
   let has_focus () =
     Dom.has_focus document
@@ -356,10 +357,10 @@ let bind ~root ~editor ~scroller ~content ?nonce ?(measure_blocks = fun _ -> [])
       defer;
       now_ms;
       keymap_platform = Key_event.platform keys;
-      sync_panels = Core.inert.sync_panels;
-      panel_has_focus = Core.inert.panel_has_focus;
-      focus_panel = Core.inert.focus_panel;
-      announce = Core.inert.announce;
+      sync_panels = Panel_dom.sync panels;
+      panel_has_focus = Panel_dom.has_focus panels;
+      focus_panel = Panel_dom.focus panels;
+      announce = Panel_dom.announce panels;
       mount_styles = (fun styles -> Style_mod_dom.mount root ?nonce styles);
       read_layout;
       measure_blocks;
@@ -389,6 +390,7 @@ let bind ~root ~editor ~scroller ~content ?nonce ?(measure_blocks = fun _ -> [])
             (fun _ subscription -> Input.remove subscription)
             subscriptions;
           Hashtbl.clear subscriptions;
+          Panel_dom.destroy panels;
           destroy ());
     }
   in
@@ -421,6 +423,15 @@ let base_style =
                 ("flex-direction", "column");
               ];
             rule ".cm-editor.cm-focused" [ ("outline", "1px dotted #212121") ];
+            rule ".cm-panels" [ ("box-sizing", "border-box"); ("position", "relative") ];
+            rule ".cm-announced"
+              [
+                ("position", "absolute");
+                ("top", "-10000px");
+                ("height", "1px");
+                ("width", "1px");
+                ("overflow", "hidden");
+              ];
             rule ".cm-editor > .cm-scroller"
               [
                 ("display", "flex !important");
