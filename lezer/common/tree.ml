@@ -138,23 +138,25 @@ let check boundary pos from to_ =
 
 let within side pos from to_ = from <> to_ && check (At side) pos from to_
 
-let find_buffer_child buffer ~first ~stop dir pos boundary =
-  let rec scan index pick =
-    if index = stop then pick
+let rec scan_buffer_child buffer stop dir pos boundary index pick =
+  if index = stop then pick
+  else
+    let hit =
+      match boundary with
+      | Anywhere -> true
+      | _ ->
+          check boundary pos
+            (Tree_buffer.from buffer index)
+            (Tree_buffer.to_ buffer index)
+    in
+    if hit && dir = Forward then index
     else
-      let hit =
-        match boundary with
-        | Anywhere -> true
-        | _ ->
-            check boundary pos
-              (Tree_buffer.from buffer index)
-              (Tree_buffer.to_ buffer index)
-      in
-      if hit && dir = Forward then index
-      else
-        scan (Tree_buffer.end_index buffer index) (if hit then index else pick)
-  in
-  scan first (-1)
+      scan_buffer_child buffer stop dir pos boundary
+        (Tree_buffer.end_index buffer index)
+        (if hit then index else pick)
+
+let find_buffer_child buffer ~first ~stop dir pos boundary =
+  scan_buffer_child buffer stop dir pos boundary first (-1)
 
 let node_from = function
   | Tree_node n -> n.start
