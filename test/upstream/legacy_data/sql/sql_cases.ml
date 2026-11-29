@@ -100,7 +100,25 @@ let custom =
       ]
     ()
 
+let check_pending_alignment_copy () =
+  let mode = Sql.sql () in
+  let original = mode.Parser.start_state 3 in
+  let stream = Stream.create ~tab_size:4 ~indent_unit:3 (text "select (next") in
+  let next state =
+    Stream.set_start stream (Stream.pos stream);
+    mode.token stream state
+  in
+  assert (next original = Some "keyword");
+  assert (next original = None);
+  assert (next original = Some "bracket");
+  assert (mode.indent original (text "x") ~unit_width:3 = Some 3);
+  let copy = mode.copy_state original in
+  ignore (next copy);
+  (* CodeMirror's default stream copy shares existing context nodes. *)
+  assert (mode.indent original (text "x") ~unit_width:3 = Some 8)
+
 let () =
+  check_pending_alignment_copy ();
   let open Sql in
   List.iter (check_metadata "--")
     [

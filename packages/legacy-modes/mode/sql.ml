@@ -55,6 +55,30 @@ let words entries =
   List.iter (fun word -> Words.replace result (Mode.text word) ()) entries;
   result
 
+type word_properties = { style : string option; accepts_date_literal : bool }
+
+let classify_words ~atoms ~builtin ~keywords ~client ~date_sql =
+  let table = Words.create (Words.length keywords + Words.length builtin) in
+  let add_style style entries =
+    let properties = { style = Some style; accepts_date_literal = false } in
+    Words.iter (fun word () -> Words.replace table word properties) entries
+  in
+  add_style "builtin" client;
+  add_style "keyword" keywords;
+  add_style "type" builtin;
+  add_style "atom" atoms;
+  Words.iter
+    (fun word () ->
+      let style =
+        Option.bind (Words.find_opt table word) (fun word -> word.style)
+      in
+      Words.replace table word { style; accepts_date_literal = true })
+    date_sql;
+  let longest =
+    Words.fold (fun word _ length -> max length (T.length word)) table 0
+  in
+  (table, longest)
+
 let word_list source = String.split_on_char ' ' source
 
 let sql_keywords =
@@ -301,15 +325,22 @@ let create ?(client = empty_words) ?(atoms = default_atoms)
   and comment_space_required = enabled Comment_space_required
   and odbc_dot_table = enabled Odbc_dot_table in
   let begins_string ch = ch = c '\'' || (double_quote && ch = c '"') in
+  let vocabulary, longest =
+    classify_words ~atoms ~builtin ~keywords ~client ~date_sql
+  in
   let token_word stream =
     ignore (eat_while stream ascii_word);
-    let word = Codemirror_unicode.Case.to_lowercase (S.current stream) in
-    if Words.mem date_sql word && standard_date stream then Some "number"
-    else if Words.mem atoms word then Some "atom"
-    else if Words.mem builtin word then Some "type"
-    else if Words.mem keywords word then Some "keyword"
-    else if Words.mem client word then Some "builtin"
-    else None
+    let word = S.current stream in
+    (* Lowercasing preserves at least one unit per code point. This also
+       bounds lookups if a custom hook consumed supplementary characters. *)
+    if T.length word > 2 * longest then None
+    else
+      let word = Codemirror_unicode.Case.to_lowercase word in
+      match Words.find_opt vocabulary word with
+      | Some { accepts_date_literal = true; _ } when standard_date stream ->
+          Some "number"
+      | Some properties -> properties.style
+      | None -> None
   in
   let token_base stream state ch =
     let take_radix prefix accepts =
