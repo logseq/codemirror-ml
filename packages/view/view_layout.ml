@@ -114,6 +114,10 @@ let measure t ~sample ~line_heights =
   flags changes
 
 let line_block_at t pos = View_state.line_block_at t.state pos
+let element_at_height t height = View_state.element_at_height t.state height
+let document_height t = View_state.document_height t.state
+let metrics t = View_state.metrics t.state
+let sample t = t.sample
 
 let line_block_at_height t height =
   View_state.line_block_at_height t.state height

@@ -199,5 +199,33 @@ val move_by_group :
   t -> start:State.Selection_range.t -> forward:bool -> State.Selection_range.t
 
 val move_to_line_boundary :
-  t -> start:State.Selection_range.t -> forward:bool -> State.Selection_range.t
-(** The start or end of a logical line block. *)
+  ?include_wrap:bool ->
+  t ->
+  start:State.Selection_range.t ->
+  forward:bool ->
+  State.Selection_range.t
+(** The next wrap boundary, or the start or end of the current line block.
+    Set [include_wrap] to false to always use the block boundary. *)
+
+val move_vertically :
+  ?distance:float ->
+  t ->
+  start:State.Selection_range.t ->
+  forward:bool ->
+  State.Selection_range.t
+(** Move by a visual line or by the given client-pixel distance, retaining
+    the horizontal pixel goal across repeated movements. *)
+
+val skip_atomic_for_deletion : t -> forward:bool -> int -> int
+(** Expand a deletion endpoint across overlapping atomic ranges. *)
+
+val default_line_height : t -> float
+val wrapping : t -> bool
+val document_top : t -> float
+val motion_geometry : t -> View_host.motion_geometry
+val word_boundaries : t -> State.Utf16.t -> int list option
+
+type scroll_margins = { top : float; bottom : float }
+
+val scroll_margins :
+  (t -> scroll_margins option, (t -> scroll_margins option) list) State.Facet.t

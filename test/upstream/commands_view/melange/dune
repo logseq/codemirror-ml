@@ -1,0 +1,20 @@
+(copy_files ../command_view_cases.ml)
+(copy_files ../webtest_commands_cases.ml)
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (module_systems commonjs)
+ (libraries
+  codemirror-ml.commands
+  codemirror-ml.view
+  codemirror-ml.state
+  codemirror-ml.language_clock_melange
+  codemirror-ml.weak_identity_map_melange))
+
+(rule
+ (alias melange-tests)
+ (deps
+  (alias melange-compile))
+ (action
+  (run node %{dep:output/test/upstream/commands_view/melange/command_view_cases.js})))

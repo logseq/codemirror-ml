@@ -290,7 +290,7 @@ let shift_range delta range =
     Range.range
       ~anchor:(Range.anchor range + delta)
       ~assoc:(Range.assoc range) ?bidi_level:(Range.bidi_level range)
-      ?goal_column:(Range.goal_column range)
+      ?goal_column_px:(Range.goal_column_px range)
       (Range.head range + delta)
 
 let compose_ranges state selection proposals =
