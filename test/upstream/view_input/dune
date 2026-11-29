@@ -2,7 +2,7 @@
  (name input_composition_test)
  (modules input_composition_test)
  (modes native)
- (libraries codemirror-ml.input))
+ (libraries codemirror-ml.view_model))
 
 (alias
  (name native-tests)

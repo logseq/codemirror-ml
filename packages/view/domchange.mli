@@ -1,5 +1,6 @@
-(** Backend-neutral rules for normalized composition and text input. All
-    document coordinates are zero-based UTF-16 code-unit offsets. *)
+(** Shared diff and transaction proposal rules from
+    [@codemirror/view/src/domchange.ts]. All document coordinates are zero-based
+    UTF-16 code-unit offsets. *)
 
 type text
 
@@ -9,8 +10,8 @@ val of_code_units : int array -> text
 
 val to_code_units : text -> int array
 
-type bounds = { from_ : int; to_ : int }
-type range = { anchor : int; head : int }
+type bounds = Input.bounds = { from_ : int; to_ : int }
+type range = Input.range = { anchor : int; head : int }
 type edit = { replaced : bounds; inserted : text }
 type preference = Start | End
 type difference = { from_ : int; old_to : int; new_to : int }
@@ -23,56 +24,6 @@ val find_diff :
   difference option
 (** Finds the minimal single replacement, using the preferred position and side
     to resolve ambiguous repeated text as in CodeMirror's [findDiff]. *)
-
-type t
-
-val initial : t
-val started : t -> bool
-val composing : t -> bool
-
-type flush_timing = Microtask | Next_frame
-
-type directive =
-  | Delete_selection of bounds list
-  | Flush_changes of flush_timing
-  | Refresh_composition_view of { delay_ms : int }
-
-type event =
-  | Begin_or_update of {
-      read_only : bool;
-      selection : range list;
-      main_spans_line_blocks : bool;
-    }
-  | End_observed of {
-      now_ms : float;
-      pending_changes : bool;
-      android_chrome : bool;
-    }
-  | End_direct
-  | Abandon
-  | Record_change
-
-val reduce : t -> event -> t * directive list
-(** [Record_change] records a normalized edit reaching default/input-handler
-    dispatch, before any handler takes ownership. Clock readings share an epoch.
-    Dispatch [Delete_selection] as an [input] user event. Coalesce [Next_frame]
-    flushes. Execute delayed refresh only while idle and the host still shows
-    composition. *)
-
-type key_route = Dispatch | Ignore_for_composition
-
-val route_key :
-  t -> now_ms:float -> safari_desktop:bool -> synthetic:bool -> t * key_route
-(** For keyboard events. Desktop Safari swallows one real event within 100 ms of
-    observed composition end. The adapter supplies its platform facts. *)
-
-type origin = Type | Compose_start | Compose
-
-val user_event : origin -> string
-
-val classify_default_insert : t -> now_ms:float -> t * origin
-(** Call once when evaluating the default transaction. A custom input handler
-    may take ownership without evaluating it. *)
 
 type document = {
   length : int;
@@ -98,7 +49,7 @@ type edit_plan =
           [changeByRange]. *)
 
 val plan_edit :
-  t ->
+  Input.t ->
   document:document ->
   read_only:bool ->
   ranges:range array ->

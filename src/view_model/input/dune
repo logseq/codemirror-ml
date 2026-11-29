@@ -1,4 +1,0 @@
-(library
- (name codemirror_input)
- (public_name codemirror-ml.input)
- (modes native byte melange))

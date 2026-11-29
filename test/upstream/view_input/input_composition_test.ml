@@ -1,4 +1,5 @@
-open Codemirror_input.Composition
+open Codemirror_ml_view_model.Input
+open Codemirror_ml_view_model.Domchange
 
 let check label expected actual = if actual <> expected then failwith label
 
