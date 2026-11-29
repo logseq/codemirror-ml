@@ -80,7 +80,7 @@ let line_at text pos =
   if pos < 0 || pos > text.length then invalid_arg "Search_text.line_at";
   match text.source with
   | Document doc ->
-      let State.Text.{ from; to_; _ } =
+      let ({ from; to_; _ } : State.Text.line_bounds) =
         State.Text.line_bounds_at doc.text (pos + text.offset)
       in
       { from = max 0 (from - text.offset);
