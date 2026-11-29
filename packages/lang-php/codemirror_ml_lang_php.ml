@@ -165,9 +165,20 @@ let wrap_base_language language =
           { parser; overlay = Some (Mix.Predicate overlay); bracketed = false }
       else None)
 
-let php_with_base ?(plain = false) ~base_language () =
+let php ?(plain = false) ?base_language () =
+  let base_language, support =
+    match base_language with
+    | Some base_language -> (base_language, None)
+    | None ->
+        let html = Codemirror_ml_lang_html.html ~match_closing_tags:false () in
+        ( Some (Language.Support.language html),
+          Some (Language.Support.support html) )
+  in
   let top = if plain then "Program" else "Template" in
   let wrap = Option.map wrap_base_language base_language in
   php_language
   |> Language.Lr_language.configure ~top ?wrap
-  |> Language.Lr_language.language |> Language.Support.create
+  |> Language.Lr_language.language
+  |> Language.Support.create ?support
+
+let php_with_base ?plain ~base_language () = php ?plain ~base_language ()

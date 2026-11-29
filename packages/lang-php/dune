@@ -3,6 +3,7 @@
  (public_name codemirror-ml.lang-php)
  (modes native byte melange)
  (libraries
+  codemirror-ml.lang-html
   codemirror-ml.language
   codemirror-ml.lezer_common
   codemirror-ml.lezer_lr

@@ -9,8 +9,7 @@ open Lezer_common
 
 let check condition message = if not condition then failwith message
 
-let create ?plain ?(base_language = None) doc =
-  let support = php_with_base ?plain ~base_language () in
+let create_with_support support doc =
   let extensions =
     Extension.group
       [
@@ -21,6 +20,9 @@ let create ?plain ?(base_language = None) doc =
   Editor_state.create
     ~doc:(Change_set.String (Utf16.of_utf8 doc))
     ~extensions ()
+
+let create ?plain ?(base_language = None) doc =
+  create_with_support (php_with_base ?plain ~base_language ()) doc
 
 let language_data () =
   let state = create ~plain:true "$value = 'text';" in
@@ -177,11 +179,40 @@ let template_modes () =
     )
     "Plain PHP should start at the beginning of the document"
 
+let default_html_overlay () =
+  let state =
+    create_with_support (php ()) "<div>😀<?php echo $x ?><b>ok</b></section>"
+  in
+  let tree = Language.syntax_tree state in
+  check (Tree.length tree = 42) "Unexpected PHP/HTML UTF-16 length";
+  (match Tree.prop tree Tree.mounted with
+  | None -> failwith "Missing default HTML overlay"
+  | Some mount ->
+      check
+        (mount.overlay
+        = Some [ { Range.from = 0; to_ = 7 }; { from = 23; to_ = 42 } ])
+        "Unexpected HTML overlay ranges";
+      check
+        (Tree.to_string mount.tree
+       = "Document(Element(OpenTag(StartTag,TagName,EndTag),Text,Element(OpenTag(StartTag,TagName,EndTag),Text,CloseTag(StartCloseTag,TagName,EndTag)),CloseTag(StartCloseTag,TagName,EndTag)))"
+        )
+        "Default HTML should accept mismatched closing tags");
+  let php = Language.Lr_language.language php_language in
+  let sources_at = Codemirror_ml_autocomplete.Editor.sources_at state in
+  List.iter
+    (fun pos ->
+      check (not (Language.is_active_at php state pos)) "PHP active in HTML";
+      check (List.length (sources_at ~pos) = 1) "Missing HTML completion source")
+    [ 2; 25 ];
+  check (Language.is_active_at php state 14) "PHP inactive in PHP statement";
+  check (sources_at ~pos:14 = []) "HTML completion active in PHP"
+
 let supplemental_cases =
   [
     ("PHP language data and indentation triggers", language_data);
     ("PHP indentation and folding through EditorState", indentation_and_folding);
     ("PHP template overlay, disabled base, and plain Program", template_modes);
+    ("PHP default HTML overlay and editor support", default_html_overlay);
   ]
 
 let () =

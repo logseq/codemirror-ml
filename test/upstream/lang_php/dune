@@ -3,10 +3,12 @@
  (package codemirror-ml)
  (modes native)
  (libraries
+  codemirror-ml.autocomplete
   codemirror-ml.lang-json
   codemirror-ml.lang-php
   codemirror-ml.language
   codemirror-ml.lezer_common
+  codemirror-ml.regexp.native
   codemirror-ml.state))
 
 (alias
@@ -19,10 +21,12 @@
  (alias melange-compile)
  (module_systems commonjs)
  (libraries
+  codemirror-ml.autocomplete
   codemirror-ml.lang-json
   codemirror-ml.lang-php
   codemirror-ml.language
   codemirror-ml.lezer_common
+  codemirror-ml.regexp.melange
   codemirror-ml.state
   codemirror-ml.language_clock_melange
   codemirror-ml.weak_identity_map_melange))
