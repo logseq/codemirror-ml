@@ -31,10 +31,14 @@ let lezer_language =
       Lezer_grammar.parser
   in
   let open Language.Data in
+  let utf16 = Codemirror_ml_state.Utf16.of_utf8 in
   let language_data =
     empty
     |> set comment_tokens
-         { line = Some "//"; block = Some { open_ = "/*"; close = "*/" } }
+         {
+           line = Some (utf16 "//");
+           block = Some { opening = utf16 "/*"; closing = utf16 "*/" };
+         }
     |> set Indent.indent_on_input_rule indent_on_input
   in
   Language.Lr_language.define ~name:"lezer" ~language_data parser

@@ -33,8 +33,14 @@ constructor through a typed OCaml interface. Use the production
 `Language.Support` APIs. Attach syntax indentation and folding as node
 properties, and use shared language-data keys for comment tokens,
 close brackets, and indentation triggers. Positions and diagnostics use
-UTF-16 code units. JSON also exposes its opt-in parse linter, including
-the first syntax-error position and message from the pinned oracle.
+UTF-16 code units. Comment commands read the same State key used by the
+language providers. Close-bracket configuration is available for the shared
+bracket-completion extension.
+
+JSON also exposes its opt-in parse linter. It scans the document text
+without building the JSON value and reports the first syntax error. Its
+position and message follow the pinned Node/V8 oracle, including quoted
+offsets interpreted by the upstream wrapper.
 
 ## Verification
 

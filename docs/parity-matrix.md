@@ -957,9 +957,22 @@ The four CodeMirror packages have zero registered upstream cases. The
 [Lezer grammar suite](../test/upstream/lang_package_grammars/grammar_cases.ml)
 compares exact trees and UTF-16 spans for 24 JSON, 113 Java, and 23 Lezer
 upstream file cases. It also runs the upstream Lezer workspace test pattern
-on 14 pinned sibling grammar sources in strict mode. The machine-readable
-ledger records the Lezer dependency registrations and supplemental wrapper
-checks separately from the CodeMirror release counts.
+on 14 pinned sibling grammar sources in strict mode. The wrapper suites run
+on both native OCaml and Melange/Node.
+
+| CodeMirror package | Supplemental cases | Scope |
+| --- | ---: | --- |
+| `lang-json` | 34 | 1 parser reference, 3 editor API checks, and 30 lint cases against Node 24.21.0 |
+| `lang-java` | 5 | 2 parser and highlighting references and 3 editor API checks |
+| `lang-lezer` | 3 | 2 parser references with contextual highlights and UTF-16 recovery spans, and 1 editor API check |
+| `lang-wast` | 4 | 2 parser references, 1 editor API check, and 1 comment-command integration check |
+
+The packages expose standalone `Language.Support` constructors. Java,
+Lezer grammar, and WAST publish UTF-16 comment tokens on the existing
+State key used by comment commands. JSON and WAST publish bracket metadata.
+Automatic bracket insertion requires the shared close-bracket extension.
+JSON lint diagnostic wording follows Node 24.21.0. Browser-specific wording
+is unverified. The LR benchmark above measures the shared runtime.
 
 ### Merge computation and Collab state
 

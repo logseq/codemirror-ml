@@ -148,7 +148,11 @@ let test_editor_extension () =
       ~doc:(Change_set.String (Utf16.of_utf8 doc))
       ~extensions:
         (Extension.group
-           [ Language.Support.extension support; Indent.indent_on_input () ])
+           [
+             Language.Support.extension support;
+             Indent.indent_on_input ();
+             Facet.of_ Language.parse_clock (fun () -> 0.);
+           ])
       ()
   in
   let state = create "Main {\n  Rule\n    " in
@@ -159,7 +163,13 @@ let test_editor_extension () =
     && Node_type.name (Tree.node_type (Language.syntax_tree state)) = "Grammar");
   check "Comment metadata"
     (Editor_state.language_data_at state Language.Data.comment_tokens 0
-    = [ { line = Some "//"; block = Some { open_ = "/*"; close = "*/" } } ]);
+    = [
+        {
+          line = Some (Utf16.of_utf8 "//");
+          block =
+            Some { opening = Utf16.of_utf8 "/*"; closing = Utf16.of_utf8 "*/" };
+        };
+      ]);
   let indent_rule =
     match Editor_state.language_data_at state Indent.indent_on_input_rule 0 with
     | [ rule ] -> rule

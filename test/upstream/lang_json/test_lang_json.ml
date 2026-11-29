@@ -22,7 +22,14 @@ let state ?extensions text =
 let editor_doc = "{\n  \"k🔑\": [\n    true, false, null, 42, \"s🌕\"\n  ]\n}"
 
 let configured_state () =
-  state ~extensions:(Language.Support.extension (json ())) editor_doc
+  state
+    ~extensions:
+      (Extension.group
+         [
+           Language.Support.extension (json ());
+           Facet.of_ Language.parse_clock (fun () -> 0.);
+         ])
+    editor_doc
 
 let check_raw_parser () =
   let tree =

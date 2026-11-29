@@ -19,7 +19,10 @@ let create ?selection ?(extensions = []) doc =
   Editor_state.create ?selection
     ~doc:(Change_set.String (Utf16.of_utf8 doc))
     ~extensions:
-      (Extension.group (Language.Support.extension (java ()) :: extensions))
+      (Extension.group
+         (Language.Support.extension (java ())
+         :: Facet.of_ Language.parse_clock (fun () -> 0.)
+         :: extensions))
     ()
 
 let parse parser source =

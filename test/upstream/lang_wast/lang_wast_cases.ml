@@ -35,10 +35,16 @@ let reference_parse () =
   in
   check_tree ~length:119 initial_tree tree
 
-let create_state support =
+let create_state ?(doc = doc) support =
   Editor_state.create
     ~doc:(Change_set.String (Utf16.of_utf8 doc))
-    ~extensions:(Language.Support.extension support) ()
+    ~extensions:
+      (Extension.group
+         [
+           Language.Support.extension support;
+           Facet.of_ Language.parse_clock (fun () -> 0.);
+         ])
+    ()
 
 let reference_recovery () =
   let state = create_state (wast ()) in
@@ -139,10 +145,7 @@ let api_smoke () =
   check_highlights (Language.syntax_tree state)
 
 let comment_command () =
-  let state =
-    Editor_state.create ~doc:(Change_set.String (Utf16.of_utf8 "(module)"))
-      ~extensions:(Language.Support.extension (wast ())) ()
-  in
+  let state = create_state ~doc:"(module)" (wast ()) in
   let dispatch tr =
     let doc = Editor_state.doc (Transaction.state tr) in
     assert (Utf16.to_utf8 (Text.to_string doc) = ";; (module)")

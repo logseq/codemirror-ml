@@ -35,6 +35,17 @@
       "gap": "Diagnostic wording is pinned to Node/V8. Browser-specific wording and the shared close-brackets extension are outside this verification."
     },
     {
+      "package": "lang-lezer",
+      "commit": "b963aba946a100f1210ded02f4b39bef40019c12",
+      "targets": ["native", "melange-node"],
+      "registration": {
+        "file": "test/upstream/lang_lezer/lang_lezer_cases.ml",
+        "binding": "cases"
+      },
+      "scope": "Two reference parser cases for contextual highlights, error recovery and UTF-16 offsets, plus one editor API case for comments, folding and input-triggered reindentation.",
+      "gap": "Wrapper API behavior is verified with selected references on native and Melange/Node. The raw parser corpus and workspace grammar check are listed separately."
+    },
+    {
       "package": "lang-wast",
       "commit": "3739cffcc59c4c0a443ef78329a2b281fe71ab7c",
       "targets": ["native", "melange-node"],
