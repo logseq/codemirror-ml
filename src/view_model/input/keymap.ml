@@ -1,0 +1,391 @@
+(* Based on CodeMirror View's keymap.ts at
+   8a90c7f7cd110aab365568221c37a3faa12794b8.
+   Copyright (C) 2018-2021 by Marijn Haverbeke and others. MIT license. *)
+
+type platform = Mac | Windows | Linux | Other
+type modifier = Alt | Ctrl | Meta | Shift | Mod
+
+type modifiers = { alt : bool; ctrl : bool; meta : bool; shift : bool }
+
+let no_modifiers = { alt = false; ctrl = false; meta = false; shift = false }
+
+type key = Space | Character of string | Named of string
+
+let is_isolated_surrogate name =
+  String.length name = 3
+  && Char.code name.[0] = 0xed
+  && Char.code name.[1] >= 0xa0
+  && Char.code name.[1] <= 0xbf
+  && Char.code name.[2] land 0xc0 = 0x80
+
+let key_of_name = function
+  | " " | "Space" -> Space
+  | "" -> Named "Unidentified"
+  | name ->
+      let first = String.get_utf_8_uchar name 0 in
+      if
+        (Uchar.utf_decode_is_valid first
+        && Uchar.utf_decode_length first = String.length name)
+        || is_isolated_surrogate name
+      then Character name
+      else Named name
+
+let key_name = function Space -> " " | Character name | Named name -> name
+
+type stroke = key * modifier list
+type shortcut = stroke * stroke list
+
+let stroke ?(modifiers = []) key = (key, modifiers)
+let shortcut first rest = (first, rest)
+
+type parse_error = Empty_shortcut | Empty_key | Unknown_modifier of string
+
+(* CodeMirror splits only when another character follows the delimiter. *)
+let split_before_end delimiter name =
+  let limit = String.length name - 1 in
+  let rec scan start index parts =
+    if index >= limit then
+      List.rev (String.sub name start (limit + 1 - start) :: parts)
+    else if name.[index] = delimiter then
+      let part = String.sub name start (index - start) in
+      scan (index + 1) (index + 1) (part :: parts)
+    else scan start (index + 1) parts
+  in
+  scan 0 0 []
+
+let parse_modifier name =
+  match String.lowercase_ascii name with
+  | "a" | "alt" -> Ok Alt
+  | "c" | "ctrl" | "control" -> Ok Ctrl
+  | "m" | "cmd" | "meta" -> Ok Meta
+  | "s" | "shift" -> Ok Shift
+  | "mod" -> Ok Mod
+  | _ -> Error (Unknown_modifier name)
+
+let parse_stroke name =
+  let rec parse modifiers = function
+    | [] | [ "" ] -> Error Empty_key
+    | [ key ] -> Ok (stroke ~modifiers (key_of_name key))
+    | name :: rest -> (
+        match parse_modifier name with
+        | Ok modifier -> parse (modifier :: modifiers) rest
+        | Error _ as error -> error)
+  in
+  parse [] (split_before_end '-' name)
+
+let parse_shortcut name =
+  let rec parse strokes = function
+    | [] -> (
+        match List.rev strokes with
+        | [] -> Error Empty_shortcut
+        | first :: rest -> Ok (shortcut first rest))
+    | name :: rest -> (
+        match parse_stroke name with
+        | Ok stroke -> parse (stroke :: strokes) rest
+        | Error _ as error -> error)
+  in
+  if name = "" then Error Empty_shortcut
+  else parse [] (split_before_end ' ' name)
+
+type scope = string
+
+let editor_scope = "editor"
+
+type command_id = string
+type command_outcome = Pass | Handled
+type dispatch_result = { prevent_default : bool; stop_propagation : bool }
+
+let no_effects = { prevent_default = false; stop_propagation = false }
+
+type binding = {
+  key : shortcut option;
+  mac : shortcut option;
+  windows : shortcut option;
+  linux : shortcut option;
+  run : command_id option;
+  shift_command : command_id option;
+  any : command_id option;
+  scopes : scope list;
+  effects : dispatch_result;
+}
+
+let binding ?key ?mac ?windows ?linux ?run ?shift ?any
+    ?(scopes = [ editor_scope ]) ?(prevent_default = false)
+    ?(stop_propagation = false) () =
+  let effects = { prevent_default; stop_propagation } in
+  { key; mac; windows; linux; run; shift_command = shift; any; scopes; effects }
+
+let add_modifier platform modifiers = function
+  | Alt -> { modifiers with alt = true }
+  | Ctrl -> { modifiers with ctrl = true }
+  | Meta -> { modifiers with meta = true }
+  | Shift -> { modifiers with shift = true }
+  | Mod ->
+      if platform = Mac then { modifiers with meta = true }
+      else { modifiers with ctrl = true }
+
+let resolve platform (key, modifiers) =
+  (key, List.fold_left (add_modifier platform) no_modifiers modifiers)
+
+let resolved_name (key, modifiers) =
+  let add enabled prefix name = if enabled then prefix ^ name else name in
+  key_name key
+  |> add modifiers.alt "Alt-"
+  |> add modifiers.ctrl "Ctrl-"
+  |> add modifiers.meta "Meta-"
+  |> add modifiers.shift "Shift-"
+
+module Scope_map = Map.Make (String)
+
+module Shortcut_map = Map.Make (struct
+  type t = (key * modifiers) list
+
+  let compare = Stdlib.compare
+end)
+
+type runner = Command of command_id | Catch_all of int * command_id
+
+module Runners = Set.Make (struct
+  type t = runner
+
+  let compare = Stdlib.compare
+end)
+
+type actions = { runners : runner list; effects : dispatch_result }
+type entry = Prefix | Actions of actions
+
+type scope_map = {
+  entries : entry Shortcut_map.t;
+  catch_all : runner list;
+}
+
+type t = { platform : platform; scopes : scope_map Scope_map.t }
+type compile_error = Prefix_conflict of string
+
+let empty_scope = { entries = Shortcut_map.empty; catch_all = [] }
+
+let platform_shortcut platform binding =
+  let specific =
+    match platform with
+    | Mac -> binding.mac
+    | Windows -> binding.windows
+    | Linux -> binding.linux
+    | Other -> None
+  in
+  match specific with Some _ -> specific | None -> binding.key
+
+let compile ~platform bindings =
+  let prefix_kinds = ref Shortcut_map.empty in
+  let next_catch_all = ref 0 in
+  let exception Conflict of Shortcut_map.key in
+  let check_kind key is_prefix =
+    match Shortcut_map.find_opt key !prefix_kinds with
+    | Some previous when previous <> is_prefix -> raise (Conflict key)
+    | Some _ -> ()
+    | None -> prefix_kinds := Shortcut_map.add key is_prefix !prefix_kinds
+  in
+  let add_catch_all scope = function
+    | None -> scope
+    | Some id ->
+        let runner = Catch_all (!next_catch_all, id) in
+        incr next_catch_all;
+        let entries =
+          Shortcut_map.map
+            (function
+              | Prefix -> Prefix
+              | Actions actions ->
+                  Actions { actions with runners = runner :: actions.runners })
+            scope.entries
+        in
+        { entries; catch_all = runner :: scope.catch_all }
+  in
+  (* During compilation runners are stored in reverse precedence order. *)
+  let add_shortcut scope (first, rest) command effects =
+    let rec add entries prefix = function
+      | [] ->
+          let key = List.rev prefix in
+          check_kind key false;
+          let previous =
+            match Shortcut_map.find_opt key entries with
+            | Some (Actions actions) -> actions
+            | None | Some Prefix ->
+                { runners = scope.catch_all; effects = no_effects }
+          in
+          let runners =
+            match command with
+            | Some id -> Command id :: previous.runners
+            | None -> previous.runners
+          in
+          let effects =
+            {
+              prevent_default =
+                previous.effects.prevent_default || effects.prevent_default;
+              stop_propagation =
+                previous.effects.stop_propagation || effects.stop_propagation;
+            }
+          in
+          Shortcut_map.add key (Actions { runners; effects }) entries
+      | stroke :: rest ->
+          let key = List.rev prefix in
+          check_kind key true;
+          let entries = Shortcut_map.add key Prefix entries in
+          add entries (resolve platform stroke :: prefix) rest
+    in
+    { scope with entries = add scope.entries [ resolve platform first ] rest }
+  in
+  let add_binding scopes (binding : binding) =
+    let selected = platform_shortcut platform binding in
+    let update_scope scopes name =
+      let scope =
+        Scope_map.find_opt name scopes |> Option.value ~default:empty_scope
+      in
+      Scope_map.add name (add_catch_all scope binding.any) scopes
+    in
+    let add_keys scopes name =
+      let scope = Scope_map.find name scopes in
+      let scope =
+        match selected with
+        | None -> scope
+        | Some (((key, modifiers), rest) as shortcut) -> (
+            let scope = add_shortcut scope shortcut binding.run binding.effects in
+            match binding.shift_command with
+            | None -> scope
+            | Some id ->
+                add_shortcut scope
+                  ((key, Shift :: modifiers), rest)
+                  (Some id) binding.effects)
+      in
+      Scope_map.add name scope scopes
+    in
+    let scopes = List.fold_left update_scope scopes binding.scopes in
+    List.fold_left add_keys scopes binding.scopes
+  in
+  let finish_scope scope =
+    let entries =
+      Shortcut_map.map
+        (function
+          | Prefix -> Prefix
+          | Actions actions ->
+              Actions { actions with runners = List.rev actions.runners })
+        scope.entries
+    in
+    { entries; catch_all = List.rev scope.catch_all }
+  in
+  try
+    let scopes =
+      List.fold_left add_binding Scope_map.empty bindings
+      |> Scope_map.map finish_scope
+    in
+    Ok { platform; scopes }
+  with Conflict key ->
+    Error (Prefix_conflict (String.concat " " (List.map resolved_name key)))
+
+type event = {
+  key : key;
+  modifiers : modifiers;
+  base_key : key option;
+  shifted_key : key option;
+  is_modifier : bool;
+}
+
+type editor_id = unit ref
+
+let create_editor_id () = ref ()
+
+type pending = {
+  editor : editor_id;
+  scope : scope;
+  prefix : Shortcut_map.key;
+  deadline_ms : float;
+}
+
+type context = { mutable pending : pending option }
+
+let create_context () = { pending = None }
+let prefix_timeout_ms = 4_000.
+
+let alternate_strokes platform event =
+  let modifiers = event.modifiers in
+  let try_base =
+    (modifiers.alt || modifiers.ctrl || modifiers.meta)
+    && not (platform = Windows && modifiers.ctrl && modifiers.alt)
+    && not
+         (platform = Mac && modifiers.alt
+         && not (modifiers.ctrl || modifiers.meta))
+  in
+  match event.base_key with
+  | Some base when try_base && base <> event.key ->
+      let shifted =
+        match event.shifted_key with
+        | Some shifted
+          when modifiers.shift && shifted <> event.key && shifted <> base ->
+            [ (shifted, { modifiers with shift = false }) ]
+        | _ -> []
+      in
+      (base, modifiers) :: shifted
+  | _ when modifiers.shift -> [ (event.key, modifiers) ]
+  | _ -> []
+
+let matching_strokes platform event =
+  match event.key with
+  | Space | Named _ -> [ (event.key, event.modifiers) ]
+  | Character _ ->
+      (event.key, { event.modifiers with shift = false })
+      :: alternate_strokes platform event
+
+let dispatch map context ~now_ms ~editor ?(scope = editor_scope) event ~run =
+  let prefix, consumed =
+    match context.pending with
+    | Some pending when now_ms >= pending.deadline_ms ->
+        context.pending <- None;
+        ([], false)
+    | Some pending when pending.editor == editor && pending.scope = scope ->
+        let consumed = not event.is_modifier in
+        if consumed then context.pending <- None;
+        (pending.prefix, consumed)
+    | _ -> ([], false)
+  in
+  let prevented = ref consumed in
+  let stop_propagation = ref false in
+  let ran = ref Runners.empty in
+  let run_once runner =
+    if Runners.mem runner !ran then false
+    else (
+      ran := Runners.add runner !ran;
+      let id = match runner with Command id | Catch_all (_, id) -> id in
+      run id event = Handled)
+  in
+  let run_actions actions =
+    let handled = List.exists run_once actions.runners in
+    if handled || actions.effects.prevent_default then (
+      prevented := true;
+      if actions.effects.stop_propagation then stop_propagation := true);
+    handled
+  in
+  let run_stroke entries stroke =
+    let sequence = prefix @ [ stroke ] in
+    match Shortcut_map.find_opt sequence entries with
+    | None -> false
+    | Some (Actions actions) -> run_actions actions
+    | Some Prefix ->
+        context.pending <-
+          Some
+            {
+              editor;
+              scope;
+              prefix = sequence;
+              deadline_ms = now_ms +. prefix_timeout_ms;
+            };
+        prevented := true;
+        true
+  in
+  (match Scope_map.find_opt scope map.scopes with
+  | None -> ()
+  | Some scope_map ->
+      if
+        List.exists
+          (run_stroke scope_map.entries)
+          (matching_strokes map.platform event)
+        || List.exists run_once scope_map.catch_all
+      then prevented := true);
+  { prevent_default = !prevented; stop_propagation = !stop_propagation }
