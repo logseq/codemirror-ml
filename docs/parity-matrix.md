@@ -358,41 +358,47 @@ still needs a host implementation.
 
 | Upstream module | Shared OCaml module | Responsibility |
 | --- | --- | --- |
-| `src/keymap.ts` | `Keymap` | Typed shortcuts, platform variants, scopes, precedence, catch-alls, chord state, and event effects. The host supplies normalized keys and the ordered facet bindings. |
+| `src/keymap.ts` | `Keymap` | Typed shortcuts, platform variants, scopes, precedence, catch-alls, chord state, and event effects. A State facet orders registered binding groups and caches compilation by platform. Typed callbacks receive the latest State and can synchronously dispatch original transactions. |
 | `src/input.ts` composition and `src/domobserver.ts` notifications | `Input` | Composition lifecycle, timing directives and key suppression, and composition history tags. Reads State selection and read-only policy and turns a multiline start deletion into an `input` State transaction. Flush scheduling remains host-owned. |
 | `src/domchange.ts` | `Domchange` | Local UTF-16 region diff, default input and selection-only State transactions, memoized default input-handler callback, atomic cursor placement, replace-selection, and composition fan-out. Normalized payloads use State `Text` and ranges use State `Selection_range`. |
-| `src/input.ts` mouse and touch handlers, with selection rules from `state/src/selection.ts` | `Pointer` | Default click and drag selection, modifiers, drag arbitration, touch suppression, and scroll intent. This part of `input.ts` is split out because it takes geometry and position mapping rather than mutation observations. The local selection representation is temporary while the state transaction API is integrated. |
-| `src/input.ts` clipboard and drag/drop handlers | `Clipboard` | Copy and cut plans, paste and drop distribution, and linewise transfer policy. This part of `input.ts` is split out so the caller can supply a live snapshot across asynchronous clipboard or file operations. |
+| `src/input.ts` mouse and touch handlers, with selection rules from `state/src/selection.ts` | `Pointer` | Default click and drag selection, modifiers, drag arbitration, touch suppression, and scroll intent. Uses State selection/ranges, grapheme/character policy, transaction filters and change mapping. The split keeps geometry and hit testing separate from mutation observations. |
+| `src/input.ts` clipboard and drag/drop handlers | `Clipboard` | Copy text plus optional cut, direct or fallback paste, and text or file drop. Entry points take State snapshots and return State transactions with typed selections, user events, and scroll intents. State facets order input/output filters. The separate module accepts a fresh snapshot after asynchronous transport. |
 
 #### Test mapping
 
-[`test/upstream/view_input`](../test/upstream/view_input) runs the same
-display-free fixture groups in native OCaml and under Melange on Node. Browser
-fixture references below identify the assertions adapted into the shared
-suites.
+[`test/upstream/view_input`](../test/upstream/view_input) runs the same 39
+display-free fixture groups in native OCaml and under Melange on Node.
+Browser fixture references below identify the assertions adapted into the
+shared suites.
 
 | OCaml suite | Groups | Upstream coverage |
 | --- | ---: | --- |
-| `input_keymap_test` | 6 | Derived from `src/keymap.ts`: grammar and platforms, scopes and precedence, catch-all identity and cancellation, character and layout fallback, modifier quirks, chord timing and prefix conflicts. Three catch-all and layout traces were also executed directly against the pinned TypeScript. |
-| `input_composition_test` | 13 | Eight reducer/diff groups retain the original `webtest-domchange.ts` replacement and backspace cases, `webtest-composition.ts` fan-out and rapid composition cases, and platform timing checks. Five groups now assert real State transactions. They adapt ambiguous Backspace, CRLF/custom separator insertion, selection replacement sharing a prefix and suffix, handler interception, read-only edits, composition at secondary cursors, edits before their cursors, and same-node suppression. Source-derived assertions also cover lone surrogates, multiline start predeletion, late input history annotations, atomic cursor association, pure selection focus/origin, and adjacent replacement mapping. |
-| `input_pointer_test` | 9 | The four `state/test/test-selection.ts` cases for the primary range, sorting and merging, adjacent cursors, and merge direction share one fixture group. Eight gesture groups derive from `src/input.ts` and cover click, word and visual-line selection, extension and multiple ranges, drag arbitration, touch suppression, remapping and atomic adjustment, and scroll intent. |
-| `input_clipboard_test` | 8 | Derived from `src/input.ts`: cross-editor linewise copy and paste, same-start insertion and deletion, clipboard marker lifecycle, linewise cut and custom separators, paste payload/UTF-16 handling, drag source, drop mapping, and delayed file results. |
+| `input_keymap_test` | 8 | Six source-derived groups retain grammar, platform, scope, precedence, catch-all, layout and chord coverage. Two State groups adapt the upstream `insertTab`, `selectAll` and `cursorDocEnd` commands to verify real edit and selection dispatch, UTF-16 offsets, live State after a declining callback, facet precedence and compilation reuse, and a pending chord across reconfiguration. Three catch-all and layout traces were also executed directly against the pinned TypeScript. |
+| `input_composition_test` | 14 | Eight reducer/diff groups retain the original `webtest-domchange.ts` replacement and backspace cases, `webtest-composition.ts` fan-out and rapid composition cases, and platform timing checks. Six groups now assert real State transactions. They adapt ambiguous Backspace, CRLF/custom separator insertion, selection replacement sharing a prefix and suffix, handler interception, read-only edits, composition at secondary cursors, edits before their cursors, same-node suppression, and undo after rapid restart. Source-derived assertions also cover lone surrogates, multiline start predeletion, late input annotations, atomic cursor association, pure selection focus/origin, and adjacent/reversed selection mapping. |
+| `input_pointer_test` | 9 | The four `state/test/test-selection.ts` cases for the primary range, sorting and merging, adjacent cursors, and merge direction share one fixture group. Eight gesture groups derive from `src/input.ts` and cover click, grapheme grouping by character category, visual/logical line selection, extension and additional ranges, drag arbitration, touch suppression, atomic adjustment, and scroll intent. State cases cover transaction filters, input-typing gesture cancellation, and active gesture remapping through UTF-16 edits. |
+| `input_clipboard_test` | 8 | Eight source-derived groups now use production State snapshots and check document, selection, association and transaction metadata. Cases cover cross-editor linewise copy/paste, same-start insertion/deletion, marker lifecycle, linewise cut and implicit selection mapping, custom separators, URI fallback and lone surrogates, drag source remapping, drop boundaries, and delayed file results. |
 
-Development comparisons against the pinned TypeScript also covered 132,374
-short `findDiff` inputs and 200,640 normalized replacement inputs. The
-committed tests exercise representative cases from those comparisons.
+Development comparisons against the pinned TypeScript covered 132,374 short
+`findDiff` inputs and 200,640 normalized replacement inputs. A separate native
+comparison of this adapter against the State reference matched 9,972
+composition transactions and 4,000 replace-selection transactions. The
+committed suites exercise representative cases from those comparisons.
 
 #### Integration
 
 Create one keymap context per host environment and one identity per editor.
-Reuse compiled maps until the effective binding sequence or platform changes.
-The typed shortcut parser rejects empty segments. Map command IDs to stable
-callback identities and use `prevent_default` for the upstream
-`runScopeHandlers` return value.
+Resolve `Keymap.state_map` at the start of each key event. Keep command handles
+and binding group lists stable to preserve dispatch deduplication and compiler
+cache identity. Route composition key suppression before normal keymap
+dispatch. Apply each transaction synchronously (including those from a
+declining command) so the next callback sees updated State. Use
+`prevent_default` for the upstream `runScopeHandlers` return value and apply
+`stop_propagation` independently. The typed shortcut parser rejects empty
+segments.
 
 | Remaining owner | Required integration and verification |
 | --- | --- |
-| EditorView lifecycle | Own a stable input state, chord context and pointer gesture per view. Dispatch from the snapshot each transaction was built against and execute focus, scroll and event-cancellation directives in upstream order. Resolve handler precedence, editable state, selection origin and atomic ranges from the live view. Wire real history and verify grouping, undo depth, and selection restoration across composition start, subsequent edits and rapid restart. |
+| EditorView lifecycle | Own a stable input state, chord context and pointer gesture per view. Dispatch from the snapshot each transaction was built against and execute focus, scroll and event-cancellation directives in upstream order. Resolve handler precedence, editable state, selection origin and atomic ranges from the live view. Feed committed transaction batches to the pointer gesture. Connect custom `mouseSelectionStyle`, view commands and the production history extension to live events and verify the user-facing undo behavior. |
 | Browser DOM and rendering | Read localized mutation bounds using the DOM observer and tile tree. Normalize DOM text and selection points together (structural breaks are one U+FFFF unit, including CRLF/custom separators) and reconcile the observed selection and permitted edits with rendered content, widgets, decoration boundaries and collapsed nodes. Track focus and selection timestamps, provide hit testing, word/visual-line bounds, text-direction and atoms, and run the display-dependent DOM, gesture, focus and scrolling fixtures. |
 | Browser/mobile input | Schedule observer flushes and delayed refresh; wire EditContext, native composition ranges and decorations, and browser IME cancellation on external edits. Handle platform-specific synthetic Enter/Backspace/Delete routes (Android/iOS), Chrome duplicate Shift-Enter/wrapped-line artifacts, double-space period correction, cross-line widget normalization, Safari/Android event ordering and Android selection handles. Verify with real keyboard, touch and IME events. |
 | Browser/native transport | Send and receive platform clipboard or drag data, supply fallback capture and asynchronous file reads, update the active drag session through document changes, and execute focus/scroll directives. Normalize native toolkit key, pointer, selection and text events and provide platform-specific layout synchronizations. |
@@ -405,29 +411,33 @@ chord per measurement. These sample results use arm64 macOS and OCaml 5.5.0.
 
 | Workload | Operations/s | Allocated bytes/op |
 | --- | ---: | ---: |
-| Diff 64 UTF-16 units | 3,257,649 | 88 |
-| Diff 4,096 UTF-16 units | 53,864 | 88 |
-| Detect edit in 64 UTF-16 units | 2,084,851 | 824 |
-| Detect edit in 4,096 UTF-16 units | 43,315 | 824 |
-| Composition plan, 4 ranges | 19,614,216 | 872 |
-| Composition plan, 32 ranges | 2,340,624 | 7,144 |
-| Local DOM edit and State document, 4,096-unit line | 1,077,009 | 8,736 |
-| Local DOM edit and State document, 4,000,000-unit line | 644,039 | 10,624 |
-| IME transaction and State document, 4 ranges | 395,257 | 19,504 |
-| IME transaction and State document, 32 ranges | 21,615 | 181,568 |
-| IME transaction and State document, 256 ranges | 1,718 | 2,119,675 |
-| Compile 256 bindings | 15,641 | 285,464 |
-| Compile 512 bindings | 6,527 | 611,464 |
-| Dispatch one key | 24,912,711 | 688 |
-| Dispatch a 65-stroke chord | 142,457 | 46,256 |
+| Diff 64 UTF-16 units | 3,022,475 | 88 |
+| Diff 4,096 UTF-16 units | 49,091 | 88 |
+| Detect edit in 64 UTF-16 units | 2,284,019 | 824 |
+| Detect edit in 4,096 UTF-16 units | 48,382 | 824 |
+| Composition plan, 4 ranges | 19,127,618 | 872 |
+| Composition plan, 32 ranges | 2,670,375 | 7,144 |
+| Local DOM edit and State document, 4,096-unit line | 1,289,801 | 8,736 |
+| Local DOM edit and State document, 4,000,000-unit line | 774,228 | 10,624 |
+| IME transaction and State document, 4 ranges | 460,144 | 19,416 |
+| IME transaction and State document, 32 ranges | 28,143 | 181,480 |
+| IME transaction and State document, 256 ranges | 1,792 | 2,119,531 |
+| Linewise paste and State document, 4,096-unit line | 1,836,224 | 5,072 |
+| Linewise paste and State document, 4,000,000-unit line | 2,098,201 | 5,072 |
+| Compile 256 bindings | 17,597 | 289,640 |
+| Compile 512 bindings | 7,092 | 619,736 |
+| Dispatch one key | 24,309,732 | 688 |
+| Dispatch a 65-stroke chord | 147,544 | 46,768 |
 
 Diff cost scales with the observed region and copies only the detected
 insertion. The composition planning benchmark checks that every document read
 is one UTF-16 unit in a virtual four-million-unit document. The transaction
-benchmarks include applying the changes to persistent State Text;
-composition uses line bounds without materializing the line. Sorted independent
-multi-range edits are batched, while overlapping edits retain State's general
-`change_by_range` semantics and cost. The keymap shares prefixes and keeps one
+benchmarks include applying the changes to persistent State Text.
+Composition, linewise paste, and logical triple-clicks use line bounds without
+materializing the line. Double-click word grouping still materializes the
+affected logical line. Sorted independent edits are batched, while interacting
+composition edits retain State's general `change_by_range` semantics and cost.
+The keymap shares prefixes and keeps one
 catch-all list per scope. Pending chords retain a compiled prefix node and
 replay their path when the compiled map changes. Host text extraction and
 JavaScript allocation are outside the benchmark.

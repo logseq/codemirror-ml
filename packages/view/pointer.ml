@@ -149,7 +149,8 @@ let group_at state hit =
         let next = cluster_to to_ in
         if category to_ next = selected then scan_right next else to_
     in
-    Selection_range.undirectional ~from:(line.from + scan_left from)
+    Selection_range.undirectional
+      ~from:(line.from + scan_left from)
       (line.from + scan_right to_)
 
 let click_range context click hit =
@@ -164,7 +165,7 @@ let click_range context click hit =
             ( Option.value visual ~default:logical,
               if has_break then Some logical.to_ else None )
         | None ->
-            let line = Text.line_at doc hit.offset in
+            let line = Text.line_bounds_at doc hit.offset in
             ({ from_ = line.from; to_ = line.to_ }, Some line.to_)
       in
       let to_ =
@@ -199,8 +200,9 @@ let selection_for_hit context gesture hit =
   let base = gesture.start_selection in
   if gesture.extend then
     let range =
-      extend (Editor_selection.main base) ~assoc:(assoc target)
-        ~to_:(to_ target) (from target)
+      extend
+        (Editor_selection.main base)
+        ~assoc:(assoc target) ~to_:(to_ target) (from target)
     in
     Editor_selection.replace_range base range
   else
@@ -233,7 +235,8 @@ let select context gesture hit =
       gesture.must_select
       || not
            (Editor_selection.equal candidate
-              (Editor_state.selection context.state) ~include_assoc ())
+              (Editor_state.selection context.state)
+              ~include_assoc ())
     then
       Some
         (Editor_state.update context.state
@@ -322,7 +325,7 @@ let mouse_down context state (down : mouse_down) =
         in
         let draggable =
           down.click = Single
-          && not (Selection_range.is_empty (Editor_selection.main selection))
+          && (not (Selection_range.is_empty (Editor_selection.main selection)))
           && Option.value down.inside_primary_selection ~default:true
         in
         let phase = if draggable then Pending else Selecting in

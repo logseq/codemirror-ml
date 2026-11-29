@@ -322,7 +322,10 @@ let compose_ranges state selection proposals =
         Some (Transaction.spec ~changes ~selection ())
     | range :: rest -> (
         let edit, after = local range proposals.(index) in
-        if Range.from after <= blocked_through then None
+        if
+          Range.from after <= blocked_through
+          || Range.from after > Range.to_ after
+        then None
         else
           let next after_delta edit_end range_end edits =
             independent (index + 1) (delta + after_delta) edit_end range_end

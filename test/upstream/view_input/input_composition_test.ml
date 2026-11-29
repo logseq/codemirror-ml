@@ -371,7 +371,22 @@ let composition_transactions () =
     (Selection.equal ~include_assoc:true
        (Transaction.new_selection tr)
        (Transaction.new_selection expected)
-       ())
+       ());
+  let overlap =
+    editor ~extensions:multi
+      ~selection:
+        (Selection.create ~main_index:1
+           [ cursor 2; cursor 13; range 18 17; cursor 19 ])
+      "aaaa\naaaa\naaaa\naaaa"
+  in
+  let input, _ =
+    begin_or_update initial ~state:overlap ~main_spans_line_blocks:false
+  in
+  let _, tr = apply input overlap (edit 11 14 "b") |> expect_transaction in
+  let ranges = Selection.ranges (Transaction.new_selection tr) in
+  check "a replaced reversed selection preserves State's independent endpoints"
+    [ (0, 0); (9, 9); (13, 12); (13, 13) ]
+    (List.map (fun range -> (Range.from range, Range.to_ range)) ranges)
 
 let composition_start_end_and_handlers () =
   let source =
@@ -453,6 +468,60 @@ let atomic_and_selection_only () =
   check "pointer selection does not scroll" false
     (Transaction.scroll_into_view tr)
 
+let composition_history () =
+  let module History = Codemirror_ml_commands.State_history in
+  let now = ref 10. in
+  let state =
+    Editor.create
+      ~doc:(Change.String (ascii "one\ntwo"))
+      ~selection:(Selection.single 3) ~extensions:(History.history ())
+      ~clock:(fun () -> !now)
+      ()
+  in
+  let begin_ input state =
+    fst (begin_or_update input ~state ~main_spans_line_blocks:false)
+  in
+  let insert input state pos =
+    let input, tr =
+      apply ~now_ms:!now
+        ~new_main:(cursor (pos + 1))
+        input state
+        (edit pos pos (if pos = 9 then "." else "!"))
+      |> expect_transaction
+    in
+    (input, Transaction.state tr)
+  in
+  let input, first = insert (begin_ initial state) state 3 in
+  now := 1010.;
+  let input, first = insert input first 4 in
+  let input, _ =
+    reduce input
+      (End_observed
+         { now_ms = !now; pending_changes = false; android_chrome = false })
+  in
+  now := 1011.;
+  let next_selection = Selection.single 9 in
+  let observation =
+    selection_transaction first ~editable:true ~has_focus:true
+      ~recent_origin:None next_selection
+    |> Option.get
+  in
+  let first = Transaction.state observation in
+  let _, finished = insert (begin_ input first) first 9 in
+  check_text "both compositions finish" "one!!\ntwo." (Editor.doc finished);
+  let undo state = History.undo state |> Option.get |> Transaction.state in
+  let undone_second = undo finished in
+  check_text "rapid restart on another line gets its own undo" "one!!\ntwo"
+    (Editor.doc undone_second);
+  check "undo restores the second composition's start selection" [ 9 ]
+    (heads (Editor.selection undone_second));
+  let undone_first = undo undone_second in
+  check_text "composition updates share undo even past the normal delay"
+    "one\ntwo" (Editor.doc undone_first);
+  check "undo restores the first composition's start selection" [ 3 ]
+    (heads (Editor.selection undone_first));
+  check "undo depth is two" true (Option.is_none (History.undo undone_first))
+
 let () =
   List.iter
     (fun test -> test ())
@@ -470,5 +539,6 @@ let () =
       composition_transactions;
       composition_start_end_and_handlers;
       atomic_and_selection_only;
+      composition_history;
     ];
-  print_endline "composition and DOM change: 13 cases passed"
+  print_endline "composition and DOM change: 14 cases passed"
