@@ -623,17 +623,14 @@
           "cases": [
             "cm6:292da0ad4cd4f2a1e5feb7c30fa19047ebaf3207434d1b4404be6952fa1dfb79"
           ],
-          "status": "adapted",
-          "reason": "Supplies deterministic viewport geometry and measurements to View_state.",
+          "status": "covered",
           "targets": [
-            "native",
-            "melange-node"
+            "melange-browser"
           ],
           "registration": {
-            "file": "test/upstream/view/viewport_state/upstream_cases.ml",
-            "binding": "tests",
-            "key": "title",
-            "name": "only draws visible content"
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "only_visible",
+            "key": "title"
           }
         },
         {
@@ -682,17 +679,14 @@
           "cases": [
             "cm6:5c6d9d83f911f6b4886c2df9bb74ff6fc0b8fcf81517792c993e6a5c993b0029"
           ],
-          "status": "adapted",
-          "reason": "Supplies deterministic viewport geometry and measurements to View_state.",
+          "status": "covered",
           "targets": [
-            "native",
-            "melange-node"
+            "melange-browser"
           ],
           "registration": {
-            "file": "test/upstream/view/viewport_state/upstream_cases.ml",
-            "binding": "tests",
-            "key": "title",
-            "name": "hides parts of long lines that are horizontally out of view"
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "horizontal_line_gap",
+            "key": "title"
           }
         },
         {
@@ -741,17 +735,14 @@
           "cases": [
             "cm6:960b2ce726cf4a21f6bf60692a0872f740d9670bf7531d182c0a194a88d5f790"
           ],
-          "status": "adapted",
-          "reason": "Supplies deterministic viewport geometry and measurements to View_state.",
+          "status": "covered",
           "targets": [
-            "native",
-            "melange-node"
+            "melange-browser"
           ],
           "registration": {
-            "file": "test/upstream/view/viewport_state/upstream_cases.ml",
-            "binding": "tests",
-            "key": "title",
-            "name": "hides parts of long lines that are vertically out of view"
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "vertical_line_gap",
+            "key": "title"
           }
         },
         {

@@ -452,14 +452,14 @@ let ancestor_scroll () =
 
 let with_scroller ?extensions ?widgets ~height ~doc fn =
   with_editor ?extensions ?widgets ~doc
-    (fun ~document:_ ~root:_ ~editor ~content ~parent:_ ~view ~binding:_ ->
+    (fun ~document:_ ~root:_ ~editor ~content ~parent:_ ~view ~binding ->
       Dom.set_attribute editor "style" (Printf.sprintf "height: %dpx" height);
       Dom.set_attribute (element content) "style"
         "font: 16px/24px monospace; overflow: auto";
       let scroller = element (child (Dom.node_of_element editor) 0) in
       Dom.set_scroll_top scroller 0.;
       E.measure view;
-      fn view scroller content;
+      fn view scroller content binding;
       Js.Promise.resolve ())
 
 let dispatch view spec = ignore (Result.get_ok (E.dispatch_specs view [ spec ]))
@@ -478,7 +478,7 @@ let selection_scroll =
   ( "EditorView drawing scrolls the selection into view when asked",
     fun () ->
       with_scroller ~height:150 ~doc:(String.make 500 '\n')
-        (fun view scroller _ ->
+        (fun view scroller _ _ ->
           dispatch view
             (State.Transaction.spec
                ~selection:(State.Editor_selection.single 250)
@@ -490,7 +490,7 @@ let range_scroll =
   ( "EditorView drawing can scroll ranges into view",
     fun () ->
       with_scroller ~height:150 ~doc:(String.make 500 '\n')
-        (fun view scroller _ ->
+        (fun view scroller _ _ ->
           let scroll range =
             dispatch view
               (State.Transaction.spec ~effects:[ E.scroll_into_view range ] ());
@@ -516,7 +516,7 @@ let selection_windows =
         ^ String.concat "" (List.init 500 (fun _ -> "x\n"))
         ^ "last"
       in
-      with_scroller ~height:300 ~doc (fun view _ content ->
+      with_scroller ~height:300 ~doc (fun view _ content _ ->
           dispatch view
             (State.Transaction.spec
                ~selection:
@@ -545,7 +545,7 @@ let anchor_middle =
   ( "EditorView drawing stabilizes the scroll position in the middle",
     fun () ->
       with_scroller ~extensions:enlarged_lines ~height:100
-        ~doc:(String.make 400 '\n') (fun view scroller _ ->
+        ~doc:(String.make 400 '\n') (fun view scroller _ _ ->
           Dom.set_scroll_top scroller (E.line_block_at view 300).top;
           E.measure view;
           check "line 300 stays within two pixels of the scroller top"
@@ -560,7 +560,7 @@ let anchor_bottom =
   ( "EditorView drawing stabilizes the scroll position at the end",
     fun () ->
       with_scroller ~extensions:enlarged_lines ~height:100
-        ~doc:(String.make 400 '\n') (fun view scroller _ ->
+        ~doc:(String.make 400 '\n') (fun view scroller _ _ ->
           Dom.set_scroll_top scroller 1e9;
           E.measure view;
           check "measurement keeps the scroller within two pixels of the bottom"
@@ -602,7 +602,7 @@ let anchor_estimated_widget =
       in
       let extensions = State.State_field.extension field in
       with_scroller ~widgets ~extensions ~height:100 ~doc:(String.make 400 '\n')
-        (fun view scroller _ ->
+        (fun view scroller _ _ ->
           dispatch view
             (State.Transaction.spec
                ~effects:
@@ -622,6 +622,117 @@ let anchor_estimated_widget =
             "selection update leaves the measured anchor scroll offset \
              unchanged"
             (Dom.scroll_top scroller = before)) )
+
+let only_visible =
+  ( "EditorView drawing only draws visible content",
+    fun () ->
+      let repeat count text =
+        String.concat "" (List.init count (fun _ -> text))
+      in
+      with_scroller ~height:300
+        ~doc:(repeat 500 "a\n" ^ repeat 500 "b\n")
+        (fun view scroller content _ ->
+          Dom.set_scroll_top scroller 3_000.;
+          E.measure view;
+          check "renders fewer than 500 blocks" (Dom.child_count content < 500);
+          check "retains the overall scroll height"
+            (scroll_height (element content) > 10_000.);
+          check "the later half is outside the viewport"
+            (not (String.contains (text_content content) 'b'));
+          let last_child () = child content (Dom.child_count content - 1) in
+          let gap = last_child () in
+          let changes =
+            State.Change_set.Edit
+              {
+                from = 2_000;
+                to_ = None;
+                insert = Some (String (State.Utf16.of_utf8 "\n\n"));
+              }
+          in
+          dispatch view (State.Transaction.spec ~changes ());
+          check "resizing the viewport gap retains its node"
+            (Dom.same_node gap (last_child ()));
+          Dom.set_scroll_top scroller (scroll_height scroller /. 2.);
+          E.measure view;
+          check "scrolling draws text from the later half"
+            (String.contains (text_content content) 'b')) )
+
+external scroll_width : Dom.element -> float = "scrollWidth" [@@mel.get]
+
+let horizontal_line_gap =
+  ( "EditorView drawing hides parts of long lines that are horizontally out of \
+     view",
+    fun () ->
+      let doc =
+        "one\ntwo\n?"
+        ^ String.concat "" (List.init 3333 (fun _ -> "three "))
+        ^ "!\nfour"
+      in
+      with_scroller ~height:300 ~doc (fun view scroller _ binding ->
+          let default_width =
+            let a = get (E.coords_at_pos view 0)
+            and b = get (E.coords_at_pos view 1) in
+            b.left -. a.left
+          in
+          let at pos =
+            let point =
+              get (binding.Browser.Editor_host.dom_at_pos ~pos ~side:1)
+            in
+            check "the document position maps to a text node"
+              (Option.is_some (Dom.as_text point.node));
+            let text = text_content point.node in
+            check "only part of the long line is mounted"
+              (String.length text < 20_000);
+            check "the gap contributes to the overall width"
+              (scroll_width scroller > default_width *. 16_000.);
+            text
+          in
+          check "end marker is outside the initial viewport"
+            (not (String.contains (at 9) '!'));
+          Dom.set_scroll_left scroller (scroll_width scroller);
+          E.measure view;
+          check "end marker is inside the scrolled viewport"
+            (String.contains (at 20_007) '!')) )
+
+let vertical_line_gap =
+  ( "EditorView drawing hides parts of long lines that are vertically out of \
+     view",
+    fun () ->
+      let doc =
+        "<" ^ String.concat "" (List.init 10_000 (fun _ -> "long line ")) ^ ">"
+      in
+      with_scroller ~extensions:E.line_wrapping ~height:100 ~doc
+        (fun view scroller content _ ->
+          let len = String.length doc in
+          let partial () =
+            let text = text_content content in
+            check "only part of the wrapped line is mounted"
+              (String.length text < len);
+            text
+          in
+          check "start marker is inside the initial viewport"
+            (String.contains (partial ()) '<');
+          let viewport = E.viewport view in
+          let visible =
+            List.fold_left
+              (fun total (r : View.View_host.range) -> total + r.to_ - r.from)
+              0 (E.visible_ranges view)
+          in
+          check "visible ranges exclude hidden parts of the wrapped line"
+            (visible < viewport.to_ - viewport.from);
+          Dom.set_scroll_top scroller ((scroll_height scroller /. 2.) +. 100.);
+          dispatch view
+            (State.Transaction.spec
+               ~selection:(State.Editor_selection.single (len / 2))
+               ());
+          E.measure view;
+          let middle = partial () in
+          check "neither end marker is mounted in the middle"
+            (not (String.contains middle '<' || String.contains middle '>'));
+          Dom.set_scroll_top scroller (scroll_height scroller);
+          E.measure view;
+          check "end marker is inside the final viewport"
+            (String.contains (partial ()) '>')) )
 
 let run () =
   List.fold_left
@@ -645,4 +756,7 @@ let run () =
       anchor_middle;
       anchor_bottom;
       anchor_estimated_widget;
+      only_visible;
+      horizontal_line_gap;
+      vertical_line_gap;
     ]

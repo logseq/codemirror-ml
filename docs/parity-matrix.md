@@ -86,7 +86,7 @@ implementation slices and their recorded runs.
 | Upstream workspace | Covered | Adapted | Blocked | Missing |
 | --- | ---: | ---: | ---: | ---: |
 | state | 172 | 0 | 0 | 0 |
-| view | 80 | 17 | 36 | 260 |
+| view | 83 | 14 | 36 | 260 |
 | language | 11 | 2 | 0 | 0 |
 | commands | 95 | 48 | 57 | 0 |
 | search | 49 | 0 | 0 | 0 |
@@ -105,7 +105,7 @@ implementation slices and their recorded runs.
 | lang-liquid | 0 | 0 | 0 | 26 |
 | lang-less | 0 | 0 | 0 | 21 |
 | lang-jinja | 0 | 0 | 0 | 37 |
-| **Total** | 407 | 99 | 122 | 571 |
+| **Total** | 410 | 96 | 122 | 571 |
 
 <!-- END GENERATED OCAML CASE COVERAGE -->
 
@@ -997,8 +997,8 @@ All 24 cases (118 assertions) passed on native OCaml and on Melange with Node,
 along with nine supplemental invariants, via `dune runtest` and
 `dune build @melange-tests`.
 
-Of the 369 pinned View web cases, 220 have deterministic adaptations on both
-backends and 56 run through the retained EditorView and its Chromium host.
+Of the 369 pinned View web cases, 217 have deterministic adaptations on both
+backends and 59 run through the retained EditorView and its Chromium host.
 93 remain open, comprising 32 browser behavior cases, 57 browser-input
 adapter cases and four hover-tooltip cases. The [exact case inventory](view-web-case-coverage.md)
 records each upstream title, source line, status and corresponding suite.

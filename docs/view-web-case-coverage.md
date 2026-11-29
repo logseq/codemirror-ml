@@ -2,7 +2,7 @@
 
 Pinned upstream commit `139478818ccfd18b2625d3b6a7e5449087065225`. The 24 Node HeightMap cases are tracked separately in the [parity matrix](parity-matrix.md).
 
-The 220 adaptations run in native OCaml and Melange with Node. They substitute deterministic inputs for browser-dependent observations. The 56 direct cases run in Chromium. Where a case has both types of tests, this table counts it under Chromium.
+The 217 adaptations run in native OCaml and Melange with Node. They substitute deterministic inputs for browser-dependent observations. The 59 direct cases run in Chromium. Where a case has both types of tests, this table counts it under Chromium.
 
 | Upstream file | Adapted | Chromium | Browser | Browser input adapter | Host feature | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -12,12 +12,12 @@ The 220 adaptations run in native OCaml and Melange with Node. They substitute d
 | `webtest-direction.ts` | 0 | 0 | 2 | 0 | 0 | 2 |
 | `webtest-domchange.ts` | 0 | 0 | 0 | 27 | 0 | 27 |
 | `webtest-draw-decoration.ts` | 93 | 4 | 0 | 0 | 0 | 97 |
-| `webtest-draw.ts` | 18 | 9 | 0 | 0 | 0 | 27 |
+| `webtest-draw.ts` | 15 | 12 | 0 | 0 | 0 | 27 |
 | `webtest-events.ts` | 7 | 0 | 0 | 0 | 0 | 7 |
 | `webtest-extension.ts` | 6 | 0 | 0 | 0 | 0 | 6 |
 | `webtest-hover.ts` | 0 | 0 | 0 | 0 | 4 | 4 |
 | `webtest-motion.ts` | 0 | 2 | 0 | 0 | 0 | 2 |
-| **Total** | 220 | 56 | 32 | 57 | 4 | 369 |
+| **Total** | 217 | 59 | 32 | 57 | 4 | 369 |
 
 Line numbers and titles follow the pinned upstream manifest.
 
@@ -410,7 +410,7 @@ DOM mutation observation, selection readback and applying the resulting input tr
  · [`surfaces/upstream_scroll_cases.ml`](../test/upstream/view/surfaces/upstream_scroll_cases.ml)
  · [`editor_core/editor_core_cases.ml`](../test/upstream/view/editor_core/editor_core_cases.ml)
 
-[`browser_editor_lifecycle.ml`](../test/melange/browser_editor_lifecycle.ml) drives late DOM attachment, shadow-root theme realization asynchronous widget growth, range scrolling, selection render windows, and scroll anchoring. The widget-height adaptation also runs in the deterministic viewport suite.
+[`browser_editor_lifecycle.ml`](../test/melange/browser_editor_lifecycle.ml) drives late DOM attachment, shadow-root theme realization asynchronous widget growth, range scrolling, selection render windows, scroll anchoring, and viewport gaps for hidden text. The widget-height adaptation also runs in the deterministic viewport suite.
 
 | Line | Status | Upstream title |
 | ---: | --- | --- |
@@ -420,7 +420,7 @@ DOM mutation observation, selection readback and applying the resulting input tr
 | 68 | Adapted | EditorView drawing redraws lazily |
 | 80 | Adapted | EditorView drawing notices the doc needs to be redrawn when only inserting empty lines |
 | 86 | Adapted | EditorView drawing draws BR nodes on empty lines |
-| 95 | Adapted | EditorView drawing only draws visible content |
+| 95 | Chromium | EditorView drawing only draws visible content |
 | 110 | Chromium | EditorView drawing scrolls the selection into view when asked |
 | 120 | Chromium | EditorView drawing can scroll ranges into view |
 | 142 | Chromium | EditorView drawing keeps a drawn area around selection ends |
@@ -431,11 +431,11 @@ DOM mutation observation, selection readback and applying the resulting input tr
 | 182 | Adapted | EditorView drawing can handle deleting the end of a line |
 | 189 | Adapted | EditorView drawing correctly handles very complicated transactions |
 | 218 | Chromium | EditorView drawing notices it is added to the DOM even if initially detached |
-| 229 | Adapted | EditorView drawing hides parts of long lines that are horizontally out of view |
+| 229 | Chromium | EditorView drawing hides parts of long lines that are horizontally out of view |
 | 245 | Chromium | EditorView drawing stabilizes the scroll position in the middle |
 | 253 | Chromium | EditorView drawing stabilizes the scroll position at the end |
 | 261 | Chromium | EditorView drawing doesn't overcompensate scroll position for poorly estimated height |
-| 287 | Adapted | EditorView drawing hides parts of long lines that are vertically out of view |
+| 287 | Chromium | EditorView drawing hides parts of long lines that are vertically out of view |
 | 308 | Chromium | EditorView drawing properly attaches styles in shadow roots |
 | 320 | Adapted | EditorView drawing allows editor attributes to override each other |
 | 329 | Chromium | EditorView drawing updates height info when a widget changes size |
