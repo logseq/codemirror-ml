@@ -1,6 +1,6 @@
 (* Token, indent, and metadata expectations from @codemirror/legacy-modes
    6.5.5, commit cee55a6909d5497a48960d19ed7d53ce8e5d59a7.
-   The copy test also checks the shared isolated snapshot contract. *)
+   Copy behavior uses the default shallow copy from @codemirror/language 6.13.1. *)
 
 module Legacy = Codemirror_ml_legacy_modes
 module Mode = Legacy.Mode
@@ -308,10 +308,12 @@ let copy_state () =
   indent "pending opener" snapshot ~unit_width:2 [ ("name", 4); (")", 2) ];
   ignore (token state stream);
   indent "aligned opener" state ~unit_width:2 [ ("name", 3); (")", 2) ];
-  indent "isolated pending opener" snapshot ~unit_width:2
-    [ ("name", 4); (")", 2) ];
+  indent "shared aligned opener" snapshot ~unit_width:2
+    [ ("name", 3); (")", 2) ];
   ignore (token state stream);
   indent "closed opener" state ~unit_width:2 [ ("name", 0) ];
+  indent "copy retains its opener" snapshot ~unit_width:2
+    [ ("name", 3); (")", 2) ];
   tokens "resume copy on a new line" ~unit_width:2 snapshot (text ")")
     [ (0, 1, None) ];
   indent "closed copy" snapshot ~unit_width:2 [ ("name", 0) ]
