@@ -38,6 +38,7 @@ type tooltip = {
 }
 
 type host = {
+  mount_theme : editor -> Style_mod.t -> unit;
   show_message : editor -> message -> unit;
   show_tooltip : editor -> tooltip -> unit;
   hide_tooltip : editor -> tooltip_kind -> unit;
@@ -53,6 +54,7 @@ type host = {
 
 let inert_host =
   {
+    mount_theme = (fun _ _ -> ());
     show_message = (fun _ _ -> ());
     show_tooltip = (fun _ _ -> ());
     hide_tooltip = (fun _ _ -> ());
@@ -140,7 +142,8 @@ let create ?(config = Client.default_config) ?(host = inert_host) ~scheduler ()
                (Option.bind handlers
                   (List.find_opt (fun (_, handler) -> handler notification))))
         then config.on_event event
-    | Window_message { severity; message } ->
+    | Window_message
+        { severity = (Error | Warning | Info) as severity; message } ->
         let first_view =
           List.find_map
             (fun (file : _ Workspace.file) -> Registry.find_opt file.uri !views)
@@ -167,6 +170,7 @@ let alive t = t.active && not (View.Editor_view.destroyed t.view)
 let open_view connection ~uri = Registry.find_opt uri !(connection.views)
 
 let register view (connection, uri, language_id) =
+  connection.host.mount_theme view (Lazy.force Theme.style);
   let state = View.Editor_view.state view in
   let language_id =
     match language_id with

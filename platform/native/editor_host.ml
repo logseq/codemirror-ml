@@ -2,6 +2,21 @@ module View = Codemirror_ml_view
 module Core = View.View_host
 module Event = View.View_event
 module Range = Codemirror_ml_state.Selection_range
+module Keymap = View.Keymap
+
+let normalized_key (key : Input.keyboard) : Keymap.event =
+  let name = function
+    | Input.Named name -> Keymap.key_of_name name
+    | Character text -> Keymap.key_of_utf16 text
+  in
+  let { Input.alt; ctrl; meta; shift } = key.modifiers in
+  {
+    key = name key.key;
+    base_key = Option.map name key.base_key;
+    shifted_key = Option.map name key.shifted_key;
+    modifiers = { alt; ctrl; meta; shift };
+    is_modifier = key.is_modifier;
+  }
 
 let event_keys = Hashtbl.create 24
 
@@ -60,8 +75,9 @@ let direction = function
   | Geometry.Left_to_right -> Core.Left_to_right
   | Right_to_left -> Right_to_left
 
-let bind ?editor_node ?(measure_blocks = fun _ -> []) ?scroll_into_view
-    ?(destroy = fun () -> ()) (native : (_, _) Host.t) ~render =
+let bind ?editor_node ?(keymap_platform = Keymap.Other)
+    ?(measure_blocks = fun _ -> []) ?scroll_into_view ?(destroy = fun () -> ())
+    (native : (_, _) Host.t) ~render =
   let { Host.clock; geometry; input; surface } = native in
   let content = surface.root Surface.Content in
   let subscription = ref None in
@@ -135,6 +151,13 @@ let bind ?editor_node ?(measure_blocks = fun _ -> []) ?scroll_into_view
                  Event.create ~default_prevented:delivery.default_prevented
                    (event_key (name payload))
                    payload
+               in
+               let event =
+                 match payload with
+                 | Input.Key_down key ->
+                     Event.with_payload event Keymap.keydown
+                       (keymap_platform, normalized_key key)
+                 | _ -> event
                in
                let prevent_default = View.Editor_view.handle_event view event in
                { Input.prevent_default; stop_propagation = false })))
@@ -221,7 +244,7 @@ let bind ?editor_node ?(measure_blocks = fun _ -> []) ?scroll_into_view
   in
   (host, bind_input)
 
-let bind_retained ?editor_node ?widgets native =
+let bind_retained ?editor_node ?keymap_platform ?widgets native =
   let make_renderer () = Editor_render.create ?widgets native in
   let renderer = ref (make_renderer ()) in
   let destroy () = Editor_render.destroy !renderer in
@@ -276,4 +299,4 @@ let bind_retained ?editor_node ?widgets native =
     | block :: _ when block.range.from = range.from -> collect None blocks
     | _ -> []
   in
-  bind ?editor_node ~measure_blocks ~destroy native ~render
+  bind ?editor_node ?keymap_platform ~measure_blocks ~destroy native ~render

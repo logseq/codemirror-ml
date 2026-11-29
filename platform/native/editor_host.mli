@@ -8,6 +8,7 @@ val event_key : string -> Input.event View.View_event.key
 
 val bind :
   ?editor_node:'node ->
+  ?keymap_platform:View.Keymap.platform ->
   ?measure_blocks:(View.View_host.range -> View.Heightmap.measurement list) ->
   ?scroll_into_view:
     (View.Scroll_target.t -> [ `Unavailable | `Unchanged | `Scrolled ]) ->
@@ -20,6 +21,7 @@ val bind :
 
 val bind_retained :
   ?editor_node:'node ->
+  ?keymap_platform:View.Keymap.platform ->
   ?widgets:('custom, 'node) Editor_render.widgets ->
   ('custom, 'node) Host.t ->
   View.View_host.t * (View.Editor_view.t -> unit)

@@ -28,6 +28,7 @@ type tooltip = {
 }
 
 type host = {
+  mount_theme : editor -> Style_mod.t -> unit;
   show_message : editor -> message -> unit;
   show_tooltip : editor -> tooltip -> unit;
   hide_tooltip : editor -> tooltip_kind -> unit;

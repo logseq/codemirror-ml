@@ -6,5 +6,7 @@
   codemirror-ml.state
   codemirror-ml.view
   codemirror-ml.language
+  codemirror-ml.lint
+  codemirror-ml.style-mod
   codemirror-ml.lezer_common
   codemirror-ml.lezer_highlight))

@@ -3,6 +3,39 @@ module Core = View.View_host
 module Event = View.View_event
 module E = View.Editor_view
 module Range = Codemirror_ml_state.Selection_range
+module Keymap = View.Keymap
+
+type navigator
+
+external navigator : Dom.window -> navigator = "navigator" [@@mel.get]
+external platform_name : navigator -> string = "platform" [@@mel.get]
+
+let keymap_platform window =
+  match Option.map (fun window -> platform_name (navigator window)) window with
+  | Some name
+    when String.starts_with ~prefix:"Mac" name
+         || String.starts_with ~prefix:"iP" name ->
+      Keymap.Mac
+  | Some name when String.starts_with ~prefix:"Win" name -> Keymap.Windows
+  | Some name when String.starts_with ~prefix:"Linux" name -> Keymap.Linux
+  | _ -> Keymap.Other
+
+let normalized_key raw : Keymap.event =
+  let text = Input.key raw in
+  let text =
+    Codemirror_ml_state.Utf16.of_code_units
+      (Array.init (Utf16.length text) (Utf16.get text))
+  in
+  let name = Keymap.key_of_utf16 text in
+  let { Input.alt; ctrl; meta; shift } = Input.modifiers raw in
+  let code = Input.key_code raw in
+  {
+    key = name;
+    base_key = None;
+    shifted_key = None;
+    modifiers = { alt; ctrl; meta; shift };
+    is_modifier = (code >= 16 && code <= 20) || (code >= 91 && code <= 93);
+  }
 
 type event =
   | Plain of [ `Plain ] Input.event
@@ -92,6 +125,7 @@ let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
     ?(destroy = fun () -> ()) ~render () =
   let document = Dom.document_of_root root in
   let window = Dom.window document in
+  let keymap_platform = keymap_platform window in
   let scratch = lazy (Geometry.scratch document) in
   let node = Dom.node_of_element content in
   let content_target = Dom.target_of_node node in
@@ -119,10 +153,18 @@ let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
         | "compositionstart" | "compositionupdate" -> E.set_composing view true
         | "compositionend" -> E.set_composing view false
         | _ -> ());
+        let payload = wrap raw in
         let event =
           Event.create
             ~default_prevented:(Input.default_prevented raw)
-            (event_key name) (wrap raw)
+            (event_key name) payload
+        in
+        let event =
+          match payload with
+          | Keyboard key when name = "keydown" ->
+              Event.with_payload event Keymap.keydown
+                (keymap_platform, normalized_key key)
+          | _ -> event
         in
         if E.handle_event view event then Input.prevent_default raw
   in

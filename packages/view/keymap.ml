@@ -31,6 +31,19 @@ let key_of_name = function
 
 let key_name = function Space -> " " | Character name | Named name -> name
 
+let key_of_utf16 value =
+  let module Text = Codemirror_ml_state.Utf16 in
+  match Text.to_utf8_result value with
+  | Ok name -> key_of_name name
+  | Error _ when Text.length value = 1 ->
+      let unit = Text.get value 0 in
+      Character
+        (String.init 3 (function
+          | 0 -> '\xed'
+          | 1 -> Char.chr (0x80 lor ((unit lsr 6) land 0x3f))
+          | _ -> Char.chr (0x80 lor (unit land 0x3f))))
+  | Error _ -> key_of_name ""
+
 type stroke = key * modifier list
 type shortcut = stroke * stroke list
 
