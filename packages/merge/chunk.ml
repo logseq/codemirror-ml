@@ -62,41 +62,40 @@ let offset chunk offset_a offset_b =
 
 let update_margin = 1000
 
-(* Snap overlapping positions to the chosen end of the chunk. In a gap, use
-   the offset from the previous corresponding chunk ends. *)
-let position_cursor chunks side boundary =
-  let remaining = ref chunks and last_a = ref 0 and last_b = ref 0 in
-  let at_gap pos =
-    let delta = pos - match side with A -> !last_a | B -> !last_b in
-    (!last_a + delta, !last_b + delta)
-  in
-  let rec find pos =
-    match !remaining with
-    | [] -> at_gap pos
-    | chunk :: rest -> (
-        let from, to_ =
-          match side with
-          | A -> (chunk.from_a, chunk.to_a)
-          | B -> (chunk.from_b, chunk.to_b)
-        in
-        if pos < from then at_gap pos
-        else if pos >= to_ then (
-          remaining := rest;
-          last_a := chunk.to_a;
-          last_b := chunk.to_b;
-          find pos)
+(* Separate re-diff windows can yield chunks that cover the same line.
+   Follow CodeMirror's midpoint search to choose the same chunk on overlap. *)
+let find_position chunks side boundary pos =
+  let rec search low high =
+    if low = high then
+      let last_a, last_b =
+        if low = 0 then (0, 0)
         else
-          match boundary with
-          | Start -> (chunk.from_a, chunk.from_b)
-          | End -> (chunk.to_a, chunk.to_b))
+          let previous = chunks.(low - 1) in
+          (previous.to_a, previous.to_b)
+      in
+      let delta = pos - match side with A -> last_a | B -> last_b in
+      (last_a + delta, last_b + delta)
+    else
+      let mid = low + ((high - low) / 2) in
+      let chunk = chunks.(mid) in
+      let from, to_ =
+        match side with
+        | A -> (chunk.from_a, chunk.to_a)
+        | B -> (chunk.from_b, chunk.to_b)
+      in
+      if pos < from then search low mid
+      else if pos >= to_ then search (mid + 1) high
+      else
+        match boundary with
+        | Start -> (chunk.from_a, chunk.from_b)
+        | End -> (chunk.to_a, chunk.to_b)
   in
-  find
+  search 0 (Array.length chunks)
 
 let find_update_ranges chunks changes side other_length =
-  (* The change iterator supplies ranges in order. Walk the existing persistent
-     list with independent cursors for the starts and ends of those ranges. *)
-  let find_start = position_cursor chunks side Start in
-  let find_end = position_cursor chunks side End in
+  (* Empty edits and full-window updates need no position lookup. *)
+  let index = lazy (Array.of_list chunks) in
+  let find boundary pos = find_position (Lazy.force index) side boundary pos in
   let old_length = changes.old_length in
   let length_a, length_b =
     match side with
@@ -107,12 +106,12 @@ let find_update_ranges chunks changes side other_length =
   changes.iter_changed_ranges (fun change ->
       let start_a, start_b =
         if change.from_old > update_margin then
-          find_start (change.from_old - update_margin)
+          find Start (change.from_old - update_margin)
         else (0, 0)
       in
       let end_a, end_b =
         if change.to_old < old_length - update_margin then
-          find_end (change.to_old + update_margin)
+          find End (change.to_old + update_margin)
         else (length_a, length_b)
       in
       let delta =
@@ -265,3 +264,30 @@ module Make (Text : Text) = struct
     let ranges = find_update_ranges chunks changes B (Text.length a) in
     update_chunks ?config chunks ranges a b
 end
+
+module State = Codemirror_ml_state
+
+module State_chunks = Make (struct
+  type t = State.Text.t
+
+  let length = State.Text.length
+  let line_at doc pos =
+    let bounds = State.Text.line_bounds_at doc pos in
+    (bounds.from, bounds.to_)
+  let slice doc ~from ~to_ = State.Text.slice_string doc ~from ~to_ ()
+end)
+
+let state_changes changes =
+  change_desc ~old_length:(State.Change_desc.length changes)
+    ~iter_changed_ranges:(fun visit ->
+      State.Change_desc.iter_changed_ranges changes
+        (fun from_old to_old from_new to_new ->
+          visit { from_old; to_old; from_new; to_new }))
+
+let build = State_chunks.build
+
+let update_a ?config chunks ~a ~b ~changes =
+  State_chunks.update_a ?config chunks ~a ~b ~changes:(state_changes changes)
+
+let update_b ?config chunks ~a ~b ~changes =
+  State_chunks.update_b ?config chunks ~a ~b ~changes:(state_changes changes)

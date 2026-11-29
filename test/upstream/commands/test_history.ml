@@ -1236,6 +1236,122 @@ let supplemental_cases =
         ignore (redo ~success:false state) );
   ]
 
+let state_history_case () =
+  let open Codemirror_ml_state in
+  let module State_history = Codemirror_ml_commands.State_history in
+  let marker : int option State_effect.key =
+    State_effect.define
+      ~map:(fun value mapping ->
+        Some (Option.map (Change_desc.map_pos mapping) value))
+      ()
+  in
+  let marker_field =
+    State_field.define
+      ~create:(fun _ -> None)
+      ~update:(fun previous tr ->
+        match
+          List.find_map (State_effect.get marker) (Transaction.effects tr)
+        with
+        | Some value -> value
+        | None ->
+            let mapping = Change_set.desc (Transaction.changes tr) in
+            Option.map (Change_desc.map_pos mapping) previous)
+      ()
+  in
+  let invert_marker tr =
+    if List.exists (State_effect.is marker) (Transaction.effects tr) then
+      [
+        State_effect.of_ marker
+          (Editor_state.field (Transaction.start_state tr) marker_field);
+      ]
+    else []
+  in
+  let is_replay tr =
+    Transaction.is_user_event tr "undo" || Transaction.is_user_event tr "redo"
+  in
+  let replay_seen = Annotation.define () in
+  let extensions =
+    Extension.group
+      [
+        State_history.history ();
+        State_field.extension marker_field;
+        Facet.of_ State_history.inverted_effects invert_marker;
+        Facet.of_ Editor_state.change_filter (fun tr ->
+            if is_replay tr then Editor_state.Cancel else Editor_state.Allow);
+        Facet.of_ Editor_state.transaction_filter (fun tr ->
+            if is_replay tr then Editor_state.Specs []
+            else Editor_state.Transaction tr);
+        Facet.of_ Editor_state.transaction_extender (fun tr ->
+            if is_replay tr then
+              Some
+                {
+                  added_effects = [];
+                  added_annotations = [ Annotation.of_ replay_seen () ];
+                }
+            else None);
+      ]
+  in
+  let str value = Change_set.String (Utf16.of_utf8 value) in
+  let state =
+    Editor_state.create ~doc:(str "word")
+      ~selection:(Editor_selection.single 1)
+      ~extensions
+      ~clock:(fun () -> 2000.)
+      ()
+  in
+  let insert ?(annotations = []) ?(effects = []) ?selection at text state =
+    let changes =
+      Change_set.Edit { from = at; to_ = None; insert = Some (str text) }
+    in
+    let spec = Transaction.spec ~changes ~annotations ~effects ?selection () in
+    Transaction.state (Editor_state.update state [ spec ])
+  in
+  let receive at text =
+    insert
+      ~annotations:
+        [
+          Annotation.of_ Transaction.add_to_history false;
+          Annotation.of_ Transaction.remote true;
+        ]
+      at text
+  in
+  let check_state text head marker state =
+    check text (Utf16.to_utf8 (Editor_state.slice_doc state ()));
+    let selection = Editor_state.selection state in
+    check head (Selection_range.head (Editor_selection.main selection));
+    check marker (Editor_state.field state marker_field)
+  in
+  let replay command user_event state =
+    let tr = Option.get (command state) in
+    check true (Transaction.start_state tr == state);
+    check (Some user_event) (Transaction.annotation tr Transaction.user_event);
+    check (Some ()) (Transaction.annotation tr replay_seen);
+    check true (Transaction.scroll_into_view tr);
+    Transaction.state tr
+  in
+  let undo state = replay State_history.undo "undo" state
+  and redo state = replay State_history.redo "redo" state in
+  let state =
+    state
+    |> insert ~selection:(Editor_selection.single 5) 4 "a"
+    |> insert ~selection:(Editor_selection.single 6) 5 "b"
+    |> insert
+         ~annotations:[ Annotation.of_ State_history.isolate_history Full ]
+         ~effects:[ State_effect.of_ marker (Some 6) ]
+         ~selection:(Editor_selection.single 7)
+         6 "c"
+    |> receive 0 "R"
+  in
+  check_state "Rwordabc" 8 (Some 7) state;
+  let state = undo state in
+  check_state "Rwordab" 7 None state;
+  let state = undo state in
+  check_state "Rword" 2 None state;
+  check true (Option.is_none (State_history.undo state));
+  let state = state |> receive 0 "S" |> redo |> redo in
+  check_state "SRwordabc" 9 (Some 8) state;
+  check true (Option.is_none (State_history.redo state))
+
 let run_cases group cases =
   List.iter
     (fun (name, test) ->
@@ -1250,9 +1366,14 @@ let () =
   run_cases "history / effects" effect_cases;
   run_cases "history / JSON" [ snapshot_case ];
   run_cases "history / supplemental" supplemental_cases;
+  run_cases "history / State integration"
+    [
+      ( "rebases grouped and isolated history on both branches",
+        state_history_case );
+    ];
   Printf.printf
-    "Passed %d direct upstream history cases, 1 adapted snapshot case, and %d \
-     supplemental cases\n\
+    "Passed %d direct upstream history cases, 1 adapted snapshot case, %d \
+     supplemental cases, and 1 State integration case\n\
      %!"
     (List.length history_cases
     + List.length selection_cases

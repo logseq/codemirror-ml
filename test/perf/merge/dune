@@ -2,7 +2,7 @@
  (name merge_perf)
  (modules merge_perf)
  (modes native melange)
- (libraries codemirror-ml.merge))
+ (libraries codemirror-ml.merge codemirror-ml.state))
 
 (executable
  (name native_main)

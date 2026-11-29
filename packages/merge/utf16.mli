@@ -1,5 +1,5 @@
-type t
-(** Immutable UTF-16 code-unit input for the diff engine. *)
+type t = Codemirror_ml_state.Utf16.t
+(** Immutable UTF-16 code-unit input for the diff engine, shared with State. *)
 
 val of_utf8 : string -> t
 (** Decode a well-formed UTF-8 string. Raises [Invalid_argument] on malformed

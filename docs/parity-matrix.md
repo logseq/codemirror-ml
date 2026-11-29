@@ -321,7 +321,10 @@ fallback ranges for the state layer to validate.
   makes command identity and keymap order independent of edit planning.
   Descriptors also identify commands declared by `comment.ts` and `history.ts`.
   `history.ts` maps to `History`, parameterized by a typed change and effect
-  algebra. `comment.ts` execution remains pending.
+  algebra, and [`State_history`](../packages/commands/state_history.mli), which
+  installs a State field and produces headless undo and redo transactions.
+  A supplemental case exercises the State-backed replay and effect path in
+  both runtimes. `comment.ts` execution remains pending.
 - Search `cursor.ts` maps to `Search_cursor`. `regexp.ts` maps to
   `Regexp_cursor` and `Search_regexp`, separating portable cursor progression
   from the typed engine contract. `search.ts` maps to `Search_core` and
@@ -335,7 +338,7 @@ fallback ranges for the state layer to validate.
 
 - Wire command plans through the editor's change-by-range merge and selection
   normalization. Resolve bindings and dispatch commands through the view.
-  Feed the actual dispatched transaction and replay token back to history.
+  Connect history command dispatch to the host view.
 - Inject Unicode normalization, lowercase, grapheme boundaries, and active
   language word classification. Adapt the regex engine's compiled pattern and
   prepared subject to the cursor and provide physical line bounds for documents
@@ -745,30 +748,32 @@ the parse contains the materialized nodes. `Node_type.match_` returns typed
 values and accepts an explicit `~accept` predicate for callers that rely on
 JavaScript truthiness.
 
-### Merge and Collab computation
+### Merge computation and Collab state
+
+See the [production State integration specification](research/codemirror-merge-collab-state-integration.md).
 
 | Upstream source | OCaml implementation | Integration boundary |
 | --- | --- | --- |
 | `@codemirror/merge/src/diff.ts` | [`Codemirror_merge.Diff`](../packages/merge/diff.mli) in `codemirror-ml.merge` | The public [`Utf16`](../packages/merge/utf16.mli) support module supplies immutable code units and constant-time slices. Private `Merge_word_char` supplies Unicode 17 Alphabetic and Number properties used by the upstream JavaScript regular expression. |
-| `@codemirror/merge/src/chunk.ts` | [`Codemirror_merge.Chunk`](../packages/merge/chunk.mli) in `codemirror-ml.merge` | `Chunk.Make` takes a Text adapter and consumes ordered, disjoint ChangeDesc ranges. Line lookup uses UTF-16 positions and the previous chunks must describe the pre-edit documents. |
-| `@codemirror/collab/src/collab.ts`, `rebaseUpdates` | [`Collab.Make`](../packages/collab/collab.mli) in `codemirror-ml.collab` | A typed operations module supplies ChangeSet, ChangeDesc and StateEffect mapping. The caller supplies the ordered authority suffix from the submission's base version and stable client IDs. |
+| `@codemirror/merge/src/chunk.ts` | [`Codemirror_merge.Chunk`](../packages/merge/chunk.mli) in `codemirror-ml.merge` | `build`, `update_a`, and `update_b` consume production State text and change descriptions. Line bounds come from the rope without materializing the containing line, and diff slices use the shared UTF-16 representation. The generic `Chunk.Make` remains available. |
+| `@codemirror/collab/src/collab.ts`, `rebaseUpdates` | [`Collab.rebase_updates`](../packages/collab/collab.mli) in `codemirror-ml.collab` | Uses production State change and effect mapping. The caller supplies the ordered authority suffix from the submission's base version and stable client IDs. The generic `Collab.Make` remains available. |
+| `@codemirror/collab/src/collab.ts`, client extension | [`Collab.collab` and `Collab.receive_updates`](../packages/collab/collab.mli) | State facet and field hold the configuration, confirmed version and persistent pending queue. Receive produces a State transaction with the upstream remote and history annotations. Pending edits retain their original transaction through remapping. |
 
 | Upstream test file | OCaml test | Native OCaml | Melange/Node |
 | --- | --- | ---: | ---: |
 | `merge/test/test-diff.ts` | [`test_diff.ml`](../test/upstream/merge/test_diff.ml), 5 raw and 14 presentable registrations | 19/19 | 19/19 |
-| `merge/test/test-chunk.ts` | [`test_chunk.ml`](../test/upstream/merge/test_chunk.ml), construction and both update directions | 12/12 | 12/12 |
-| `collab/test/test-rebasing-collab.ts` | [Authority fixtures](../test/upstream/collab/README.md#authority-fixture-mapping), eight scripted cases and 100 seeded schedules grouped under the randomized case | 9/10 | 9/10 |
-| `collab/test/test-collab.ts` | [Client fixture dependencies](../test/upstream/collab/README.md#client-fixture-dependencies) | 0/14 | 0/14 |
+| `merge/test/test-chunk.ts` | [`test_chunk.ml`](../test/upstream/merge/test_chunk.ml), construction and both update directions through production State | 12/12 | 12/12 |
+| `collab/test/test-rebasing-collab.ts` | [Authority fixtures](../test/upstream/collab/README.md#authority-fixture-mapping), nine scripted cases including rebased undo, and 100 seeded schedules grouped under the randomized case | 10/10 | 10/10 |
+| `collab/test/test-collab.ts` | [Client fixtures](../test/upstream/collab/README.md#client-fixture-mapping), including history replay, transaction identity, reconfiguration, and shared effects | 14/14 | 14/14 |
 
-Each runtime also passes four supplemental cases covering lone surrogates,
-diff budgets, overrides and effect mapping. The Chunk tests use an ASCII
-fixture Text adapter. The authority tests use a test-only change algebra and
-peer simulator. The production Text, ChangeDesc, ChangeSet and StateEffect
-adapters need their own conformance runs when State is available. The rebasing
-case `properly undoes rebased changes` requires editor transactions and
-history. Client configuration, version and pending state, receive transactions,
-annotations and shared effects remain to be ported. Merge split and unified
-views, decorations, spacers, conflict controls and their UI testing also remain.
+Both runtimes also run three supplemental Merge diff cases and two State
+chunk cases covering UTF-16 edits, chunk sharing, and overlapping windows.
+The Collab fixtures apply updates through production State transactions and
+the Commands history adapter. Supplemental cases cover dropped and shifted
+effects, absent versus present-empty effects, and UTF-16 edits through
+receive and acknowledgement. Collab still needs delivery and dispatch in a
+host editor and end-to-end client integration tests. Merge split and unified
+views, decorations, spacers, conflict controls and their UI tests remain open.
 
 The two backends matched the pinned JavaScript diff and presentable diff on
 16,000 generated well-formed UTF-16 pairs. A second corpus generated arbitrary
@@ -783,6 +788,12 @@ A generated Melange/Node comparison also matched 80 initial Chunk builds
 and 480 incremental updates against the pinned JavaScript implementation.
 The authority loop processed 100,000 submitted and 100,000 intervening
 updates in a Melange/Node stack test with constant-cost fixture operations.
+The production client queued and acknowledged 50,001 effect-only transactions
+in a local stress run on each backend. The pending queue shares its lists
+with earlier states and consumes acknowledgements from the front.
+A local Melange/Node differential run against the pinned JavaScript Collab
+implementation matched documents, pending changes, versions, and receive
+annotations across 10,000 events in 100 seeded schedules with UTF-16 edits.
 
 The OCaml diff returns precision with each call and requires an injected
 clock for nonzero timeouts. This replaces upstream process-wide scratch state
@@ -795,8 +806,10 @@ The [localized update benchmark](../test/perf/merge/README.md) checks
 and checks reuse of unaffected chunk records. Chunk updates also share the
 unchanged list tail when the remaining coordinates are unchanged. The
 list still traverses chunks up to the last affected region and updates
-coordinates in the suffix when the document length changes. Document editing,
-rope sharing and full UI invalidation will need separate integration checks.
+coordinates in the suffix when the document length changes. Both runtimes
+check full-build equivalence on State ropes, including edits in lines as long
+as 1,048,576 UTF-16 units. The native benchmark caps allocation at 64 KiB
+for a localized update in those lines. Host UI invalidation remains untested.
 
 On repeated seed matches, Diff builds a linear extension index for a seed
 after direct extensions scan a full range's worth of units. The matching

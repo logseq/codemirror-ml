@@ -1,4 +1,4 @@
-(** Authority-side rebasing for an ordered collaborative editing log. *)
+(** Client state and authority-side rebasing for collaborative editing. *)
 
 type ('changes, 'state_effect) update = {
   changes : 'changes;
@@ -51,3 +51,48 @@ module Make (Ops : Operations) : sig
       mapped in the resulting coordinates, preserving their order and absent vs.
       present status. Errors from the change algebra are propagated. *)
 end
+
+type wire_update =
+  (Codemirror_ml_state.Change_set.t, Codemirror_ml_state.State_effect.t) update
+
+type authority_update = Codemirror_ml_state.Change_desc.t accepted_update
+
+val rebase_updates :
+  wire_update list ->
+  over:authority_update list ->
+  (wire_update list, string) result
+(** The authority helper using the production State change and effect algebra.
+    Change algebra failures are returned as error messages. *)
+
+type local_update = private {
+  origin : Codemirror_ml_state.Transaction.t;
+  update : wire_update;
+}
+(** A pending update may be remapped while [origin] continues to identify the
+    exact transaction that first produced it. *)
+
+val collab :
+  ?start_version:int ->
+  ?client_id:string ->
+  ?shared_effects:
+    (Codemirror_ml_state.Transaction.t ->
+    Codemirror_ml_state.State_effect.t list) ->
+  unit ->
+  Codemirror_ml_state.Extension.t
+(** Install collaboration with starting version zero by default. A missing
+    client ID is generated once per extension instance. [shared_effects] selects
+    effects to send and defaults to the empty list. *)
+
+val receive_updates :
+  Codemirror_ml_state.Editor_state.t ->
+  wire_update list ->
+  Codemirror_ml_state.Transaction.t
+(** Translate the authority suffix after the confirmed version into a single
+    transaction. The transaction acknowledges the local prefix, remaps pending
+    updates, and applies foreign edits and effects. *)
+
+val sendable_updates : Codemirror_ml_state.Editor_state.t -> local_update list
+(** Return the local pending updates in creation order. *)
+
+val get_synced_version : Codemirror_ml_state.Editor_state.t -> int
+val get_client_id : Codemirror_ml_state.Editor_state.t -> string
