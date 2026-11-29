@@ -1,319 +1,217 @@
-(* Based on CodeMirror view input.ts (8a90c7f7cd110aab365568221c37a3faa12794b8)
-   and CodeMirror state (651084c8a322b3a19b2bb3e00eee7d4a61d641af).
+(* Based on CodeMirror view (6.44.2, 139478818ccfd18b2625d3b6a7e5449087065225),
+   src/input.ts and src/extension.ts, and state (6.7.6, 651084c8a322b3a19b2bb3e00eee7d4a61d641af).
    Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others.
    Distributed under the MIT license. *)
 
-module Text = struct
-  type t = int array
-  type error = Invalid_code_unit of { index : int; value : int }
-
-  let of_utf16 units =
-    let rec check index =
-      if index = Array.length units then Ok (Array.copy units)
-      else
-        let value = units.(index) in
-        if value < 0 || value > 0xffff then
-          Error (Invalid_code_unit { index; value })
-        else check (index + 1)
-    in
-    check 0
-
-  let to_utf16 = Array.copy
-  let length = Array.length
-end
+open Codemirror_ml_state
 
 type span = { from : int; to_ : int }
-type selection = { ranges : span list; main_index : int }
-type line = { span : span; text : Text.t }
+type text_filter = Utf16.t -> Editor_state.t -> Utf16.t
 
-type document = {
-  length : int;
-  line_at : int -> line;
-  slice : separator:Text.t -> from:int -> to_:int -> Text.t;
-}
+let clipboard_input_filter : (text_filter, text_filter list) Facet.t =
+  Facet.define_list ()
 
-type editor = {
-  document : document;
-  selection : selection;
-  line_separator : Text.t option;
-  read_only : bool;
-  input_filters : (Text.t -> Text.t) list;
-  output_filters : (Text.t -> Text.t) list;
-}
+let clipboard_output_filter : (text_filter, text_filter list) Facet.t =
+  Facet.define_list ()
 
-type insertion = { lines : Text.t list; length : int }
-type edit = { span : span; insert : insertion }
+let filtered state facet text =
+  List.fold_left
+    (fun text filter -> filter text state)
+    text
+    (Editor_state.facet state facet)
 
-type cursor =
-  | After_paste of int
-  | Mapped_cursor of { pos : int; source_index : int }
-  | Merged_cursor of int
-
-type selection_intent =
-  | Map_existing
-  | Set_cursors of { cursors : cursor list; main_index : int }
-  | Select_drop of { anchor : int; head : int }
-
-type user_event = Delete_cut | Input_paste | Input_drop | Move_drop
-
-let user_event_name = function
-  | Delete_cut -> "delete.cut"
-  | Input_paste -> "input.paste"
-  | Input_drop -> "input.drop"
-  | Move_drop -> "move.drop"
-
-type transaction = {
-  edits : edit list;
-  selection : selection_intent;
-  user_event : user_event;
-  scroll_into_view : bool;
-  focus_before_dispatch : bool;
-}
-
-type marker = Text.t option
+type marker = Utf16.t option
 
 let empty_marker = None
-let empty_text = [||]
-let lf = [| 0x0a |]
-let is_empty text = Text.length text = 0
-let is_cursor span = span.from = span.to_
-
-let filtered filters text =
-  List.fold_left (fun text filter -> filter text) text filters
-
-let configured_separator editor =
-  match editor.line_separator with
-  | Some separator when not (is_empty separator) -> Some separator
-  | _ -> None
-
-let line_break editor = Option.value (configured_separator editor) ~default:lf
-
-let insertion lines =
-  let length =
-    List.fold_left (fun length line -> length + Text.length line + 1) (-1) lines
-  in
-  { lines; length }
+let is_empty text = Utf16.length text = 0
 
 let join separator = function
-  | [] -> empty_text
-  | [ text ] -> text
+  | [] -> Utf16.empty
   | first :: rest ->
-      let separator_length = Text.length separator in
-      let total =
+      let reversed =
         List.fold_left
-          (fun length text -> length + separator_length + Text.length text)
-          (Text.length first) rest
+          (fun parts value -> value :: separator :: parts)
+          [ first ] rest
       in
-      let joined = Array.make total 0 in
-      let append offset text =
-        let length = Text.length text in
-        Array.blit text 0 joined offset length;
-        offset + length
-      in
-      let append_fragment offset text = append (append offset separator) text in
-      let _ = List.fold_left append_fragment (append 0 first) rest in
-      joined
+      Utf16.concat (List.rev reversed)
 
-let to_insertion separator text =
-  let length = Text.length text in
-  let break_width =
-    match separator with
-    | None ->
-        fun index ->
-          if text.(index) = 0x0a then 1
-          else if text.(index) <> 0x0d then 0
-          else if index + 1 < length && text.(index + 1) = 0x0a then 2
-          else 1
-    | Some separator ->
-        let width = Text.length separator in
-        let rec matches start index =
-          index = width
-          || text.(start + index) = separator.(index)
-             && matches start (index + 1)
-        in
-        fun index ->
-          if width <= length - index && matches index 0 then width else 0
-  in
-  let rec split start index lines =
-    if index = length then
-      List.rev (Array.sub text start (length - start) :: lines)
-    else
-      let width = break_width index in
-      if width = 0 then split start (index + 1) lines
-      else
-        let next = index + width in
-        split next next (Array.sub text start (index - start) :: lines)
-  in
-  insertion (split 0 0 [])
+let span_of_range range =
+  { from = Selection_range.from range; to_ = Selection_range.to_ range }
 
-let slice editor ~separator span =
-  editor.document.slice ~separator ~from:span.from ~to_:span.to_
+let slice state { from; to_ } = Editor_state.slice_doc state ~from ~to_ ()
+let edit { from; to_ } insert = Change_set.Edit { from; to_ = Some to_; insert }
+let insert_text span text = edit span (Some (Change_set.Text text))
+let delete span = edit span None
 
-let add_edit span insert edits =
-  if is_cursor span && insert.length = 0 then edits
-  else { span; insert } :: edits
+let dispatchable state ?selection ?scroll_into_view ~user_event changes =
+  Editor_state.update state
+    [ Transaction.spec ~changes ?selection ?scroll_into_view ~user_event () ]
 
 type copy_action = Copy | Cut
 
 type copy_result =
   | Copy_unhandled
-  | Copied of { text : Text.t; marker : marker; cut : transaction option }
+  | Copied of { text : Utf16.t; marker : marker; cut : Transaction.t option }
 
-let copy_lines document ranges =
-  let rec collect last fragments spans = function
+let copy_lines doc ranges =
+  let length = Text.length doc in
+  let rec collect last_end fragments spans = function
     | [] -> (List.rev fragments, List.rev spans)
     | range :: rest ->
-        let line = document.line_at range.from in
-        let from = line.span.from in
-        if last = from then collect last fragments spans rest
+        let pos = Selection_range.from range in
+        if pos <= last_end then collect last_end fragments spans rest
         else
-          let to_ = min document.length (line.span.to_ + 1) in
-          collect from (line.text :: fragments) ({ from; to_ } :: spans) rest
+          let line = Text.line_at doc pos in
+          let to_ = min length (line.to_ + 1) in
+          collect line.to_ (line.text :: fragments)
+            ({ from = line.from; to_ } :: spans)
+            rest
   in
   collect (-1) [] [] ranges
 
-let copy editor ~owns_selection action =
+let copy state ~owns_selection action =
   if not owns_selection then Copy_unhandled
   else
-    let separator = line_break editor in
+    let ranges = Editor_selection.ranges (Editor_state.selection state) in
     let selected =
-      List.filter (fun range -> not (is_cursor range)) editor.selection.ranges
+      List.filter_map
+        (fun range ->
+          if Selection_range.is_empty range then None
+          else Some (span_of_range range))
+        ranges
     in
     let linewise = selected = [] in
-    let fragments, ranges =
-      if linewise then copy_lines editor.document editor.selection.ranges
-      else (List.map (slice editor ~separator) selected, selected)
+    let fragments, spans =
+      if linewise then copy_lines (Editor_state.doc state) ranges
+      else (List.map (slice state) selected, selected)
     in
-    let text = filtered editor.output_filters (join separator fragments) in
+    let text =
+      join (Editor_state.line_break state) fragments
+      |> filtered state clipboard_output_filter
+    in
     if is_empty text && not linewise then Copy_unhandled
     else
       let marker = if linewise then Some text else None in
       let cut =
         match action with
-        | Cut when not editor.read_only ->
-            let empty = insertion [ empty_text ] in
-            let edits =
-              List.fold_left
-                (fun edits span -> add_edit span empty edits)
-                [] ranges
-              |> List.rev
-            in
+        | Cut when not (Editor_state.read_only state) ->
             Some
-              {
-                edits;
-                selection = Map_existing;
-                user_event = Delete_cut;
-                scroll_into_view = true;
-                focus_before_dispatch = false;
-              }
+              (dispatchable state ~user_event:"delete.cut"
+                 ~scroll_into_view:true
+                 (Change_set.Specs (List.map delete spans)))
         | Copy | Cut -> None
       in
       Copied { text; marker; cut }
 
 type paste_payload =
   | Clipboard_unavailable
-  | Clipboard_data of { plain : Text.t option; uri_list : Text.t option }
+  | Clipboard_data of { plain : Utf16.t option; uri_list : Utf16.t option }
 
-type paste_result = Paste_consumed | Capture_paste | Pasted of transaction
+type paste_result = Paste_consumed | Capture_paste | Pasted of Transaction.t
 
-let cursor_pos = function
-  | After_paste pos | Mapped_cursor { pos; _ } | Merged_cursor pos -> pos
+let take_insert convert repeated = function
+  | fragment :: rest -> (convert fragment, rest)
+  | [] -> (Lazy.force repeated, [])
 
-let set_cursors ~main_index cursors =
-  let ordered =
-    cursors
-    |> List.mapi (fun index cursor -> (index, cursor))
-    |> List.stable_sort (fun (_, a) (_, b) ->
-        compare (cursor_pos a) (cursor_pos b))
-  in
-  let rec collect count main reversed = function
-    | [] -> Set_cursors { cursors = List.rev reversed; main_index = main }
-    | (index, cursor) :: rest ->
-        let pos = cursor_pos cursor in
-        let count, reversed =
-          match reversed with
-          | previous :: tail when cursor_pos previous = pos ->
-              (count, Merged_cursor pos :: tail)
-          | _ -> (count + 1, cursor :: reversed)
+let after_paste pos = Selection_range.cursor ~assoc:(-1) pos
+
+let shift_cursor shift range =
+  if shift = 0 then range
+  else
+    let pos = Selection_range.from range + shift in
+    if Selection_range.is_undirectional range then
+      Selection_range.undirectional ~from:pos pos
+    else
+      Selection_range.cursor
+        ~assoc:(Selection_range.assoc range)
+        ?bidi_level:(Selection_range.bidi_level range)
+        ?goal_column:(Selection_range.goal_column range)
+        pos
+
+(* The selection ranges and change specs are in document order. Accumulate the
+   displacement of preceding edits so each cursor is mapped once. *)
+let paste_ranges text fragments ranges =
+  let convert fragment = Text.of_lines [ fragment ] in
+  let repeated = Lazy.from_val text in
+  let rec collect shift last_start last_insertion fragments edits cursors =
+    function
+    | [] -> (List.rev edits, List.rev cursors)
+    | range :: rest ->
+        let span = span_of_range range in
+        let insert, fragments = take_insert convert repeated fragments in
+        let width = Text.length insert in
+        let shift = shift + width - (span.to_ - span.from) in
+        let pos = span.to_ + shift in
+        (* A backward-associated deletion cursor stays before an insertion
+           that started at the same position. *)
+        let pos =
+          if span.from = last_start && width = 0 then pos - last_insertion
+          else pos
         in
-        let main = if index = main_index then count - 1 else main in
-        collect count main reversed rest
+        let last_insertion = if span.from = span.to_ then width else 0 in
+        collect shift span.from last_insertion fragments
+          (insert_text span insert :: edits)
+          (after_paste pos :: cursors)
+          rest
   in
-  collect 0 0 [] ordered
+  collect 0 (-1) 0 fragments [] [] ranges
 
-let complete_paste editor ~marker raw =
-  let input = filtered editor.input_filters raw in
-  let separator = configured_separator editor in
-  let text = to_insertion separator input in
-  let { ranges; main_index } = editor.selection in
-  let per_line = List.length text.lines = List.length ranges in
+let paste_lines state input fragments ranges =
+  let doc = Editor_state.doc state in
+  let line_break = Editor_state.line_break state in
+  let convert value =
+    Editor_state.to_text state (Utf16.append value line_break)
+  in
+  let repeated = lazy (convert input) in
+  let rec collect shift last_end fragments edits cursors = function
+    | [] -> (List.rev edits, List.rev cursors)
+    | range :: rest ->
+        let pos = Selection_range.from range in
+        if pos <= last_end then
+          collect shift last_end fragments edits
+            (shift_cursor shift range :: cursors)
+            rest
+        else
+          let line = Text.line_at doc pos in
+          let insert, fragments = take_insert convert repeated fragments in
+          let shift = shift + Text.length insert in
+          let span = { from = line.from; to_ = line.from } in
+          collect shift line.to_ fragments
+            (insert_text span insert :: edits)
+            (after_paste (pos + shift) :: cursors)
+            rest
+  in
+  collect 0 (-1) fragments [] [] ranges
+
+let complete_paste state ~marker raw =
+  let input = filtered state clipboard_input_filter raw in
+  let text = Editor_state.to_text state input in
+  let selection = Editor_state.selection state in
+  let ranges = Editor_selection.ranges selection in
+  let fragments =
+    if Text.lines text = List.length ranges then Text.to_lines text else []
+  in
   let linewise =
     match marker with
-    | Some previous when List.for_all is_cursor ranges ->
-        previous = join lf text.lines
-    | _ -> false
+    | Some previous ->
+        List.for_all Selection_range.is_empty ranges
+        && Utf16.equal previous (Text.to_string text)
+    | None -> false
   in
-  let separator_text = line_break editor in
-  let linewise_insert text =
-    to_insertion separator (join empty_text [ text; separator_text ])
+  let edits, cursors =
+    if linewise then paste_lines state input fragments ranges
+    else paste_ranges text fragments ranges
   in
-  let repeated =
-    if linewise && not per_line then linewise_insert input else text
+  let selection =
+    Editor_selection.create
+      ~main_index:(Editor_selection.main_index selection)
+      cursors
   in
-  let rec distribute index shift last_start previous_width fragments edits
-      cursors = function
-    | [] -> (List.rev edits, set_cursors ~main_index (List.rev cursors))
-    | range :: rest ->
-        let target =
-          if linewise then
-            let from = (editor.document.line_at range.from).span.from in
-            { from; to_ = from }
-          else range
-        in
-        if linewise && target.from = last_start then
-          let cursor =
-            Mapped_cursor { pos = range.from + shift; source_index = index }
-          in
-          distribute (index + 1) shift last_start previous_width fragments edits
-            (cursor :: cursors) rest
-        else
-          let insert, fragments =
-            match fragments with
-            | fragment :: remaining ->
-                let insert =
-                  if linewise then linewise_insert fragment
-                  else insertion [ fragment ]
-                in
-                (insert, remaining)
-            | [] -> (repeated, [])
-          in
-          let shift = shift + insert.length - (target.to_ - target.from) in
-          (* A deletion's own backward-associated cursor remains before an
-             earlier insertion at the same start when changeByRange maps it. *)
-          let pos = range.to_ + shift in
-          let pos =
-            if (not linewise) && target.from = last_start && insert.length = 0
-            then pos - previous_width
-            else pos
-          in
-          let cursor = After_paste pos in
-          let edits = add_edit target insert edits in
-          let width = if is_cursor target then insert.length else 0 in
-          distribute (index + 1) shift target.from width fragments edits
-            (cursor :: cursors) rest
-  in
-  let fragments = if per_line then text.lines else [] in
-  let edits, selection = distribute 0 0 (-1) 0 fragments [] [] ranges in
-  {
-    edits;
-    selection;
-    user_event = Input_paste;
-    scroll_into_view = true;
-    focus_before_dispatch = false;
-  }
+  dispatchable state ~selection ~user_event:"input.paste" ~scroll_into_view:true
+    (Change_set.Specs edits)
 
-let paste editor ~marker payload =
-  if editor.read_only then Paste_consumed
+let paste state ~marker payload =
+  if Editor_state.read_only state then Paste_consumed
   else
     match payload with
     | Clipboard_unavailable -> Capture_paste
@@ -321,87 +219,70 @@ let paste editor ~marker payload =
         let text =
           match plain with
           | Some text when not (is_empty text) -> text
-          | _ -> Option.value uri_list ~default:empty_text
+          | _ -> Option.value uri_list ~default:Utf16.empty
         in
-        Pasted (complete_paste editor ~marker text)
+        Pasted (complete_paste state ~marker text)
 
-type drag_start = { source : span; transfer_text : Text.t option }
+type drag_start = { source : Selection_range.t; transfer_text : Utf16.t option }
 
-let start_drag (editor : editor) ~draggable_widget ~transfer_available =
-  let { ranges; main_index } = editor.selection in
-  let main = List.nth ranges main_index in
+let start_drag state ~draggable_widget ~transfer_available =
+  let main = Editor_selection.main (Editor_state.selection state) in
   let source =
     match draggable_widget with
-    | Some widget when widget.from >= main.to_ || widget.to_ <= main.from ->
-        widget
+    | Some widget
+      when widget.from >= Selection_range.to_ main
+           || widget.to_ <= Selection_range.from main ->
+        Selection_range.undirectional ~from:widget.from widget.to_
     | _ -> main
   in
   let transfer_text =
     if transfer_available then
       Some
-        (filtered editor.output_filters
-           (slice editor ~separator:(line_break editor) source))
+        (slice state (span_of_range source)
+        |> filtered state clipboard_output_filter)
     else None
   in
   { source; transfer_text }
 
+let map_drag_source source changes = Selection_range.map source changes
+
 type 'file drop_transfer =
   | No_transfer
-  | Transfer of { text : Text.t option; files : 'file list }
+  | Transfer of { text : Utf16.t option; files : 'file list }
 
 type 'file drop_result =
   | Drop_unhandled
   | Drop_consumed
   | Read_files of 'file list
-  | Dropped of transaction
+  | Dropped of Transaction.t
 
-let insert_at pos insert = { span = { from = pos; to_ = pos }; insert }
-
-let drop_changes pos insert = function
-  | None -> ([ insert_at pos insert ], pos, pos + insert.length, Input_drop)
-  | Some source when is_cursor source ->
-      ([ insert_at pos insert ], pos, pos + insert.length, Move_drop)
-  | Some source ->
-      let deletion = { span = source; insert = insertion [ empty_text ] } in
-      let inside = source.from <= pos && pos < source.to_ in
-      let insertion = insert_at (if inside then source.to_ else pos) insert in
-      let edits, anchor =
-        if pos < source.from then ([ insertion; deletion ], pos)
-        else
-          ( [ deletion; insertion ],
-            max source.from (pos - (source.to_ - source.from)) )
-      in
-      (* The deletion precedes the insertion in the upstream ChangeSet. At a
-         point inside the deletion (including its start), both associations
-         map to its start. At its end they bracket the inserted text. *)
-      let head = if inside then anchor else anchor + insert.length in
-      (edits, anchor, head, Move_drop)
-
-let drop_text editor ~position ~move ~local_source raw =
-  let text = filtered editor.input_filters raw in
+let drop_text state ~position ~move ~local_source raw =
+  let text = filtered state clipboard_input_filter raw in
   if is_empty text then None
   else
     let pos = position () in
-    let source =
-      match local_source with Some _ when move () -> local_source | _ -> None
+    let insertion =
+      edit { from = pos; to_ = pos } (Some (Change_set.String text))
     in
-    let insert = to_insertion (configured_separator editor) text in
-    let edits, anchor, head, user_event = drop_changes pos insert source in
-    Some
-      {
-        edits;
-        selection = Select_drop { anchor; head };
-        user_event;
-        scroll_into_view = false;
-        focus_before_dispatch = true;
-      }
+    let changes, user_event =
+      match local_source with
+      | Some range when move () ->
+          ( Change_set.Specs [ delete (span_of_range range); insertion ],
+            "move.drop" )
+      | _ -> (insertion, "input.drop")
+    in
+    let changes = Editor_state.changes state changes in
+    let anchor = Change_set.map_pos changes ~assoc:(-1) pos in
+    let head = Change_set.map_pos changes ~assoc:1 pos in
+    let selection = Editor_selection.single ~head anchor in
+    Some (dispatchable state ~selection ~user_event (Change_set.Set changes))
 
-let drop editor ~position ~local_source ~move = function
+let drop state ~position ~local_source ~move = function
   | No_transfer -> Drop_unhandled
-  | Transfer _ when editor.read_only -> Drop_consumed
+  | Transfer _ when Editor_state.read_only state -> Drop_consumed
   | Transfer { files = _ :: _ as files; _ } -> Read_files files
   | Transfer { text = Some text; _ } when not (is_empty text) -> (
-      match drop_text editor ~position ~move ~local_source text with
+      match drop_text state ~position ~move ~local_source text with
       | Some transaction -> Dropped transaction
       | None -> Drop_consumed)
   | Transfer _ -> Drop_unhandled
@@ -409,19 +290,19 @@ let drop editor ~position ~local_source ~move = function
 let looks_binary text =
   let is_control unit = unit <= 0x08 || (unit >= 0x0e && unit <= 0x1f) in
   let rec scan index previous =
-    if index = Text.length text then false
+    if index = Utf16.length text then false
     else
-      let current = is_control text.(index) in
+      let current = is_control (Utf16.get text index) in
       if current && previous then true else scan (index + 1) current
   in
   scan 0 false
 
-let complete_file_drop editor ~position files =
+let complete_file_drop state ~position files =
   let text =
     List.filter_map
       (function
         | Some text when not (looks_binary text) -> Some text | _ -> None)
       files
-    |> join (line_break editor)
+    |> join (Editor_state.line_break state)
   in
-  drop_text editor ~position ~move:(fun () -> false) ~local_source:None text
+  drop_text state ~position ~move:(fun () -> false) ~local_source:None text
