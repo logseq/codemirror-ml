@@ -2,14 +2,14 @@
 
 Pinned upstream commit `139478818ccfd18b2625d3b6a7e5449087065225`. The 24 Node HeightMap cases are tracked separately in the [parity matrix](parity-matrix.md).
 
-The 217 adaptations run in native OCaml and Melange with Node. They substitute deterministic inputs for browser-dependent observations. The 59 direct cases run in Chromium. Where a case has both types of tests, this table counts it under Chromium.
+The 217 adaptations run in native OCaml and Melange with Node. They substitute deterministic inputs for browser-dependent observations. The 91 direct cases run in Chromium. Where a case has both types of tests, this table counts it under Chromium.
 
 | Upstream file | Adapted | Chromium | Browser | Browser input adapter | Host feature | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | `webtest-bidi.ts` | 96 | 40 | 0 | 0 | 0 | 136 |
 | `webtest-composition.ts` | 0 | 0 | 0 | 30 | 0 | 30 |
-| `webtest-coords.ts` | 0 | 1 | 30 | 0 | 0 | 31 |
-| `webtest-direction.ts` | 0 | 0 | 2 | 0 | 0 | 2 |
+| `webtest-coords.ts` | 0 | 31 | 0 | 0 | 0 | 31 |
+| `webtest-direction.ts` | 0 | 2 | 0 | 0 | 0 | 2 |
 | `webtest-domchange.ts` | 0 | 0 | 0 | 27 | 0 | 27 |
 | `webtest-draw-decoration.ts` | 93 | 4 | 0 | 0 | 0 | 97 |
 | `webtest-draw.ts` | 15 | 12 | 0 | 0 | 0 | 27 |
@@ -17,7 +17,7 @@ The 217 adaptations run in native OCaml and Melange with Node. They substitute d
 | `webtest-extension.ts` | 6 | 0 | 0 | 0 | 0 | 6 |
 | `webtest-hover.ts` | 0 | 0 | 0 | 0 | 4 | 4 |
 | `webtest-motion.ts` | 0 | 2 | 0 | 0 | 0 | 2 |
-| **Total** | 217 | 59 | 32 | 57 | 4 | 369 |
+| **Total** | 217 | 91 | 0 | 57 | 4 | 369 |
 
 Line numbers and titles follow the pinned upstream manifest.
 
@@ -209,54 +209,56 @@ The trusted composition event and DOM mutation sequence is pending in Editor_hos
 ## webtest-coords.ts
 
 [Pinned source](https://code.haverbeke.berlin/codemirror/view/src/commit/139478818ccfd18b2625d3b6a7e5449087065225/test/webtest-coords.ts)
+ · [`browser_coordinates.ml`](../test/upstream/view/browser_coordinates/browser_coordinates.ml)
  · [`melange/browser_editor_render.ml`](../test/melange/browser_editor_render.ml)
 
 Requires glyph boxes, browser hit testing, wrapping, bidi layout, or inline widget measurements. The hidden-panel fixture also needs browser panel mounting.
 
 | Line | Status | Upstream title |
 | ---: | --- | --- |
-| 30 | Browser | EditorView coords can find coordinates for simple text |
-| 40 | Browser | EditorView coords can find coordinates in text scrolled into view horizontally |
-| 49 | Browser | EditorView coords can find coordinates in decorated text |
-| 60 | Browser | EditorView coords can find coordinates in line-wrapped text |
-| 68 | Browser | EditorView coords returns the proper position for coordinates past the end of a wrapped line |
-| 74 | Browser | EditorView coords can find coordinates in decorated line-wrapped text |
-| 88 | Browser | EditorView coords can find coordinates in RTL text |
-| 104 | Browser | EditorView coords can find coordinates in bidi text |
-| 117 | Browser | EditorView coords can find coordinates in wrapped bidi text |
-| 138 | Browser | EditorView coords takes coordinates before side=1 widgets |
-| 150 | Browser | EditorView coords takes coordinates after side=-1 widgets |
-| 162 | Browser | EditorView coords respects sides for widgets wrapped in marks |
-| 177 | Browser | EditorView coords takes coordinates between widgets |
-| 190 | Browser | EditorView coords takes coordinates before side=1 block widgets |
-| 204 | Browser | EditorView coords takes coordinates after side=-1 block widgets |
-| 218 | Browser | EditorView coords takes coordinates around non-inclusive block widgets |
-| 226 | Browser | EditorView coords takes proper coordinates for elements on decoration boundaries |
-| 232 | Browser | EditorView coords can find coordinates around a side=1 block widget |
-| 240 | Browser | EditorView coords can find coordinates around a side=-1 block widget |
-| 248 | Browser | EditorView coords can handle positions between non-uniform lines |
-| 255 | Browser | EditorView coords can handle coordinates above small text in a non-uniform line |
-| 267 | Browser | coordsForChar returns reasonable coords |
+| 30 | Chromium | EditorView coords can find coordinates for simple text |
+| 40 | Chromium | EditorView coords can find coordinates in text scrolled into view horizontally |
+| 49 | Chromium | EditorView coords can find coordinates in decorated text |
+| 60 | Chromium | EditorView coords can find coordinates in line-wrapped text |
+| 68 | Chromium | EditorView coords returns the proper position for coordinates past the end of a wrapped line |
+| 74 | Chromium | EditorView coords can find coordinates in decorated line-wrapped text |
+| 88 | Chromium | EditorView coords can find coordinates in RTL text |
+| 104 | Chromium | EditorView coords can find coordinates in bidi text |
+| 117 | Chromium | EditorView coords can find coordinates in wrapped bidi text |
+| 138 | Chromium | EditorView coords takes coordinates before side=1 widgets |
+| 150 | Chromium | EditorView coords takes coordinates after side=-1 widgets |
+| 162 | Chromium | EditorView coords respects sides for widgets wrapped in marks |
+| 177 | Chromium | EditorView coords takes coordinates between widgets |
+| 190 | Chromium | EditorView coords takes coordinates before side=1 block widgets |
+| 204 | Chromium | EditorView coords takes coordinates after side=-1 block widgets |
+| 218 | Chromium | EditorView coords takes coordinates around non-inclusive block widgets |
+| 226 | Chromium | EditorView coords takes proper coordinates for elements on decoration boundaries |
+| 232 | Chromium | EditorView coords can find coordinates around a side=1 block widget |
+| 240 | Chromium | EditorView coords can find coordinates around a side=-1 block widget |
+| 248 | Chromium | EditorView coords can handle positions between non-uniform lines |
+| 255 | Chromium | EditorView coords can handle coordinates above small text in a non-uniform line |
+| 267 | Chromium | coordsForChar returns reasonable coords |
 | 280 | Chromium | coordsForChar returns null for non-rendered characters |
-| 287 | Browser | coordsForChar returns proper rectangles in right-to-left text |
-| 295 | Browser | coordsForChar doesn't include space taken up by widgets |
-| 308 | Browser | coordsForChar returns positions for wrap points |
-| 323 | Browser | coordsForChar works in right-to-left text |
-| 337 | Browser | coordsForChar returns the outside of the line points out of a non-dominant span at line end/start (LTR) |
-| 345 | Browser | coordsForChar returns the outside of the line points out of a non-dominant span at line end/start (RTL) |
-| 353 | Browser | coordsForChar can handle nested elements with direction breaks |
-| 359 | Browser | coordsForChar doesn't crash on non-rendered content |
+| 287 | Chromium | coordsForChar returns proper rectangles in right-to-left text |
+| 295 | Chromium | coordsForChar doesn't include space taken up by widgets |
+| 308 | Chromium | coordsForChar returns positions for wrap points |
+| 323 | Chromium | coordsForChar works in right-to-left text |
+| 337 | Chromium | coordsForChar returns the outside of the line points out of a non-dominant span at line end/start (LTR) |
+| 345 | Chromium | coordsForChar returns the outside of the line points out of a non-dominant span at line end/start (RTL) |
+| 353 | Chromium | coordsForChar can handle nested elements with direction breaks |
+| 359 | Chromium | coordsForChar doesn't crash on non-rendered content |
 
 ## webtest-direction.ts
 
 [Pinned source](https://code.haverbeke.berlin/codemirror/view/src/commit/139478818ccfd18b2625d3b6a7e5449087065225/test/webtest-direction.ts)
+ · [`browser_coordinates.ml`](../test/upstream/view/browser_coordinates/browser_coordinates.ml)
 
 Requires computed editor and per-line CSS direction.
 
 | Line | Status | Upstream title |
 | ---: | --- | --- |
-| 7 | Browser | EditorView text direction notices the text direction |
-| 13 | Browser | EditorView text direction can compute direction per-line |
+| 7 | Chromium | EditorView text direction notices the text direction |
+| 13 | Chromium | EditorView text direction can compute direction per-line |
 
 ## webtest-domchange.ts
 

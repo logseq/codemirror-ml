@@ -86,7 +86,7 @@ implementation slices and their recorded runs.
 | Upstream workspace | Covered | Adapted | Blocked | Missing |
 | --- | ---: | ---: | ---: | ---: |
 | state | 172 | 0 | 0 | 0 |
-| view | 83 | 14 | 36 | 260 |
+| view | 115 | 14 | 4 | 260 |
 | language | 11 | 2 | 0 | 0 |
 | commands | 95 | 48 | 57 | 0 |
 | search | 49 | 0 | 0 | 0 |
@@ -105,7 +105,7 @@ implementation slices and their recorded runs.
 | lang-liquid | 0 | 0 | 0 | 26 |
 | lang-less | 0 | 0 | 0 | 21 |
 | lang-jinja | 0 | 0 | 0 | 37 |
-| **Total** | 410 | 96 | 122 | 571 |
+| **Total** | 442 | 96 | 90 | 571 |
 
 <!-- END GENERATED OCAML CASE COVERAGE -->
 
@@ -998,17 +998,17 @@ along with nine supplemental invariants, via `dune runtest` and
 `dune build @melange-tests`.
 
 Of the 369 pinned View web cases, 217 have deterministic adaptations on both
-backends and 59 run through the retained EditorView and its Chromium host.
-93 remain open, comprising 32 browser behavior cases, 57 browser-input
-adapter cases and four hover-tooltip cases. The [exact case inventory](view-web-case-coverage.md)
+backends and 91 run in Chromium. 61 remain open, comprising 57
+browser-input adapter cases and four hover-tooltip cases. The [exact case inventory](view-web-case-coverage.md)
 records each upstream title, source line, status and corresponding suite.
 The generated OCaml coverage table above recognizes literal test registrations.
 The case inventory also credits verified imperative and parameterized suites.
 
 The Melange adapter uses the existing DOM and Style_mod host. Trusted IME
-transactions, DOM mutation readback and repair,
-mobile VisualViewport scroll fallback, and Firefox and Safari behavior remain
-open. Native geometry depends on the toolkit host. Per-line native text
+transactions, DOM mutation readback and repair, and Firefox and Safari
+behavior remain open. A reduced VisualViewport fallback is verified by a
+Chromium adapter contract. Real mobile pinch and on-screen keyboard
+scenarios remain unverified. Native geometry depends on the toolkit host. Per-line native text
 direction and inline virtual gap sizing need toolkit support.
 
 An edit within one undecorated render window reuses unaffected line subtrees

@@ -481,8 +481,15 @@
             "cm6:cb2e6716510e97b479714f2cdaefe7ca55b7e12796253923fe8c460d1a9fb895",
             "cm6:3dd50d97b1113d084b6ee0f77579226290b7048efc60da101511b4efea43cd24"
           ],
-          "status": "blocked",
-          "reason": "Requires glyph boxes, browser hit testing, wrapping, bidi layout, or inline widget measurements. The hidden-panel fixture also needs browser panel mounting."
+          "status": "covered",
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/upstream/view/browser_coordinates/browser_coordinates.ml",
+            "binding": "coordinates",
+            "key": "title"
+          }
         },
         {
           "cases": [
@@ -510,8 +517,15 @@
             "cm6:869a0d07e608dd55be3b939040db21cd2c1a8b6b6170a71bf32600eb8d571ade",
             "cm6:b75fe872dab56422fa298f481cd841f03aef8135cd39ab25bec4aa41ef1c400c"
           ],
-          "status": "blocked",
-          "reason": "Requires computed editor and per-line CSS direction."
+          "status": "covered",
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/upstream/view/browser_coordinates/browser_coordinates.ml",
+            "binding": "directions",
+            "key": "title"
+          }
         }
       ]
     },
