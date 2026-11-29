@@ -91,11 +91,18 @@ type phrase_lookahead = {
   rightmost : int array;
 }
 
+type html_lookahead = {
+  from : int;
+  opening_end : int;
+  closing_name : (int * int) option;
+}
+
 type line = {
   text : Text.t;
   length : int;
   mutable prepared : Regexp.Utf16.t option;
   mutable lookahead : phrase_lookahead option;
+  mutable html : html_lookahead option;
 }
 
 type state = {
@@ -207,7 +214,6 @@ module Pattern = struct
   let link_definition = regexp {|\[[^\s\]]+\]\S+$|}
   let html = {|\s*<(?:/)?(\w+)(?:[^>]+)?>(?:[^<]+</\1>)?|}
   let html_line = regexp (html ^ "(?:" ^ html ^ ")*$")
-  let html_inline = regexp {|(\w+)[^>]+>[^<]+</\1>|}
   let link = regexp {|[^"]+":\S|}
   let non_space = regexp {|\S+|}
   let foot_cite = regexp {|\d+\]|}
@@ -284,6 +290,56 @@ let is_word unit =
 
 let is_non_space unit = unit >= 0 && not (Stream.is_whitespace_code_unit unit)
 
+let html_lookahead line from =
+  match line.html with
+  | Some result when result.from <= from && from <= result.opening_end -> result
+  | _ ->
+      let rec find unit pos =
+        if pos = line.length || unit_at line pos = unit then pos
+        else find unit (pos + 1)
+      in
+      let opening_end = find (Char.code '>') from in
+      let closing_name =
+        if opening_end = line.length then None
+        else
+          let closing = find (Char.code '<') (opening_end + 1) in
+          if
+            closing <= opening_end + 1
+            || unit_at line (closing + 1) <> Char.code '/'
+          then None
+          else
+            let start = closing + 2 in
+            let rec word_end i =
+              if is_word (unit_at line i) then word_end (i + 1) else i
+            in
+            let stop = word_end start in
+            if stop = start || unit_at line stop <> Char.code '>' then None
+            else Some (start, stop - start)
+      in
+      let result = { from; opening_end; closing_name } in
+      line.html <- Some result;
+      result
+
+let consume_inline_html line stream =
+  let from = Stream.pos stream in
+  if not (is_word (unit_at line from)) then false
+  else
+    let { opening_end; closing_name; _ } = html_lookahead line from in
+    match closing_name with
+    | Some (start, len) when from + len < opening_end ->
+        (* The closing tag fixes the backreference length. The opening
+           regex can backtrack to that prefix of the first word. *)
+        let rec equal i =
+          i = len
+          || unit_at line (from + i) = unit_at line (start + i)
+             && equal (i + 1)
+        in
+        if equal 0 then (
+          Stream.set_pos stream (start + len + 1);
+          true)
+        else false
+    | _ -> false
+
 let rec segment_end line pos =
   if pos = line.length || is_line_terminator (Text.get line.text pos) then pos
   else segment_end line (pos + 1)
@@ -355,7 +411,7 @@ let phrase_modifier line stream state = function
       if consume line Pattern.foot_cite stream then enable state Foot_cite;
       token_style state
   | '(' when consume line Pattern.special_char stream -> Some "character"
-  | '<' when consume line Pattern.html_inline stream -> Some "comment"
+  | '<' when consume_inline_html line stream -> Some "comment"
   | '?' when eat line stream '?' -> toggle line stream state Cite Pattern.cite 2
   | '=' when eat line stream '=' ->
       toggle line stream state Notextile Pattern.notextile 2
@@ -520,7 +576,13 @@ let token stream state =
     | Some line when line.text == text -> line
     | _ ->
         let line =
-          { text; length = Text.length text; prepared = None; lookahead = None }
+          {
+            text;
+            length = Text.length text;
+            prepared = None;
+            lookahead = None;
+            html = None;
+          }
         in
         state.line <- Some line;
         line
