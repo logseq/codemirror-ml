@@ -41,6 +41,14 @@ let equal left right =
 
 let max_length = Sys.max_string_length / 2
 
+let compact text =
+  if text.length * 2 = String.length text.packed then text
+  else
+    let length = text.length * 2 in
+    let packed = Bytes.create length in
+    Bytes.blit_string text.packed text.start packed 0 length;
+    of_packed (Bytes.unsafe_to_string packed)
+
 let concat = function
   | [] -> empty
   | [ text ] -> text

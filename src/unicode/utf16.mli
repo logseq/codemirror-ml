@@ -24,6 +24,10 @@ val sub : t -> int -> int -> t
 val append : t -> t -> t
 val concat : t list -> t
 
+val compact : t -> t
+(** Copies a view's code units into independently owned storage. The result can
+    outlive its source without retaining the source's backing allocation. *)
+
 val init : int -> (int -> int) -> (t, code_unit_error) result
 (** Calls the initializer in ascending index order. Each result must be in
     [0x0000..0xFFFF]. Stops at the first invalid unit. Raises [Invalid_argument]

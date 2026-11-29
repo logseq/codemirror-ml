@@ -30,6 +30,8 @@ let packed_sequence () =
     (Utf16.equal sequence (Utf16.concat [ left; Utf16.empty; right ]));
   check "equal nested views" true
     (Utf16.equal (Utf16.sub right 1 1) (units [ 0xdc01 ]));
+  check "compact preserves even an isolated surrogate" [| 0xdc01 |]
+    (Utf16.to_code_units (Utf16.compact (Utf16.sub right 1 1)));
   check "unequal views" false
     (Utf16.equal (Utf16.sub right 1 1) (Utf16.sub right 2 1));
   check "empty view at end" true
