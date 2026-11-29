@@ -3,4 +3,4 @@
  (public_name codemirror-ml.melange)
  (modes melange)
  (preprocess (pps melange.ppx))
- (libraries codemirror-ml.view codemirror-ml.style-mod))
+ (libraries codemirror-ml.view codemirror-ml.style-mod codemirror-ml.w3c-keyname))

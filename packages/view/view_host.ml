@@ -52,6 +52,12 @@ type t = {
   request_frame : (unit -> unit) -> unit -> unit;
   defer : (unit -> unit) -> unit;
   now_ms : unit -> float;
+  keymap_platform : Keymap.platform;
+  sync_panels : Panel_ui.t list -> unit;
+  panel_has_focus : field:string option -> string -> bool;
+  focus_panel : string -> Panel_ui.focus -> unit;
+  announce : Codemirror_ml_state.Utf16.t list -> unit;
+  mount_styles : Style_mod.t list -> unit;
   read_layout : unit -> layout option;
   measure_blocks : range -> Heightmap.measurement list;
   render : render -> bool;
@@ -76,6 +82,12 @@ let inert =
     request_frame = (fun _ () -> ());
     defer = (fun callback -> callback ());
     now_ms = (fun () -> 0.);
+    keymap_platform = Keymap.Other;
+    sync_panels = (fun _ -> ());
+    panel_has_focus = (fun ~field:_ _ -> false);
+    focus_panel = (fun _ _ -> ());
+    announce = (fun _ -> ());
+    mount_styles = (fun _ -> ());
     read_layout = (fun () -> None);
     measure_blocks = (fun _ -> []);
     render = (fun _ -> false);

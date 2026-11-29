@@ -5,6 +5,8 @@ module State = Codemirror_ml_state
 type t
 type view = t
 type update = t View_update.t
+type command = t -> bool
+type key_binding = Keymap.state_binding
 
 type attributes =
   | Static_attributes of View_attributes.t
@@ -25,6 +27,33 @@ type update_error = Update_in_progress | Transaction_start_mismatch of int
 
 val update_listener : (update -> unit, (update -> unit) list) State.Facet.t
 val exception_sink : (exn -> unit, (exn -> unit) list) State.Facet.t
+val announce : State.Utf16.t State.State_effect.key
+val history_input : [ `Undo | `Redo ] View_event.key
+(** Hosts add the typed history intent to a [beforeinput] event. *)
+
+val panels : (t -> Panel_ui.t option, (t -> Panel_ui.t option) list) State.Facet.t
+val style_modules : (Style_mod.t, Style_mod.t list) State.Facet.t
+val current_panels : t -> Panel_ui.t list
+val panel_has_focus : ?field:string -> t -> string -> bool
+val focus_panel : t -> string -> Panel_ui.focus -> unit
+
+val keymap : (key_binding list, Keymap.state_keymaps) State.Facet.t
+
+val key_binding :
+  ?key:Keymap.shortcut ->
+  ?mac:Keymap.shortcut ->
+  ?windows:Keymap.shortcut ->
+  ?linux:Keymap.shortcut ->
+  ?run:command ->
+  ?shift:command ->
+  ?any:(t -> Keymap.event -> Keymap.command_outcome) ->
+  ?scopes:Keymap.scope list ->
+  ?prevent_default:bool ->
+  ?stop_propagation:bool ->
+  unit -> key_binding
+
+val run_scope_handlers : ?scope:Keymap.scope -> t -> Keymap.event -> Keymap.dispatch_result
+val handle_keydown : t -> Keymap.event -> Keymap.dispatch_result
 
 val focus_change_effect :
   ( State.Editor_state.t -> bool -> State.State_effect.t option,

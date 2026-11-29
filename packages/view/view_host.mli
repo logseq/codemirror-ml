@@ -56,6 +56,12 @@ type t = {
   defer : (unit -> unit) -> unit;
       (** Schedule after the current host callback. *)
   now_ms : unit -> float;
+  keymap_platform : Keymap.platform;
+  sync_panels : Panel_ui.t list -> unit;
+  panel_has_focus : field:string option -> string -> bool;
+  focus_panel : string -> Panel_ui.focus -> unit;
+  announce : Codemirror_ml_state.Utf16.t list -> unit;
+  mount_styles : Style_mod.t list -> unit;
   read_layout : unit -> layout option;
   measure_blocks : range -> Heightmap.measurement list;
       (** Measure the currently mounted blocks in the specified render viewport.

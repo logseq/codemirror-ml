@@ -85,13 +85,14 @@ let sync_attributes element previous next =
         Dom.set_attribute element name value)
     next
 
-let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
+let bind ~root ~editor ~scroller ~content ?nonce ?(measure_blocks = fun _ -> [])
     ?(position = fun ~assoc:_ _ -> None) ?(hit_test = fun ~precise:_ _ -> None)
     ?caret_rect ?(grapheme_rect = fun _ -> None)
     ?(line_direction = fun _ -> None) ?covered ?scroll_into_view
     ?(destroy = fun () -> ()) ~render () =
   let document = Dom.document_of_root root in
   let window = Dom.window document in
+  let keys = Key_event.detect window in
   let scratch = lazy (Geometry.scratch document) in
   let node = Dom.node_of_element content in
   let content_target = Dom.target_of_node node in
@@ -119,12 +120,27 @@ let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
         | "compositionstart" | "compositionupdate" -> E.set_composing view true
         | "compositionend" -> E.set_composing view false
         | _ -> ());
+        let wrapped = wrap raw in
         let event =
           Event.create
             ~default_prevented:(Input.default_prevented raw)
-            (event_key name) (wrap raw)
+            (event_key name) wrapped
+        in
+        let event =
+          match wrapped with
+          | Text_input input when name = "beforeinput" -> (
+              match Input.input_type input with
+              | "historyUndo" -> Event.with_payload E.history_input `Undo event
+              | "historyRedo" -> Event.with_payload E.history_input `Redo event
+              | _ -> event)
+          | _ -> event
         in
         if E.handle_event view event then Input.prevent_default raw
+        else
+          match wrapped with
+          | Keyboard key when name = "keydown" && not (Input.is_composing key) ->
+              Key_event.apply (E.handle_keydown view (Key_event.normalize keys key)) key
+          | _ -> ()
   in
   let subscribe name =
     let target = event_target name in
@@ -339,6 +355,12 @@ let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
               fun () -> cancel_frame window id);
       defer;
       now_ms;
+      keymap_platform = Key_event.platform keys;
+      sync_panels = Core.inert.sync_panels;
+      panel_has_focus = Core.inert.panel_has_focus;
+      focus_panel = Core.inert.focus_panel;
+      announce = Core.inert.announce;
+      mount_styles = (fun styles -> Style_mod_dom.mount root ?nonce styles);
       read_layout;
       measure_blocks;
       render;
@@ -552,7 +574,7 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce () =
       ~to_:range.to_
   in
   let host, attach =
-    bind ~root ~editor ~scroller ~content ~measure_blocks ~position ~hit_test
+    bind ~root ~editor ~scroller ~content ?nonce ~measure_blocks ~position ~hit_test
       ~caret_rect ~grapheme_rect ~line_direction ?covered ~destroy ~render ()
   in
   { host; attach; dom_at_pos; pos_from_dom }

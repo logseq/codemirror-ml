@@ -19,6 +19,7 @@ val bind :
   editor:Dom.element ->
   scroller:Dom.element ->
   content:Dom.element ->
+  ?nonce:Js.String.t ->
   ?measure_blocks:(View.View_host.range -> View.Heightmap.measurement list) ->
   ?position:(assoc:int -> int -> Dom.point option) ->
   ?hit_test:(precise:bool -> View.View_host.point -> View.View_host.hit option) ->

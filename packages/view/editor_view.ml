@@ -25,6 +25,7 @@ type t = {
   report_exception : string -> exn -> unit;
   dispatch_override : (Edit.t list -> t -> (unit, update_error) result) option;
   plugins : t View_plugin.registry;
+  keymap_editor : Keymap.editor_id;
   measurements : t Measure.queue;
   mutable state : Editor_state.t;
   mutable layout : View_layout.t;
@@ -41,10 +42,14 @@ type t = {
   mutable scroll_target : Scroll_target.t option;
   mutable attributes : (View_attributes.t * View_attributes.t) option;
   mutable event_names : string list;
+  mutable current_panels : Panel_ui.t list;
+  mutable current_styles : Style_mod.t list;
 }
 
 type view = t
 type update = t View_update.t
+type command = t -> bool
+type key_binding = Keymap.state_binding
 
 type attributes =
   | Static_attributes of View_attributes.t
@@ -69,6 +74,13 @@ let last_focus_time t = t.last_focus_time
 let composing t = t.composing
 let set_composing t composing = t.composing <- composing
 let scroll_target t = t.scroll_target
+let current_panels t = t.current_panels
+
+let panel_has_focus ?field t id =
+  (not t.destroyed) && t.host.panel_has_focus ~field id
+
+let focus_panel t id focus =
+  if not t.destroyed then t.host.focus_panel id focus
 
 let take_scroll_target t =
   let target = t.scroll_target in
@@ -78,6 +90,16 @@ let take_scroll_target t =
 
 let update_listener : (update -> unit, _) Facet.t = Facet.define_list ()
 let exception_sink : (exn -> unit, _) Facet.t = Facet.define_list ()
+let panels : (t -> Panel_ui.t option, _) Facet.t = Facet.define_list ()
+let style_modules : (Style_mod.t, _) Facet.t = Facet.define_list ()
+let announce : State.Utf16.t State.State_effect.key = State.State_effect.define ()
+let history_input : [ `Undo | `Redo ] View_event.key =
+  View_event.define "beforeinput"
+
+let keymap = Keymap.keymap
+let keymap_key : t State.Typed_key.t = State.Typed_key.create ()
+let key_binding = Keymap.context_binding keymap_key
+let keymap_context = Keymap.create_context ()
 
 let focus_change_effect :
     (Editor_state.t -> bool -> State.State_effect.t option, _) Facet.t =
@@ -198,7 +220,7 @@ let event_observers observers =
 let configure_events t =
   let names =
     List.sort_uniq String.compare
-      ("blur" :: "focus" :: "scroll" :: View_plugin.event_names t.plugins)
+      ("blur" :: "focus" :: "scroll" :: "keydown" :: View_plugin.event_names t.plugins)
   in
   if t.event_names <> names then (
     t.host.set_event_names names;
@@ -206,6 +228,39 @@ let configure_events t =
 
 let main_selection state =
   State.Editor_selection.main (Editor_state.selection state)
+
+let sync_panels t =
+  let sources = Editor_state.facet t.state panels in
+  let next =
+    List.filter_map
+      (fun source ->
+        try source t
+        with exn ->
+          report t "panel" exn;
+          None)
+      sources
+    |> List.stable_sort (fun (a : Panel_ui.t) (b : Panel_ui.t) ->
+           Int.compare a.position b.position)
+  in
+  let changed =
+    not (List.equal
+      (fun (a : Panel_ui.t) (b : Panel_ui.t) ->
+        a.id = b.id && a.class_name = b.class_name && a.top = b.top
+        && a.controls = b.controls)
+      t.current_panels next)
+  in
+  if next <> [] || t.current_panels <> [] then t.host.sync_panels next;
+  t.current_panels <- next;
+  changed
+
+let publish_announcements t transactions =
+  let messages =
+    List.concat_map
+      (fun tr ->
+        List.filter_map (State.State_effect.get announce) (Edit.effects tr))
+      transactions
+  in
+  if messages <> [] then t.host.announce messages
 
 let static_decoration_sources state = Editor_state.facet state decorations
 
@@ -396,10 +451,12 @@ and update t transactions =
                   update_plugins t (Some update);
                 let redrawn = render t ~changes:(Some changes) in
                 let attrs_changed = update_attributes t in
+                let panels_changed = sync_panels t in
+                publish_announcements t transactions;
                 t.host.set_selection (main_selection state);
                 ( update,
                   redrawn,
-                  redrawn || attrs_changed || Option.is_some target,
+                  redrawn || attrs_changed || panels_changed || Option.is_some target,
                   focus_transaction ))
           in
           if should_measure then schedule t;
@@ -423,6 +480,10 @@ and update_plugins t update =
   View_plugin.synchronize t.plugins
     (Editor_state.facet t.state plugin_sources)
     ~update ~report:(report t) t;
+  let styles = Editor_state.facet t.state style_modules in
+  if t.current_styles != styles then (
+    t.current_styles <- styles;
+    if styles <> [] then t.host.mount_styles styles);
   configure_events t
 
 and notify t update =
@@ -498,6 +559,7 @@ and set_state t state =
         update_plugins t None;
         ignore (render t ~changes:None);
         ignore (update_attributes t);
+        ignore (sync_panels t);
         t.host.set_selection (main_selection state));
     if focused then t.host.focus ();
     schedule t;
@@ -553,6 +615,7 @@ and measure t =
               else (
                 update_plugins t (Some update);
                 ignore (update_attributes t);
+                ignore (sync_panels t);
                 let redrawn = render t ~changes:(Some changes) in
                 if redrawn then
                   View_plugin.doc_view_update t.plugins ~report:(report t) t;
@@ -639,6 +702,7 @@ let create ?state ?doc ?selection ?extensions ?scroll_to ?dispatch_transactions
       report_exception;
       dispatch_override = dispatch_transactions;
       plugins = View_plugin.create ();
+      keymap_editor = Keymap.create_editor_id ();
       measurements = Measure.create ();
       state;
       layout;
@@ -655,12 +719,15 @@ let create ?state ?doc ?selection ?extensions ?scroll_to ?dispatch_transactions
       scroll_target;
       attributes = None;
       event_names = [];
+      current_panels = [];
+      current_styles = [];
     }
   in
   with_phase t Updating (fun () ->
       update_plugins t None;
       ignore (render t ~changes:None);
       ignore (update_attributes t);
+      ignore (sync_panels t);
       t.host.set_selection (main_selection state));
   schedule t;
   t
@@ -674,6 +741,8 @@ let destroy t =
         cancel_frame t;
         Measure.clear t.measurements;
         View_plugin.destroy t.plugins ~report:(report t);
+        if t.current_panels <> [] then t.host.sync_panels [];
+        t.current_panels <- [];
         t.host.destroy ());
     Ok ())
 
@@ -725,6 +794,38 @@ let set_tab_focus_mode t = function
   | `For_ms duration ->
       if t.tab_mode <> Enabled then
         t.tab_mode <- Until (t.host.now_ms () +. duration)
+
+let unhandled_key : Keymap.dispatch_result =
+  { handled = false; prevent_default = false; stop_propagation = false }
+
+let run_scope_handlers ?scope t event =
+  if t.destroyed || t.phase <> Idle then unhandled_key
+  else
+    match Keymap.state_map ~platform:t.host.keymap_platform t.state with
+    | Error (Prefix_conflict prefix) ->
+        report t "keymap" (Invalid_argument ("conflicting prefix " ^ prefix));
+        unhandled_key
+    | Ok map -> (
+        try
+          Keymap.dispatch_state map keymap_context ~now_ms:(t.host.now_ms ())
+            ~editor:t.keymap_editor ?scope ~context_value:(Keymap.Context (keymap_key, t))
+            event ~state:(fun () -> t.state)
+            ~dispatch_transaction:(fun tr -> ignore (dispatch t tr))
+        with exn ->
+          report t "keymap" exn;
+          unhandled_key)
+
+let handle_keydown t (event : Keymap.event) =
+  let name = Keymap.key_name event.key in
+  if t.composing || (name = "Tab" && tab_focus_mode t) then unhandled_key
+  else (
+    (match t.tab_mode with
+    | Until _ when name <> "Escape" && not event.is_modifier -> t.tab_mode <- Disabled
+    | _ -> ());
+    let result = run_scope_handlers t event in
+    if name = "Escape" && not result.prevent_default then
+      set_tab_focus_mode t (`For_ms 2_000.);
+    result)
 
 let read_measured t =
   match t.phase with

@@ -17,17 +17,23 @@ let is_isolated_surrogate name =
   && Char.code name.[1] <= 0xbf
   && Char.code name.[2] land 0xc0 = 0x80
 
+let single_code_point name =
+  match Sys.backend_type with
+  | Other "Melange" ->
+      String.length name = 1
+      || (String.length name = 2
+          && Char.code name.[0] land 0xfc00 = 0xd800
+          && Char.code name.[1] land 0xfc00 = 0xdc00)
+  | _ ->
+      let first = String.get_utf_8_uchar name 0 in
+      (Uchar.utf_decode_is_valid first
+       && Uchar.utf_decode_length first = String.length name)
+      || is_isolated_surrogate name
+
 let key_of_name = function
   | " " | "Space" -> Space
   | "" -> Named "Unidentified"
-  | name ->
-      let first = String.get_utf_8_uchar name 0 in
-      if
-        Uchar.utf_decode_is_valid first
-        && Uchar.utf_decode_length first = String.length name
-        || is_isolated_surrogate name
-      then Character name
-      else Named name
+  | name -> if single_code_point name then Character name else Named name
 
 let key_name = function Space -> " " | Character name | Named name -> name
 
@@ -483,11 +489,17 @@ let dispatch map context ~now_ms ~editor ?scope event ~run =
 
 module State = Codemirror_ml_state
 
-type state_command = { identity : runner; command : State.Editor_state.command }
+type command_source =
+  | State_command of State.Editor_state.command
+  | Context_command : 'a State.Typed_key.t * ('a -> bool) -> command_source
 
-let state_command command =
+type state_command = { identity : runner; source : command_source }
+
+let bound_command source =
   let id = State.Typed_key.id (State.Typed_key.create ()) in
-  { identity = Bound_command id; command }
+  { identity = Bound_command id; source }
+
+let state_command command = bound_command (State_command command)
 
 type state_event_command =
   state:State.Editor_state.t ->
@@ -495,11 +507,31 @@ type state_event_command =
   event ->
   command_outcome
 
-type state_binding = (state_command, state_event_command) binding_data
+type context_value = Context : 'a State.Typed_key.t * 'a -> context_value
 
-let state_binding = make_binding
+type event_command =
+  | State_event of state_event_command
+  | Context_event :
+      'a State.Typed_key.t * ('a -> event -> command_outcome)
+      -> event_command
 
-type state_map = (state_command, state_event_command) compiled
+type state_binding = (state_command, event_command) binding_data
+
+let state_binding ?key ?mac ?windows ?linux ?run ?shift ?any ?scopes
+    ?prevent_default ?stop_propagation () =
+  make_binding ?key ?mac ?windows ?linux ?run ?shift
+    ?any:(Option.map (fun callback -> State_event callback) any) ?scopes
+    ?prevent_default ?stop_propagation ()
+
+let context_binding context ?key ?mac ?windows ?linux ?run ?shift ?any ?scopes
+    ?prevent_default ?stop_propagation () =
+  let bind callback = bound_command (Context_command (context, callback)) in
+  make_binding ?key ?mac ?windows ?linux
+    ?run:(Option.map bind run) ?shift:(Option.map bind shift)
+    ?any:(Option.map (fun callback -> Context_event (context, callback)) any)
+    ?scopes ?prevent_default ?stop_propagation ()
+
+type state_map = (state_command, event_command) compiled
 type cached_map = (state_map, compile_error) result option Atomic.t
 
 type state_keymaps = {
@@ -523,6 +555,28 @@ let keymap =
   let compare a b = List.equal ( == ) a.groups b.groups in
   State.Facet.define ~combine ~compare ()
 
+let same_context_command first second =
+  match (first, second) with
+  | Context_command (first_key, first_run), Context_command (second_key, second_run) -> (
+      match State.Typed_key.equal first_key second_key with
+      | Some State.Typed_key.Refl -> first_run == second_run
+      | None -> false)
+  | _ -> false
+
+let compile_state_groups ~platform groups =
+  let contextual = ref [] in
+  let identify command =
+    match command.source with
+    | State_command _ -> command.identity
+    | Context_command _ -> (
+        match List.find_opt (fun known -> same_context_command known.source command.source) !contextual with
+        | Some known -> known.identity
+        | None ->
+            contextual := command :: !contextual;
+            command.identity)
+  in
+  compile_groups ~platform ~identify groups
+
 let state_map ~platform state =
   let keymaps = State.Editor_state.facet state keymap in
   let cache =
@@ -536,24 +590,35 @@ let state_map ~platform state =
     match Atomic.get cache with
     | Some result -> result
     | None ->
-        let result =
-          compile_groups ~platform
-            ~identify:(fun command -> command.identity)
-            keymaps.groups
-        in
+        let result = compile_state_groups ~platform keymaps.groups in
         if Atomic.compare_and_set cache None (Some result) then result
         else get ()
   in
   get ()
 
-let dispatch_state map context ~now_ms ~editor ?scope event ~state
+let run_context (type a) context (key : a State.Typed_key.t) (run : a -> command_outcome) =
+  match context with
+  | None -> Pass
+  | Some (Context (actual, value)) -> (
+      match State.Typed_key.equal actual key with
+      | Some State.Typed_key.Refl -> run value
+      | None -> Pass)
+
+let dispatch_state map context ~now_ms ~editor ?scope ?context_value event ~state
     ~dispatch_transaction =
   let run command _ =
-    if command.command ~state:(state ()) ~dispatch:dispatch_transaction then
-      Handled
-    else Pass
+    let outcome handled = if handled then Handled else Pass in
+    match command.source with
+    | State_command command ->
+        outcome (command ~state:(state ()) ~dispatch:dispatch_transaction)
+    | Context_command (key, command) ->
+        run_context context_value key (fun view -> outcome (command view))
   in
   let run_any callback event =
-    callback ~state:(state ()) ~dispatch:dispatch_transaction event
+    match callback with
+    | State_event callback ->
+        callback ~state:(state ()) ~dispatch:dispatch_transaction event
+    | Context_event (key, callback) ->
+        run_context context_value key (fun view -> callback view event)
   in
   dispatch_map map context ~now_ms ~editor ?scope event ~run ~run_any
