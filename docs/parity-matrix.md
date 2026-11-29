@@ -86,7 +86,7 @@ implementation slices and their recorded runs.
 | Upstream workspace | Covered | Adapted | Blocked | Missing |
 | --- | ---: | ---: | ---: | ---: |
 | state | 172 | 0 | 0 | 0 |
-| view | 122 | 14 | 0 | 257 |
+| view | 122 | 14 | 57 | 200 |
 | language | 11 | 2 | 0 | 0 |
 | commands | 95 | 48 | 57 | 0 |
 | search | 49 | 0 | 0 | 0 |
@@ -105,7 +105,7 @@ implementation slices and their recorded runs.
 | lang-liquid | 0 | 0 | 0 | 26 |
 | lang-less | 0 | 0 | 0 | 21 |
 | lang-jinja | 0 | 0 | 0 | 37 |
-| **Total** | 449 | 96 | 86 | 568 |
+| **Total** | 449 | 96 | 143 | 511 |
 
 <!-- END GENERATED OCAML CASE COVERAGE -->
 
@@ -1012,6 +1012,11 @@ readback and repair, and Firefox and Safari behavior remain open. A reduced Visu
 Chromium adapter contract. Real mobile pinch and on-screen keyboard
 scenarios remain unverified. Native geometry depends on the toolkit host. Per-line native text
 direction and inline virtual gap sizing need toolkit support.
+
+The bidi port detects a stalled reverse recursion with nested isolates and
+retries that line with logical isolate order. The pinned upstream algorithm
+failed to terminate on one of 20,000 differential samples. The port matched
+all 19,999 returning samples and has a regression for the stalled input.
 
 Document edits, decoration differences, and changed wrapper scopes narrow
 reconstruction to impacted render intervals. Decorated lines and separate

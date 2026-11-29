@@ -435,13 +435,13 @@
       "package": "view",
       "path": "test/webtest-composition.ts",
       "commit": "139478818ccfd18b2625d3b6a7e5449087065225",
-      "claims": [],
-      "review": {
-        "reason": "The display-free input fixtures combine parts of browser cases. Identify the exact upstream IDs, a named fixture for each distinct adaptation, its retained assertions, and the missing browser behavior.",
-        "files": [
-          "test/upstream/view_input/input_composition_test.ml"
-        ]
-      }
+      "claims": [
+        {
+          "cases": "all",
+          "status": "blocked",
+          "reason": "Requires the browser composition adapter, including native composition selection and DOM synchronization at the corresponding event phases."
+        }
+      ]
     },
     {
       "package": "view",
@@ -533,13 +533,13 @@
       "package": "view",
       "path": "test/webtest-domchange.ts",
       "commit": "139478818ccfd18b2625d3b6a7e5449087065225",
-      "claims": [],
-      "review": {
-        "reason": "The display-free input fixtures combine parts of browser cases. Identify the exact upstream IDs, a named fixture for each distinct adaptation, its retained assertions, and the missing browser behavior.",
-        "files": [
-          "test/upstream/view_input/input_composition_test.ml"
-        ]
-      }
+      "claims": [
+        {
+          "cases": "all",
+          "status": "blocked",
+          "reason": "Requires the browser DOM observer, mutation readback, and repair pipeline on actual contenteditable nodes."
+        }
+      ]
     },
     {
       "package": "view",
