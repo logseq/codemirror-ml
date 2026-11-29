@@ -140,6 +140,26 @@ let composition_transaction number_of_ranges =
       in
       consume (State.Transaction.new_doc (Option.get tr)))
 
+let linewise_paste size =
+  let copied =
+    Editor.create ~doc:(State.Change_set.String (Utf16.of_utf8 "copy")) ()
+  in
+  let marker =
+    match Clipboard.copy copied ~owns_selection:true Clipboard.Copy with
+    | Copied { marker; _ } -> marker
+    | Copy_unhandled -> failwith "Expected a linewise clipboard marker"
+  in
+  let doc = Text.of_lines [ text size 'a' ] in
+  let state =
+    Editor.create ~doc:(State.Change_set.Text doc)
+      ~selection:(Selection.single (size / 2))
+      ()
+  in
+  let payload = Utf16.of_utf8 "copy" in
+  measure (Printf.sprintf "Linewise paste / %d units" size) 10_000 (fun () ->
+      let tr = Clipboard.complete_paste state ~marker payload in
+      consume (State.Transaction.new_doc tr))
+
 let compile_map bindings =
   match Keymap.compile ~platform:Linux bindings with
   | Ok map -> map
@@ -192,6 +212,7 @@ let () =
   List.iter composition [ 4; 32 ];
   List.iter local_transaction [ 4_096; 4_000_000 ];
   List.iter composition_transaction [ 4; 32; 256 ];
+  List.iter linewise_paste [ 4_096; 4_000_000 ];
   List.iter
     (fun size ->
       let bindings = bindings size in

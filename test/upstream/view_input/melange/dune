@@ -4,7 +4,7 @@
  (target output)
  (alias melange-compile)
  (module_systems commonjs)
- (libraries codemirror-ml.view))
+ (libraries codemirror-ml.view codemirror-ml.commands))
 
 (rule
  (alias melange-tests)

@@ -23,8 +23,11 @@ let layout =
   }
 
 let make_state ?(doc = String.make 100 'x') ?selection ?(extensions = []) () =
-  Editor.create ~doc:(State.Change_set.String (State.Utf16.of_utf8 doc))
-    ?selection ~extensions:(State.Extension.group extensions) ()
+  Editor.create
+    ~doc:(State.Change_set.String (State.Utf16.of_utf8 doc))
+    ?selection
+    ~extensions:(State.Extension.group extensions)
+    ()
 
 let context =
   {
@@ -61,7 +64,8 @@ let editor_after effects = Transaction.state (transaction effects)
 
 let expect_range message ~anchor ~head ~assoc ~undirectional result =
   check message
-    (Range.anchor result = anchor && Range.head result = head
+    (Range.anchor result = anchor
+    && Range.head result = head
     && Range.assoc result = assoc
     && Range.is_undirectional result = undirectional)
 
@@ -70,7 +74,8 @@ let selection = Selection.create
 let main = Selection.main
 
 let endpoints selection =
-  List.map (fun range -> (Range.anchor range, Range.head range))
+  List.map
+    (fun range -> (Range.anchor range, Range.head range))
     (Selection.ranges selection)
 
 let test_upstream_selection_normalization () =
@@ -104,7 +109,8 @@ let test_upstream_selection_normalization () =
         selection ~main_index (List.map (fun (a, b) -> range a b) input)
       in
       check message
-        (endpoints result = expected && Selection.main_index result = expected_main))
+        (endpoints result = expected
+        && Selection.main_index result = expected_main))
     cases
 
 let test_single_click () =
@@ -134,14 +140,15 @@ let test_single_click () =
   in
   check "clicking from blur focuses without scroll and forces a transaction"
     (from_blur.focus_without_scroll
-    && Selection.equal (changed from_blur) (Editor.selection current.state)
+    && Selection.equal (changed from_blur)
+         (Editor.selection current.state)
          ~include_assoc:true ());
   let tr = transaction effects in
   check "pointer dispatch is a selection-only transaction without scroll"
     (Transaction.start_state tr == context.state
     && Option.is_some (Transaction.selection tr)
-    && not (Transaction.doc_changed tr)
-    && not (Transaction.scroll_into_view tr)
+    && (not (Transaction.doc_changed tr))
+    && (not (Transaction.scroll_into_view tr))
     && Transaction.annotation tr Transaction.user_event = Some "select.pointer"
     && Transaction.is_user_event tr "select");
   let filter tr =
@@ -175,8 +182,8 @@ let test_click_groups_and_drag_direction () =
   expect_range "double click uses the preceding group at a boundary" ~anchor:1
     ~head:4 ~assoc:0 ~undirectional:true
     (main (changed before));
-  expect_range "double click uses the following punctuation at a boundary" ~anchor:4
-    ~head:8 ~assoc:0 ~undirectional:true
+  expect_range "double click uses the following punctuation at a boundary"
+    ~anchor:4 ~head:8 ~assoc:0 ~undirectional:true
     (main (changed after));
   let ctx_after = { ctx with state = editor_after after } in
   let _, backwards = step ctx_after state (move (point 2. 0.)) in
@@ -189,8 +196,11 @@ let test_click_groups_and_drag_direction () =
     ~head:8 ~assoc:(-1) ~undirectional:false
     (main (changed forwards));
   let unicode = { ctx with state = make_state ~doc:"a💡!  z" () } in
-  let _, punctuation = step unicode initial (down ~click:Double (point 3. 0.)) in
-  expect_range "double click groups an astral symbol without splitting its UTF-16 pair"
+  let _, punctuation =
+    step unicode initial (down ~click:Double (point 3. 0.))
+  in
+  expect_range
+    "double click groups an astral symbol without splitting its UTF-16 pair"
     ~anchor:1 ~head:4 ~assoc:0 ~undirectional:true
     (main (changed punctuation));
   let _, spaces = step unicode initial (down ~click:Double (point 4. 1.)) in
@@ -227,7 +237,9 @@ let test_extension_and_multiselect () =
   let secondary = Range.cursor ~bidi_level:3 ~goal_column:12 20 in
   let base = selection [ range 3 5; secondary ] in
   let extensions = [ State.Facet.of_ Editor.allow_multiple_selections true ] in
-  let ctx = { context with state = make_state ~selection:base ~extensions () } in
+  let ctx =
+    { context with state = make_state ~selection:base ~extensions () }
+  in
   let state, extension =
     step ctx initial (down ~shift:true ~ctrl:true (point 9. 0.))
   in
@@ -251,7 +263,8 @@ let test_extension_and_multiselect () =
   let _, ctrl = step mac initial (down ~ctrl:true (point 12. 0.)) in
   let _, meta = step mac initial (down ~meta:true (point 12. 0.)) in
   check "Mac uses meta instead of ctrl"
-    (endpoints (changed ctrl) = [ (12, 12) ] && Selection.equal (changed meta) (changed added) ());
+    (endpoints (changed ctrl) = [ (12, 12) ]
+    && Selection.equal (changed meta) (changed added) ());
   let _, forced =
     step mac initial (down ~adds_range_override:true (point 12. 0.))
   in
@@ -270,7 +283,10 @@ let test_extension_and_multiselect () =
     && Selection.main_index (changed removed_primary) = 0);
   let base = selection ~main_index:2 [ range 3 5; range 12 12; secondary ] in
   let _, removed_other =
-    step { ctx with state = make_state ~selection:base ~extensions () } initial (down ~ctrl:true (point 12. 0.))
+    step
+      { ctx with state = make_state ~selection:base ~extensions () }
+      initial
+      (down ~ctrl:true (point 12. 0.))
   in
   check "removing a range before the primary preserves its identity"
     (endpoints (changed removed_other) = [ (3, 5); (20, 20) ]
@@ -278,7 +294,10 @@ let test_extension_and_multiselect () =
 
 let test_drag_arbitration_and_cancel () =
   let ctx =
-    { context with state = make_state ~selection:(Selection.single ~head:20 5) () }
+    {
+      context with
+      state = make_state ~selection:(Selection.single ~head:20 5) ();
+    }
   in
   let state, pending = step ctx initial (down ~inside:true (point 10. 22.)) in
   check "single down inside the main range leaves drag arbitration to the host"
@@ -304,15 +323,16 @@ let test_drag_arbitration_and_cancel () =
   check
     "host drag takeover suppresses model selection and leaves mouseup \
      unconsumed"
-    (drag_move.transaction = None && drag_up.transaction = None
+    (drag_move.transaction = None
+    && drag_up.transaction = None
     && (not drag_up.prevent_default)
     && not (gesture_active stopped));
   let cancelled, cancel = step ctx state Cancel in
   let _, up = step ctx cancelled Mouse_up in
   check "cancelling an unresolved gesture leaves the selection untouched"
     ((not (gesture_active cancelled))
-    && cancel.transaction = None && up.transaction = None && not up.prevent_default
-    )
+    && cancel.transaction = None && up.transaction = None
+    && not up.prevent_default)
 
 let test_touch_mouse_suppression () =
   let at = point 6. 4. in
@@ -349,21 +369,32 @@ let test_remap_and_adjustment () =
   let insert editor from text =
     let changes =
       State.Change_set.Edit
-        { from; to_ = None; insert = Some (State.Change_set.String (State.Utf16.of_utf8 text)) }
+        {
+          from;
+          to_ = None;
+          insert = Some (State.Change_set.String (State.Utf16.of_utf8 text));
+        }
     in
     Editor.update editor [ Transaction.spec ~changes () ]
   in
   let ctx =
-    { context with state = make_state ~selection:(Selection.single ~head:4 7) () }
+    {
+      context with
+      state = make_state ~selection:(Selection.single ~head:4 7) ();
+    }
   in
   let gesture, extension = step ctx initial (down ~shift:true (point 9. 0.)) in
   let edit = insert (editor_after extension) 7 "💡!" in
   let gesture = apply_transactions gesture [ transaction extension; edit ] in
   let _, after_edit =
-    step { ctx with state = Transaction.state edit } gesture (move (point 12. 0.))
+    step
+      { ctx with state = Transaction.state edit }
+      gesture
+      (move (point 12. 0.))
   in
   check
-    "real document updates map the original reverse range with inward endpoint associations"
+    "real document updates map the original reverse range with inward endpoint \
+     associations"
     (endpoints (changed after_edit) = [ (7, 12) ]);
 
   let hit_test at = Some { offset = int_of_float at.x; assoc = After } in
@@ -372,10 +403,14 @@ let test_remap_and_adjustment () =
   let gesture, click = step ctx initial (down (point 9. 0.)) in
   let first = insert (editor_after click) 7 "💡!" in
   let second = insert (Transaction.state first) 12 "zz" in
-  let gesture = apply_transactions gesture [ transaction click; first; second ] in
+  let gesture =
+    apply_transactions gesture [ transaction click; first; second ]
+  in
   let ctx = { ctx with state = Transaction.state second } in
   let gesture, after_edit = step ctx gesture (move (point 14. 0.)) in
-  check "the batch maps the initial hit with the default association, even for an After hit"
+  check
+    "the batch maps the initial hit with the default association, even for an \
+     After hit"
     (endpoints (changed after_edit) = [ (12, 14) ]);
 
   let editor = editor_after after_edit in
@@ -384,14 +419,18 @@ let test_remap_and_adjustment () =
     Editor.update (Transaction.state edit)
       [ Transaction.spec ~user_event:"input.type.compose" () ]
   in
-  let cancelled = apply_transactions gesture [ transaction after_edit; edit; typed ] in
+  let cancelled =
+    apply_transactions gesture [ transaction after_edit; edit; typed ]
+  in
   let _, release =
     step { ctx with state = Transaction.state typed } cancelled Mouse_up
   in
-  check "a typing subevent cancels even a batch that also contains a document edit"
+  check
+    "a typing subevent cancels even a batch that also contains a document edit"
     (scroll_intent gesture = { dx = 0.; dy = -8. }
     && scroll_intent cancelled = { dx = 0.; dy = 0. }
-    && not (gesture_active cancelled) && release.transaction = None
+    && (not (gesture_active cancelled))
+    && release.transaction = None
     && not release.prevent_default);
 
   let adjust_selection value =
@@ -400,7 +439,10 @@ let test_remap_and_adjustment () =
   let ctx = { context with adjust_selection } in
   let gesture, click = step ctx initial (down (point 7. 0.)) in
   let _, adjusted =
-    step { context with state = editor_after click } gesture (move (point 10. 0.))
+    step
+      { context with state = editor_after click }
+      gesture
+      (move (point 10. 0.))
   in
   check "a gesture retains its captured selection policy"
     (endpoints (changed adjusted) = [ (11, 11) ])

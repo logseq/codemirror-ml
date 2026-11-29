@@ -172,7 +172,7 @@ let paste_lines state input fragments ranges =
             (shift_cursor shift range :: cursors)
             rest
         else
-          let line = Text.line_at doc pos in
+          let line = Text.line_bounds_at doc pos in
           let insert, fragments = take_insert convert repeated fragments in
           let shift = shift + Text.length insert in
           let span = { from = line.from; to_ = line.from } in

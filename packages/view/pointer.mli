@@ -3,7 +3,6 @@
     reference. *)
 
 type association = Before | Neutral | After
-
 type point = { x : float; y : float }
 type hit = { offset : int; assoc : association }
 type span = { from_ : int; to_ : int }
@@ -28,10 +27,10 @@ type layout = {
 (** [hit_test] should allow imprecise hits beyond text and viewport edges when
     possible, and return a position within the document. Double clicks group
     graphemes of the same character category on the indicated side. When
-    [line_bounds] returns [None], triple clicks use the state's logical line.
-    These lookups can materialize the affected logical line. [scroll_bounds] are
-    the effective edges of the host's per-axis scroll targets after clipping
-    for covered margins. *)
+    [line_bounds] returns [None], triple clicks use the state's logical line
+    bounds. The double-click scan can materialize that line. [scroll_bounds] are
+    the effective edges of the host's per-axis scroll targets after clipping for
+    covered margins. *)
 
 type platform = Mac | Other
 type button = Primary | Non_primary
