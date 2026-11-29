@@ -55,7 +55,8 @@ let run_occurrence source expected =
   let document, ranges = fixture source in
   let expected_document, expected_ranges = fixture expected in
   let change =
-    next_occurrence ~document_length:(String.length document) ~selections:ranges
+    Codemirror_ml_search.Selection_match.next_occurrence
+      ~document_length:(String.length document) ~selections:ranges
       ~main:(List.hd ranges) ~slice:(slice document) ~equal:String.equal
       ~word_at:(ascii_word_at document) ~matches:(ascii_matches document)
   in
