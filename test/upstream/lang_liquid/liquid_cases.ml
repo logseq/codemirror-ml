@@ -9,6 +9,9 @@ open Codemirror_ml_language
 open Codemirror_ml_state
 open Lezer_common
 
+module Completion_editor = Codemirror_ml_autocomplete.Editor
+module Editor_view = Codemirror_ml_view.Editor_view
+
 let upstream_cases =
   [
     ( "Liquid parsing Interpolation",
@@ -179,11 +182,11 @@ let assert_snapshot expected_tree expected_spans tree =
          expected_tree actual_tree expected_spans actual_spans)
 
 let parse doc =
-  let parser = Language.Lr_language.parser tag_language in
+  let parser = Language.Lr_language.parser liquid_language in
   Lezer_lr.Parse.parse parser (Input.of_text (Utf16.of_utf8 doc))
 
 let state_for
-    ?(extension = Language.extension (Language.Lr_language.language tag_language))
+    ?(extension = Language.Support.extension (liquid ()))
     doc =
   Editor_state.create
     ~doc:(Change_set.String (Utf16.of_utf8 doc))
@@ -231,9 +234,7 @@ let editor_properties () =
 
 let mixed_with_base () =
   let base = Codemirror_ml_lang_json.json () in
-  let config = Complete.default_config in
-  let key : (unit, unit) Complete.source Language.Data.key = Language.Data.key () in
-  let support = liquid_with_base ~base ~completion:(key, config) () in
+  let support = liquid ~base () in
   let extension = Language.Support.extension support in
   let state =
     state_for ~extension
@@ -264,8 +265,30 @@ let mixed_with_base () =
   in
   assert (close_brackets 16 = [ [ "{" ]; [ "["; "{"; "\"" ] ]);
   assert (close_brackets 42 = []);
-  assert (Editor_state.language_data_at state key 16 = []);
-  assert (List.length (Editor_state.language_data_at state key 42) = 1)
+  assert (Completion_editor.sources_at state ~pos:16 = []);
+  assert (List.length (Completion_editor.sources_at state ~pos:42) = 1)
+
+let default_html_overlay () =
+  let support = liquid () in
+  assert (Language.Support.language support == Language.Lr_language.language liquid_language);
+  let state = state_for {|<p>💡{{ page.title }}</p>{% raw %}<b>{{ untouched }}</b>{% endraw %}{% comment %}<i>skip</i>{% endcomment %}|} in
+  let tree = Language.syntax_tree state in
+  assert_snapshot
+    {|Template(Text,Interpolation("{{",MemberExpression(VariableName,".",PropertyName),"}}"),Text,RawDirective(Tag("{%",raw,"%}"),RawText,EndTag("{%",endraw,"%}")),Comment(Tag("{%",comment,"%}"),CommentText,EndTag("{%",endcomment,"%}")))|}
+    {|0:108 0:5 5:21 5:7 8:18 8:12 12:13 13:18 19:21 21:25 25:68 25:34 25:27 28:31 32:34 34:56 56:68 56:58 59:65 66:68 68:108 68:81 68:70 71:78 79:81 81:92 92:108 92:94 95:105 106:108|}
+    tree;
+  let mount = Option.get (Tree.prop tree Tree.mounted) in
+  assert_snapshot
+    {|Document(Element(OpenTag(StartTag,TagName,EndTag),Text,CloseTag(StartCloseTag,TagName,EndTag)),Element(OpenTag(StartTag,TagName,EndTag),Text,CloseTag(StartCloseTag,TagName,EndTag)))|}
+    {|0:56 0:25 0:3 0:1 1:2 2:3 3:21 21:25 21:23 23:24 24:25 34:56 34:37 34:35 35:36 36:37 37:52 52:56 52:54 54:55 55:56|}
+    mount.tree;
+  assert
+    (mount.overlay
+    = Some [ { Range.from = 0; to_ = 5 }; { Range.from = 21; to_ = 25 };
+             { Range.from = 34; to_ = 56 } ]);
+  assert (Syntax_node.name (Tree.resolve_inner tree 10) = "VariableName");
+  assert (Syntax_node.name (Tree.resolve_inner tree 45) = "Text");
+  assert (Syntax_node.name (Tree.resolve_inner tree 88) = "CommentText")
 
 let highlights () =
   let open Codemirror_ml_lezer_highlight.Highlight in
@@ -293,7 +316,7 @@ let highlights () =
 let completions () =
   let open Complete.Completion in
   let text word = Utf16.to_code_units (Utf16.of_utf8 word) in
-  let config =
+  let config () =
     {
       Complete.default_config with
       filters = [ make (text "external") ];
@@ -303,12 +326,19 @@ let completions () =
             [ make (text label) ]);
     }
   in
-  let source = Complete.source ~config () in
+  let completion = { for_host = (fun _ -> config ()) } in
+  let extension = Language.Support.extension (liquid ~completion ()) in
+  let host = { Completion_editor.apply_snippet = (fun _ _ _ ~from:_ ~to_:_ -> assert false) } in
   let check (doc, pos, activation, from, labels) =
-    let state = state_for doc in
+    let state = state_for ~extension doc in
     let context =
       { state; pos; activation; view = None; aborted = (fun () -> false);
         on_abort = (fun ~on_doc_change:_ _ -> ()) }
+    in
+    let source =
+      match Completion_editor.sources_at state ~pos with
+      | [ source ] -> source.run host
+      | _ -> failwith ("Unexpected completion sources for " ^ doc)
     in
     match source context with
     | Immediate (Some result) ->
@@ -338,7 +368,9 @@ let percent_input () =
     Editor_state.create ~doc:(Change_set.String (Utf16.of_utf8 "{} abc"))
       ~selection:(Editor_selection.create
                     [ Selection_range.cursor 1; Selection_range.range ~anchor:3 6 ])
-      ~extensions:(Facet.of_ Editor_state.allow_multiple_selections true)
+      ~extensions:(Extension.group
+          [ Facet.of_ Editor_state.allow_multiple_selections true;
+            Language.Support.extension (liquid ()) ])
       ()
   in
   let percent = Utf16.of_utf8 "%" in
@@ -349,13 +381,26 @@ let percent_input () =
   let ranges = Editor_selection.ranges (Transaction.new_selection tr) in
   assert (List.map Selection_range.head ranges = [ 2; 6 ]);
   assert (Transaction.scroll_into_view tr);
-  assert (Transaction.is_user_event tr "input.type")
+  assert (Transaction.is_user_event tr "input.type");
+  let view = Editor_view.create ~state () in
+  let edit =
+    { Codemirror_ml_view.Domchange.replaced = { from_ = 1; to_ = 1 };
+      inserted = Text.of_lines [ percent ] }
+  in
+  assert (Editor_view.apply_input_edit view ~new_main:None ~composition_span_after:None edit
+          = Editor_view.Handled);
+  let applied = Editor_view.state view in
+  assert (Utf16.to_utf8 (Text.to_string (Editor_state.doc applied)) = "{%%} %%");
+  assert (List.map Selection_range.head (Editor_selection.ranges (Editor_state.selection applied))
+          = [ 2; 6 ]);
+  assert (Editor_view.destroy view = Ok ())
 
 let supplemental_cases =
   [
     ("UTF-16 spans and recovery after deleting a member name", incremental_recovery);
     ("Editor indentation, folding, and language data", editor_properties);
     ("Mixed parsing and metadata with a configurable base", mixed_with_base);
+    ("Default HTML overlay across text, raw text, and comment boundaries", default_html_overlay);
     ("Highlight ranges in a filter expression", highlights);
     ("Liquid completion contexts and options", completions);
     ("Percent input across multiple selections", percent_input);

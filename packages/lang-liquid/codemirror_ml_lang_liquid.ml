@@ -9,6 +9,9 @@ module Extension = Codemirror_ml_state.Extension
 module Facet = Codemirror_ml_state.Facet
 module Complete = Complete
 module Highlight = Codemirror_ml_lezer_highlight.Highlight
+module Completion_editor = Codemirror_ml_autocomplete.Editor
+module Domchange = Codemirror_ml_view.Domchange
+module Editor_view = Codemirror_ml_view.Editor_view
 
 let highlighting =
   let open Highlight in
@@ -174,9 +177,38 @@ let with_base base =
   in
   Language.Lr_language.configure ~wrap tag_language
 
-let liquid_with_base ?completion ~base () =
+let default_base = Codemirror_ml_lang_html.html ()
+let default_base_language = Language.Support.language default_base
+let liquid_language = with_base default_base_language
+
+type completion_options = {
+  for_host :
+    'view 'node.
+    ('view, 'node) Completion_editor.host ->
+    ('view, 'node) Complete.config;
+}
+
+let default_completion = { for_host = (fun _ -> Complete.default_config) }
+let liquid_completion_source = Complete.source
+
+let close_percent_brace =
+  Facet.of_ Editor_view.input_handler
+    (fun view (edit : Domchange.edit) ~default:_ ->
+      match
+        Complete.close_percent_brace (Editor_view.state view)
+          ~from:edit.replaced.from_ ~to_:edit.replaced.to_
+          (Codemirror_ml_state.Text.to_string edit.inserted)
+      with
+      | None -> false
+      | Some tr -> Result.is_ok (Editor_view.dispatch view tr))
+
+let liquid ?(completion = default_completion) ?(base = default_base) () =
   let base_language = Language.Support.language base in
-  let liquid_language = Language.Lr_language.language (with_base base_language) in
+  let lr =
+    if base_language == default_base_language then liquid_language
+    else with_base base_language
+  in
+  let liquid_language = Language.Lr_language.language lr in
   let open Language in
   let close_brackets =
     Data.set Data.close_brackets
@@ -185,13 +217,14 @@ let liquid_with_base ?completion ~base () =
     |> Facet.of_ (data base_language)
   in
   let completion_extension =
-    match completion with
-    | None -> Extension.empty
-    | Some (key, config) ->
-        Data.set key (Complete.source ~config ()) Data.empty
-        |> Facet.of_ (data liquid_language)
+    let source =
+      { Completion_editor.run = (fun host -> Complete.source ~config:(completion.for_host host) ()) }
+    in
+    Data.set Completion_editor.language_data source Data.empty
+    |> Facet.of_ (data liquid_language)
   in
   let support =
-    Extension.group [ Support.support base; completion_extension; close_brackets ]
+    Extension.group
+      [ Support.support base; completion_extension; close_brackets; close_percent_brace ]
   in
   Support.create ~support liquid_language
