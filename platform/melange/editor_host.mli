@@ -58,6 +58,6 @@ val bind_retained :
   ?nonce:Js.String.t ->
   unit ->
   retained
-(** Attach the retained renderer, base styles, geometry, gutter extensions, and
-    input observation to an existing editor tree. Pass [host] to
+(** Attach the retained renderer, base styles, layers, gutter extensions,
+    geometry, and input observation to an existing editor tree. Pass [host] to
     [Editor_view.create] and then call [attach] with the view. *)

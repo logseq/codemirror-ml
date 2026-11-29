@@ -12,3 +12,5 @@ module Editor_host = Editor_host
 module Editor_panel = Editor_panel
 module Editor_gutter = Editor_gutter
 module Editor_render = Editor_render
+module Editor_layer = Editor_layer
+module Editor_layer_geometry = Editor_layer_geometry

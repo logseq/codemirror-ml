@@ -47,6 +47,10 @@ let combine choices =
 let config_facet = Facet.define ~combine ()
 let enabled_facet = Facet.define ~combine:(List.exists Fun.id) ()
 let enable = Facet.of_ enabled_facet true
+let cursor_order = Layer.order_key ()
+let background_order = Layer.order_key ()
+let cursor_registration = Layer.register_order cursor_order
+let background_registration = Layer.register_order background_order
 
 let extension ?cursor_blink_rate ?draw_range_cursor ?ios_selection_handles () =
   Extension.group
@@ -58,6 +62,8 @@ let extension ?cursor_blink_rate ?draw_range_cursor ?ios_selection_handles () =
           selection_handles = ios_selection_handles;
         };
       enable;
+      cursor_registration;
+      background_registration;
     ]
 
 let config state = Editor_state.facet state config_facet

@@ -91,6 +91,17 @@ end
 
 val plugin : t -> ('arg, 'value) Plugin.t -> 'value option
 
+val attach_host_plugin :
+  t -> (t, 'arg, 'value) View_plugin.t -> 'arg -> (unit, update_error) result
+(** Register a typed instance owned by the host. This attaches immediately and
+    participates in subsequent updates. State replacement disposes and recreates
+    the instance, retaining its host argument. Repeated attachment of the same
+    plugin identity retains the first registration. *)
+
+val report_exception : t -> string -> exn -> unit
+(** Deliver a failure from an isolated host callback to the view's exception
+    sink. *)
+
 val event_handlers :
   (string * (t -> View_event.t -> bool)) list -> State.Extension.t
 
@@ -183,6 +194,10 @@ val pos_and_side_at_coords :
 
 val pos_at_coords : ?precise:bool -> t -> View_host.point -> int option
 val text_direction : t -> Bidi.direction
+
+val layout_scale : t -> View_host.point
+(** The scale reported by the most recent successful host layout sample. *)
+
 val text_direction_at : t -> int -> Bidi.direction
 
 val measured_bidi_order :

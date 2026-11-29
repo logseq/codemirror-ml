@@ -683,8 +683,8 @@ type retained = {
 }
 
 let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce () =
-  let base_style = Lazy.force base_style in
-  Style_mod_dom.mount root ?nonce [ base_style ];
+  let base_styles = [ Lazy.force base_style; Editor_layer.styles () ] in
+  Style_mod_dom.mount root ?nonce base_styles;
   let style_modules = ref [] in
   add_class (class_list scroller) "cm-scroller";
   let gutter = Editor_gutter.host ~root ~scroller ~content ?nonce () in
@@ -706,7 +706,7 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce () =
   let render (request : Core.render) =
     let styles = State.Editor_state.facet request.state E.style_module in
     if styles != !style_modules then (
-      Style_mod_dom.mount root ?nonce (base_style :: List.rev styles);
+      Style_mod_dom.mount root ?nonce (base_styles @ List.rev styles);
       style_modules := styles);
     if Option.is_none request.changes then (
       destroy_renderer ();
@@ -774,8 +774,10 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce () =
       ~line_at ~hover_widget_at ~covered ~destroy ~render ()
   in
   let attach view =
-    attach view;
-    attached := Some view;
-    Editor_gutter.attach gutter view
+    if Option.is_none !attached && not (E.destroyed view) then (
+      attached := Some view;
+      attach view;
+      Editor_gutter.attach gutter view;
+      Editor_layer.attach ~editor ~scroller ~content view)
   in
   { host; attach; dom_at_pos; pos_from_dom }

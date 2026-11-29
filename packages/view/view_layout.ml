@@ -144,6 +144,10 @@ let direction t =
   | Ltr -> Bidi.Ltr
   | Rtl -> Rtl
 
+let scale t : View_host.point =
+  let geometry = View_state.geometry t.state in
+  { x = geometry.scale_x; y = geometry.scale_y }
+
 let gap_rect t doc ~from ~to_ : View_host.rect =
   let edge pos =
     if pos = State.Text.length doc then View_state.document_height t.state

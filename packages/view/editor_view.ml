@@ -25,6 +25,9 @@ type t = {
   report_exception : string -> exn -> unit;
   dispatch_override : (Edit.t list -> t -> (unit, update_error) result) option;
   plugins : t View_plugin.registry;
+  mutable host_plugins : t View_plugin.source list;
+  mutable plugin_cache :
+    (t View_plugin.source list * t View_plugin.source list) option;
   measurements : t Measure.queue;
   mutable state : Editor_state.t;
   mutable layout : View_layout.t;
@@ -449,9 +452,17 @@ and with_phase : type a. t -> phase -> (unit -> a) -> a =
   Fun.protect ~finally:(fun () -> t.phase <- Idle) f
 
 and update_plugins t update =
-  View_plugin.synchronize t.plugins
-    (Editor_state.facet t.state plugin_sources)
-    ~update ~report:(report t) t;
+  let state_sources = Editor_state.facet t.state plugin_sources in
+  let sources =
+    match (t.host_plugins, t.plugin_cache) with
+    | [], _ -> state_sources
+    | _, Some (previous, combined) when state_sources == previous -> combined
+    | host_sources, _ ->
+        let combined = View_plugin.unique (host_sources @ state_sources) in
+        t.plugin_cache <- Some (state_sources, combined);
+        combined
+  in
+  View_plugin.synchronize t.plugins sources ~update ~report:(report t) t;
   configure_events t
 
 and notify t update =
@@ -668,6 +679,8 @@ let create ?state ?doc ?selection ?extensions ?scroll_to ?dispatch_transactions
       report_exception;
       dispatch_override = dispatch_transactions;
       plugins = View_plugin.create ();
+      host_plugins = [];
+      plugin_cache = None;
       measurements = Measure.create ();
       state;
       layout;
@@ -703,7 +716,22 @@ let destroy t =
         cancel_frame t;
         Measure.clear t.measurements;
         View_plugin.destroy t.plugins ~report:(report t);
+        t.host_plugins <- [];
+        t.plugin_cache <- None;
         t.host.destroy ());
+    Ok ())
+
+let report_exception = report
+
+let attach_host_plugin t plugin arg =
+  if t.phase <> Idle then Error Update_in_progress
+  else if t.destroyed then Ok ()
+  else (
+    with_phase t Updating (fun () ->
+        let source = View_plugin.source plugin arg in
+        t.host_plugins <- View_plugin.unique (t.host_plugins @ [ source ]);
+        t.plugin_cache <- None;
+        update_plugins t None);
     Ok ())
 
 let request_measure ?request t =
@@ -780,6 +808,7 @@ let content_height t = View_layout.content_height t.layout
 let document_padding_top t = View_layout.document_padding_top t.layout
 let scale_y t = View_layout.scale_y t.layout
 let text_direction t = View_layout.direction t.layout
+let layout_scale t = View_layout.scale t.layout
 
 let measured_text_direction_at t pos =
   let viewport = viewport t in
