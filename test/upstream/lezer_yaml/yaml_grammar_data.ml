@@ -66,7 +66,7 @@ let upstream_cases =
       None,
       "Stream(Document(BlockMapping(Pair(Key(Literal),\":\",BlockSequence(\"-\",Item(Literal),\"-\",Item(Literal),\"-\",Item(Literal))),Pair(Key(Literal),\":\",BlockSequence(\"-\",Item(Literal),\"-\",Item(Literal),\"-\",Item(Literal))))))",
       "0:120 0:120 0:120 0:62 0:8 0:8 8:9 10:62 10:11 12:26 12:26 27:28 29:43 29:43 44:45 46:62 46:62 63:120 63:71 63:71 71:72 73:120 73:74 75:88 75:88 89:90 91:103 91:103 104:105 106:120 106:120"));
-    ("spec Example 2.4 Sequence of Mappings (players\226\128\153 statistics)",
+    ("spec Example 2.4 Sequence of Mappings (players’ statistics)",
      ("-\010  name: Mark McGwire\010  hr:   65\010  avg:  0.278\010-\010  name: Sammy Sosa\010  hr:   63\010  avg:  0.288", true,
       "Stream(Document(BlockSequence(\010  Item(BlockMapping(\010    Pair(Key(Literal),Literal),\010    Pair(Key(Literal),Literal),\010    Pair(Key(Literal),Literal))),\010  Item(BlockMapping(\010    Pair(Key(Literal),Literal),\010    Pair(Key(Literal),Literal),\010    Pair(Key(Literal),Literal))))))",
       None,
@@ -102,7 +102,7 @@ let upstream_cases =
       None,
       "Stream(Document(DirectiveEnd,BlockMapping(Pair(Key(Literal),\":\",Comment,BlockSequence(\"-\",Item(Literal),\"-\",Item(Literal))),Comment,Pair(Key(Literal),\":\",BlockSequence(\"-\",Item(Literal),\"-\",Item(Literal))))))",
       "0:104 0:104 0:3 3:104 4:53 4:6 4:6 6:7 8:25 26:53 26:27 28:40 28:40 41:42 43:53 43:53 54:72 73:104 73:76 73:76 76:77 78:104 78:79 80:90 80:90 91:92 93:104 93:104"));
-    ("spec Example 2.10 Node for \226\128\156Sammy Sosa\226\128\157 appears twice in this document",
+    ("spec Example 2.10 Node for “Sammy Sosa” appears twice in this document",
      ("---\010hr:\010- Mark McGwire\010# Following node labeled SS\010- &SS Sammy Sosa\010rbi:\010- *SS # Subsequent occurrence\010- Ken Griffey", true,
       "Stream(Document(\010  DirectiveEnd,\010  BlockMapping(\010    Pair(Key(Literal),BlockSequence(\010      Item(Literal),\010      Comment,\010      Item(Anchored(Anchor,Literal)))),\010    Pair(Key(Literal),BlockSequence(\010      Item(Alias),Comment,\010      Item(Literal))))))",
       None,
@@ -132,7 +132,7 @@ let upstream_cases =
       None,
       "Stream(Document(DirectiveEnd,BlockLiteral(BlockLiteralHeader,BlockLiteralContent)))",
       "0:62 0:62 0:3 4:62 4:5 6:62"));
-    ("spec Example 2.15 Folded newlines are preserved for \226\128\156more indented\226\128\157 and blank lines",
+    ("spec Example 2.15 Folded newlines are preserved for “more indented” and blank lines",
      ("--- >\010 Sammy Sosa completed another\010 fine season with great stats.\010\010   63 Home Runs\010   0.288 Batting Average\010\010 What a year!", true,
       "Stream(Document(DirectiveEnd,BlockLiteral(BlockLiteralHeader,BlockLiteralContent)))",
       None,
@@ -354,13 +354,13 @@ let upstream_cases =
       None,
       "Stream(Document(Directive(DirectiveName,DirectiveContent,Comment),Comment,DirectiveEnd,QuotedLiteral))",
       "0:76 0:76 0:34 0:4 6:13 14:33 49:66 67:70 71:76"));
-    ("spec Example 6.14 \226\128\156YAML\226\128\157 directive",
+    ("spec Example 6.14 “YAML” directive",
      ("%YAML 1.3 # Attempt parsing\010           # with a warning\010---\010\"foo\"", true,
       "Stream(Document(\010  Directive(DirectiveName,DirectiveContent,Comment),\010  Comment,\010  DirectiveEnd,\010  QuotedLiteral))",
       None,
       "Stream(Document(Directive(DirectiveName,DirectiveContent,Comment),Comment,DirectiveEnd,QuotedLiteral))",
       "0:65 0:65 0:28 0:5 6:9 10:27 39:55 56:59 60:65"));
-    ("spec Example 6.16 \226\128\156TAG\226\128\157 directive",
+    ("spec Example 6.16 “TAG” directive",
      ("%TAG !yaml! tag:yaml.org,2002:\010---\010!yaml!str \"foo\"", true,
       "Stream(Document(\010  Directive(DirectiveName,DirectiveContent),\010  DirectiveEnd,\010  Tagged(Tag,QuotedLiteral)))",
       None,
@@ -498,7 +498,7 @@ let upstream_cases =
       None,
       "Stream(Document(BlockSequence(\"-\",Item(FlowSequence(\"[\",Item(Literal),\",\",Item(Literal),\",\",\"]\")),\"-\",Item(FlowSequence(\"[\",Item(Literal),\",\",Item(Literal),\"]\")))))",
       "0:31 0:31 0:31 0:1 2:15 2:15 2:3 4:7 4:7 7:8 9:12 9:12 12:13 14:15 16:17 18:31 18:31 18:19 19:24 19:24 25:26 26:30 26:30 30:31"));
-    ("spec Example 7.13 Flow Sequence",
+    ("spec Example 7.13 Flow Sequence (registration 2)",
      ("- [ one, two, ]\010- [three ,four]", true,
       "Stream(Document(BlockSequence(\010  Item(FlowSequence(Item(Literal),Item(Literal))),\010  Item(FlowSequence(Item(Literal),Item(Literal))))))",
       None,
