@@ -22,6 +22,13 @@ interfaces into the shared view's callbacks.
   and preserve selection and composition during unrelated presentation
   updates. Native overlay and widget patches use the existing retained
   surface lifecycle, including cleanup on configuration changes and disposal.
+- While the browser owns a composition, validate its text against the
+  post-edit UTF-16 document and retain the active text node, line and inline
+  ancestor elements. Include inline wrappers introduced by the browser.
+  Reconcile decorations on either side and keep the logical marks up to date
+  outside the composing span. Application edits overlapping that span or
+  explicit selection changes release its DOM protection. When composition
+  ends, reconcile the affected span against current decorations.
 
 ## Editor lifecycle
 
