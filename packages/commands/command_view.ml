@@ -49,8 +49,8 @@ let extend_selection view ~forward how =
         match Range.bidi_level moved with Some 0 -> None | level -> level
       in
       Range.range ~anchor:(Range.anchor range) ~assoc:(Range.assoc moved)
-        ?goal_column_px:(Range.goal_column_px moved)
-        ?bidi_level (Range.head moved))
+        ?bidi_level (Range.head moved)
+      |> Range.copy_goal_column ~from:moved)
 
 let range_end ~forward range =
   Range.cursor (if forward then Range.to_ range else Range.from range)
