@@ -77,12 +77,30 @@ let check_data (mode : _ Mode.t) ?line ?block ?brackets ?completion () =
   assert (metadata Data.word_chars actual = None)
 
 let check_copy (mode : _ Mode.t) ~prefix ~diverge ~probe =
-  let state = mode.start_state 2 in
-  List.iter (fun line -> ignore (tokens mode state (stream 2 line))) prefix;
-  let copy = mode.copy_state state in
-  let want_indent = mode.indent copy (Mode.text probe) ~unit_width:2 in
-  let want_tokens = tokens mode copy (stream 2 probe) in
+  let replay () =
+    let state = mode.start_state 2 in
+    List.iter (fun line -> ignore (tokens mode state (stream 2 line))) prefix;
+    state
+  in
+  let control = replay () in
+  let want_indent = mode.indent control (Mode.text probe) ~unit_width:2 in
+  let want_tokens = tokens mode control (stream 2 probe) in
+  let state = replay () in
   let copy = mode.copy_state state in
   List.iter (fun line -> ignore (tokens mode state (stream 2 line))) diverge;
   assert (mode.indent copy (Mode.text probe) ~unit_width:2 = want_indent);
   assert (tokens mode copy (stream 2 probe) = want_tokens)
+
+let check_indent_copy (mode : _ Mode.t) =
+  let state = mode.start_state 2 and input = stream 2 "(custom value" in
+  let step () =
+    Stream.set_start input (Stream.pos input);
+    ignore (mode.token input state)
+  in
+  step ();
+  step ();
+  let copy = mode.copy_state state in
+  step ();
+  step ();
+  assert (mode.indent state Mode.Text.empty ~unit_width:2 = Some 8);
+  assert (mode.indent copy Mode.Text.empty ~unit_width:2 = Some 1)

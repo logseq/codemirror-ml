@@ -13,10 +13,12 @@ let check_code_units (mode : _ Mode.t) units expected =
 let () =
   let mode = Legacy.Clojure.clojure in
   Fixture_clojure.check mode;
+  check_indent_copy mode;
   check_copy mode ~prefix:[ "(custom" ] ~diverge:[ "  arg)" ] ~probe:"argument";
   check_copy mode ~prefix:[ "(str \"one" ] ~diverge:[ " two\")" ] ~probe:"three";
   let mode = Legacy.Commonlisp.common_lisp in
   Fixture_commonlisp.check mode;
+  check_indent_copy mode;
   check_copy mode ~prefix:[ "(custom" ] ~diverge:[ "  arg)" ] ~probe:"argument";
   check_copy mode ~prefix:[ "#| one" ] ~diverge:[ " |# tail" ] ~probe:"three";
   let mode = Legacy.Ebnf.ebnf in
