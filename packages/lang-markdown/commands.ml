@@ -23,14 +23,7 @@ type context = {
 let spaces count = String.make (max 0 count) ' '
 let is_digit code = code >= 0x30 && code <= 0x39
 let is_space code = code = 0x20
-
-(* Match the ECMAScript whitespace and line terminators recognized by \s. *)
-let is_whitespace = function
-  | 0x0009 | 0x000a | 0x000b | 0x000c | 0x000d | 0x0020 | 0x00a0 | 0x1680
-  | 0x2028 | 0x2029 | 0x202f | 0x205f | 0x3000 | 0xfeff ->
-      true
-  | code -> code >= 0x2000 && code <= 0x200a
-
+let is_whitespace = Markdown_text.is_whitespace
 let is_quote_space code = code = 0x3e || is_whitespace code
 
 let code_at text pos =
