@@ -733,22 +733,24 @@ let bind_host ~root ~editor ~scroller ~content ?input_events ?nonce
                    (Selection.read selection)))
             input_events
         in
-        (match position ~assoc head with
+        last_written_selection :=
+          match position ~assoc head with
         | Some focus when head = anchor ->
             if not (already_at ~anchor:focus ~focus) then (
               before_write ();
-              Selection.collapse selection focus)
+              Selection.collapse selection focus);
+            Option.map (fun points -> (range, points)) (Selection.read selection)
         | Some focus -> (
             match position ~assoc:(if anchor < head then 1 else -1) anchor with
             | Some anchor_point ->
                 if not (already_at ~anchor:anchor_point ~focus) then (
                   before_write ();
                   Selection.set selection ~anchor:anchor_point ~focus
-                    ~direction:(if anchor <= head then Forward else Backward))
-            | None -> ())
-        | None -> ());
-        last_written_selection :=
-          Option.map (fun points -> (range, points)) (Selection.read selection))
+                    ~direction:(if anchor < head then Forward else Backward));
+                Option.map (fun points -> (range, points))
+                  (Selection.read selection)
+            | None -> None)
+        | None -> None)
     | _ -> ()
   in
   let selection_changes =
