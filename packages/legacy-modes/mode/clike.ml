@@ -13,7 +13,7 @@ type context = {
   kind : context_kind;
   indented : int;
   column : int;
-  alignment : bool option;
+  mutable alignment : bool option;
   info : Text.t option;
   parent : context option;
 }
@@ -27,7 +27,6 @@ type state = {
   mutable start_of_line : bool;
   mutable previous : previous_token option;
   mutable type_at_eol : bool;
-  mutable ceylon_resume : bool option;
   mutable dart_resume : dart_string list;
 }
 
@@ -537,6 +536,9 @@ let scan_kotlin stream state triple =
   scan false;
   Some "string"
 
+(* The upstream Ceylon hooks share this pending tokenizer across states. *)
+let ceylon_resume = ref None
+
 let scan_ceylon stream state triple =
   let rec scan escaped =
     if
@@ -545,7 +547,7 @@ let scan_ceylon stream state triple =
       && ((not triple) || consume_ascii stream "\"\"")
     then state.scanner <- Base
     else if (not escaped) && consume_ascii stream "``" then (
-      state.ceylon_resume <- Some triple;
+      ceylon_resume := Some triple;
       state.scanner <- Base)
     else if not (Stream.eol stream) then
       scan (next stream = code '\\' && (not triple) && not escaped)
@@ -724,29 +726,26 @@ let start_state unit_width =
     start_of_line = true;
     previous = None;
     type_at_eol = false;
-    ceylon_resume = None;
     dart_resume = [];
   }
 
 let copy_state state = { state with scanner = state.scanner }
 
 let token config stream state =
+  let ctx = state.context in
   if Stream.sol stream then (
-    if state.context.alignment = None then
-      state.context <- { state.context with alignment = Some false };
+    if ctx.alignment = None then ctx.alignment <- Some false;
     state.indented <- Stream.indentation stream;
     state.start_of_line <- true);
   if Stream.eat_space stream then (
     maybe_eol config stream state;
     None)
   else
-    let ctx = state.context in
     let result, punctuation, is_def_keyword = scan config stream state in
     match result with
     | Some ("comment" | "meta") -> result
     | _ ->
-        if ctx.alignment = None && state.context == ctx then
-          state.context <- { ctx with alignment = Some true };
+        if ctx.alignment = None then ctx.alignment <- Some true;
         update_context config stream state ctx punctuation;
         let result =
           if
@@ -1090,10 +1089,10 @@ let ceylon_quote stream state =
   handled (scan_ceylon stream state triple)
 
 let ceylon_backtick stream state =
-  match state.ceylon_resume with
+  match !ceylon_resume with
   | Some triple when eat stream (code '`') ->
       state.scanner <- Ceylon_string triple;
-      state.ceylon_resume <- None;
+      ceylon_resume := None;
       handled (scan_ceylon stream state triple)
   | _ -> Continue
 
