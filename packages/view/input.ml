@@ -1,5 +1,5 @@
 (* Adapted from CodeMirror view's input.ts and domobserver.ts.
-   Copyright (C) 2018-2026 by Marijn Haverbeke and others. MIT license.
+   Copyright (C) 2018-2021 by Marijn Haverbeke and others. MIT license.
    https://code.haverbeke.berlin/codemirror/view/commit/8a90c7f7cd110aab365568221c37a3faa12794b8 *)
 
 type bounds = { from_ : int; to_ : int }

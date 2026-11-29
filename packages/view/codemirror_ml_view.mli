@@ -1,4 +1,7 @@
-(** Backend-neutral editor view library namespace corresponding to upstream @codemirror/view. *)
+(** Shared editor view namespace for upstream [@codemirror/view]. *)
 
 module Input = Input
 module Domchange = Domchange
+module Keymap = Keymap
+module Pointer = Pointer
+module Clipboard = Clipboard
