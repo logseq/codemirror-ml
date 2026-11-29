@@ -8,20 +8,26 @@ const corpus = require("./cases.cjs");
 const inventory = require("../../../test/oracle/codemirror-language-packages.json");
 const output = path.resolve(__dirname, "../../../test/upstream/lezer_lr/static/static_fixtures.ml");
 const packages = [...inventory.packages, ...inventory.lezer_packages];
-const json = packages.find(entry => entry.npm_package === "@lezer/json");
+const propertySources = new Map([
+  ["@lezer/json", "jsonHighlighting"],
+  ["@lezer/java", "javaHighlighting"],
+  ["@lezer/lezer", "lezerHighlighting"],
+]);
 const optionalProps = ["closedBy", "openedBy", "group", "isolate"];
 const mandatoryFields = [
   "version", "states", "stateData", "goto", "nodeNames", "maxTerm",
   "repeatNodeCount", "tokenData", "tokenizers", "topRules", "tokenPrec",
 ];
+const optionalFields = ["nodeProps", "propSources", "skippedNodes", "specialized", "dynamicPrecedences"];
 
 function requirePinned(workspace) {
   const requireOracle = createRequire(path.join(path.resolve(workspace), "package.json"));
-  for (const name of ["@lezer/lr", "@lezer/common", "@lezer/highlight", "@lezer/json"]) {
+  for (const name of ["@lezer/lr", "@lezer/common", "@lezer/highlight", ...propertySources.keys()]) {
     const entry = requireOracle.resolve(name);
     const metadata = requireOracle(path.join(path.dirname(entry), "../package.json"));
     assert.equal(metadata.name, name);
-    assert.equal(metadata.version, name === "@lezer/json" ? json.version : inventory.toolchain[name].version);
+    const pinned = inventory.toolchain[name] ?? packages.find(entry => entry.npm_package === name);
+    assert.equal(metadata.version, pinned.version);
   }
   return requireOracle;
 }
@@ -37,10 +43,11 @@ function loadAsset(directory, file) {
   assert.equal(asset.source_commit, pinnedPackage.commit);
   assert.equal(asset.origin, "generated_grammar");
   assert.equal(asset.package, pinnedPackage.npm_package);
-  const isJson = asset.package === json.npm_package;
+  const source = propertySources.get(asset.package);
   assert.deepEqual(asset.bindings.map(({slot, export: name}) => [slot, name]),
-                   isJson ? [[["propSources", 0], "jsonHighlighting"]] : []);
-  assert.deepEqual(asset.tables.propSources, isJson ? [{$binding: 0}] : undefined);
+                   source ? [[["propSources", 0], source]] : []);
+  assert.deepEqual(asset.tables.propSources, source ? [{$binding: 0}] : undefined);
+  if (source) assert.equal(pinned.published_comparison.static_tables, "identical");
   return asset;
 }
 
@@ -56,10 +63,10 @@ function specializations({term, get, ...other}) {
   return [term, get.$specialize_lookup];
 }
 
-function resolveReference(asset, {LRParser, LocalTokenGroup}, jsonParser) {
-  // The inventory confirms these generated JSON tables match the published
-  // parser. Use the published parser to retain the original property source.
-  if (asset.package === json.npm_package) return jsonParser;
+function resolveReference(asset, {LRParser, LocalTokenGroup}, requireOracle) {
+  // The inventory confirms these generated tables match the published parser.
+  // Use the published parser to retain the original property source.
+  if (propertySources.has(asset.package)) return requireOracle(asset.package).parser;
   const {tokenizers, specialized, ...tables} = asset.tables;
   return LRParser.deserialize({
     ...tables,
@@ -74,11 +81,20 @@ function resolveReference(asset, {LRParser, LocalTokenGroup}, jsonParser) {
 
 function tagNames(rule) {
   if (!rule) return undefined;
-  assert(!rule.context && !rule.next && !rule.opaque && !rule.inherit, "Expected a plain JSON highlight rule");
+  assert(!rule.opaque && !rule.inherit, "Expected a node-local highlight rule");
   return rule.tags.map(tag => {
     assert(typeof tag.name === "string" && tag.name.length > 0);
-    return tag.name;
+    return String(tag);
   });
+}
+
+function highlightRules(type, getStyleTags) {
+  // Match any context to retrieve the upstream list in priority order.
+  const rules = [];
+  for (let rule = getStyleTags({type, matchContext: () => true}); rule; rule = rule.next) {
+    rules.push([rule.context ?? [], tagNames(rule)]);
+  }
+  return rules;
 }
 
 function snapshot(tree, NodeProp, getStyleTags) {
@@ -187,7 +203,7 @@ function ocamlSpecializer(spec) {
 function ocamlSpec(tables, sources) {
   for (const key of mandatoryFields) assert(Object.hasOwn(tables, key), "Missing LR fixture field " + key);
   for (const key of Object.keys(tables)) {
-    assert(mandatoryFields.includes(key) || ["nodeProps", "propSources", "skippedNodes", "specialized"].includes(key),
+    assert(mandatoryFields.includes(key) || optionalFields.includes(key),
            "Unsupported LR fixture field " + key);
   }
   const lines = ["    Parse.spec ~version:" + tables.version];
@@ -204,9 +220,17 @@ function ocamlSpec(tables, sources) {
   if (tables.skippedNodes) lines.push("      ~skipped_nodes:" + list(tables.skippedNodes));
   if (tables.nodeProps) lines.push("      ~node_props:" + list(tables.nodeProps.map(nodeProperty)));
   if (tables.specialized) lines.push("      ~specialized:" + list(tables.specialized.map(ocamlSpecializer)));
+  if (tables.dynamicPrecedences) {
+    const entries = Object.entries(tables.dynamicPrecedences).map(([term, score]) => pair(term, score));
+    lines.push("      ~dynamic_precedences:" + list(entries));
+  }
   if (sources.length) {
-    const entries = sources.map(([id, names]) => pair(id, stringList(names)));
-    lines.push("      ~prop_sources:[highlight_source " + list(entries) + "]");
+    const contextual = sources.some(([, rules]) => rules.length > 1 || rules[0][0].length > 0);
+    const entries = sources.map(([id, rules]) => pair(id, contextual
+      ? list(rules.map(([context, names]) => pair(stringList(context), stringList(names))))
+      : stringList(rules[0][1])));
+    const source = contextual ? "contextual_highlight_source" : "highlight_source";
+    lines.push("      ~prop_sources:[" + source + " " + list(entries) + "]");
   }
   return lines.concat("      ()").join("\n");
 }
@@ -237,13 +261,12 @@ function main(args) {
   const lr = requireOracle("@lezer/lr");
   const common = requireOracle("@lezer/common");
   const {getStyleTags} = requireOracle("@lezer/highlight");
-  const {parser: jsonParser} = requireOracle("@lezer/json");
   const fixtures = Object.entries(corpus).map(([file, cases]) => {
     const asset = loadAsset(directory, file);
-    const parser = resolveReference(asset, lr, jsonParser);
-    const sources = asset.package !== json.npm_package ? [] : parser.nodeSet.types.flatMap(type => {
-      const labels = tagNames(getStyleTags({type}));
-      return labels ? [[type.id, labels]] : [];
+    const parser = resolveReference(asset, lr, requireOracle);
+    const sources = asset.bindings.length === 0 ? [] : parser.nodeSet.types.flatMap(type => {
+      const rules = highlightRules(type, getStyleTags);
+      return rules.length > 0 ? [[type.id, rules]] : [];
     });
     assert.equal(sources.length > 0, asset.bindings.length > 0);
     return [

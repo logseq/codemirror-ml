@@ -68,4 +68,20 @@ module.exports = {
       edit: {old: "1234567", replacement: '{"edit": [false, 0]}'},
     },
   ],
+  "lezer/java/java.lr.json": [
+    {
+      name: "method declaration and contextual method call",
+      doc: "class Main { int f() { return g(); } }",
+      valid: true,
+    },
+    {name: "missing field initializer", doc: "class Main { int n = ; }", valid: false},
+  ],
+  "lezer/lezer/lezer.lr.json": [
+    {
+      name: "top rule and contextual token declaration",
+      doc: "@top Test { word+ }\n@tokens { word { $[a-z]+ } }",
+      valid: true,
+    },
+    {name: "missing rule closer", doc: '@top Test { "x"', valid: false},
+  ],
 };
