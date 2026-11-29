@@ -1,0 +1,13 @@
+(copy_files# ../test_rectangular_selection.ml)
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (module_systems commonjs)
+ (libraries codemirror-ml.view))
+
+(rule
+ (alias melange-tests)
+ (deps (alias melange-compile))
+ (action
+  (run node %{dep:output/test/upstream/view/rectangular_selection/melange/test_rectangular_selection.js})))

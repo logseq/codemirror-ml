@@ -1,0 +1,1 @@
+module Rectangular_selection = Rectangular_selection

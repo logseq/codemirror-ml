@@ -62,8 +62,8 @@ tracked separately below.
 ## Port coverage
 
 The scaffold contains native and Melange smoke tests. Coverage for the
-runtime regexp primitive, streamparser, language and Unicode slices is recorded
-below.
+runtime regexp primitive, Unicode primitives, streamparser/language slices,
+commands/search slices, and rectangular selection is recorded below.
 
 For each port, record the upstream tests and their corresponding OCaml tests,
 with the verification status on both platforms. Record the upstream package
@@ -158,3 +158,57 @@ directions, both extender settings, neighboring out-of-range offsets, tab sizes
 
 See [Unicode verification and benchmarks](research/unicode-verification.md)
 for the reproducible commands and performance measurements.
+
+### Commands, search, and rectangular selection
+
+| Upstream runtime suite | Native | Melange/Node | Retained fixtures |
+| --- | ---: | ---: | --- |
+| Commands `test-commands.ts` | 48/61 | 48/61 | [Pure edit fixtures with upstream line IDs](../test/upstream/commands/test_command_pure_edit.ml) |
+| Commands `test-history.ts` | 46 direct + 1 adapted / 47 | 46 direct + 1 adapted / 47 | [History traces and snapshot adaptation](../test/upstream/commands/test_history.ml) |
+| Commands `test-comment.ts` | 0/35 | 0/35 | Comment execution and language data are pending. |
+| Commands `webtest-commands.ts` | 0/57 | 0/57 | View, keyboard, and browser execution are pending. |
+| Search `test-cursor.ts` | 18/29 | 29/29 | [String cursor](../test/upstream/search/test_search_core.ml), [regexp cursor](../test/upstream/search/melange/test_regexp_upstream.ml) |
+| Search `test-query.ts` | 11/16 | 16/16 | [String queries](../test/upstream/search/test_search_core.ml), [regexp queries](../test/upstream/search/melange/test_regexp_upstream.ml) |
+| Search `test-selection-match.ts` | 4/4 | 4/4 | [Selection-match traces](../test/upstream/search/test_search_actions.ml) |
+
+The 13 remaining state command cases require JavaScript syntax-aware
+indentation. The history JSON test runs as a typed snapshot round trip.
+Editor transaction, facet, filter, and JSON serialization adapters remain
+pending. The native search suite runs five additional regexp cursor policy
+groups with a typed test engine. The 16 Melange regexp tests use Node's
+ECMAScript engine. Native ECMAScript engine integration remains pending.
+
+The view release has zero named rectangular-selection or crosshair cases. The
+[source-derived suite](../test/upstream/view/rectangular_selection/test_rectangular_selection.ml)
+checks 12 projection fixtures in both directions, drag rebasing, gesture
+entry, and transitions for four modifiers. The pure core returns the upstream
+fallback ranges for the state layer to validate.
+
+#### Source module correspondence
+
+- `commands.ts` maps to `Command_descriptor` and `Command_pure_edit`. The split
+  makes command identity and keymap order independent of edit planning.
+  Descriptors also identify commands declared by `comment.ts` and `history.ts`.
+  `history.ts` maps to `History`, parameterized by a typed change and effect
+  algebra. `comment.ts` execution remains pending.
+- Search `cursor.ts` maps to `Search_cursor`. `regexp.ts` maps to
+  `Regexp_cursor` and `Search_regexp`, separating portable cursor progression
+  from the typed engine contract. `search.ts` maps to `Search_core` and
+  `Search_actions`, separating query semantics from transaction plans.
+  `selection-match.ts` maps to `Selection_match`. `Search_text` is the
+  immutable UTF-16 text view consumed by these modules.
+- View `rectangular-selection.ts` maps to `Rectangular_selection` in the view
+  package, including the crosshair reducer.
+
+#### Integration contracts
+
+- Wire command plans through the editor's change-by-range merge and selection
+  normalization. Resolve bindings and dispatch commands through the view.
+  Feed the actual dispatched transaction and replay token back to history.
+- Inject Unicode normalization, lowercase, grapheme boundaries, and active
+  language word classification. Adapt the regex engine's compiled pattern and
+  prepared subject to the cursor and provide physical line bounds for documents
+  with custom line separators. Map replace-next selections through the edit.
+- Connect search panels, scrolling, announcements, highlighting, and goto-line
+  through the view. Supply rectangle pointer hit tests and crosshair styling
+  from each host.

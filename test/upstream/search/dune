@@ -1,0 +1,5 @@
+(tests
+ (names test_search_actions test_search_core test_regexp_cursor)
+ (package codemirror-ml)
+ (modes native)
+ (libraries codemirror-ml.search))

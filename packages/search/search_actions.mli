@@ -1,0 +1,48 @@
+type span = Selection_match.span = { from : int; to_ : int }
+
+type selection = Selection_match.selection = { anchor : int; head : int }
+
+type 'a matched = { span : span; precise : bool; content : 'a }
+
+type 'text edit = { span : span; insert : 'text }
+type 'text replace_next_plan =
+  | Declined
+  | Planned of { edit : 'text edit option; next : span option }
+(** All positions in a plan are relative to the original document, including
+    [next]. Map that selection through the edit when dispatching. [Planned]
+    can have neither edit nor selection, and still handles the command. *)
+
+val replace_next :
+  read_only:bool ->
+  selected:span ->
+  next_match:(span -> 'a matched option) ->
+  replacement:('a -> 'text) ->
+  'text replace_next_plan
+(** Call after validating the query and once the search command can run.
+    [next_match] has the same wrap and equality rules as the query strategy.
+    Pass a point at the selection start on the first lookup, and the entire
+    previous match on subsequent lookups. *)
+
+val replace_all :
+  read_only:bool ->
+  matches:'a matched Seq.t ->
+  replacement:('a -> 'text) ->
+  'text edit list
+(** [matches] must be the query's nonoverlapping matches in document order,
+    using the original document. Empty output means the command declines. *)
+
+val expand_regex : unquoted:Search_text.t -> Search_regexp.t -> Search_text.t
+(** Expand dollar escapes on a template decoded by [Search_core.unquote].
+    Unmatched capture groups interpolate as [undefined], and capture text
+    preserves all UTF-16 code units. *)
+
+
+val select_selection_matches :
+  document_length:int ->
+  selections:selection list ->
+  slice:(span -> 'text) ->
+  matches:('text -> span -> span Seq.t) ->
+  (span list * int) option
+(** Find all nonoverlapping values for a single nonempty selection and return
+    the original occurrence's resulting main index. Upstream allows up to
+    1,001 results here. *)
