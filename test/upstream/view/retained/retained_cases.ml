@@ -221,12 +221,71 @@ let adjacent_replacements () =
   update [ (1, 3); (3, 5) ];
   Doc_view.destroy view
 
+let adopted_composition () =
+  let view, _ = create () in
+  let composing = State.Utf16.of_code_units [| 0xd83d; 0xde00; 0xd800 |] in
+  let doc =
+    State.Utf16.concat
+      [
+        State.Utf16.of_utf8 "one "; composing; State.Utf16.of_utf8 "two\nsecond";
+      ]
+    |> State.Text.of_string
+  in
+  let length = State.Text.length doc in
+  let ranges = [ (0, length) ] in
+  let changes = State.Change_set.desc (State.Change_set.empty length) in
+  let word = Decoration.mark ~class_name:"word" () in
+  let decorations =
+    [
+      Decoration.set
+        [
+          Decoration.range word ~from:0 ~to_:3;
+          Decoration.range word ~from:7 ~to_:10;
+        ];
+    ]
+  in
+  let block pos =
+    (Option.get (Doc_view.resolve_block view ~pos ~side:1)).tile
+  in
+  let text pos = (Option.get (Doc_view.resolve view ~pos ~side:1)).tile in
+  Doc_view.update view ~doc ~ranges ~decorations ();
+  let stable = block 11 in
+  let composition : int Doc_view.composition =
+    {
+      from = 4;
+      to_ = 7;
+      text = Tile.handle (text 4);
+      line = Tile.handle (block 0);
+      marks = [ (Decoration.mark ~tag_name:"font" (), -1) ];
+    }
+  in
+  Doc_view.update view ~changes ~composition ~doc ~ranges ~decorations ();
+  let adopted = Option.get (Doc_view.find_handle view composition.text) in
+  let wrapper = Option.get (Doc_view.find_handle view (-1)) in
+  check "active composition keeps its native handles and editor offsets"
+    (block 11 == stable
+    && Tile.handle (block 0) = composition.line
+    && text 5 == adopted
+    && Tile.from adopted = 4
+    && Tile.to_ adopted = 7
+    && List.exists (( == ) adopted) (Tile.children wrapper)
+    &&
+    match Tile.content adopted with
+    | Tile.Text value -> State.Utf16.equal value composing
+    | _ -> false);
+  Doc_view.update view ~changes ~doc ~ranges ~decorations ();
+  check "composition cleanup removes the temporary wrapper from the index"
+    (Option.is_none (Doc_view.find_handle view (-1)) && block 11 == stable);
+  compare_render view ~doc ~ranges ~decorations ~block_wrappers:[];
+  Doc_view.destroy view
+
 let tests =
   [
     ("decorated windows share stable indexed subtrees", retained_windows);
     ( "mark affinity and replacement and wrapper boundaries survive a splice",
       decoration_boundaries );
     ("adjacent equal replacements keep distinct tiles", adjacent_replacements);
+    ("composition handles are indexed until release", adopted_composition);
   ]
 
 let () =

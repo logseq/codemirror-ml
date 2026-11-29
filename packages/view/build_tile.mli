@@ -8,6 +8,7 @@ val window :
   ?block_wrappers:Tile.Block_wrapper.set list ->
   ?allow_block:(int -> bool) ->
   ?trailing_line:bool ->
+  ?composition:int * int * Decoration.t list ->
   doc:Codemirror_ml_state.Text.t ->
   decorations:Decoration.set list ->
   from:int ->
@@ -19,7 +20,9 @@ val window :
     Synthetic [Tile.Break] and [Tile.Buffer] leaves let an editable host
     implement caret behavior without encoding platform nodes in the tree. Set
     [trailing_line] to [false] when [to_] immediately follows a rendered line
-    break and the next group owns the line and any points at that boundary. *)
+    break and the next group owns the line and any points at that boundary.
+    [composition] supplies a nonempty single-line span inside the window and its
+    live marks from innermost to outermost. *)
 
 val gap : from:int -> to_:int -> Tile.plan list
 (** Emit a gap tile when the interval is nonempty. *)

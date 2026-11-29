@@ -17,6 +17,16 @@ type 'node host = {
 
 type 'node t
 
+type 'node composition = {
+  from : int;
+  to_ : int;
+  text : 'node;
+  line : 'node;
+  marks : (Decoration.t * 'node) list;
+}
+(** A nonempty single-line span in the new document, with the live text and line
+    handles and mark ancestry from innermost to outermost. *)
+
 val create : 'node host -> root:'node -> 'node t
 
 val update :
@@ -24,7 +34,7 @@ val update :
   ?changes:Codemirror_ml_state.Change_desc.t ->
   ?block_wrappers:Tile.Block_wrapper.set list ->
   ?allow_block:(int -> bool) ->
-  ?composition:int * int * 'node * 'node ->
+  ?composition:'node composition ->
   doc:Codemirror_ml_state.Text.t ->
   ranges:(int * int) list ->
   decorations:Decoration.set list ->
@@ -33,13 +43,12 @@ val update :
 (** Replace the document and render windows. [changes] relates the last document
     to [doc] and is used to retain handles over moved content. The first update
     can omit it. Decorations and wrappers use new-document offsets;
-    [allow_block] is a predicate on nonempty decoration source ranks.
-    [composition] is a nonempty text range in the new document, its host handle,
-    and its existing parent. It can be adopted within a text run under that
-    parent. Unchanged subtrees can remain physically shared in windows with
-    stable starts at their original offsets. Within a window, the renderer
-    splices only at line breaks outside a wrapper. Reentrant calls and updates
-    after destruction raise [Invalid_argument]. *)
+    [allow_block] is a predicate on nonempty decoration source ranks. The host
+    handles in [composition] are adopted at the specified span, with current
+    decorations rendered on either side. Unchanged subtrees can remain
+    physically shared in windows with stable starts at their original offsets.
+    Within a window, the renderer splices only at line breaks outside a wrapper.
+    Reentrant calls and updates after destruction raise [Invalid_argument]. *)
 
 val tiles : 'node t -> 'node Tile.t list
 

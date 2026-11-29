@@ -29,7 +29,8 @@ type fixture = {
   retained : H.retained;
 }
 
-let with_editor ?(extensions = State.Extension.empty) ?(focus = true) doc run =
+let with_editor ?(extensions = State.Extension.empty) ?widgets ?(focus = true)
+    doc run =
   let document = get (Dom.global_document ()) in
   let root = Dom.Document document in
   let body = Dom.node_of_element (get (Dom.body document)) in
@@ -41,7 +42,8 @@ let with_editor ?(extensions = State.Extension.empty) ?(focus = true) doc run =
   Dom.append_child (Dom.node_of_element editor) (Dom.node_of_element scroller);
   Dom.append_child body (Dom.node_of_element editor);
   let retained =
-    H.bind_retained ~root ~editor ~scroller ~content ~edit_context:Disabled ()
+    H.bind_retained ~root ~editor ~scroller ~content ?widgets
+      ~edit_context:Disabled ()
   in
   let view =
     E.create ~host:retained.host
@@ -233,6 +235,335 @@ let cancel_composition at from to_ insert expected () =
           expect "external overlap cancels composition"
             (not (E.composing env.view)));
       doc_is env expected)
+
+let update_composition_text env ?(text = "") ?from ?to_ node =
+  let native = get (Dom.as_text node) in
+  let old = Browser.Utf16.to_js_string (Dom.text native) in
+  let from = Option.value ~default:(Dom.max_offset node) from in
+  let to_ = Option.value ~default:from to_ in
+  let replace : string -> int -> int -> string -> string =
+    [%mel.raw
+      {| (old, from, to, text) => old.slice(0, from) + text + old.slice(to) |}]
+  in
+  let text = Browser.Utf16.decode_utf8 text in
+  Dom.set_text native (dom_string (replace old from to_ text));
+  collapse env node (from + Browser.Utf16.length (dom_string text))
+
+let text_update env ?from ?to_ text node =
+  update_composition_text env ~text ?from ?to_ node
+
+(* Keep the upstream observer-flush checkpoints, using the host's synchronous
+   input event to drain the real mutation observer. *)
+let compose_with_ancestors ?(after_end = fun _ -> ()) env start updates =
+  let selection = get (Selection.get env.root) in
+  let focus () = (get (Selection.read selection)).focus in
+  let rec ancestors node =
+    match Dom.parent node with
+    | Some parent when not (Dom.same_node parent env.content) ->
+        parent :: ancestors parent
+    | _ -> []
+  in
+  let checkpoint node =
+    let before = focus () and stack = ancestors node in
+    flush env;
+    let rec check_ancestors before after =
+      match (before, after) with
+      | expected :: before, actual :: after ->
+          expect "composition retains ancestor identity"
+            (Dom.same_node expected actual);
+          check_ancestors before after
+      | _ -> ()
+    in
+    check_ancestors stack (ancestors node);
+    expect "composition keeps the native text attached to the editor"
+      (Option.fold ~none:false ~some:(Dom.contains env.content)
+         (Dom.parent node));
+    let after = focus () in
+    expect "composition retains the native focus node"
+      (Dom.same_node before.node after.node);
+    expect "composition retains the native focus offset"
+      (before.offset = after.offset);
+    expect "composition input remains active" (E.input_started env.view)
+  in
+  send_composition env.content "compositionstart";
+  let node = start () in
+  checkpoint node;
+  List.iter
+    (fun update ->
+      update node;
+      checkpoint node)
+    updates;
+  send_composition env.content "compositionend";
+  after_end node;
+  flush env;
+  ok (E.update env.view []);
+  expect "composition ends"
+    (not (E.input_started env.view || E.composing env.view))
+
+let highlighted_words =
+  let spans : string -> (int * int) array =
+    [%mel.raw
+      {| text => Array.from(text.matchAll(new RegExp("[A-Za-z0-9_]+", "g")),
+            match => [match.index, match.index + match[0].length]) |}]
+  in
+  let word = Decoration.mark ~class_name:"word" () in
+  State.Facet.compute E.decorations [ State.Facet.doc ] (fun state ->
+      let text =
+        State.Editor_state.slice_doc state ()
+        |> State.Utf16.to_code_units |> Browser.Utf16.of_code_units
+        |> Result.get_ok |> Browser.Utf16.to_js_string
+      in
+      let ranges =
+        spans text |> Array.to_list
+        |> List.map (fun (from, to_) -> Decoration.range word ~from ~to_)
+      in
+      E.Static (Decoration.set ranges))
+
+let mapped_plugin_decorations ranges =
+  let update value update =
+    let changes = State.Change_set.desc (View.View_update.changes update) in
+    value := Decoration.map !value changes
+  in
+  let plugin =
+    E.Plugin.define
+      ~spec:{ View.View_plugin.default_spec with update }
+      ~decorations:(fun value -> !value)
+      (fun _ () -> ref (Decoration.set ranges))
+  in
+  E.Plugin.extension plugin
+
+let mark_range class_name ~from ~to_ =
+  Decoration.range (Decoration.mark ~class_name ()) ~from ~to_
+
+let composition_widget tag text : Browser.Editor_render.widget_host =
+  {
+    mount =
+      (fun _ ->
+        let element = Dom.create_element (get (Dom.global_document ())) tag in
+        set_text_content (Dom.node_of_element element) text;
+        Some element);
+    update = (fun _ ~previous:_ _ -> false);
+    destroy = (fun _ _ -> ());
+    editable = (fun _ -> false);
+    coords = (fun _ _ ~offset:_ ~side:_ -> None);
+  }
+
+let create_text env text =
+  Dom.create_text env.document (dom_string text) |> Dom.node_of_text
+
+let create_element env tag =
+  Dom.create_element env.document tag |> Dom.node_of_element
+
+let remove node = Dom.remove_child (get (Dom.parent node)) node
+let remove_previous node = remove (get (Dom.previous_sibling node))
+
+let last_child : Dom.node -> Dom.node option =
+  [%mel.raw {| node => node.lastChild ?? undefined |}]
+
+let clone_node : Dom.node -> bool -> Dom.node =
+  [%mel.raw {| (node, deep) => node.cloneNode(deep) |}]
+
+let inner_html : Dom.node -> string = [%mel.raw {| node => node.innerHTML |}]
+
+let set_inner_text : Dom.node -> string -> unit =
+  [%mel.raw {| (node, text) => { node.innerText = text } |}]
+
+let query : Dom.node -> string -> Dom.node option =
+  [%mel.raw {| (node, selector) => node.querySelector(selector) ?? undefined |}]
+
+let count : Dom.node -> string -> int =
+  [%mel.raw {| (node, selector) => node.querySelectorAll(selector).length |}]
+
+let begin_text env pos text =
+  let node = (dom_at env pos).node in
+  update_composition_text env ~text node;
+  node
+
+let composition_in_mark ?(rewrap = false) () =
+  let extensions =
+    State.Extension.group
+      [
+        highlighted_words;
+        mapped_plugin_decorations [ mark_range "a" ~from:0 ~to_:9 ];
+      ]
+  in
+  with_editor ~extensions "one three" (fun env ->
+      compose_with_ancestors env
+        (fun () ->
+          let space = (get (env.retained.dom_at_pos ~pos:4 ~side:(-1))).node in
+          if rewrap then (
+            let mark = get (Dom.parent space) in
+            let parent = get (Dom.parent mark) in
+            let first = clone_node mark false
+            and last = clone_node mark false in
+            Dom.append_child last (get (last_child mark));
+            Dom.insert_before parent last ~before:(Dom.next_sibling mark);
+            Dom.append_child first space;
+            Dom.insert_before parent first ~before:(Dom.next_sibling mark));
+          update_composition_text env ~text:"-" space;
+          space)
+        [
+          (fun node ->
+            let mark = get (Dom.parent node) in
+            expect "composition stays inside mark a"
+              (get_attribute mark "class" = Some "a");
+            expect "mark contains the original highlighted words"
+              (inner_html mark
+             = "<span class=\"word\">one</span> -<span \
+                class=\"word\">three</span>");
+            update_composition_text env ~text:"." node);
+        ];
+      doc_is env "one -.three")
+
+let decorated_composition_cases =
+  [
+    ( "Composition doesn't get interrupted by changes in decorations",
+      fun () ->
+        with_editor ~extensions:highlighted_words "foo ..." (fun env ->
+            compose_with_ancestors env
+              (fun () -> begin_text env 5 "")
+              [ text_update env ~from:1 ~to_:4 "hi" ];
+            doc_is env "foo hi") );
+    ( "Composition works inside highlighted text",
+      fun () ->
+        with_editor ~extensions:highlighted_words "one two" (fun env ->
+            compose_with_ancestors env
+              (fun () -> begin_text env 1 "x")
+              [ text_update env "y"; text_update env "." ];
+            doc_is env "onexy. two") );
+    ( "Composition can handle compositions spanning multiple tokens",
+      fun () ->
+        with_editor ~extensions:highlighted_words "one two" (fun env ->
+            compose_with_ancestors env
+              ~after_end:(fun node ->
+                let mark = get (Dom.parent node) in
+                remove_previous mark;
+                remove_previous mark;
+                update_composition_text env ~from:0 ~text:"xyzone " node)
+              (fun () -> begin_text env 5 "a")
+              [ text_update env "b"; text_update env "c" ];
+            doc_is env "xyzone twoabc") );
+    ( "Composition doesn't overwrite widgets next to the composition",
+      fun () ->
+        let widget = Decoration.Widget.create () in
+        let ranges =
+          List.map
+            (fun side ->
+              Decoration.range (Decoration.widget ~side widget) ~from:0 ~to_:0)
+            [ -1; 1 ]
+        in
+        with_editor ~extensions:(mapped_plugin_decorations ranges)
+          ~widgets:(composition_widget "var" "×") "" (fun env ->
+            compose_with_ancestors env
+              ~after_end:(fun _ ->
+                expect "both adjacent widgets remain"
+                  (count env.content "var" = 2))
+              (fun () ->
+                let line = (dom_at env 0).node in
+                let node = create_text env "a" in
+                Dom.insert_before line node ~before:(last_child line);
+                update_composition_text env node;
+                node)
+              [ text_update env ~from:0 ~to_:1 "b" ];
+            doc_is env "b") );
+    ( "Composition works for composition in the middle of a mark",
+      composition_in_mark ~rewrap:false );
+    ( "Composition works when composition rewraps the middle of a mark",
+      composition_in_mark ~rewrap:true );
+    ( "Composition works before a block widget",
+      fun () ->
+        let widget = Decoration.widget ~side:1 (Decoration.Widget.create ()) in
+        let extensions =
+          mapped_plugin_decorations [ Decoration.range widget ~from:2 ~to_:2 ]
+        in
+        with_editor ~extensions ~widgets:(composition_widget "div" "---") "abcd"
+          (fun env ->
+            compose_with_ancestors env
+              (fun () -> begin_text env 1 "p")
+              [ text_update env "q"; text_update env "r" ];
+            doc_is env "abpqrcd") );
+    ( "Composition can handle browsers inserting new wrapper nodes around the \
+       composition",
+      fun () ->
+        with_editor ~extensions:highlighted_words "one two" (fun env ->
+            compose_with_ancestors env
+              (fun () ->
+                let mark = get (Dom.parent (dom_at env 1).node) in
+                let wrapper = append_element env mark "font" in
+                let node = append_text env wrapper "" in
+                update_composition_text env ~text:"1" node;
+                node)
+              [ text_update env "2" ];
+            doc_is env "one12 two") );
+    ( "Composition can handle siblings being moved into a new wrapper",
+      fun () ->
+        with_editor ~extensions:highlighted_words "one two" (fun env ->
+            compose_with_ancestors env
+              (fun () ->
+                let mark = get (Dom.parent (dom_at env 1).node) in
+                let wrapper = create_element env "font" in
+                Dom.insert_before
+                  (get (Dom.parent mark))
+                  wrapper ~before:(Some mark);
+                Dom.append_child wrapper (clone_node mark true);
+                remove mark;
+                let node = append_text env wrapper "" in
+                update_composition_text env ~text:"1" node;
+                node)
+              [ text_update env "2" ];
+            doc_is env "one12 two") );
+    ( "Composition can handle IME merging spans",
+      fun () ->
+        let ranges =
+          [ mark_range "a" ~from:0 ~to_:1; mark_range "b" ~from:1 ~to_:6 ]
+        in
+        let field =
+          State.State_field.define
+            ~create:(fun _ -> Decoration.set ranges)
+            ~update:(fun value transaction ->
+              Decoration.map value
+                (State.Change_set.desc (State.Transaction.changes transaction)))
+            ~provide:(fun field ->
+              State.Facet.from_map E.decorations field (fun set -> E.Static set))
+            ()
+        in
+        with_editor ~extensions:(State.State_field.extension field) "(hello)"
+          (fun env ->
+            select env 1 6;
+            compose_with_ancestors env
+              (fun () -> begin_text env 2 "a")
+              [
+                (fun node ->
+                  let a = get (query env.content ".a") in
+                  let b = get (query env.content ".b") in
+                  remove b;
+                  set_inner_text a "";
+                  ignore (append_text env a "(");
+                  Dom.append_child a node;
+                  Dom.set_text (get (Dom.as_text node)) (dom_string "a b");
+                  Selection.set
+                    (get (Selection.get env.root))
+                    ~direction:Forward ~anchor:{ node; offset = 1 }
+                    ~focus:{ node; offset = 3 });
+                text_update env ~from:0 ~to_:3 "阿波";
+              ];
+            doc_is env "(阿波)") );
+    ( "Composition can handle IME extending text nodes",
+      fun () ->
+        with_editor ~extensions:highlighted_words "x .a." (fun env ->
+            compose_with_ancestors env
+              (fun () ->
+                let line = child env.content 0 in
+                let dot = get (last_child line) in
+                set_text_content dot " .a..";
+                remove_previous dot;
+                remove_previous dot;
+                collapse env dot 5;
+                dot)
+              [];
+            expect "DOM contains the extended text"
+              (text_content env.content = "x .a..")) );
+  ]
 
 let dom_cases =
   [
@@ -705,8 +1036,10 @@ let normalized_paste () =
         State.Utf16.equal text (string "https://example.org")
     | _ -> false
   in
-  with_editor ~extensions:(E.event_handlers [ ("paste", handle_paste) ])
-    "abc" (fun env ->
+  with_editor
+    ~extensions:(E.event_handlers [ ("paste", handle_paste) ])
+    "abc"
+    (fun env ->
       select env 1 1;
       expect "paste handler cancels the browser default"
         (not (paste env.content "https://example.org"));
@@ -741,7 +1074,7 @@ let run () =
           run ();
           None
         with exn -> Some (name ^ ": " ^ Printexc.to_string exn))
-      (dom_cases @ composition_cases @ event_cases
+      (dom_cases @ composition_cases @ decorated_composition_cases @ event_cases
       @ [
           ( "retained selection and clipboard transfer",
             live_selection_and_transfer );

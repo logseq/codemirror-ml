@@ -65,6 +65,7 @@ type builder = {
   mutable last_block : draft option;
   mutable after_widget : (draft * Tile.widget) option;
   mutable pending_attrs : string Attrs.t;
+  mutable composing_text : draft option;
 }
 
 let compare_wrapper a b =
@@ -223,13 +224,28 @@ let add_text b text marks open_start =
   let stop = b.pos + Utf16.length text in
   (match parent.reverse_children with
   | ({ content = Tile.Text before; _ } as prev) :: _
-    when Utf16.length before + Utf16.length text < chunk ->
+    when Utf16.length before + Utf16.length text < chunk
+         && not (Option.exists (fun active -> active == prev) b.composing_text)
+    ->
       prev.content <- Tile.Text (Utf16.append before text);
       prev.to_ <- stop
   | _ -> append parent (draft (Tile.Text (Utf16.compact text)) b.pos stop));
   extend_marks line marks stop;
   b.pos <- stop;
   b.after_widget <- None
+
+let add_composition b doc ~from ~to_ marks =
+  flush_buffer b;
+  let line = ensure_line b in
+  let parent = ensure_marks line from marks max_int in
+  let text = Utf16.compact (Text.slice_string doc ~from ~to_ ()) in
+  let node = draft (Tile.Text text) from to_ in
+  append parent node;
+  extend_marks line marks to_;
+  b.pos <- to_;
+  b.after_widget <- None;
+  b.pending_attrs <- base_attrs;
+  b.composing_text <- Some node
 
 let widget_of deco =
   let start_side = Decoration.start_side deco in
@@ -300,7 +316,7 @@ let render_text b doc ~from ~to_ ~marks ~open_start =
   render open_start
 
 let window ?(block_wrappers = []) ?(allow_block = fun _ -> true)
-    ?(trailing_line = true) ~doc ~decorations ~from ~to_ () =
+    ?(trailing_line = true) ?composition ~doc ~decorations ~from ~to_ () =
   if from < 0 || to_ < from || to_ > Text.length doc then
     invalid_arg "Build_tile.window: invalid render window";
   let root = draft (Tile.Gap 0) from to_ in
@@ -315,6 +331,7 @@ let window ?(block_wrappers = []) ?(allow_block = fun _ -> true)
       last_block = None;
       after_widget = None;
       pending_attrs = base_attrs;
+      composing_text = None;
     }
   in
   let final_point = ref false in
@@ -344,6 +361,28 @@ let window ?(block_wrappers = []) ?(allow_block = fun _ -> true)
           add_widget b deco point_to marks (min open_start (List.length marks));
           b.pending_attrs <- base_attrs
       | Decoration.Mark -> assert false
+  in
+  let span, point =
+    match composition with
+    | None -> (span, point)
+    | Some (start, stop, marks) ->
+        (* Use one sweep so boundary points are neither dropped nor rendered
+           twice. The live ancestor marks replace the marks inside the span. *)
+        let around from to_ open_start emit =
+          if to_ <= start || from >= stop then emit from to_ open_start
+          else (
+            if from < start then emit from start open_start;
+            if Option.is_none b.composing_text then (
+              add_composition b doc ~from:start ~to_:stop marks;
+              final_point := false);
+            if to_ > stop then emit stop to_ max_int)
+        in
+        ( (fun ~from ~to_ ~marks ~open_start ->
+            around from to_ open_start (fun from to_ open_start ->
+                span ~from ~to_ ~marks ~open_start)),
+          fun ~from ~to_ deco ~marks ~open_start ~rank ->
+            around from to_ open_start (fun from to_ open_start ->
+                point ~from ~to_ deco ~marks ~open_start ~rank) )
   in
   let open_end =
     Decoration.iter_render_spans decorations ~from ~to_ ~span ~point
