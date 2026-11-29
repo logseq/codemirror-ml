@@ -1,0 +1,23 @@
+(test
+ (name style_mod_test)
+ (package codemirror-ml)
+ (modes native)
+ (libraries codemirror-ml.style-mod))
+
+(alias
+ (name native-tests)
+ (deps
+  (alias runtest)))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (module_systems commonjs)
+ (libraries codemirror-ml.style-mod))
+
+(rule
+ (alias melange-tests)
+ (deps
+  (alias melange-compile))
+ (action
+  (run node %{dep:output/packages/style-mod/test/style_mod_test.js})))

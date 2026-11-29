@@ -1,0 +1,17 @@
+(executable
+ (name style_mod_bench)
+ (modes native)
+ (libraries codemirror-ml.style-mod))
+
+(melange.emit
+ (target output)
+ (alias style-mod-perf-js)
+ (module_systems commonjs)
+ (libraries codemirror-ml.style-mod))
+
+(rule
+ (alias style-mod-perf)
+ (action
+  (progn
+   (run %{exe:style_mod_bench.exe})
+   (run node %{dep:output/packages/style-mod/perf/style_mod_bench.js}))))
