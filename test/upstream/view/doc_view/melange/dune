@@ -1,0 +1,16 @@
+(copy_files# ../*.ml)
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (module_systems commonjs)
+ (libraries codemirror-ml.view codemirror-ml.state))
+
+(rule
+ (alias melange-tests)
+ (deps
+  (alias melange-compile))
+ (action
+  (run
+   node
+   %{dep:output/test/upstream/view/doc_view/melange/test_doc_view.js})))

@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CodeMirror Melange browser scroll contract</title>
+<script type="importmap">
+  {
+    "imports": {
+      "codemirror-ml.melange/": "./output/node_modules/codemirror-ml.melange/",
+      "codemirror-ml.state/": "./output/node_modules/codemirror-ml.state/",
+      "codemirror-ml.typed_key/": "./output/node_modules/codemirror-ml.typed_key/",
+      "codemirror-ml.unicode/": "./output/node_modules/codemirror-ml.unicode/",
+      "codemirror-ml.view/": "./output/node_modules/codemirror-ml.view/",
+      "melange/": "./output/node_modules/melange/",
+      "melange.js/": "./output/node_modules/melange.js/"
+    }
+  }
+</script>
+<body>
+<div id="ancestor" style="overflow: auto; width: 220px; height: 110px; scrollbar-width: none">
+  <div style="height: 100px"></div>
+  <div id="editor" style="position: relative; transform: scale(1.5); transform-origin: top left;
+                          direction: rtl; overflow: auto; width: 100px; height: 100px;
+                          scrollbar-width: none">
+    <div style="width: 420px; height: 420px"></div>
+    <div id="target" style="position: absolute; top: 220px; right: 250px;
+                            width: 10px; height: 10px"></div>
+  </div>
+</div>
+<script type="module">
+  const result = "codemirror-ml browser host result"
+  try {
+    const { run } = await import("./output/test/upstream/view/scroll_host/melange/browser_scroll.mjs")
+    run()
+    console.log(result, "passed", "Melange editor scroll adapter contract passed")
+  } catch (error) {
+    console.log(result, "failed", error?.stack || JSON.stringify(error) || String(error))
+  }
+</script>

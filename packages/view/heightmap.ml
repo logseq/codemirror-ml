@@ -506,7 +506,7 @@ let estimated_text_height oracle text length =
   max text.widget_height (height_for_line oracle (length - text.collapsed))
   +. (float text.breaks *. oracle.line_height)
 
-let build_parts oracle decorations from to_ =
+let build_parts ?height_changed oracle decorations from to_ =
   let nodes = ref [] and pos = ref from and written_to = ref from in
   let line_end = ref None in
   let push tree = nodes := Subtree tree :: !nodes in
@@ -612,6 +612,9 @@ let build_parts oracle decorations from to_ =
   List.rev_map
     (function
       | Subtree ({ node = Line (metrics, _); _ } as tree) ->
+          (* Like CodeMirror's builder, count the height estimate of a fresh
+             text block even when another block offsets the change. *)
+          Option.iter (fun changed -> changed := true) height_changed;
           Subtree
             {
               tree with
@@ -657,15 +660,33 @@ let stitch left right =
       List.rev_append rest (Subtree (gap (a + 1 + b)) :: right)
   | reversed, right -> List.rev_append reversed right
 
-let rec replace map from to_ parts =
+let epsilon = 0.001
+
+let same_node_kind a b =
+  match (a.node, b.node) with
+  | Gap _, Gap _ | Line _, Line _ | Block _, Block _ | Branch _, Branch _ ->
+      true
+  | _ -> false
+
+let rec replace ~height_changed map from to_ parts =
+  let result = replace_subtree ~height_changed map from to_ parts in
+  if
+    (not (same_node_kind map result))
+    || abs_float (map.height -. result.height) > epsilon
+  then height_changed := true;
+  result
+
+and replace_subtree ~height_changed map from to_ parts =
   match map.node with
   | (Branch _ | Gap _) when from = 0 && to_ = map.length -> of_leaves parts
   | Branch (left, brk, right) ->
       let boundary = left.length + break_length brk in
-      if to_ < boundary then balanced (replace left from to_ parts) brk right
+      if to_ < boundary then
+        balanced (replace ~height_changed left from to_ parts) brk right
       else if from > left.length then
         balanced left brk
-          (replace right (from - boundary) (to_ - boundary) parts)
+          (replace ~height_changed right (from - boundary) (to_ - boundary)
+             parts)
       else of_parts (splice map from to_ parts)
   | Gap _ -> of_parts (splice map from to_ parts)
   | Line (_, previous_space) -> (
@@ -690,8 +711,6 @@ type measurement_cursor = {
   mutable remaining : measurement list;
   mutable gaps : (int * int) list;
 }
-
-let epsilon = 0.001
 
 let update_heights map oracle force cursor =
   let changed = ref false in
@@ -812,7 +831,7 @@ let create ~oracle ~decorations =
   in
   fst (update_heights map oracle false None)
 
-let apply_changes map ~old_doc ~oracle ~decorations changes =
+let apply_changes_with_flag map ~old_doc ~oracle ~decorations changes =
   let old_oracle = { oracle with doc = old_doc } in
   let old_length = Document.length old_doc
   and new_length = Document.length oracle.doc in
@@ -831,8 +850,11 @@ let apply_changes map ~old_doc ~oracle ~decorations changes =
   if map.length <> old_length then
     invalid_arg "Heightmap.apply_changes: old document length";
   validate 0 0 changes;
+  let height_changed = ref false in
   let rec apply map = function
-    | [] -> fst (update_heights map oracle false None)
+    | [] ->
+        let result, estimates_changed = update_heights map oracle false None in
+        (result, !height_changed || estimates_changed)
     | change :: rest ->
         let find pos = find_line map old_oracle (Position_only pos) 0. 0 in
         let start = find change.from_a in
@@ -852,10 +874,15 @@ let apply_changes map ~old_doc ~oracle ~decorations changes =
         in
         let new_end = change.to_b + end_pos - change.to_a in
         let old_start, new_start, rest = extend start change rest in
-        let parts = build_parts oracle decorations new_start new_end in
-        apply (replace map old_start end_pos parts) rest
+        let parts =
+          build_parts ~height_changed oracle decorations new_start new_end
+        in
+        apply (replace ~height_changed map old_start end_pos parts) rest
   in
   apply map (List.rev changes)
+
+let apply_changes map ~old_doc ~oracle ~decorations changes =
+  fst (apply_changes_with_flag map ~old_doc ~oracle ~decorations changes)
 
 let measure map ~oracle ?(force = false) ?(gaps = []) ~from measurements =
   if Document.length oracle.doc <> map.length || from < 0 || from > map.length

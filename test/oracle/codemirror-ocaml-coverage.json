@@ -163,6 +163,269 @@
     },
     {
       "package": "view",
+      "path": "test/webtest-bidi.ts",
+      "commit": "139478818ccfd18b2625d3b6a7e5449087065225",
+      "claims": [
+        {
+          "cases": [
+            "cm6:04734327191597a740af5c1e82a324aadc05bdfa9e857c4bf5791b542e70dc9b",
+            "cm6:c262a5c87b12dbce11b3641be07f5498d8575bb5a9874090d6cf7d05c1e90561",
+            "cm6:2354b376fa639d226104bbc98dd2ec1d31af599c797a0de93b1081a3cdba9541",
+            "cm6:1b4e715198f9173dd5640c69111628823f6daa874b1bff1a1fabd8113c3fcf85",
+            "cm6:cd4482f13999555972d23cefce50e76c9b57d6c869624747a5ce4c9c4998aeb9",
+            "cm6:073cc45462d33fbe703708848b9c6f9fd2012d0787c3fe4efcd639975ca7ef3b",
+            "cm6:a2742112d018944589f47723e2f042e7babc00159155a4781dc895be40822be2",
+            "cm6:0161b4c1800262176abd37e1af00bcdc0b3e6545c4a479bbb03701d98cb8961d",
+            "cm6:efc016998e2315c0d8432c0283ae1135d9bb8c3b3f08def2913f85bf9e1fc566",
+            "cm6:bc7b94f788331500be625da6956d547fa54331d049305af926fc2e4df62e7361",
+            "cm6:56ae8b0bff42ea3d6c35766a0784ef298fb3c60687dc4d300229fb2266502299",
+            "cm6:315b3027ef1e1d3527d65a6d00c7c660fab22916a29cb5fefba3801a0833b7b2",
+            "cm6:4ccc2814202d5c754bf5734224760eec9f970c852b0d4df974222682adaff75d",
+            "cm6:f4e9ba374afbc570aa67e707c0156d6fab435470fad2f46680768b9256be6b8f",
+            "cm6:ac7b49926032e1f6babf57af5fa49efcce5789d563ecc26ce5451d8c9646743a",
+            "cm6:f7d44359c829c2c8a0e51c66c391de2fe875e90cfb38b17795b43e5c5fcd9133",
+            "cm6:43b6effd969394ab1d6f42e6aa0927bcb626a969fcd95684a5fab08a1df0223c",
+            "cm6:4a79834a39e43ee13dac558af5864bd83e774d0cb5b06a8434f427513dc7fa38",
+            "cm6:34bf669c92763ea42326f160d6a4ff53afa7fc8ee62741d3716901e028b0bb7e",
+            "cm6:84b8b57b48587285e2b02e2398307a8bfbe2244e46917197c52cc3cece442820",
+            "cm6:a67e06a366d1c148f17780ef25291bfd444d5c0a10e56698cafafe2d1e80582b",
+            "cm6:b484f41e727a0919364ae869f1eeae8cf659248f171021116951a344f389506d",
+            "cm6:a91ea759b9fd78be1f5407797be6ad756d51449503e39d2e8d4b60fcacbd9876",
+            "cm6:af591f05a8d83accbb7789a5156ec409c907bc0ff40deb88a0fac32b18af2767",
+            "cm6:fb7913083dc118ed3d22a35c9ca5ec3b5fc70a1e3b788938e8a8738a4d3899e8",
+            "cm6:ecae83fe7c4328617601c00ce558d9894254c28acb3743f4676db80d92c8ca95",
+            "cm6:611d36558e5159eedaeebd9cef98dff5e662cfbe930d8ea5a1bd8da4396cb7d2",
+            "cm6:76babde0c6329fce712eda2471e1adda1816f43413b97306415f45ffae2a34a2",
+            "cm6:3cd909fc2da6f26f1e8f0c977f2f9668754dd19412345b8e72366dc0a8ce19e3",
+            "cm6:0f2dc35f1717f3d08a2a260651a0e722f44ed3b79778fb73694d04d255a8c76d",
+            "cm6:61497437f7f5f9c6994340483030fd6bdf489951fea0dcb91e27b1e9a65a619c",
+            "cm6:69acb0226414d7e7758ff0b71fd29ec0d42abe3239ad42b8caf5728a826b9ad1",
+            "cm6:27fa49fd5dc1a6ea693b183f20283a8f9461a0ce4ffc38de50488fe4c7d6e122",
+            "cm6:6ae817c084ab24ce0334a409ae9345dde01d6b4c6d6709c7ace13d4a0c1ddf11",
+            "cm6:7e16ef6355de7a4d0e23cb564bce7943ac1c52be541080c8c612a219a3af3781",
+            "cm6:7dd56ed08a6b72e2f399d75301a3b052a0afd9f013ebcffc0d3f48180f3cd786",
+            "cm6:120c0b27637f39898e449b7a1cda4d55c1c1b04f6b59fe5f9242e8984ecb5845",
+            "cm6:32f8d0acbb9e38f1377a751e85d9e13e657a82541e214fc456afc1c447846d73",
+            "cm6:5ce2cedf95057791134e7e81baa879a0dbd8a9e61c376ea33e83e8671590bc00",
+            "cm6:2c19f42242dd2c511e224110d0fe8e2d649d461c1985b2e7c736d5517b041393"
+          ],
+          "status": "blocked",
+          "reason": "The remaining cases use live browser offsetLeft values as the bidi reference."
+        },
+        {
+          "cases": [
+            "cm6:971dd20d533ea53135594a32d6f23f3b96c5faf461dbeef7507b36cff239ebf8"
+          ],
+          "status": "adapted",
+          "reason": "Supplies isolate mark ranges directly to the shared bidi algorithm in place of browser mounting.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/bidi_cursor/bidi_upstream_cases.ml",
+            "binding": "isolate_cases",
+            "key": "title",
+            "name": "properly handles isolates in RTL"
+          }
+        },
+        {
+          "cases": [
+            "cm6:ab743db30c36c07acc09eb63fe564e294e63f5c9d0ac8e5d91c388de543e9630"
+          ],
+          "status": "adapted",
+          "reason": "Supplies isolate mark ranges directly to the shared bidi algorithm in place of browser mounting.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/bidi_cursor/bidi_upstream_cases.ml",
+            "binding": "isolate_cases",
+            "key": "title",
+            "name": "properly handles isolates in LTR"
+          }
+        },
+        {
+          "cases": [
+            "cm6:7431c7e324b13e5fceb521c868b0fbd4f2856acd3febee6c0a585208b2481b0d"
+          ],
+          "status": "adapted",
+          "reason": "Supplies isolate mark ranges directly to the shared bidi algorithm in place of browser mounting.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/bidi_cursor/bidi_upstream_cases.ml",
+            "binding": "isolate_cases",
+            "key": "title",
+            "name": "properly handles isolates in RTL text in LTR context"
+          }
+        },
+        {
+          "cases": [
+            "cm6:e428e2bb5b77c86c2e34eea3f4496257f92b70d182775ec61788b11c097b4143"
+          ],
+          "status": "adapted",
+          "reason": "Supplies isolate mark ranges directly to the shared bidi algorithm in place of browser mounting.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/bidi_cursor/bidi_upstream_cases.ml",
+            "binding": "isolate_cases",
+            "key": "title",
+            "name": "handles LTR isolates in nested numerals"
+          }
+        },
+        {
+          "cases": [
+            "cm6:3398f92c4614bba6da73b64ddc074b8f1665c0e8025aa5f36bcf25325bf61d5d"
+          ],
+          "status": "adapted",
+          "reason": "Supplies isolate mark ranges directly to the shared bidi algorithm in place of browser mounting.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/bidi_cursor/bidi_upstream_cases.ml",
+            "binding": "isolate_cases",
+            "key": "title",
+            "name": "handles RTL isolates in nested numerals"
+          }
+        },
+        {
+          "cases": [
+            "cm6:dc4acef2dfe17dd4ca47f07cc5403690f0991fe92ce3652322f4ee4ab62d903d"
+          ],
+          "status": "adapted",
+          "reason": "Supplies isolate mark ranges directly to the shared bidi algorithm in place of browser mounting.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/bidi_cursor/bidi_upstream_cases.ml",
+            "binding": "isolate_cases",
+            "key": "title",
+            "name": "works for multiple isolates"
+          }
+        },
+        {
+          "cases": [
+            "cm6:57f0ff1d570047ebee1022751b247b37678f55524915625d88e748a413a2913b"
+          ],
+          "status": "adapted",
+          "reason": "Supplies isolate mark ranges directly to the shared bidi algorithm in place of browser mounting.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/bidi_cursor/bidi_upstream_cases.ml",
+            "binding": "isolate_cases",
+            "key": "title",
+            "name": "handles multiple isolates in a row"
+          }
+        },
+        {
+          "cases": [
+            "cm6:b8c4e97e4cd1bdb276f9de4436a260fe2ecaf58d90aec139a60977e2a5239c0d"
+          ],
+          "status": "adapted",
+          "reason": "Supplies isolate mark ranges directly to the shared bidi algorithm in place of browser mounting.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/bidi_cursor/bidi_upstream_cases.ml",
+            "binding": "isolate_cases",
+            "key": "title",
+            "name": "supports nested isolates"
+          }
+        },
+        {
+          "cases": [
+            "cm6:a7945f0e5a67b6f393d40f0e0386fd3c862b2d29c7ac7021648a835839d854d5"
+          ],
+          "status": "adapted",
+          "reason": "Supplies isolate mark ranges directly to the shared bidi algorithm in place of browser mounting.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/bidi_cursor/bidi_upstream_cases.ml",
+            "binding": "isolate_cases",
+            "key": "title",
+            "name": "includes isolates at the end of spans in the base direction"
+          }
+        },
+        {
+          "cases": [
+            "cm6:82a6c8478961ba80af814750bfcb59c6317b1d69e205c122a799ed8f3c090e75"
+          ],
+          "status": "adapted",
+          "reason": "Supplies isolate mark ranges directly to the shared bidi algorithm in place of browser mounting.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/bidi_cursor/bidi_upstream_cases.ml",
+            "binding": "isolate_cases",
+            "key": "title",
+            "name": "normalizes neutrals between isolates"
+          }
+        },
+        {
+          "cases": [
+            "cm6:f605254bbf1550e5e3b0736a362067be0596c2d8d90152395f4ee7146dbdb2c7"
+          ],
+          "status": "adapted",
+          "reason": "Supplies isolate mark ranges directly to the shared bidi algorithm in place of browser mounting.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/bidi_cursor/bidi_upstream_cases.ml",
+            "binding": "isolate_cases",
+            "key": "title",
+            "name": "matches brackets across isolates"
+          }
+        },
+        {
+          "cases": [
+            "cm6:fa3126844daf8580322fb4882b48cc8b9a4b36cf3f6566620e8fa9a3854bdf57"
+          ],
+          "status": "adapted",
+          "reason": "Supplies isolate mark ranges directly to the shared bidi algorithm in place of browser mounting.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/bidi_cursor/bidi_upstream_cases.ml",
+            "binding": "isolate_cases",
+            "key": "title",
+            "name": "resolves auto isolates as a whole"
+          }
+        }
+      ],
+      "review": {
+        "reason": "Executable adapted registrations use imperative or parameterized test runners. The exact upstream-title mapping is recorded in docs/view-web-case-coverage.md.",
+        "files": [
+          "test/upstream/view/bidi_cursor/bidi_upstream_cases.ml"
+        ]
+      }
+    },
+    {
+      "package": "view",
       "path": "test/webtest-composition.ts",
       "commit": "139478818ccfd18b2625d3b6a7e5449087065225",
       "claims": [],
@@ -175,6 +438,78 @@
     },
     {
       "package": "view",
+      "path": "test/webtest-coords.ts",
+      "commit": "139478818ccfd18b2625d3b6a7e5449087065225",
+      "claims": [
+        {
+          "cases": [
+            "cm6:42332be9fcd8f4f3b3f8599b501e7a91a2f79894b0db6599dc708afeaffdef09",
+            "cm6:45762be6509f47f3389c2d060934d21d2d4f682ea94fde596ad096d2d6a8a990",
+            "cm6:0df3ea705a7f8a3ef5b01874957a69d08a8ea00f467b1751c089e68e8a31487f",
+            "cm6:c1c603b67f2c20a5b6c737cf320b9dc0c1eb24db3a9e080c25c8eaccf9655106",
+            "cm6:65e5f54dfd067968c103ee052b9c5b1d34a9b24dd1d78dd4e72aaf7ed6dbc272",
+            "cm6:0afcb802a6a3161c5c6459199991193c9a499a44987bd093638775e4c1f4645f",
+            "cm6:c8272f08d8affc283d0e9017eac642d004a696e06e4b43c8b878b23a45fb9e83",
+            "cm6:8709b86eb8ac013a5c54b34bd8fc4f4eaed52da4df00b0cdb49c7337bfe636d2",
+            "cm6:80dc6aa71bf736bb348fd7892d22a6e43c51fa09c70071cee36f4ac4aed19bc9",
+            "cm6:ddc1222771fbfaac79f69dd12550c77fff2261b6cd94906adb7fcb521c7cbde8",
+            "cm6:9dac41f7839b9645709ffbd6a5e5735a0f438217367a3b91a43bf38064880342",
+            "cm6:41437f480ea0c1ec3d6aa70053d7241bb4ee824ca6e2c397a67e26744f48e78a",
+            "cm6:3bbb0535e7d2b7a0017ffc2bba14d8fdad58eb3fc4a2fb7bf64cb8d354f2c97a",
+            "cm6:06eb4056c5e67b8d4c726f24195d602423ff28d77141880eadc9fca57ae615aa",
+            "cm6:e83c30b89d214501df493a2d76a80c19ae9522ace8a92fee5dc03f9f1e50b52c",
+            "cm6:26ecf141376f4cb960dc826918e9069475146a57b6c57992337b7b4bf1cd6577",
+            "cm6:2e010a85418f9af4607d4d74815830b5d4bebf667bad8b823e12cd638c9a5f3d",
+            "cm6:8d0d1fa0c49124197e84d7283d5f529bbc0f408f8424652302fc2897e9e284d7",
+            "cm6:cfc7463e077ecac2b6680f8646e07689d1dee148cf150ef38fc329db3fabeb7b",
+            "cm6:469b98398d5eb12b025fdd8936e16a9c8094323222a1a218a2c769dd4b39b7b3",
+            "cm6:eb6d5d8e754512ff178655b03caf64cec04eb3f2c9b130d3654431fce97cf1a3",
+            "cm6:6a008d3516f70ff00086436abd5341f898224c39052fcf08c671d6045ffbfc27",
+            "cm6:d2395629b04119e3df936f0aae381716190924641772315f0e3539f9ee07e40b",
+            "cm6:334072c487f2e13d5d8b7f98e8412b575bbaa6f40fec21c14d519c6ce3cdbadf",
+            "cm6:775d136506a41bd9173088259ef93d675162c84d183a258b51687b2579c1f106",
+            "cm6:8e5115b55a8d4415c3877b93390d03cd744b6638b41602a6a59d5fb5a7704cb4",
+            "cm6:ffabb83cca9fa105f97bb64f694c48f6836466d175c78d83961063651a48a890",
+            "cm6:e267fc7f9b484e041ddaf1211dae97fe83a10485861438eb24e7b2a36bbf8ae9",
+            "cm6:cb2e6716510e97b479714f2cdaefe7ca55b7e12796253923fe8c460d1a9fb895",
+            "cm6:3dd50d97b1113d084b6ee0f77579226290b7048efc60da101511b4efea43cd24"
+          ],
+          "status": "blocked",
+          "reason": "Requires glyph boxes, browser hit testing, wrapping, bidi layout, or inline widget measurements. The hidden-panel fixture also needs browser panel mounting."
+        },
+        {
+          "cases": [
+            "cm6:3218a0125968e85088f46ee7e1567e65fb7e293b35b42d5c83a26f5e99accecb"
+          ],
+          "status": "covered",
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/melange/browser_editor_render.ml",
+            "binding": "non_rendered_character_coords",
+            "key": "title"
+          }
+        }
+      ]
+    },
+    {
+      "package": "view",
+      "path": "test/webtest-direction.ts",
+      "commit": "139478818ccfd18b2625d3b6a7e5449087065225",
+      "claims": [
+        {
+          "cases": [
+            "cm6:869a0d07e608dd55be3b939040db21cd2c1a8b6b6170a71bf32600eb8d571ade",
+            "cm6:b75fe872dab56422fa298f481cd841f03aef8135cd39ab25bec4aa41ef1c400c"
+          ],
+          "status": "blocked",
+          "reason": "Requires computed editor and per-line CSS direction."
+        }
+      ]
+    },
+    {
+      "package": "view",
       "path": "test/webtest-domchange.ts",
       "commit": "139478818ccfd18b2625d3b6a7e5449087065225",
       "claims": [],
@@ -184,6 +519,316 @@
           "test/upstream/view_input/input_composition_test.ml"
         ]
       }
+    },
+    {
+      "package": "view",
+      "path": "test/webtest-draw-decoration.ts",
+      "commit": "139478818ccfd18b2625d3b6a7e5449087065225",
+      "claims": [
+        {
+          "cases": [
+            "cm6:c63ea82477876b4e0dfce78b4c5300d21717c78dd372e4a5c94bf9714978c2df",
+            "cm6:7c7ea0b4000d0d6838d1e46c80ce8e1223e181181bb6ee5bfcaf9924507c522b",
+            "cm6:1fb8056675762ef8cda52f35fd5191ea50daa34bfb1490ff847744a12dc9e6e5",
+            "cm6:025b7acf91f756601f95e9a02d5eb7adbddf70d0c6be27e1458e7ea40e1f4b35"
+          ],
+          "status": "blocked",
+          "reason": "The remaining cases use live browser selection points or measure CSS wrapper padding."
+        },
+        {
+          "cases": [
+            "cm6:5b09b05abf125d1ce200e02864e6fdc8b96ed069ac07a05b125495c354813aee"
+          ],
+          "status": "adapted",
+          "reason": "Supplies deterministic viewport geometry and measurements to View_state.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/viewport_state/upstream_cases.ml",
+            "binding": "tests",
+            "key": "title",
+            "name": "properly updates the viewport gap when changes fall inside it"
+          }
+        }
+      ],
+      "review": {
+        "reason": "Executable adapted registrations use imperative or parameterized test runners. The exact upstream-title mapping is recorded in docs/view-web-case-coverage.md.",
+        "files": [
+          "test/upstream/view/doc_view/test_draw_decoration.ml",
+          "test/upstream/view/viewport_state/upstream_cases.ml"
+        ]
+      }
+    },
+    {
+      "package": "view",
+      "path": "test/webtest-draw.ts",
+      "commit": "139478818ccfd18b2625d3b6a7e5449087065225",
+      "claims": [
+        {
+          "cases": [
+            "cm6:61fa46b10aed8e83c297d0debff895ca58571c42937b452161ba52997cdb1813",
+            "cm6:d2898d472a75743791ca36989b6e1900e38b14fed4e721f365f890b98f296e96"
+          ],
+          "status": "blocked",
+          "reason": "The remaining cases require late DOM attachment observation, shadow-root theme realization, or browser notification of widget size changes."
+        },
+        {
+          "cases": [
+            "cm6:292da0ad4cd4f2a1e5feb7c30fa19047ebaf3207434d1b4404be6952fa1dfb79"
+          ],
+          "status": "adapted",
+          "reason": "Supplies deterministic viewport geometry and measurements to View_state.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/viewport_state/upstream_cases.ml",
+            "binding": "tests",
+            "key": "title",
+            "name": "only draws visible content"
+          }
+        },
+        {
+          "cases": [
+            "cm6:c2248d27b5b49c4e6c6eb57fc1dfb43be58af11ca6b7a4ce1f853835b7740e9f"
+          ],
+          "status": "adapted",
+          "reason": "Supplies deterministic viewport geometry and measurements to View_state.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/viewport_state/upstream_cases.ml",
+            "binding": "tests",
+            "key": "title",
+            "name": "scrolls the selection into view when asked"
+          }
+        },
+        {
+          "cases": [
+            "cm6:edf39ab9168b34f2d77696381c2d9195216d0da4c889bee011726ff0ab2ee4a1"
+          ],
+          "status": "adapted",
+          "reason": "Supplies deterministic viewport geometry and measurements to View_state.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/viewport_state/upstream_cases.ml",
+            "binding": "tests",
+            "key": "title",
+            "name": "can scroll ranges into view"
+          }
+        },
+        {
+          "cases": [
+            "cm6:53158b5f74c88da14afd274dc806b45aaadbf6622a65c140f66740dd8202dd00"
+          ],
+          "status": "adapted",
+          "reason": "Supplies deterministic viewport geometry and measurements to View_state.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/viewport_state/upstream_cases.ml",
+            "binding": "tests",
+            "key": "title",
+            "name": "keeps a drawn area around selection ends"
+          }
+        },
+        {
+          "cases": [
+            "cm6:5c6d9d83f911f6b4886c2df9bb74ff6fc0b8fcf81517792c993e6a5c993b0029"
+          ],
+          "status": "adapted",
+          "reason": "Supplies deterministic viewport geometry and measurements to View_state.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/viewport_state/upstream_cases.ml",
+            "binding": "tests",
+            "key": "title",
+            "name": "hides parts of long lines that are horizontally out of view"
+          }
+        },
+        {
+          "cases": [
+            "cm6:3fda07bfc6854cffd70f57670efc2dbaaa819809ce5586fcaa4ec5cef6eb8416"
+          ],
+          "status": "adapted",
+          "reason": "Supplies deterministic viewport geometry and measurements to View_state.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/viewport_state/upstream_cases.ml",
+            "binding": "tests",
+            "key": "title",
+            "name": "stabilizes the scroll position in the middle"
+          }
+        },
+        {
+          "cases": [
+            "cm6:06f2ff238111c330f0d1e4d6dea11e7ad997eb938b0eb851316e4c31651bbf05"
+          ],
+          "status": "adapted",
+          "reason": "Supplies deterministic viewport geometry and measurements to View_state.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/viewport_state/upstream_cases.ml",
+            "binding": "tests",
+            "key": "title",
+            "name": "stabilizes the scroll position at the end"
+          }
+        },
+        {
+          "cases": [
+            "cm6:ad2a60c7ed6e8d50c4e692706c28387177b14d3a51c6d033c764b2e16297d122"
+          ],
+          "status": "adapted",
+          "reason": "Supplies deterministic viewport geometry and measurements to View_state.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/viewport_state/upstream_cases.ml",
+            "binding": "tests",
+            "key": "title",
+            "name": "doesn't overcompensate scroll position for poorly estimated height"
+          }
+        },
+        {
+          "cases": [
+            "cm6:960b2ce726cf4a21f6bf60692a0872f740d9670bf7531d182c0a194a88d5f790"
+          ],
+          "status": "adapted",
+          "reason": "Supplies deterministic viewport geometry and measurements to View_state.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/viewport_state/upstream_cases.ml",
+            "binding": "tests",
+            "key": "title",
+            "name": "hides parts of long lines that are vertically out of view"
+          }
+        },
+        {
+          "cases": [
+            "cm6:10057ef6ce33365ed4df58c05d893772bea0499078d2231fe9b7d0e27292b765"
+          ],
+          "status": "adapted",
+          "reason": "Supplies deterministic viewport geometry and measurements to View_state.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/viewport_state/upstream_cases.ml",
+            "binding": "tests",
+            "key": "title",
+            "name": "updates height info when a widget changes size"
+          }
+        }
+      ],
+      "review": {
+        "reason": "Executable adapted registrations use imperative or parameterized test runners. The exact upstream-title mapping is recorded in docs/view-web-case-coverage.md.",
+        "files": [
+          "test/upstream/view/doc_view/test_draw.ml",
+          "test/upstream/view/viewport_state/upstream_cases.ml",
+          "test/upstream/view/surfaces/upstream_scroll_cases.ml",
+          "test/upstream/view/editor_core/editor_core_cases.ml"
+        ]
+      }
+    },
+    {
+      "package": "view",
+      "path": "test/webtest-events.ts",
+      "commit": "139478818ccfd18b2625d3b6a7e5449087065225",
+      "claims": [],
+      "review": {
+        "reason": "Executable adapted registrations use imperative or parameterized test runners. The exact upstream-title mapping is recorded in docs/view-web-case-coverage.md.",
+        "files": [
+          "test/upstream/view/editor_core/editor_core_cases.ml"
+        ]
+      }
+    },
+    {
+      "package": "view",
+      "path": "test/webtest-extension.ts",
+      "commit": "139478818ccfd18b2625d3b6a7e5449087065225",
+      "claims": [
+        {
+          "cases": [
+            "cm6:b6c9b6f7d4d64dc86a25f3f4322c13d6d87dcb55de21b93856e793a825f4020a"
+          ],
+          "status": "adapted",
+          "reason": "Supplies deterministic viewport geometry and measurements to View_state.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/viewport_state/upstream_cases.ml",
+            "binding": "tests",
+            "key": "title",
+            "name": "calls update when the viewport changes"
+          }
+        }
+      ],
+      "review": {
+        "reason": "Executable adapted registrations use imperative or parameterized test runners. The exact upstream-title mapping is recorded in docs/view-web-case-coverage.md.",
+        "files": [
+          "test/upstream/view/editor_core/editor_core_cases.ml",
+          "test/upstream/view/viewport_state/upstream_cases.ml"
+        ]
+      }
+    },
+    {
+      "package": "view",
+      "path": "test/webtest-hover.ts",
+      "commit": "139478818ccfd18b2625d3b6a7e5449087065225",
+      "claims": [
+        {
+          "cases": [
+            "cm6:927168e58d4e191c2845cb77398238506ba68ba6a09e0e670a799f03b7b7a0bb",
+            "cm6:255f29eff41d0f95c958d0eda0815a61dd1d97ddb07a24ff2b132f750815a2f6",
+            "cm6:0c7d195fd188f7a9246c3518fcb7906ffe000ed643d03207b3d234c4823ec001",
+            "cm6:57d0cb8e4882e50ec413f00b023ccc3975eaf4a064704fad799320a33d596b89"
+          ],
+          "status": "blocked",
+          "reason": "Requires the hover tooltip extension and tooltip host mounting."
+        }
+      ]
+    },
+    {
+      "package": "view",
+      "path": "test/webtest-motion.ts",
+      "commit": "139478818ccfd18b2625d3b6a7e5449087065225",
+      "claims": [
+        {
+          "cases": [
+            "cm6:024d5f2104f4ffe8cb536010512e0f29cdfa1c2f92124ed0604a6327d39a2c3b",
+            "cm6:c0596a8922618c8a8046cb515871a0a006a3f2d4bc24a9af2ab9dd04d3cfe60b"
+          ],
+          "status": "blocked",
+          "reason": "Requires reading and writing a live DOM Range through the input adapter."
+        }
+      ]
     },
     {
       "package": "language",

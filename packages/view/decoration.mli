@@ -11,6 +11,10 @@ module Widget : sig
   val line_breaks : t -> int
   val equal : t -> t -> bool
 
+  val same_family : t -> t -> bool
+  (** Whether [update] may reuse one widget's host node for the other. A widget
+      created outside a family is compatible only with itself. *)
+
   (** Each application defines a widget family. Equality by content and typed
       extraction are confined to widgets of that family. A renderer can use
       [content] to recover its own widget description. *)
@@ -94,6 +98,35 @@ val none : set
 val set : range list -> set
 (** Ranges are sorted by start offset and side. Equal starts preserve input
     order within each nonoverlapping layer. *)
+
+val map : set -> Codemirror_ml_state.Change_desc.t -> set
+
+val join : set list -> set
+(** Combine sources at the same rendering precedence, as used for outer
+    decorations. *)
+
+val indexed_ranges : set -> t Codemirror_ml_state.Range_set.t
+(** The shared persistent index, with point values already tagged for
+    point-restricted range-set sweeps. *)
+
+val iter_render_spans :
+  set list ->
+  from:int ->
+  to_:int ->
+  span:(from:int -> to_:int -> marks:t list -> open_start:int -> unit) ->
+  point:
+    (from:int ->
+    to_:int ->
+    t ->
+    marks:t list ->
+    open_start:int ->
+    rank:int ->
+    unit) ->
+  int
+(** Sweep the indexed ranges of a visible interval. The input sets run from
+    highest to lowest precedence. Marks run from innermost to outermost.
+    [open_start] counts ranges open at the start of the span, and [rank]
+    identifies a point's source set. Return the open count at the end. *)
 
 val iter_height_spans :
   set list ->

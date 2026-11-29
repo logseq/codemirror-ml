@@ -5,7 +5,11 @@
   {
     "imports": {
       "codemirror-ml.melange/": "./output/node_modules/codemirror-ml.melange/",
+      "codemirror-ml.state/": "./output/node_modules/codemirror-ml.state/",
       "codemirror-ml.style-mod/": "./output/node_modules/codemirror-ml.style-mod/",
+      "codemirror-ml.typed_key/": "./output/node_modules/codemirror-ml.typed_key/",
+      "codemirror-ml.unicode/": "./output/node_modules/codemirror-ml.unicode/",
+      "codemirror-ml.view/": "./output/node_modules/codemirror-ml.view/",
       "melange/": "./output/node_modules/melange/",
       "melange.js/": "./output/node_modules/melange.js/"
     }
@@ -20,11 +24,14 @@
     await run()
     const { run: runStyleMod } = await import("./output/test/melange/browser_style_mod.mjs")
     await runStyleMod()
+    const { run: runEditorRender } = await import("./output/test/melange/browser_editor_render.mjs")
+    runEditorRender()
     result.dataset.status = "passed"
     result.textContent = "codemirror-ml Melange browser host contract passed"
   } catch (error) {
     result.dataset.status = "failed"
-    result.textContent = error?.stack || JSON.stringify(error) || String(error)
+    result.textContent = [error?.cause?._1, error?.stack].filter(Boolean).join("\n")
+      || JSON.stringify(error) || String(error)
   }
   console.log("codemirror-ml browser host result", result.dataset.status, result.textContent)
 </script>

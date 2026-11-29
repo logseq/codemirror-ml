@@ -86,7 +86,7 @@ implementation slices and their recorded runs.
 | Upstream workspace | Covered | Adapted | Blocked | Missing |
 | --- | ---: | ---: | ---: | ---: |
 | state | 172 | 0 | 0 | 0 |
-| view | 24 | 0 | 0 | 369 |
+| view | 25 | 24 | 84 | 260 |
 | language | 11 | 2 | 0 | 0 |
 | commands | 95 | 48 | 57 | 0 |
 | search | 49 | 0 | 0 | 0 |
@@ -105,7 +105,7 @@ implementation slices and their recorded runs.
 | lang-liquid | 0 | 0 | 0 | 26 |
 | lang-less | 0 | 0 | 0 | 21 |
 | lang-jinja | 0 | 0 | 0 | 37 |
-| **Total** | 351 | 82 | 86 | 680 |
+| **Total** | 352 | 106 | 170 | 571 |
 
 <!-- END GENERATED OCAML CASE COVERAGE -->
 
@@ -970,7 +970,7 @@ endpoints around 32,000 matching spaces, this reduced a stress run of
 the raw diff from seconds to milliseconds on both runtimes. The timeout
 still follows the upstream checkpoints and is a best-effort budget.
 
-### View layout slice
+### EditorView layout and rendering
 
 | CodeMirror View module | OCaml module | Port scope |
 | --- | --- | --- |
@@ -978,25 +978,43 @@ still follows the upstream checkpoints and is a best-effort budget.
 | `src/decoration.ts` | `Codemirror_ml_view.Decoration` | Semantic decorations, widgets and range ordering for height layout. |
 
 The upstream `@codemirror/view` package corresponds to `codemirror-ml.view` under
-`packages/view`. Rendering and input use the platform adapters. The original
-layout modules keep their upstream responsibilities. An adapter for
-`Heightmap.Document.Source` can use State's `Text.line_bounds` and
-`Text.line_bounds_at` to supply UTF-16 geometry for long lines without
-materializing their contents. View state will supply sorted changed ranges
-covering text and height-relevant decoration updates. It will also select
-wrapping metrics and provide measurements in visual block order. The
-decoration point sweep is scoped to height-map construction.
-The full `@codemirror/state` range-set API and transaction mapping remain state
-workstream responsibilities.
+`packages/view`. The shared editor and rendering modules use typed host
+callbacks. The platform adapters bind these callbacks to the Native surface
+and Melange DOM. State's `Text.line_bounds` and `Text.line_bounds_at` supply
+UTF-16 line geometry without materializing long lines.
+
+| CodeMirror View module | OCaml module | Port scope |
+| --- | --- | --- |
+| `src/editorview.ts`, `src/extension.ts` | `Editor_view`, `View_update`, `View_plugin`, `View_event`, `Measure` | Transaction chains, plugin initialization and disposal, event ordering, measurements, update listeners, and host bindings. |
+| `src/viewstate.ts` | `View_state`, `View_layout` | Viewports, visible ranges, selection windows, sparse heights, virtual line gaps, and scroll anchoring. |
+| `src/docview.ts`, `src/buildtile.ts`, `src/tile.ts` | `Doc_view`, `Build_tile`, `Tile`, `Doc_view_index` | Retained rendering windows and UTF-16 tile resolution. Native and Melange each provide an `Editor_render` and an `Editor_host`. |
+| `src/bidi.ts`, `src/cursor.ts`, `src/dom.ts` | `Bidi`, `Cursor`, `Scroll_target`, `Scroll_layout` | Bidirectional runs, grapheme and atomic-range motion, scroll alignment and snapshots. |
+| `src/panel.ts`, `src/gutter.ts`, `src/layer.ts`, `src/draw-selection.ts` | `Panel`, `Gutter`, `Layer`, `Draw_selection` | Shared semantic ordering, identity and selection geometry. Platform mounting and interaction are pending. |
 
 All 24 display-free cases in [`test/test-heightmap.ts`](https://code.haverbeke.berlin/codemirror/view/src/commit/139478818ccfd18b2625d3b6a7e5449087065225/test/test-heightmap.ts)
 have counterparts in [`test_height_map.ml`](../test/upstream/view/test_height_map.ml).
 All 24 cases (118 assertions) passed on native OCaml and on Melange with Node,
 along with nine supplemental invariants, via `dune runtest` and
 `dune build @melange-tests`.
-The 369 upstream browser cases, block wrappers, view lifecycle, automatic
-height-relevant decoration diffing, renderer measurement and oracle refresh
-policy, and widget lifecycle remain outside this slice.
+
+Of the 369 pinned View web cases, 227 have deterministic adaptations on both
+backends and one runs through the retained EditorView and its Chromium host.
+141 remain open, comprising 80 browser behavior cases, 57 browser-input
+adapter cases and four hover-tooltip cases. The [exact case inventory](view-web-case-coverage.md)
+records each upstream title, source line, status and corresponding suite.
+The generated OCaml coverage table above recognizes literal test registrations.
+The case inventory also credits verified imperative and parameterized suites.
+
+The Melange adapter uses the existing DOM and Style_mod host. Trusted IME
+transactions, DOM mutation readback and repair, browser selection readback,
+mobile VisualViewport scroll fallback, and Firefox and Safari behavior remain
+open. Native geometry depends on the toolkit host. Per-line native text
+direction and inline virtual gap sizing need toolkit support.
+
+An edit within one undecorated render window reuses unaffected line subtrees
+where UTF-16 offsets stay stable. Shifted tiles can retain host handles. Other
+window shapes and decorated updates still build the visible plan, and
+reconciliation still rebuilds the position and handle indexes.
 
 The [View performance suite](../test/perf/view/README.md) separates
 throughput from allocation reporting and shares its workloads between native
