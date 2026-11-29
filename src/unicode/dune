@@ -1,0 +1,12 @@
+(library
+ (name codemirror_unicode)
+ (public_name codemirror-ml.unicode)
+ (private_modules Cluster_extend)
+ (modes native byte melange))
+
+(install
+ (package codemirror-ml)
+ (section doc)
+ (files
+  (LICENSE.upstream as unicode/LICENSE.upstream)
+  (LICENSE.unicode as unicode/LICENSE.unicode)))
