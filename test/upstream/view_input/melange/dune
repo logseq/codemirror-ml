@@ -1,0 +1,16 @@
+(copy_files ../input_composition_test.ml)
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (module_systems commonjs)
+ (libraries codemirror-ml.input))
+
+(rule
+ (alias melange-tests)
+ (deps
+  (alias melange-compile))
+ (action
+  (run
+   node
+   %{dep:output/test/upstream/view_input/melange/input_composition_test.js})))
