@@ -11,7 +11,7 @@ State-only commands consume `Editor_state.t` and produce real transactions
 through `Editor_state.command`. Use `change_by_range` for per-range edits so
 each replacement and resulting cursor are rebased consistently. Preserve
 selection direction, association, and main range as the upstream command does.
-Mutating commands decline in read-only state. Preserve upstream no-op,
+Preserve each command's upstream read-only guard, along with its no-op,
 user-event, selection, and scroll-request behavior. Language-dependent plans
 can receive an indentation service. Visual movement, key handling, and custom
 view atomic ranges belong to their view integration.

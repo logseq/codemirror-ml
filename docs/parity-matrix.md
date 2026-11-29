@@ -257,23 +257,38 @@ for the reproducible commands and performance measurements.
 
 | Upstream runtime suite | Native | Melange/Node | Retained fixtures |
 | --- | ---: | ---: | --- |
-| Commands `test-commands.ts` | 48/61 | 48/61 | [Pure edit fixtures with upstream line IDs](../test/upstream/commands/test_command_pure_edit.ml) |
-| Commands `test-history.ts` | 46 direct + 1 adapted / 47 | 46 direct + 1 adapted / 47 | [History traces and snapshot adaptation](../test/upstream/commands/test_history.ml) |
-| Commands `test-comment.ts` | 0/35 | 0/35 | Comment execution and language data are pending. |
+| Commands `test-commands.ts` | 61/61 | 61/61 | [48 direct State tests and 13 with an injected indentation service](../test/upstream/commands_state/test_commands_state.ml) |
+| Commands `test-history.ts` | 47/47 | 47/47 | [Production State history traces, including the State field JSON round trip](../test/upstream/commands/test_history.ml) |
+| Commands `test-comment.ts` | 35/35 | 35/35 | [34 direct cases and one with injected mixed-language data](../test/upstream/commands_state/test_commands_state.ml) |
 | Commands `webtest-commands.ts` | 0/57 | 0/57 | View, keyboard, and browser execution are pending. |
 | Search `test-cursor.ts` | 29/29 | 29/29 | [String cursor on the State rope](../test/upstream/search/test_search_core.ml), [production regexp cursor](../test/upstream/search/test_regexp_upstream.ml) |
 | Search `test-query.ts` | 16/16 | 16/16 | [String queries](../test/upstream/search/test_search_core.ml) and [regexp queries](../test/upstream/search/test_regexp_upstream.ml) against production State |
 | Search `test-selection-match.ts` | 4/4 | 4/4 | [Selection-match transactions](../test/upstream/search/test_search_actions.ml) |
 
-The 13 remaining state command cases require JavaScript syntax-aware
-indentation. The history JSON test runs as a typed snapshot round trip.
-Editor transaction, facet, filter, and JSON serialization adapters remain
-pending. Search runs with the shared regexp interface backed by QuickJS in
-native builds and the host RegExp in Melange. The
-[regexp compatibility notes](../src/regex/README.md) track native capture-count,
-group-name, and nesting limits, plus engine differences such as a Unicode
-word-boundary match between surrogate units with `gu` flags. Both targets also run
-four [production search integration cases](../test/upstream/search/test_search_state.ml),
+The command and comment suites also run 11 supplemental integration groups
+for selection mapping, transaction metadata, read-only state, UTF-16, and
+custom line separators. When moving lines drops the main range and its numeric
+index would be out of bounds, the port keeps the last surviving range as main.
+Upstream carries the original numeric index into selection creation.
+
+History also runs ten supplemental behavior cases and eight production State
+integration cases per backend. These cover resolved transaction filters and
+extenders, typed effect inversion, replay, JSON rebasing, and lone surrogate
+round trips. The History extension uses the existing State clock or an
+explicit `Transaction.time` annotation for time-based grouping.
+The [history benchmark](../test/perf/history/bench.ml) checks trimming and
+full undo/redo in a one-million-unit document.
+
+Search uses the shared regexp interface backed by QuickJS in native builds and
+the host RegExp in Melange. It compiles with `gmu` and adds `i` for
+case-insensitive queries. The native engine has capture-count, group-name, and
+nesting limits. For example, Node 24 accepts 255 capture groups and 123-character
+ASCII group names, and native rejects those patterns. The
+[regexp compatibility notes](../src/regex/README.md) also record a difference
+for `\B` with `gu` on `1😀` (Node offset 2, native offset 3) and for
+`[\p{ASCII}&&\p{Letter}]` with `vi` on `K` (Node no match, native `[0, 1)`).
+Both targets run four
+[production search integration cases](../test/upstream/search/test_search_state.ml),
 five source-derived regexp cursor policy groups, and a regexp navigation trace.
 
 The view release has zero named rectangular-selection or crosshair cases. The
@@ -284,11 +299,15 @@ fallback ranges for the state layer to validate.
 
 #### Source module correspondence
 
-- `commands.ts` maps to `Command_descriptor` and `Command_pure_edit`. The split
-  makes command identity and keymap order independent of edit planning.
-  Descriptors also identify commands declared by `comment.ts` and `history.ts`.
-  `history.ts` maps to `History`, parameterized by a typed change and effect
-  algebra. `comment.ts` execution remains pending.
+- `commands.ts` maps to `Command_descriptor`, `Command_pure_edit`, and
+  `Command_state`. The first two modules hold command identity, keymap order,
+  and edit planners. `Command_state` builds production State transactions
+  and resolves 36 commands, including those from `Comment`, which maps to
+  `comment.ts` and reads comment tokens through language data.
+  `history.ts` maps to `History`. Its typed State field, configuration and
+  effect-inversion facets, and replay annotations use `History.Make` with the
+  production change and effect algebra. The State field uses State's JSON
+  codecs for changes, mappings, and selections.
 - Search `cursor.ts` maps to `Search_cursor`. `regexp.ts` maps to
   `Regexp_cursor` and `Search_regexp`, separating portable cursor progression
   from the typed engine contract. `search.ts` maps to `Search_core`,
@@ -297,7 +316,8 @@ fallback ranges for the state layer to validate.
   `selection-match.ts` maps to `Selection_match` and the State selection
   commands in `Search_state`. `Search_text` exposes a bounded UTF-16 reader
   over shared chunks of the production `Text` rope with indexed physical line
-  bounds. The [search benchmark](../test/perf/search/search_workloads.ml)
+  bounds. Regexp cursors retain the line or multiline subject needed for
+  assertions and captures. The [search benchmark](../test/perf/search/search_workloads.ml)
   measures bounded literal and regexp searches and full literal scans at two
   document sizes.
 - View `rectangular-selection.ts` maps to `Rectangular_selection` in the view
@@ -305,9 +325,12 @@ fallback ranges for the state layer to validate.
 
 #### Integration contracts
 
-- Wire command plans through the editor's change-by-range merge and selection
-  normalization. Resolve bindings and dispatch commands through the view.
-  Feed the actual dispatched transaction and replay token back to history.
+- Actual syntax-aware indentation and mixed-language parser data require
+  language integration. Three State commands still require syntax services:
+  `cursorMatchingBracket`, `selectMatchingBracket`, and `selectParentSyntax`.
+  View dependencies include visual motion and selection, line wrapping,
+  atomic ranges, keyboard dispatch, and the browser `beforeinput` bridge for
+  history.
 - Connect search panels, custom view scroll effects, announcements, highlighting,
   and `goto-line.ts` through the view. Match navigation and replacement already
   dispatch State scroll requests when advancing to a match. Supply rectangle
