@@ -1,0 +1,204 @@
+module Render = Codemirror_ml_melange__Editor_render
+module Dom = Codemirror_ml_melange.Dom
+module Geometry = Codemirror_ml_melange.Geometry
+module Utf16 = Codemirror_ml_melange.Utf16
+module State = Codemirror_ml_state
+module Decoration = Codemirror_ml_view.Decoration
+module Block_wrapper = Codemirror_ml_view__Tile.Block_wrapper
+
+let check message result = if not result then failwith message
+let get message = function Some value -> value | None -> failwith message
+
+let with_root run =
+  let document = get "document" (Dom.global_document ()) in
+  let body = get "body" (Dom.body document) |> Dom.node_of_element in
+  let root = Dom.create_element document "div" in
+  let node = Dom.node_of_element root in
+  Dom.set_attribute root "contenteditable" "true";
+  Dom.set_attribute root "style" "font: 16px/24px monospace";
+  Dom.append_child body node;
+  match run document root node with
+  | () -> Dom.remove_child body node
+  | exception exn ->
+      Dom.remove_child body node;
+      raise exn
+
+let text value = State.Text.of_string (State.Utf16.of_utf8 value)
+
+let render t doc decorations =
+  Render.update t ~doc ~ranges:[ (0, State.Text.length doc) ] ~decorations ()
+
+let dom_at t pos side = get "missing point" (Render.dom_at_pos t ~pos ~side)
+let child node index = get "missing child" (Dom.child_at node index)
+
+let incremental_points () =
+  with_root (fun document root root_node ->
+      Dom.append_child root_node
+        (Dom.node_of_element (Dom.create_element document "p"));
+      let t = Render.create ~root () in
+      let units = [| 0x61; 0xd83d; 0xdc4d; 0xd800; 0x62; 0x0a; 0x0a; 0x63 |] in
+      let doc = State.Text.of_string (State.Utf16.of_code_units units) in
+      check "initial render" (render t doc []);
+      check "the root's previous contents were replaced"
+        (Dom.child_count root_node = 3);
+      for pos = 0 to State.Text.length doc do
+        let point = dom_at t pos 1 in
+        check "position round trip" (Render.pos_from_dom t point = Some pos)
+      done;
+      let first = (dom_at t 2 1).node in
+      let first_text = get "first text node" (Dom.as_text first) in
+      check "DOM text preserves both paired and lone surrogates"
+        (Utf16.to_code_units (Dom.text first_text) = Array.sub units 0 5);
+      let second = (dom_at t 7 1).node in
+      let change =
+        State.Change_set.of_spec ~length:8
+          (Edit
+             {
+               from = 4;
+               to_ = Some 5;
+               insert = Some (String (State.Utf16.of_utf8 "q"));
+             })
+      in
+      let doc = State.Change_set.apply change doc in
+      check "edit reconciled"
+        (Render.update t
+           ~changes:(State.Change_set.desc change)
+           ~doc
+           ~ranges:[ (0, 8) ]
+           ~decorations:[] ());
+      check
+        "an edited text node remains suitable for the live browser selection"
+        (Dom.same_node first (dom_at t 2 1).node
+        && Utf16.get (Dom.text first_text) 4 = Char.code 'q');
+      check "a text node outside the edit keeps its identity"
+        (Dom.same_node second (dom_at t 7 1).node);
+      check "an unchanged update skips reconciliation" (not (render t doc []));
+      let caret =
+        get "text caret" (Render.coords_at_pos t ~rtl:false ~pos:2 ~side:1 ())
+      in
+      check "flattened caret has height and zero width"
+        (Geometry.top caret < Geometry.bottom caret
+        && Geometry.left caret = Geometry.right caret);
+      let glyph = get "grapheme rectangle" (Render.coords_for_char t ~pos:1) in
+      check "a rendered character has geometry"
+        (Geometry.left glyph < Geometry.right glyph);
+      check "line breaks have no character box"
+        (Render.coords_for_char t ~pos:5 = None);
+      Render.destroy t;
+      check "after destroy, former points are stale"
+        (Render.pos_from_dom t { node = first; offset = 2 } = None))
+
+let virtual_gap_measurement () =
+  with_root (fun _ root root_node ->
+      let t = Render.create ~root () in
+      let doc = text "skip\nx" in
+      let wrapper =
+        Block_wrapper.create ~tag_name:"section"
+          ~attributes:[ ("style", "padding-top: 8px") ]
+          ()
+      in
+      let wrappers =
+        Block_wrapper.set [ Block_wrapper.range wrapper ~from:5 ~to_:6 () ]
+      in
+      check "render window"
+        (Render.update t ~doc
+           ~ranges:[ (5, 6) ]
+           ~decorations:[] ~block_wrappers:[ wrappers ] ());
+      Render.set_gap_heights t ~height:(fun ~from ~to_ ->
+          check "gap maps to the skipped UTF-16 interval" (from = 0 && to_ = 5);
+          36.);
+      let gap = get "gap element" (Dom.as_element (child root_node 0)) in
+      let box = Geometry.element_box gap in
+      check "the native box uses the supplied gap height"
+        (Geometry.bottom box -. Geometry.top box = 36.);
+      check "hidden text has neither DOM points nor coordinates"
+        (Render.dom_at_pos t ~pos:3 ~side:1 = None
+        && Render.coords_at_pos t ~pos:3 ~side:1 () = None);
+      check "a DOM child boundary maps across the virtual gap"
+        (Render.pos_from_dom t { node = root_node; offset = 1 } = Some 5);
+      match Render.measure_visible_line_heights t ~from:0 ~to_:6 with
+      | [ { height; space_before } ] ->
+          check "the measured height omits the gap and counts wrapper padding"
+            (height = 32. && space_before = 8.);
+          Render.destroy t
+      | _ -> failwith "expected one visible block")
+
+(* CodeMirror view test/webtest-coords.ts: returns null for non-rendered
+   characters. Copyright (C) Marijn Haverbeke and others. MIT license. *)
+let non_rendered_character_coords () =
+  with_root (fun _ root _ ->
+      let t = Render.create ~root () in
+      let doc = text "abc\ndef\n" in
+      let replacement =
+        Decoration.range (Decoration.replace ()) ~from:1 ~to_:2
+      in
+      ignore (render t doc [ Decoration.set [ replacement ] ]);
+      List.iter
+        (fun pos ->
+          check "non-rendered character has no box"
+            (Render.coords_for_char t ~pos = None))
+        [ 1; 3; 8 ];
+      Render.destroy t)
+
+module Widget = Decoration.Widget.Make (String) ()
+
+exception Cleanup_failure
+
+let widget_lifecycle () =
+  with_root (fun document root root_node ->
+      let mounted = ref None and destroyed = ref None in
+      let payload value = get "widget payload" (Widget.content value) in
+      let host : Render.widget_host =
+        {
+          mount =
+            (fun _ ->
+              let element = Dom.create_element document "strong" in
+              let nested =
+                Dom.create_text document (Utf16.of_js_string "widget")
+              in
+              Dom.append_child
+                (Dom.node_of_element element)
+                (Dom.node_of_text nested);
+              mounted := Some element;
+              Some element);
+          update =
+            (fun _ ~previous current ->
+              payload previous = "a" && payload current = "b");
+          destroy =
+            (fun _ widget ->
+              destroyed := Some (payload widget);
+              raise Cleanup_failure);
+          editable = (fun _ -> false);
+          coords = (fun _ _ ~offset:_ ~side:_ -> None);
+        }
+      in
+      let t = Render.create ~widgets:host ~root () in
+      let doc = text "abc" in
+      let decorations name =
+        let widget = Decoration.replace ~widget:(Widget.create name) () in
+        [ Decoration.set [ Decoration.range widget ~from:1 ~to_:2 ] ]
+      in
+      check "mount replacement" (render t doc (decorations "a"));
+      let widget = get "mounted replacement" !mounted |> Dom.node_of_element in
+      let nested = child widget 0 in
+      check "points inside a replacement report its start"
+        (Render.pos_from_dom t { node = nested; offset = 3 } = Some 1);
+      check "update replacement" (render t doc (decorations "b"));
+      check "an accepted widget update retains its DOM"
+        (Dom.same_node widget
+           (get "retained replacement" !mounted |> Dom.node_of_element)
+        && Dom.contains root_node widget);
+      (match Render.destroy t with
+      | () -> failwith "expected the widget cleanup failure"
+      | exception Cleanup_failure -> ());
+      check "destroy uses the latest widget description" (!destroyed = Some "b");
+      check "teardown still clears the renderer when widget cleanup fails"
+        (Dom.child_count root_node = 0
+        && Render.pos_from_dom t { node = root_node; offset = 0 } = None);
+      Render.destroy t)
+
+let run () =
+  incremental_points ();
+  virtual_gap_measurement ();
+  non_rendered_character_coords ();
+  widget_lifecycle ()
