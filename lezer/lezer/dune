@@ -1,0 +1,6 @@
+(library
+ (name lezer_grammar)
+ (public_name codemirror-ml.lezer_grammar)
+ (modes native byte melange)
+ (libraries codemirror-ml.lezer_lr codemirror-ml.lezer_highlight)
+ (private_modules parser_data))
