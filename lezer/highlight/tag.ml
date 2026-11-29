@@ -16,7 +16,7 @@ and modifier = {
   modifier_id : int;
   modifier_name : string option;
   variants : (t, t) Weak_identity_map.t;
-  busy : bool Atomic.t;
+  lock : Mutex.t;
 }
 
 let compare_modifier a b = Int.compare a.modifier_id b.modifier_id
@@ -57,12 +57,7 @@ let equal (a : t) b = a == b
    entire combination is unused, a live base or a live subset of modifiers
    cannot keep a discarded modifier and all its combinations alive. *)
 let extend base previous modifier reversed full =
-  while not (Atomic.compare_and_set modifier.busy false true) do
-    ()
-  done;
-  Fun.protect
-    ~finally:(fun () -> Atomic.set modifier.busy false)
-    (fun () ->
+  Mutex.protect modifier.lock (fun () ->
       match Weak_identity_map.get modifier.variants previous with
       | Some tag -> tag
       | None ->
@@ -99,7 +94,7 @@ let define_modifier ?name () =
       modifier_id = allocate_id next_modifier_id;
       modifier_name = name;
       variants = Weak_identity_map.create ~hash:(fun (tag : t) -> tag.id) ();
-      busy = Atomic.make false;
+      lock = Mutex.create ();
     }
   in
   let rec insert = function
