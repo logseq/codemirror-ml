@@ -1,0 +1,1 @@
+let wall_clock_ms () = floor (Unix.gettimeofday () *. 1_000.)

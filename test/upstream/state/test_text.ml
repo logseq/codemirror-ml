@@ -111,7 +111,7 @@ let cases : (string * (unit -> unit)) list =
       let doc = ref doc0 and str = ref text0 in
       for _ = 1 to 200 do
         let ins_pos = Random.State.int random (Text.length !doc) in
-        let char = Char.chr (Char.code 'A' + Random.State.int random 26) in
+        let char = Stdlib.Char.chr (Stdlib.Char.code 'A' + Random.State.int random 26) in
         let insert = String.make 1 char in
         str := String.sub !str 0 ins_pos ^ insert ^ suffix !str ins_pos;
         doc := Text.replace !doc ~from:ins_pos ~to_:ins_pos (of_line insert);

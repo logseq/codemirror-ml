@@ -1,0 +1,1 @@
+external wall_clock_ms : unit -> float = "now" [@@mel.scope "Date"]

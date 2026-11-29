@@ -31,7 +31,7 @@ Install OCamlFormat 0.29.0 with `opam install ocamlformat.0.29.0`, then run
 
 | Directory | Dune library | OCaml module | Build modes |
 | --- | --- | --- | --- |
-| `src/core/` | `codemirror-ml.core` | `Codemirror_ml_core` | Native, bytecode, Melange |
+| `src/core/` | `codemirror-ml.state` | `Codemirror_ml_core` | Native, bytecode, Melange |
 | `src/view_model/` | `codemirror-ml.view_model` | `Codemirror_ml_view_model` | Native, bytecode, Melange |
 | `platform/native/` | `codemirror-ml.native` | `Codemirror_ml_native` | Native, bytecode |
 | `platform/melange/` | `codemirror-ml.melange` | `Codemirror_ml_melange` | Melange |

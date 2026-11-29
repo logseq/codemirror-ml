@@ -57,6 +57,7 @@ For each port, record the upstream tests and their corresponding OCaml tests,
 with the verification status on both platforms. Record any approved omission
 with the upstream test file and name, the reason, the equivalent invariant
 covered, and the approval reference.
+
 ### Unicode primitives
 
 | Upstream | Released behavior covered | Native | Melange (Node) |
@@ -68,6 +69,7 @@ The portable UTF-16 API uses `None` for an absent code point or a strict
 column miss (upstream `NaN` and `-1`, respectively). Columns take positive
 integer tab sizes and integer coordinates. UTF-8 conversion reports malformed
 data and preserves arbitrary UTF-16 via the separate code-unit codec.
+
 ## Typed identity spike
 
 | Upstream source module | OCaml spike module | Identity coverage |

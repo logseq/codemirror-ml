@@ -1,4 +1,6 @@
 (library
  (name codemirror_ml_core)
- (public_name codemirror-ml.core)
- (modes native byte melange))
+ (public_name codemirror-ml.state)
+ (modes native byte melange)
+ (libraries codemirror-ml.unicode codemirror-ml.typed_key)
+ (private_modules word_character_data))

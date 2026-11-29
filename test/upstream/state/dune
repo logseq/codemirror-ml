@@ -1,0 +1,23 @@
+(library
+ (name state_upstream_cases)
+ (modes native byte melange)
+ (modules (:standard \ state_native state_melange))
+ (libraries codemirror-ml.state))
+
+(test
+ (name state_native)
+ (modules state_native)
+ (modes native)
+ (libraries state_upstream_cases))
+
+(melange.emit
+ (target output)
+ (alias state-melange-compile)
+ (module_systems commonjs)
+ (modules state_melange)
+ (libraries state_upstream_cases))
+
+(rule
+ (alias melange-tests)
+ (deps (alias state-melange-compile))
+ (action (run node %{dep:output/test/upstream/state/state_melange.js})))

@@ -2,4 +2,4 @@
  (name codemirror_ml_native)
  (public_name codemirror-ml.native)
  (modes native byte)
- (libraries codemirror-ml.view_model))
+ (libraries codemirror-ml.view_model unix))

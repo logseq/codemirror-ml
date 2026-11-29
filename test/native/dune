@@ -4,7 +4,7 @@
  (modes native)
  (libraries
   alcotest
-  codemirror-ml.core
+  codemirror-ml.state
   codemirror-ml.view_model
   codemirror-ml.native))
 
