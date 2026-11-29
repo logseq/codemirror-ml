@@ -1,0 +1,8 @@
+(library
+ (name weak_identity_map_melange)
+ ;; Installed Melange clients need a public name to resolve this implementation.
+ (public_name codemirror-ml.weak_identity_map_melange)
+ (modes melange)
+ (preprocess
+  (pps melange.ppx))
+ (implements weak_identity_map))

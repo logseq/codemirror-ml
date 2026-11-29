@@ -63,7 +63,7 @@ tracked separately below.
 
 The scaffold contains native and Melange smoke tests. Coverage for the
 runtime regexp primitive, Unicode primitives, streamparser/language slices,
-commands/search slices, and rectangular selection is recorded below.
+commands/search slices, rectangular selection, and Lezer Common are recorded below.
 
 For each port, record the upstream tests and their corresponding OCaml tests,
 with the verification status on both platforms. Record the upstream package
@@ -212,3 +212,45 @@ fallback ranges for the state layer to validate.
 - Connect search panels, scrolling, announcements, highlighting, and goto-line
   through the view. Supply rectangle pointer hit tests and crosshair styling
   from each host.
+
+## Lezer Common
+
+| Upstream package | Release | Commit | Port status |
+| --- | --- | --- | --- |
+| `@lezer/common` | `1.5.7` | [`885cff0d1b1623eb4c684ae2dda0e14624cb4543`](https://code.haverbeke.berlin/lezer/common/commit/885cff0d1b1623eb4c684ae2dda0e14624cb4543) | Runtime foundation, 34/34 upstream behavior and performance cases exercised on native and Melange |
+
+| Upstream source | OCaml modules in `lezer/common` |
+| --- | --- |
+| `tree.ts` | `Tree` owns tree storage, mounts, and traversal. `Syntax_node`, `Tree_cursor`, and `Node_weak_map` re-export typed views of its shared internal node representation. `Node_prop`, `Node_type`, `Node_set`, `Tree_buffer`, `Tree_build`, and `Range` split the remaining upstream types and algorithms into typed interfaces. This puts building on top of tree storage and avoids recursive module dependencies. |
+| `parse.ts` | `Parser`, `Input`, `Fragment`, and `Partial_parse` represent the corresponding interfaces and algorithms. `Parser_id` lets mounts retain parser identity while keeping the dependency from `Parser` to `Tree` acyclic. |
+| `mix.ts` | `Mix`, including the `parse_mixed` wrapper and nested scanning, ranges, and fragment reuse. |
+| `index.ts` | Dune generates the wrapped `Lezer_common` namespace for the public library `codemirror-ml.lezer_common`. |
+
+| Upstream tests | OCaml suite | Native | Melange and Node |
+| --- | --- | ---: | ---: |
+| `test/test-tree.ts` | `test/upstream/lezer_common/tree_cases.ml` | 28/28 | 28/28 |
+| `test/test-tree.ts`, `TreeCursor › isn't slow` | `tree_cases.ml` benchmark using the pinned fixture and >10,000 nodes/ms threshold | 1/1 | 1/1 |
+| `test/test-mix.ts` | `test/upstream/lezer_common/mix_cases.ml` | 5/5 | 5/5 |
+
+Use `dune runtest` and `dune build @melange-tests` for the deterministic
+cases and supplementary invariants. The five mixed cases use OCaml fixture
+parsers. Run those scenarios with the pinned generated grammars when the
+Lezer LR and generator ports are available.
+
+Use `dune build @lezer-common-benchmark @lezer-common-melange-benchmark`
+for cursor throughput and single-node rewrite throughput. The native rewrite
+benchmark also compares per-edit allocation at 32 and 65,536 siblings.
+Persistent rewrites copy only the affected child chunks. Untouched packed
+records share backing storage and retain their weak cache keys.
+
+To link this library into a Melange application, include
+`codemirror-ml.weak_identity_map_melange` in the emission stanza or
+entry library. The native implementation defaults to `Ephemeron.K1`.
+Melange uses JavaScript `WeakMap`.
+
+Mixed parsing applies mounts to a new tree so published trees remain
+immutable. During scanning, a descendant callback can still see a packed
+parent where upstream has already materialized it. The tree returned from
+the parse contains the materialized nodes. `Node_type.match_` returns typed
+values and accepts an explicit `~accept` predicate for callers that rely on
+JavaScript truthiness.

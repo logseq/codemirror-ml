@@ -1,0 +1,23 @@
+(executable
+ (name rewrite_bench)
+ (modes native)
+ (libraries codemirror-ml.lezer_common))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (libraries
+  codemirror-ml.lezer_common
+  codemirror-ml.weak_identity_map_melange))
+
+(rule
+ (alias lezer-common-benchmark)
+ (action
+  (run %{exe:rewrite_bench.exe})))
+
+(rule
+ (alias lezer-common-melange-benchmark)
+ (deps
+  (alias melange-compile))
+ (action
+  (run node %{dep:output/test/upstream/lezer_common/bench/rewrite_bench.js})))
