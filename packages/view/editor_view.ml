@@ -740,6 +740,8 @@ let line_block_at_height t height =
 
 let viewport_line_blocks t = View_layout.viewport_line_blocks t.layout
 let content_height t = View_layout.content_height t.layout
+let document_padding_top t = View_layout.document_padding_top t.layout
+let scale_y t = View_layout.scale_y t.layout
 let text_direction t = View_layout.direction t.layout
 
 let text_direction_at t pos =

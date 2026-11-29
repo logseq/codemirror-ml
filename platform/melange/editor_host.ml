@@ -496,14 +496,23 @@ type retained = {
 let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce () =
   Style_mod_dom.mount root ?nonce [ Lazy.force base_style ];
   add_class (class_list scroller) "cm-scroller";
+  let gutter = Editor_gutter.host ~root ~scroller ~content ?nonce () in
+  let covered () =
+    Editor_gutter.covered gutter
+    @ Option.fold ~none:[] ~some:(fun extra -> extra ()) covered
+  in
   let document = Dom.document_of_root root in
   let window = Dom.window document in
   let make_renderer () = Editor_render.create ?widgets ~root:content () in
   let renderer = ref (make_renderer ()) in
-  let destroy () = Editor_render.destroy !renderer in
+  let destroy_renderer () = Editor_render.destroy !renderer in
+  let destroy () =
+    Editor_gutter.release gutter;
+    destroy_renderer ()
+  in
   let render (request : Core.render) =
     if Option.is_none request.changes then (
-      destroy ();
+      destroy_renderer ();
       renderer := make_renderer ());
     let changes =
       Option.map Codemirror_ml_state.Change_set.desc request.changes
@@ -553,6 +562,10 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce () =
   in
   let host, attach =
     bind ~root ~editor ~scroller ~content ~measure_blocks ~position ~hit_test
-      ~caret_rect ~grapheme_rect ~line_direction ?covered ~destroy ~render ()
+      ~caret_rect ~grapheme_rect ~line_direction ~covered ~destroy ~render ()
+  in
+  let attach view =
+    attach view;
+    Editor_gutter.attach gutter view
   in
   { host; attach; dom_at_pos; pos_from_dom }

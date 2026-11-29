@@ -29,6 +29,8 @@ val line_block_at : t -> int -> View_state.block_info
 val line_block_at_height : t -> float -> View_state.block_info
 val viewport_line_blocks : t -> View_state.block_info list
 val content_height : t -> float
+val document_padding_top : t -> float
+val scale_y : t -> float
 val line_gap_decorations : t -> Decoration.set
 val clear_scroll_target : t -> unit
 val clear_scroll_anchor : t -> unit
