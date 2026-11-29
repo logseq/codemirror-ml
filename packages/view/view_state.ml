@@ -525,12 +525,12 @@ let update previous ~state ~changes ~decorations ?scroll_target () =
     View_state_decoration.height_changes ~old_sets:previous.decorations
       ~new_sets:decorations changes
   in
-  let heights =
+  let heights, local_height_changed =
     match height_changes with
-    | [] -> previous.heights
+    | [] -> (previous.heights, false)
     | changes ->
-        Heightmap.apply_changes previous.heights ~old_doc:previous.doc ~oracle
-          ~decorations changes
+        Heightmap.apply_changes_with_flag previous.heights ~old_doc:previous.doc
+          ~oracle ~decorations changes
   in
   let scroll_anchor =
     let geometry = previous.geometry in
@@ -577,7 +577,7 @@ let update previous ~state ~changes ~decorations ?scroll_target () =
   in
   let next, scaler_changed = refresh_windows { next with viewport } in
   let height_changed =
-    scaler_changed
+    scaler_changed || local_height_changed
     || Heightmap.height heights <> Heightmap.height previous.heights
   in
   let next =
