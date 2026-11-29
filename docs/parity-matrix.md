@@ -89,29 +89,29 @@ implementation slices and their recorded runs.
 
 <!-- BEGIN GENERATED OCAML CASE COVERAGE -->
 
-| Upstream workspace | Covered | Adapted | Blocked | Missing |
-| --- | ---: | ---: | ---: | ---: |
-| state | 172 | 0 | 0 | 0 |
-| view | 122 | 260 | 11 | 0 |
-| language | 11 | 2 | 0 | 0 |
-| commands | 152 | 48 | 0 | 0 |
-| search | 49 | 0 | 0 | 0 |
-| autocomplete | 0 | 1 | 0 | 0 |
-| lint | 0 | 7 | 0 | 0 |
-| collab | 0 | 24 | 0 | 0 |
-| merge | 0 | 31 | 0 | 0 |
-| lsp-client | 0 | 27 | 0 | 0 |
-| lang-javascript | 22 | 0 | 0 | 0 |
-| lang-python | 16 | 0 | 0 | 0 |
-| lang-go | 13 | 0 | 0 | 0 |
-| lang-html | 17 | 0 | 0 | 0 |
-| lang-sql | 56 | 0 | 0 | 0 |
-| lang-xml | 17 | 0 | 0 | 0 |
-| lang-markdown | 57 | 0 | 0 | 0 |
-| lang-liquid | 26 | 0 | 0 | 0 |
-| lang-less | 21 | 0 | 0 | 0 |
-| lang-jinja | 37 | 0 | 0 | 0 |
-| **Total** | 788 | 400 | 11 | 0 |
+| Upstream workspace | Covered | Adapted | Blocked | Out of scope | Missing |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| state | 172 | 0 | 0 | 0 | 0 |
+| view | 122 | 260 | 11 | 0 | 0 |
+| language | 4 | 2 | 0 | 7 | 0 |
+| commands | 152 | 48 | 0 | 0 | 0 |
+| search | 49 | 0 | 0 | 0 | 0 |
+| autocomplete | 0 | 1 | 0 | 0 | 0 |
+| lint | 0 | 7 | 0 | 0 | 0 |
+| collab | 0 | 24 | 0 | 0 | 0 |
+| merge | 0 | 31 | 0 | 0 | 0 |
+| lsp-client | 0 | 27 | 0 | 0 | 0 |
+| lang-javascript | 22 | 0 | 0 | 0 | 0 |
+| lang-python | 16 | 0 | 0 | 0 | 0 |
+| lang-go | 13 | 0 | 0 | 0 | 0 |
+| lang-html | 17 | 0 | 0 | 0 | 0 |
+| lang-sql | 56 | 0 | 0 | 0 | 0 |
+| lang-xml | 17 | 0 | 0 | 0 | 0 |
+| lang-markdown | 57 | 0 | 0 | 0 | 0 |
+| lang-liquid | 26 | 0 | 0 | 0 | 0 |
+| lang-less | 21 | 0 | 0 | 0 | 0 |
+| lang-jinja | 37 | 0 | 0 | 0 | 0 |
+| **Total** | 781 | 400 | 11 | 7 | 0 |
 
 <!-- END GENERATED OCAML CASE COVERAGE -->
 
