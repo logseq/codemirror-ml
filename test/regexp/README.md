@@ -36,7 +36,10 @@ with `dune build @test/regexp/melange-tests`. Both also run under the
 repository-wide aliases. Both exercise UTF-16 values sliced from a padded
 backing array so the fixtures verify view offsets and boundaries.
 
-The native driver checks exact alternate results for six checks whose
-expected Node values differ from QuickJS. The other checks use the Node
-fixtures on both backends. See the [compatibility notes](../../src/regex/README.md)
-for the two underlying differences.
+Both backends use the same Node expectations for all 641 checks. The
+regressions include zero-width search and replacement inside UTF-16 pairs,
+Unicode set case folding, 32,767 captures and rejection of one extra capture,
+long supplementary group names, and deeply nested groups, counted
+repetitions and Unicode sets. See the
+[compatibility notes](../../src/regex/README.md) for resource limits and
+known differences outside the fixture set.

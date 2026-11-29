@@ -68,25 +68,6 @@ let label_with_offset operation offset =
   Printf.sprintf "%s (%s)" operation
     (match offset with None -> "default offset" | Some value -> string_of_int value)
 
-(* These exact native results remain different from the Node fixtures. Any
-   further difference, including a changed native result, fails the suite. *)
-let native_expectation name operation =
-  let whole (start, stop) =
-    {
-      span = (start, stop);
-      captures = [ Some (start, stop) ];
-      named_captures = None;
-    }
-  in
-  match (name, operation) with
-  | ( "non-word boundary from trailing surrogate",
-      Exec ((Some (1 | 2) as from), _) ) ->
-      Some (Exec (from, (Some (whole (3, 3)), 3)))
-  | ( "non-word boundary from trailing surrogate",
-      Find_all ((Some (1 | 2) as from), _) ) ->
-      Some (Find_all (from, [ whole (3, 3) ]))
-  | _ -> None
-
 let run_check regexp input = function
   | Exec (last_index, expected) ->
       let matched, last_index = R.exec ?last_index regexp input in
@@ -108,13 +89,9 @@ let run_check regexp input = function
       in
       require_equal show_units expected actual
 
-type totals = {
-  mutable checks : int;
-  mutable failures : int;
-  mutable native_differences : int;
-}
+type totals = { mutable checks : int; mutable failures : int }
 
-let run_case ~native totals { name; pattern; flags; expected } =
+let run_case totals { name; pattern; flags; expected } =
   let check label run =
     totals.checks <- totals.checks + 1;
     try Some (run ())
@@ -148,28 +125,14 @@ let run_case ~native totals { name; pattern; flags; expected } =
                 | Find_all (offset, _) -> label_with_offset "find_all" offset
                 | Replace (replacement, _) -> "replace " ^ show_units replacement
               in
-              ignore
-                (check label (fun () ->
-                     if native then
-                       match native_expectation name operation with
-                       | Some expected ->
-                           if expected = operation then
-                             raise (Mismatch "native expectation duplicates the oracle");
-                           run_check regexp input expected;
-                           totals.native_differences <-
-                             totals.native_differences + 1
-                       | None -> run_check regexp input operation
-                     else run_check regexp input operation)))
+              ignore (check label (fun () -> run_check regexp input operation)))
             checks)
         (check "input UTF-16 round trip" (fun () -> utf16 input))
   | _ -> ()
 
 let () =
-  let native = Array.length Sys.argv = 2 && Sys.argv.(1) = "--native" in
-  let totals = { checks = 0; failures = 0; native_differences = 0 } in
-  List.iter (run_case ~native totals) Regexp_fixtures.cases;
-  Printf.printf
-    "RegExp differential: %d cases, %d checks, %d native differences, %d failures\n%!"
-    (List.length Regexp_fixtures.cases) totals.checks totals.native_differences
-    totals.failures;
+  let totals = { checks = 0; failures = 0 } in
+  List.iter (run_case totals) Regexp_fixtures.cases;
+  Printf.printf "RegExp differential: %d cases, %d checks, %d failures\n%!"
+    (List.length Regexp_fixtures.cases) totals.checks totals.failures;
   if totals.failures > 0 then exit 1

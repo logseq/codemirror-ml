@@ -44,8 +44,14 @@ for (const flags of ["y", "gy"]) {
 }
 add("empty match at end", "$", "g", "a", { exec: [0, 1, 2], from: [1, 2] });
 add("non-word boundary from trailing surrogate", raw`\B`, "gu", "1" + astral, {
-  exec: [1, 2, 3],
-  from: [1, 2, 3],
+  exec: [undefined, 1, 2, 3],
+  from: [undefined, 1, 2, 3],
+  replace: ["|"],
+});
+add("sticky non-word boundary inside a surrogate pair", raw`\B`, "yvi",
+  "1" + astral + split, {
+    exec: [1, 2, 3, 4, 5],
+    from: [1, 2, 3],
 });
 add("empty document", ".*", "gmu", "");
 add("single vs multiline anchors", "^.*$", "g", "a\r\nb\u2028c\u2029");

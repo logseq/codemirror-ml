@@ -88,10 +88,25 @@ let cases : case list = [
   };
   { name = "non-word boundary from trailing surrogate"; pattern = [|0x005c; 0x0042|]; flags = Some ("gu");
     expected = Valid ([|0x0031; 0xd83d; 0xde00|], [
+      Exec (None, (Some ({ span = (2, 2); captures = [Some ((2, 2))]; named_captures = None }), 2));
       Exec (Some (1), (Some ({ span = (2, 2); captures = [Some ((2, 2))]; named_captures = None }), 2));
       Exec (Some (2), (Some ({ span = (2, 2); captures = [Some ((2, 2))]; named_captures = None }), 2));
       Exec (Some (3), (Some ({ span = (3, 3); captures = [Some ((3, 3))]; named_captures = None }), 3));
+      Find_all (None, [{ span = (2, 2); captures = [Some ((2, 2))]; named_captures = None }; { span = (3, 3); captures = [Some ((3, 3))]; named_captures = None }]);
       Find_all (Some (1), [{ span = (2, 2); captures = [Some ((2, 2))]; named_captures = None }; { span = (3, 3); captures = [Some ((3, 3))]; named_captures = None }]);
+      Find_all (Some (2), [{ span = (2, 2); captures = [Some ((2, 2))]; named_captures = None }; { span = (3, 3); captures = [Some ((3, 3))]; named_captures = None }]);
+      Find_all (Some (3), [{ span = (3, 3); captures = [Some ((3, 3))]; named_captures = None }]);
+      Replace ([|0x007c|], [|0x0031; 0xd83d; 0x007c; 0xde00; 0x007c|])
+    ]);
+  };
+  { name = "sticky non-word boundary inside a surrogate pair"; pattern = [|0x005c; 0x0042|]; flags = Some ("yvi");
+    expected = Valid ([|0x0031; 0xd83d; 0xde00; 0xd83d; 0x0058; 0xde00|], [
+      Exec (Some (1), (None, 0));
+      Exec (Some (2), (Some ({ span = (2, 2); captures = [Some ((2, 2))]; named_captures = None }), 2));
+      Exec (Some (3), (Some ({ span = (3, 3); captures = [Some ((3, 3))]; named_captures = None }), 3));
+      Exec (Some (4), (None, 0));
+      Exec (Some (5), (None, 0));
+      Find_all (Some (1), []);
       Find_all (Some (2), [{ span = (2, 2); captures = [Some ((2, 2))]; named_captures = None }; { span = (3, 3); captures = [Some ((3, 3))]; named_captures = None }]);
       Find_all (Some (3), [{ span = (3, 3); captures = [Some ((3, 3))]; named_captures = None }])
     ]);
