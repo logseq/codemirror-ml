@@ -6,4 +6,5 @@
 
 (alias
  (name native-tests)
- (deps (alias runtest)))
+ (deps
+  (alias runtest)))
