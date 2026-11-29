@@ -1,5 +1,6 @@
 module Stream = Codemirror_ml_streamparser.String_stream
 module Text = Stream.Text
+module Mode = Codemirror_ml_legacy_modes.Mode
 
 let small = 8192
 let large = 32768
@@ -9,6 +10,7 @@ let max_time_ratio = 12.
 
 let text length unit_at = Result.get_ok (Text.init length unit_at)
 let stream = Stream.create ~tab_size:4 ~indent_unit:2
+let prefix = Mode.regexp "^a(b)"
 
 let workloads length =
   let search = stream (text length (fun _ -> 97)) in
@@ -38,10 +40,23 @@ let workloads length =
         failwith "wrong token slice or column"
     done
   in
+  let alternating = text length (fun i -> if i land 1 = 0 then 97 else 98) in
+  let legacy_regexp_prefixes () =
+    let s = stream alternating in
+    for token = 1 to length / 2 do
+      match Mode.match_regexp prefix s with
+      | Some captures
+        when Stream.pos s = 2 * token
+             && Option.map (fun capture -> Text.get capture 0) captures.(1) = Some 98 ->
+          ()
+      | _ -> failwith "wrong regexp token or suffix capture"
+    done
+  in
   [
     ("overlapping substring miss", miss_long_overlap);
     ("repeat cached indentation", repeat_indentation);
     ("token views and columns", token_views_and_columns);
+    ("legacy regexp prefixes", legacy_regexp_prefixes);
   ]
 
 let run workload =
