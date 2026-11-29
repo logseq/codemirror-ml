@@ -9,9 +9,6 @@ module Editor = Codemirror_ml_autocomplete.Editor
 
 let text value = Utf16.of_utf8 value |> Utf16.to_code_units
 
-let host =
-  { Editor.apply_snippet = (fun _ () _ ~from:_ ~to_:_ -> assert false) }
-
 let get ?(explicit = false) ?(keywords = false) config marked =
   let cur = String.index marked '|' in
   let prefix = String.sub marked 0 cur |> Utf16.of_utf8 in

@@ -16,9 +16,10 @@ let python_language =
 
 let python () =
   let language = Language.Lr_language.language python_language in
+  let module Autocomplete = Codemirror_ml_autocomplete in
   let autocomplete source =
     Language.Data.empty
-    |> Language.Data.set Codemirror_ml_autocomplete.Editor.language_data source
+    |> Language.Data.set Autocomplete.Completion.language_data (Autocomplete.Editor.bind source)
     |> Facet.of_ (Language.data language)
   in
   let support =

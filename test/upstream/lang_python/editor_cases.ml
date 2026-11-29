@@ -107,9 +107,9 @@ let editor_tree_and_metadata () =
     "Python line-comment metadata";
   check
     (match Editor_state.language_data_at state Language.Data.close_brackets 5 with
-     | [ { brackets; before = None; string_prefixes } ] ->
-         brackets = [ "("; "["; "{"; "'"; "\""; "'''"; "\"\"\"" ]
-         && string_prefixes = [ "f"; "fr"; "rf"; "r"; "u"; "b"; "br"; "rb"; "F"; "FR"; "RF"; "R"; "U"; "B"; "BR"; "RB" ]
+     | [ { brackets = Some brackets; before = None; string_prefixes = Some string_prefixes } ] ->
+         List.map Utf16.to_utf8 brackets = [ "("; "["; "{"; "'"; "\""; "'''"; "\"\"\"" ]
+         && List.map Utf16.to_utf8 string_prefixes = [ "f"; "fr"; "rf"; "r"; "u"; "b"; "br"; "rb"; "F"; "FR"; "RF"; "R"; "U"; "B"; "BR"; "RB" ]
      | _ -> false)
     "Python close-bracket and string-prefix metadata";
   match Editor_state.language_data_at state Indent.indent_on_input_rule 5 with
@@ -122,7 +122,6 @@ let editor_tree_and_metadata () =
   | _ -> failwith "Expected the Python indent-on-input predicate"
 
 let complete source state ~pos ~activation =
-  let host = { Editor.apply_snippet = (fun _ () _ ~from:_ ~to_:_ -> ()) } in
   let context =
     {
       Completion.state;
@@ -133,7 +132,7 @@ let complete source state ~pos ~activation =
       on_abort = (fun ~on_doc_change:_ _ -> ());
     }
   in
-  match source.Editor.run host context with
+  match Completion.run_source source context with
   | Completion.Immediate result -> result
   | Completion.Async _ -> failwith "Expected a synchronous Python completion"
 
