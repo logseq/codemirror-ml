@@ -19,23 +19,23 @@ This plan operationalizes `docs/specification.md` and the detailed inventories i
 | Oracle ledger | `tooling/oracle`, `test/oracle` manifests | pinned upstream lock | Machine-readable inventory of all upstream cases |
 | Unicode primitives | `src/unicode` | none | UTF-16/lone-surrogate/codepoint/grapheme tests |
 | Regex compatibility | `src/regex` | Unicode primitives eventually | Differential regex fixtures |
-| State core | `src/core`, `test/upstream/state` | Unicode primitives eventually | 172 upstream state cases |
+| State core | `packages/state`, `test/upstream/state` | Unicode primitives eventually | 172 upstream state cases |
 | Lezer common | `src/lezer/common` | none | 34 upstream common cases |
 | Lezer LR/highlight | `src/lezer/lr`, `src/lezer/highlight` | Lezer common | generator/LR/highlight suites |
-| Language core | `src/language` | state core, Lezer | 13 upstream language cases plus integration fixtures |
-| View model | `src/view_model` | state core | display-free heightmap and semantic view tests |
+| Language core | `packages/language` | state core, Lezer | 13 upstream language cases plus integration fixtures |
+| View model | `packages/view` | state core | display-free heightmap and semantic view tests |
 | Melange adapter | `platform/melange` | view model | browser/DOM parity tests |
 | Native adapter | `platform/native` | view model | fake-host and real-host tests |
-| Commands/history | `src/commands` | state core, view model command boundary | 200 upstream command runtime cases |
-| Search | `src/search` | state core, regex | 49 upstream search runtime cases |
-| Autocomplete | `src/autocomplete` | state core, view model | upstream autocomplete cases plus state-machine fixtures |
-| Lint | `src/lint` | state core, view model | upstream lint cases |
-| Collab | `src/collab` | state core | 24 upstream collab cases |
-| Merge | `src/merge` | state core, language later | 31 upstream merge cases |
-| LSP client | `src/lsp` | state core, feature packages | upstream LSP cases plus fake-server fixtures |
-| Streamparser/legacy modes | `src/streamparser`, `src/legacy_modes` | language core | legacy/stream parser tests and golden modes |
-| Language packages | `src/languages/*` | language core, Lezer grammars | per-language upstream tests and parser goldens |
-| Preset/themes | `src/preset` | feature packages | setup composition/order tests |
+| Commands/history | `packages/commands` | state core, view model command boundary | 200 upstream command runtime cases |
+| Search | `packages/search` | state core, regex | 49 upstream search runtime cases |
+| Autocomplete | `packages/autocomplete` | state core, view model | upstream autocomplete cases plus state-machine fixtures |
+| Lint | `packages/lint` | state core, view model | upstream lint cases |
+| Collab | `packages/collab` | state core | 24 upstream collab cases |
+| Merge | `packages/merge` | state core, language later | 31 upstream merge cases |
+| LSP client | `packages/lsp-client` | state core, feature packages | upstream LSP cases plus fake-server fixtures |
+| Streamparser/legacy modes | `packages/streamparser`, `packages/legacy-modes` | language core | legacy/stream parser tests and golden modes |
+| Language packages | `packages/lang-*` | language core, Lezer grammars | per-language upstream tests and parser goldens |
+| Preset/themes | `packages/codemirror` | feature packages | setup composition/order tests |
 | Lettera-like shell | separate application layer after editor core | LUI integration | cross-platform end-to-end workflows |
 
 Ownership can be subdivided further when a workstream becomes a bottleneck, but public `.mli` contracts remain coordinator-owned until stabilized.
@@ -97,6 +97,7 @@ The following invariants are mandatory across all workstreams:
 - Backend-neutral logic must not import DOM, browser JavaScript, Unix UI APIs, or LUI.
 - Melange-specific and native-specific behavior belongs behind adapter interfaces.
 - Shared test fixtures must encode strings losslessly, including isolated surrogates.
+- Persistent structures, incremental computation, precise cache invalidation, and bounded allocation are mandatory. Large-document behavior must avoid accidental quadratic algorithms and whole-document copies for localized edits.
 
 ## 5. Branch integration rules
 

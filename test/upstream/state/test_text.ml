@@ -23,7 +23,7 @@
    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
    THE SOFTWARE. *)
 
-open Codemirror_ml_core
+open Codemirror_ml_state
 
 let u = Utf16.of_utf8
 let of_lines lines = Text.of_lines (List.map u lines)

@@ -1,4 +1,4 @@
-open Codemirror_ml_core
+open Codemirror_ml_state
 
 let cases =
   [

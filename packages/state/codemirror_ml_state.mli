@@ -1,4 +1,4 @@
-(** Backend-neutral editor state and text library namespace. *)
+(** Editor state and text library namespace corresponding to upstream @codemirror/state. *)
 
 module Utf16 = Utf16
 module Column = Codemirror_unicode.Column

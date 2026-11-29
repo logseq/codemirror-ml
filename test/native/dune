@@ -5,7 +5,7 @@
  (libraries
   alcotest
   codemirror-ml.state
-  codemirror-ml.view_model
+  codemirror-ml.view
   codemirror-ml.native))
 
 (alias

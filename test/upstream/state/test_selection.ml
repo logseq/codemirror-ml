@@ -1,6 +1,6 @@
 (* Ported from CodeMirror's state/test/test-selection.ts (MIT, Marijn Haverbeke and contributors). *)
 
-open Codemirror_ml_core
+open Codemirror_ml_state
 
 let range anchor head = Selection_range.range ~anchor head
 
