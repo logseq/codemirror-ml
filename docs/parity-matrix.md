@@ -57,7 +57,6 @@ For each port, record the upstream tests and their corresponding OCaml tests,
 with the verification status on both platforms. Record any approved omission
 with the upstream test file and name, the reason, the equivalent invariant
 covered, and the approval reference.
-
 ### Unicode primitives
 
 | Upstream | Released behavior covered | Native | Melange (Node) |
@@ -69,3 +68,22 @@ The portable UTF-16 API uses `None` for an absent code point or a strict
 column miss (upstream `NaN` and `-1`, respectively). Columns take positive
 integer tab sizes and integer coordinates. UTF-8 conversion reports malformed
 data and preserves arbitrary UTF-16 via the separate code-unit codec.
+## Typed identity spike
+
+| Upstream source module | OCaml spike module | Identity coverage |
+| --- | --- | --- |
+| [`state/src/transaction.ts`](https://code.haverbeke.berlin/codemirror/state/src/commit/651084c8a322b3a19b2bb3e00eee7d4a61d641af/src/transaction.ts) | `Codemirror_ml_state_typed_key.Transaction` | State effect and annotation types |
+| [`state/src/facet.ts`](https://code.haverbeke.berlin/codemirror/state/src/commit/651084c8a322b3a19b2bb3e00eee7d4a61d641af/src/facet.ts) | `Codemirror_ml_state_typed_key.Facet` | Facet output, state field and compartment types |
+| [`view/src/extension.ts`](https://code.haverbeke.berlin/codemirror/view/src/commit/139478818ccfd18b2625d3b6a7e5449087065225/src/extension.ts) | `Codemirror_ml_view_typed_key.Extension` | View plugin definition identity and instance value type |
+
+The spike extracts a shared OCaml `Codemirror_ml_typed_key` primitive used by
+both packages. Upstream relies on JavaScript identities. The OCaml primitive
+provides a type-equality witness so each source module can recover its own
+heterogeneous values without a cast. The State and View libraries can absorb
+their corresponding modules as the full port lands.
+
+The State port owns facet input and output capabilities and extension ordering.
+The View port owns per-editor plugin lookup and lifecycle in `Editorview`.
+Coverage consists of one shared positive identity and typed-recovery suite
+covering six families and five compile-fail fixtures on both Native OCaml and
+Melange. Upstream conformance cases ported by this spike: zero.
