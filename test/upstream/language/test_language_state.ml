@@ -510,6 +510,55 @@ let test_indent_on_input () =
     (check_doc "    x\n      }" (input "input.type" "x")
     && check_doc "    }\n      }" (input "input.paste" "}"))
 
+module Parser_adapter = struct
+  type config = { top : int; wrapped : bool }
+  type t = { config : config; nodes : Node_set.t }
+
+  let with_props t sources = { t with nodes = Node_set.extend t.nodes sources }
+  let configure t config = { t with config }
+  let has_wrappers t = t.config.wrapped
+
+  let as_parser t =
+    let top = Node_set.get t.nodes t.config.top in
+    parser_direct (fun input -> leaf top (Input.length input))
+end
+
+module Lr_language = Language.Lr_language (Parser_adapter)
+
+let test_lr_parser_adapter () =
+  let nodes =
+    Node_set.create
+      [|
+        Node_type.none;
+        node_type ~top:true 1 "Original";
+        node_type ~top:true 2 "Configured";
+        node_type 3 "Token";
+      |]
+  in
+  let key = Data.key () in
+  let original =
+    Lr_language.define ~name:"fixture"
+      ~language_data:(Data.set key true Data.empty)
+      Parser_adapter.{ config = { top = 1; wrapped = false }; nodes }
+  in
+  let configured =
+    Lr_language.configure ~name:"" original { top = 2; wrapped = true }
+  in
+  let token = Node_set.get (Lr_language.parser original).nodes 3 in
+  let before = Lr_language.language original
+  and after = Lr_language.language configured in
+  let editor = state "fixture" ~extensions:(Language.extension after) in
+  check
+    "LR adapter keeps metadata and language name across parser configuration"
+    (before != after
+    && Language.data before == Language.data after
+    && Language.name after = "fixture"
+    && (not (Language.allows_nesting before))
+    && Language.allows_nesting after
+    && Node_type.prop token Language.language_data_prop = None
+    && State.language_data_at editor key 0 = [ true ]
+    && Tree.to_string (Language.syntax_tree editor) = "Configured")
+
 let () =
   test_can_parse_a_document ();
   test_can_parse_incrementally ();
@@ -519,4 +568,5 @@ let () =
   test_mounted_language_data ();
   test_worker ();
   test_indent_on_input ();
-  print_endline "language state: 8 cases passed"
+  test_lr_parser_adapter ();
+  print_endline "language state: 9 cases passed"
