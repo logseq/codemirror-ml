@@ -1,0 +1,5 @@
+(library
+ (name weak_identity_map_native)
+ (package codemirror-ml)
+ (modes native byte)
+ (implements weak_identity_map))
