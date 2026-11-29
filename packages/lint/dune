@@ -1,0 +1,4 @@
+(library
+ (name codemirror_ml_lint)
+ (public_name codemirror-ml.lint)
+ (modes native byte melange))

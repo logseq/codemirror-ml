@@ -1,4 +1,4 @@
-open Filter
+open Codemirror_ml_autocomplete.Filter
 
 (* All benchmark labels and patterns are ASCII. Corpus construction and matcher
    setup happen before timing, as each matcher is shared across many labels. *)
@@ -34,21 +34,25 @@ let exercise rounds matchers labels =
   done;
   !hits, !checksum
 
-let measure name ~rounds matchers labels =
+let measure ~allocated_bytes name ~rounds matchers labels =
   let decisions = rounds * Array.length matchers * Array.length labels in
   ignore (exercise 8 matchers labels);
-  Gc.full_major ();
+  let allocated_before = allocated_bytes () in
   let started = Sys.time () in
-  let allocated_before = Gc.allocated_bytes () in
   let hits, checksum = exercise rounds matchers labels in
-  let allocated = Gc.allocated_bytes () -. allocated_before in
   let seconds = Sys.time () -. started in
   let total = float_of_int decisions in
   Printf.printf
-    "%s: %d candidates, %d hits, checksum %d, %.3fs CPU, %.0f candidates/s, %.2f B/candidate\n%!"
-    name decisions hits checksum seconds (total /. seconds) (allocated /. total)
+    "%s: %d candidates, %d hits, checksum %d, %.0f candidates/s"
+    name decisions hits checksum (total /. seconds);
+  (match allocated_before, allocated_bytes () with
+   | Some before, Some after ->
+     Printf.printf ", %.2f allocated bytes/candidate" ((after -. before) /. total)
+   | _ -> ());
+  Printf.printf "\n%!"
 
-let () =
+let run ~allocated_bytes =
+  let measure = measure ~allocated_bytes in
   let prefix = units "getElementBy" in
   let same_prefix = candidates [|"getElementById"; "getElementByClass"; "getElementByTag"|] in
   measure "strict same prefix" ~rounds:4096 [|strict ~unicode prefix|] same_prefix;

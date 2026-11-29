@@ -1,4 +1,4 @@
-open Filter
+open Codemirror_ml_autocomplete.Filter
 
 let ascii s = Array.init (String.length s) (fun i -> Char.code s.[i])
 let append = Array.append
@@ -136,7 +136,7 @@ let fuzzy_oracle () =
   check "literal search may begin on a low surrogate" (f [| 0xdc00; 0x62 |])
     [append upper_deseret (ascii "b")] [hit (-703) [1, 3]]
 
-let () =
+let run_tests () =
   upstream ();
   strict_oracle ();
   fuzzy_oracle ();

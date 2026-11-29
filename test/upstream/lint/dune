@@ -1,0 +1,24 @@
+(library
+ (name lint_fixtures)
+ (modules test_diagnostic)
+ (libraries codemirror-ml.lint)
+ (modes native melange))
+
+(test
+ (name native_runner)
+ (modules native_runner)
+ (package codemirror-ml)
+ (modes native)
+ (libraries lint_fixtures))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (modules melange_runner)
+ (module_systems commonjs)
+ (libraries lint_fixtures))
+
+(rule
+ (alias melange-tests)
+ (deps (alias melange-compile))
+ (action (run node %{dep:output/test/upstream/lint/melange_runner.js})))

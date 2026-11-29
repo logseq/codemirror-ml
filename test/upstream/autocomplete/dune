@@ -1,0 +1,24 @@
+(library
+ (name autocomplete_fixtures)
+ (modules test_completion test_completion_match test_snippet)
+ (libraries codemirror-ml.autocomplete)
+ (modes native melange))
+
+(test
+ (name native_runner)
+ (modules native_runner)
+ (package codemirror-ml)
+ (modes native)
+ (libraries autocomplete_fixtures))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (modules melange_runner)
+ (module_systems commonjs)
+ (libraries autocomplete_fixtures))
+
+(rule
+ (alias melange-tests)
+ (deps (alias melange-compile))
+ (action (run node %{dep:output/test/upstream/autocomplete/melange_runner.js})))

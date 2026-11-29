@@ -52,12 +52,13 @@ let case_fold = -200
 let by_word_penalty = -100
 let not_full = -100
 
+let rec equal_prefix left right length i =
+  i = length
+  || (Int.equal left.(i) right.(i) && equal_prefix left right length (i + 1))
+
 let equal_units left right =
   let length = Array.length left in
-  let rec equal_from i =
-    i = length || (Int.equal left.(i) right.(i) && equal_from (i + 1))
-  in
-  length = Array.length right && equal_from 0
+  length = Array.length right && equal_prefix left right length 0
 
 let code_point_at units i =
   let high = units.(i) in
@@ -84,17 +85,12 @@ let prefix_links pattern =
   done;
   links
 
-let index_of pattern links word =
-  let pattern_length = Array.length pattern in
-  let word_length = Array.length word in
-  let rec search i matched =
-    if i = word_length then -1
-    else
-      let matched = extend_prefix pattern links matched word.(i) in
-      if matched = pattern_length then i + 1 - pattern_length
-      else search (i + 1) matched
-  in
-  search 0 0
+let rec index_of pattern links word i matched =
+  if i = Array.length word then -1
+  else
+    let matched = extend_prefix pattern links matched word.(i) in
+    if matched = Array.length pattern then i + 1 - matched
+    else index_of pattern links word (i + 1) matched
 
 let strict ~unicode pattern =
   let pattern = Array.copy pattern in
@@ -135,12 +131,13 @@ let run_strict unicode pattern folded word =
   let word_length = Array.length word in
   if word_length < length then None
   else
-    let start = Array.sub word 0 length in
     let penalty = length_penalty word_length length in
-    if equal_units start pattern then hit penalty [0, length]
-    else if equal_units (unicode.lowercase start) folded then
-      hit (penalty + case_fold) [0, length]
-    else None
+    if equal_prefix pattern word length 0 then hit penalty [0, length]
+    else
+      let start = Array.sub word 0 length in
+      if equal_units (unicode.lowercase start) folded then
+        hit (penalty + case_fold) [0, length]
+      else None
 
 type word_type = Non_word | Upper | Lower
 
@@ -249,7 +246,7 @@ let run_fuzzy query word =
     else if first = query.folded_points.(0) then hit (penalty + case_fold) [0, size]
     else None
   else
-    let direct = index_of query.pattern query.prefix_links word in
+    let direct = index_of query.pattern query.prefix_links word 0 0 in
     if direct = 0 then hit (length_penalty word_length length) [0, length]
     else
       let limit = min word_length 200 in

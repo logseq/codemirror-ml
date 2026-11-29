@@ -1,0 +1,471 @@
+(* Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others *)
+(* SPDX-License-Identifier: MIT *)
+
+type text = int array
+type position = int
+
+type field_range = { field : int; from : position; to_ : position }
+type instance = { lines : text list; ranges : field_range list }
+
+type field = { ordinal : float option; mutable index : int }
+type field_position = { stop : field; mutable first : int; mutable last : int }
+type template_line = { body : text; positions : field_position list }
+type template = template_line list
+
+let escape_at text i =
+  i + 1 < Array.length text && text.(i) = 0x5c
+  && (text.(i + 1) = 0x7b || text.(i + 1) = 0x7d)
+
+let unescape_braces text shift_positions =
+  let length = Array.length text in
+  let rec copy src dst =
+    if src = length then
+      if dst = length then text else Array.sub text 0 dst
+    else if escape_at text src then (
+      shift_positions src;
+      text.(dst) <- text.(src + 1);
+      copy (src + 2) (dst + 1))
+    else (
+      if dst <> src then text.(dst) <- text.(src);
+      copy (src + 1) (dst + 1))
+  in
+  copy 0 0
+
+let shift_positions positions after units =
+  List.fold_left (fun max_first pos ->
+    if pos.first > after then (
+      pos.first <- pos.first - units;
+      pos.last <- pos.last - units);
+    max max_first pos.first) after positions
+
+let split_lines text =
+  let length = Array.length text in
+  let rec scan first i lines =
+    if i = length then List.rev (Array.sub text first (i - first) :: lines)
+    else if text.(i) = 0x0d || text.(i) = 0x0a then
+      let next =
+        if text.(i) = 0x0d && i + 1 < length && text.(i + 1) = 0x0a
+        then i + 2 else i + 1
+      in
+      scan next next (Array.sub text first (i - first) :: lines)
+    else scan first (i + 1) lines
+  in
+  scan 0 0 []
+
+let is_digit unit = unit >= 0x30 && unit <= 0x39
+let is_brace unit = unit = 0x7b || unit = 0x7d
+let is_marker unit = unit = 0x24 || unit = 0x23
+
+let first_opener line =
+  let rec scan i =
+    if i + 1 >= Array.length line then None
+    else if is_marker line.(i) && line.(i + 1) = 0x7b then Some i
+    else scan (i + 1)
+  in
+  scan 0
+
+let rec scan_while text predicate i =
+  if i < Array.length text && predicate text.(i)
+  then scan_while text predicate (i + 1)
+  else i
+
+(* A line rewrite only deletes units. Keep the surviving units linked by their
+   original indices so exposing an outer placeholder needs no line copy. The
+   index past the end is the sentinel for both ends of the list. *)
+type linked_line = { units : text; next : int array; previous : int array; sentinel : int }
+
+let link_line units =
+  let sentinel = Array.length units in
+  { units; sentinel;
+    next = Array.init (sentinel + 1) (fun i -> if i = sentinel then 0 else i + 1);
+    previous = Array.init (sentinel + 1) (fun i -> if i = 0 then sentinel else i - 1) }
+
+let unit_at line i unit = i <> line.sentinel && line.units.(i) = unit
+
+let scan_linked line predicate first =
+  let rec scan i length =
+    if i <> line.sentinel && predicate line.units.(i)
+    then scan line.next.(i) (length + 1)
+    else i, length
+  in
+  scan first 0
+
+let unit_reader line start =
+  let cursor = ref start in
+  fun _ ->
+    let unit = line.units.(!cursor) in
+    cursor := line.next.(!cursor);
+    unit
+
+let ordinal line start length =
+  (* JS coerces the decimal digits to a double, including rounding and overflow. *)
+  let read = unit_reader line start in
+  let digits = String.init length (fun i -> Char.chr (read i)) in
+  let number = float_of_string digits in
+  Some (if number = 0. then 1e9 else number)
+
+type placeholder = {
+  close : int;
+  seq : float option;
+  name_start : int;
+  name_length : int;
+  prefix_length : int;
+}
+
+let numeric_placeholder line start =
+  let digits_end, digits = scan_linked line is_digit start in
+  if digits = 0 || digits_end = line.sentinel then None
+  else
+    match line.units.(digits_end) with
+    | 0x7d ->
+        Some { close = digits_end; seq = ordinal line start digits;
+          name_start = digits_end; name_length = 0; prefix_length = 2 + digits }
+    | 0x3a ->
+        let name_start = line.next.(digits_end) in
+        let close, name_length = scan_linked line (fun unit -> not (is_brace unit)) name_start in
+        if unit_at line close 0x7d then
+          Some { close; seq = ordinal line start digits; name_start; name_length;
+            prefix_length = 3 + digits }
+        else None
+    | _ -> None
+
+let named_placeholder line start =
+  (* A greedy escaped closing brace can also close the match if the rest
+     of the body fails to match. *)
+  let rec scan i length fallback =
+    if i = line.sentinel then fallback
+    else
+      let next = line.next.(i) in
+      match line.units.(i) with
+      | 0x5c when next <> line.sentinel && is_brace line.units.(next) ->
+          let fallback =
+            if unit_at line next 0x7d then Some (next, length + 1) else fallback
+          in
+          scan line.next.(next) (length + 2) fallback
+      | 0x7d -> Some (i, length)
+      | 0x7b -> fallback
+      | _ -> scan next (length + 1) fallback
+  in
+  Option.map (fun (close, name_length) ->
+    { close; seq = None; name_start = start; name_length; prefix_length = 2 })
+    (scan start 0 None)
+
+let find_placeholder line first first_offset =
+  let rec search i offset first_failed =
+    if i = line.sentinel then None
+    else
+      let next = line.next.(i) in
+      if is_marker line.units.(i) && unit_at line next 0x7b then
+        let start = line.next.(next) in
+        let matched =
+          match numeric_placeholder line start with
+          | Some _ as result -> result
+          | None -> named_placeholder line start
+        in
+        (match matched with
+         | Some result -> Some (i, offset, first_failed, result)
+         | None ->
+             let first_failed =
+               match first_failed with Some _ -> first_failed | None -> Some (i, offset)
+             in
+             search next (offset + 1) first_failed)
+      else search next (offset + 1) first_failed
+  in
+  search first first_offset None
+
+module Ordinals = Map.Make (Float)
+
+module Names = Map.Make (struct
+  type t = text
+
+  let compare a b =
+    let length = Array.length a in
+    let length_order = Int.compare length (Array.length b) in
+    if length_order <> 0 then length_order
+    else
+      let rec loop i =
+        if i = length then 0
+        else
+          let order = Int.compare a.(i) b.(i) in
+          if order = 0 then loop (i + 1) else order
+      in
+      loop 0
+end)
+
+type fields = {
+  mutable ordinals : field Ordinals.t;
+  mutable names : field Names.t;
+  mutable named_in_reverse : field list;
+}
+
+let get_field fields seq name =
+  let create () =
+    { ordinal = seq; index = 0 }
+  in
+  match seq with
+  | Some ordinal ->
+      (match Ordinals.find_opt ordinal fields.ordinals with
+       | Some field -> field
+       | None ->
+           let field = create () in
+           fields.ordinals <- Ordinals.add ordinal field fields.ordinals;
+           if Array.length name > 0 then (
+             (* A later unnumbered reference resolves to the last field with
+                this name in visit order. *)
+             let is_last =
+               match Names.find_opt name fields.names with
+               | None -> true
+               | Some { ordinal = None; _ } -> false
+               | Some { ordinal = Some existing; _ } -> existing < ordinal
+             in
+             if is_last then fields.names <- Names.add name field fields.names);
+           field)
+  | None ->
+      let named = Array.length name > 0 in
+      (match (if named then Names.find_opt name fields.names else None) with
+       | Some field -> field
+       | None ->
+           let field = create () in
+           fields.named_in_reverse <- field :: fields.named_in_reverse;
+           if named then fields.names <- Names.add name field fields.names;
+           field)
+
+let finish_line line length positions =
+  let text = Array.init length (unit_reader line line.next.(line.sentinel)) in
+  let escape_thresholds = ref [] and escapes = ref 0 in
+  let body = unescape_braces text (fun source_index ->
+    escape_thresholds := (source_index + !escapes) :: !escape_thresholds;
+    incr escapes) in
+  (match !escape_thresholds with
+   | [] -> ()
+   | thresholds ->
+       (* Each escape shifts fields strictly after its original source index.
+          After i earlier shifts, that is equivalent to testing the initial
+          position against source_index + i. *)
+       let sorted = Array.of_list (List.rev thresholds) in
+       let rec count_before pos low high =
+         if low = high then low
+         else
+           let mid = low + (high - low) / 2 in
+           if sorted.(mid) < pos then count_before pos (mid + 1) high
+           else count_before pos low mid
+       in
+       List.iter (fun pos ->
+         let count = count_before pos.first 0 !escapes in
+         pos.first <- pos.first - count;
+         pos.last <- pos.last - count) positions);
+  { body; positions = List.rev positions }
+
+let remove_placeholder line start placeholder =
+  let join left right =
+    line.next.(left) <- right;
+    line.previous.(right) <- left
+  in
+  let before = line.previous.(start) and after = line.next.(placeholder.close) in
+  if placeholder.name_length = 0 then join before after
+  else (
+    join before placeholder.name_start;
+    join line.previous.(placeholder.close) after);
+  before
+
+let parse template =
+  let fields = { ordinals = Ordinals.empty; names = Names.empty; named_in_reverse = [] } in
+  let parse_placeholders text first_opener =
+    let line = link_line text in
+    let rec loop cursor offset length max_first positions =
+      match find_placeholder line cursor offset with
+      | None -> finish_line line length positions
+      | Some (start, first, first_failed, placeholder) ->
+          let raw_name = Array.init placeholder.name_length (unit_reader line placeholder.name_start) in
+          let name = unescape_braces raw_name (fun _ -> ()) in
+          let stop = get_field fields placeholder.seq name in
+          let shift = if placeholder.name_length = 0 then 2 else placeholder.prefix_length in
+          (* Only a backwards rewrite can move a previously parsed field. *)
+          let max_first =
+            if first >= max_first then first else shift_positions positions first shift
+          in
+          let pos = { stop; first; last = first + Array.length name } in
+          let before = remove_placeholder line start placeholder in
+          let cursor, offset =
+            (* A failed opener may become valid after an inner match. Otherwise
+               only a marker immediately before this edit can begin a new
+               earlier match. *)
+            match first_failed with
+            | Some restart -> restart
+            | None when before = line.sentinel -> line.next.(line.sentinel), 0
+            | None -> before, first - 1
+          in
+          loop cursor offset (length - placeholder.prefix_length - 1)
+            max_first (pos :: positions)
+    in
+    loop first_opener first_opener (Array.length text) 0 []
+  in
+  let parse_line text =
+    match first_opener text with
+    | None -> { body = unescape_braces text (fun _ -> ()); positions = [] }
+    | Some first -> parse_placeholders text first
+  in
+  let lines = List.map parse_line (split_lines template) in
+  let index = ref 0 in
+  let assign field = field.index <- !index; incr index in
+  Ordinals.iter (fun _ field -> assign field) fields.ordinals;
+  List.iter assign (List.rev fields.named_in_reverse);
+  lines
+
+let is_whitespace = function
+  | 0x09 | 0x0a | 0x0b | 0x0c | 0x0d | 0x20 | 0xa0 | 0x1680
+  | 0x2028 | 0x2029 | 0x202f | 0x205f | 0x3000 | 0xfeff -> true
+  | unit -> unit >= 0x2000 && unit <= 0x200a
+
+let instantiate template ~at ~line_text ~indent_unit =
+  let base_indent = Array.sub line_text 0 (scan_while line_text is_whitespace 0) in
+  let rec collect pos first lines ranges = function
+    | [] -> { lines = List.rev lines; ranges = List.rev ranges }
+    | { body; positions } :: rest ->
+        let line, offset =
+          if first then Array.copy body, pos
+          else
+            let tabs = scan_while body (fun unit -> unit = 0x09) 0 in
+            let indent = Array.concat (base_indent :: List.init tabs (fun _ -> indent_unit)) in
+            let tail = Array.sub body tabs (Array.length body - tabs) in
+            Array.append indent tail, pos + Array.length indent - tabs
+        in
+        let ranges = List.fold_left (fun ranges field_pos ->
+          { field = field_pos.stop.index;
+            from = offset + field_pos.first;
+            to_ = offset + field_pos.last } :: ranges) ranges positions
+        in
+        collect (pos + Array.length line + 1) false (line :: lines) ranges rest
+  in
+  collect at true [] [] template
+
+type selection_range = { anchor : position; head : position }
+
+let select_field ranges field =
+  List.filter_map (fun range ->
+    if range.field = field then Some { anchor = range.from; head = range.to_ }
+    else None) ranges
+
+type active = { instance_ranges : field_range list; current : int }
+
+let active_field active = active.current
+let active_ranges active = active.instance_ranges
+
+type association = Before | After
+type map_mode = Track_del
+
+type map_position =
+  position -> assoc:association -> mode:map_mode -> position option
+
+let map_active (map : map_position) active =
+  let rec loop mapped = function
+    | [] -> Some { active with instance_ranges = List.rev mapped }
+    | range :: rest ->
+        let from = map range.from ~assoc:Before ~mode:Track_del in
+        let to_ = map range.to_ ~assoc:After ~mode:Track_del in
+        match from, to_ with
+        | Some from, Some to_ -> loop ({ range with from; to_ } :: mapped) rest
+        | None, _ | _, None -> None
+  in
+  loop [] active.instance_ranges
+
+type state_effect = Set_active of active option
+
+let map_effect map (Set_active active) =
+  Set_active (Option.bind active (map_active map))
+
+type dispatch = {
+  selection : selection_range list option;
+  snippet_effect : state_effect option;
+  scroll_into_view : bool;
+}
+
+type replacement = { replace_from : position; replace_to : position; insert : text list }
+
+type 'completion application = {
+  replacement : replacement;
+  dispatch : dispatch;
+  picked_completion : 'completion option;
+  install_snippet : bool;
+}
+
+let has_later ranges field = List.exists (fun range -> range.field > field) ranges
+
+let start template ~at ~to_ ~line_text ~indent_unit ~main ~installed ~completion =
+  let { lines; ranges } = instantiate template ~at ~line_text ~indent_unit in
+  let main_from = min main.anchor main.head in
+  let replace_to = if to_ = main_from then max main.anchor main.head else to_ in
+  let has_later = has_later ranges 0 in
+  let selection =
+    match ranges with [] -> None | _ -> Some (select_field ranges 0)
+  in
+  let snippet_effect =
+    if has_later
+    then Some (Set_active (Some { instance_ranges = ranges; current = 0 }))
+    else None
+  in
+  { replacement = { replace_from = at; replace_to; insert = lines };
+    dispatch = { selection; snippet_effect; scroll_into_view = true };
+    picked_completion = completion;
+    install_snippet = has_later && not installed }
+
+let has_next_field active =
+  Option.fold ~none:false
+    ~some:(fun state -> has_later state.instance_ranges state.current) active
+
+let has_prev_field active =
+  Option.fold ~none:false ~some:(fun state -> state.current > 0) active
+
+let move active current =
+  let target =
+    if has_later active.instance_ranges current then Some { active with current }
+    else None
+  in
+  { selection = Some (select_field active.instance_ranges current);
+    snippet_effect = Some (Set_active target);
+    scroll_into_view = true }
+
+let next_field = function
+  | Some active when has_later active.instance_ranges active.current ->
+      Some (move active (active.current + 1))
+  | Some _ | None -> None
+
+let prev_field = function
+  | Some active when active.current > 0 -> Some (move active (active.current - 1))
+  | Some _ | None -> None
+
+let clear = function
+  | Some _ ->
+      Some { selection = None; snippet_effect = Some (Set_active None);
+        scroll_into_view = false }
+  | None -> None
+
+let pointer_select active position =
+  match active, position with
+  | Some state, Some pos ->
+      let matched = List.find_opt (fun range -> range.from <= pos && pos <= range.to_)
+          state.instance_ranges in
+      (match matched with
+       | Some range when range.field <> state.current -> Some (move state range.field)
+       | Some _ | None -> None)
+  | None, _ | Some _, None -> None
+
+let selection_inside active selection =
+  List.for_all (fun range ->
+    let from = min range.anchor range.head and to_ = max range.anchor range.head in
+    List.exists (fun field ->
+      field.field = active.current && field.from <= from && field.to_ >= to_)
+      active.instance_ranges) selection
+
+let update active ~effects ~changes ~selection =
+  match effects with
+  | Set_active target :: _ -> target
+  | [] ->
+      let active =
+        match changes with
+        | Some map -> Option.bind active (map_active map)
+        | None -> active
+      in
+      match active, selection with
+      | Some state, Some selection when not (selection_inside state selection) -> None
+      | _ -> active

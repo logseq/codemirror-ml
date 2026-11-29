@@ -2,6 +2,7 @@
    Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
    Ports test/test-lint.ts from CodeMirror lint f71583124fa13052d0ac1c5ead5813448a429353. *)
 
+module Lint = Codemirror_ml_lint.Lint
 open Lint
 
 let report ?mark_class ?source ?actions severity from to_ message =
@@ -316,7 +317,7 @@ let supplemental_cases =
     "navigation", navigation;
     "localized mapping", localized_mapping ]
 
-let () =
+let run () =
   List.iter
     (fun (name, run) -> try run () with exn -> failwith (name ^ ": " ^ Printexc.to_string exn))
     (upstream_cases @ supplemental_cases);

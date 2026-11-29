@@ -1,7 +1,7 @@
 (* Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others *)
 (* SPDX-License-Identifier: MIT *)
 
-open Snippet
+open Codemirror_ml_autocomplete.Snippet
 
 let ascii s = Array.init (String.length s) (fun i -> Char.code s.[i])
 let range anchor head = { anchor; head }
@@ -234,7 +234,7 @@ let transaction_effect_precedence () =
   let deleted = map_effect (change ~from:1 ~to_:3 ~inserted:0) (Set_active (Some active)) in
   none "effect mapping invalidates on tracked deletion" (apply [deleted])
 
-let () =
+let run_tests () =
   run "upstream: selects the first snippet field and makes ${0} the final stop"
     upstream_zero_stop;
   run "linked ordinal, named, anonymous and mixed zero fields" links_by_ordinal_and_name;

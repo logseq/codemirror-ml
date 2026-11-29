@@ -14,9 +14,17 @@ let severity_name = function
   | Error -> "error"
 
 type range = { from : int; to_ : int }
-type id = unit ref
+type id = { hash : int }
 
 let equal_id (left : id) (right : id) = left == right
+
+let serial = Atomic.make 0
+
+module Id_table = Hashtbl.Make (struct
+  type t = id
+  let equal = equal_id
+  let hash id = id.hash
+end)
 
 type 'view action = {
   name : string;
@@ -39,7 +47,9 @@ type create_error = Invalid_range
 
 let create ?mark_class ?source ?render_message ?(actions = []) ~severity ~message original =
   if original.from < 0 || original.to_ < original.from then Result.Error Invalid_range
-  else Ok { id = ref (); original; severity; message; mark_class; source; render_message; actions }
+  else
+    let id = { hash = Atomic.fetch_and_add serial 1 } in
+    Ok { id; original; severity; message; mark_class; source; render_message; actions }
 
 type document = { length : int; is_line_break : int -> bool }
 
@@ -416,29 +426,50 @@ let map changes lint =
 
 let has_id id members = List.exists (fun diagnostic -> equal_id id diagnostic.id) members
 
+type ('view, 'node) pending_diagnostic = {
+  report : ('view, 'node) diagnostic;
+  started : int;
+  mutable seen : bool;
+  mutable next : ('view, 'node) pending_diagnostic option;
+}
+
 let iter lint callback =
-  let finish to_ (diagnostic, from) = callback { diagnostic; current = { from; to_ } } in
-  let visit (pending, last_end) marker =
-    let pending =
-      List.filter
-        (fun (diagnostic, start) ->
-          if has_id diagnostic.id marker.members then true
-          else (
-            finish last_end (diagnostic, start);
-            false))
-        pending
-    in
-    let reversed =
-      List.fold_left
-        (fun seen diagnostic ->
-          if List.exists (fun (other, _) -> equal_id diagnostic.id other.id) seen then seen
-          else (diagnostic, marker.span.from) :: seen)
-        (List.rev pending) marker.members
-    in
-    (List.rev reversed, marker.span.to_)
+  (* Keep membership lookup separate from encounter order. An entry lasts
+     for one consecutive run of the diagnostic through the marker stream. *)
+  let pending = Id_table.create 16 in
+  let first = ref None and last = ref None in
+  let link previous following =
+    match previous with None -> first := following | Some entry -> entry.next <- following
   in
-  let pending, last_end = fold_ordered visit ([], 0) lint in
-  List.iter (finish last_end) pending
+  let see from report =
+    match Id_table.find pending report.id with
+    | entry -> entry.seen <- true
+    | exception Not_found ->
+        let entry = { report; started = from; seen = true; next = None } in
+        Id_table.add pending report.id entry;
+        let following = Some entry in
+        link !last following;
+        last := following
+  in
+  let rec finish_missing to_ previous = function
+    | None -> last := previous
+    | Some entry as current ->
+        if entry.seen then (
+          entry.seen <- false;
+          finish_missing to_ current entry.next)
+        else (
+          Id_table.remove pending entry.report.id;
+          callback { diagnostic = entry.report; current = { from = entry.started; to_ } };
+          link previous entry.next;
+          finish_missing to_ previous entry.next)
+  in
+  let visit last_end marker =
+    List.iter (see marker.span.from) marker.members;
+    finish_missing last_end None !first;
+    marker.span.to_
+  in
+  let last_end = fold_ordered visit 0 lint in
+  finish_missing last_end None !first
 
 type ('view, 'node) search =
   | Searching of ('view, 'node) resolved option
