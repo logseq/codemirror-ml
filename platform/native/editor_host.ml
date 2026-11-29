@@ -168,6 +168,7 @@ let bind ?editor_node ?(measure_blocks = fun _ -> []) ?scroll_into_view
       Core.inert with
       request_frame =
         (fun callback -> clock.request_frame (fun _ -> callback ()));
+      set_timeout = clock.set_timeout;
       defer =
         (fun callback ->
           let (_ : Clock.cancel) = clock.set_timeout ~delay_ms:0. callback in

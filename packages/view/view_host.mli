@@ -53,6 +53,8 @@ type t = {
   request_frame : (unit -> unit) -> unit -> unit;
       (** Schedule asynchronously on the host domain and return a cancellation.
       *)
+  set_timeout : delay_ms:float -> (unit -> unit) -> unit -> unit;
+      (** Like [request_frame], using a monotonic nonnegative delay. *)
   defer : (unit -> unit) -> unit;
       (** Schedule after the current host callback. *)
   now_ms : unit -> float;
@@ -61,11 +63,15 @@ type t = {
       (** Measure the currently mounted blocks in the specified render viewport.
           Return an empty list when the host has no new measurements. *)
   render : render -> bool;  (** True if the document surface changed. *)
+  render_overlays : Overlay.t list -> bool;
+      (** Reconcile overlay membership. Return true if an overlay changed. *)
   set_attributes :
     editor:View_attributes.t -> content:View_attributes.t -> unit;
   set_selection : Codemirror_ml_state.Selection_range.t -> unit;
   set_event_names : string list -> unit;
   has_focus : unit -> bool;
+  has_overlay_focus : unit -> bool;
+  keyboard_platform : Keymap.platform;
   focus : unit -> unit;
   hit_test : precise:bool -> point -> hit option;
   caret_rect : assoc:int -> int -> rect option;

@@ -41,6 +41,7 @@ type t = {
   mutable scroll_target : Scroll_target.t option;
   mutable attributes : (View_attributes.t * View_attributes.t) option;
   mutable event_names : string list;
+  mutable has_overlays : bool;
 }
 
 type view = t
@@ -119,10 +120,21 @@ let line_wrapping =
 let plugin_sources : (t View_plugin.source, _) Facet.t =
   Facet.define ~combine:View_plugin.unique ~compare:View_plugin.same_sources ()
 
+let overlays : (t -> Overlay.t list, _) Facet.t = Facet.define_list ()
+let now_ms t = t.host.now_ms ()
+let set_timeout t ~delay_ms callback =
+  t.host.set_timeout ~delay_ms (fun () -> if not t.destroyed then callback ())
+let defer t callback =
+  t.host.defer (fun () -> if not t.destroyed then callback ())
+
 let report t context exn =
   match Editor_state.facet t.state exception_sink with
   | [] -> t.report_exception context exn
   | sink :: _ -> sink exn
+
+let log_exception = report
+let has_overlay_focus t = not t.destroyed && t.host.has_overlay_focus ()
+let keyboard_platform t = t.host.keyboard_platform
 
 module Plugin = struct
   type ('arg, 'value) t = {
@@ -270,7 +282,7 @@ let render t ~changes =
       in
       Some (fun rank -> rank >= Array.length authority || authority.(rank))
   in
-  t.host.render
+  let drawn = t.host.render
     {
       state = t.state;
       changes;
@@ -288,6 +300,19 @@ let render t ~changes =
       allow_block;
       gap_rect = View_layout.gap_rect t.layout (Editor_state.doc t.state);
     }
+  in
+  let sources = Editor_state.facet t.state overlays in
+  if sources = [] && not t.has_overlays then drawn
+  else
+    let next =
+      List.concat_map (fun source ->
+          try source t with exn ->
+            report t "overlay source" exn;
+            [])
+        sources
+    in
+    t.has_overlays <- next <> [];
+    t.host.render_overlays next || drawn
 
 let update_attributes t =
   let attrs facet base =
@@ -655,6 +680,7 @@ let create ?state ?doc ?selection ?extensions ?scroll_to ?dispatch_transactions
       scroll_target;
       attributes = None;
       event_names = [];
+      has_overlays = false;
     }
   in
   with_phase t Updating (fun () ->

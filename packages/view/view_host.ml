@@ -50,16 +50,20 @@ let tile_decorations request =
 
 type t = {
   request_frame : (unit -> unit) -> unit -> unit;
+  set_timeout : delay_ms:float -> (unit -> unit) -> unit -> unit;
   defer : (unit -> unit) -> unit;
   now_ms : unit -> float;
   read_layout : unit -> layout option;
   measure_blocks : range -> Heightmap.measurement list;
   render : render -> bool;
+  render_overlays : Overlay.t list -> bool;
   set_attributes :
     editor:View_attributes.t -> content:View_attributes.t -> unit;
   set_selection : Codemirror_ml_state.Selection_range.t -> unit;
   set_event_names : string list -> unit;
   has_focus : unit -> bool;
+  has_overlay_focus : unit -> bool;
+  keyboard_platform : Keymap.platform;
   focus : unit -> unit;
   hit_test : precise:bool -> point -> hit option;
   caret_rect : assoc:int -> int -> rect option;
@@ -74,15 +78,19 @@ type t = {
 let inert =
   {
     request_frame = (fun _ () -> ());
+    set_timeout = (fun ~delay_ms:_ _ () -> ());
     defer = (fun callback -> callback ());
     now_ms = (fun () -> 0.);
     read_layout = (fun () -> None);
     measure_blocks = (fun _ -> []);
     render = (fun _ -> false);
+    render_overlays = (fun _ -> false);
     set_attributes = (fun ~editor:_ ~content:_ -> ());
     set_selection = (fun _ -> ());
     set_event_names = (fun _ -> ());
     has_focus = (fun () -> false);
+    has_overlay_focus = (fun () -> false);
+    keyboard_platform = Keymap.Other;
     focus = (fun () -> ());
     hit_test = (fun ~precise:_ _ -> None);
     caret_rect = (fun ~assoc:_ _ -> None);

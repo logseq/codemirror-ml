@@ -33,6 +33,12 @@ external request_frame : Dom.window -> (float -> unit) -> int
 external cancel_frame : Dom.window -> int -> unit = "cancelAnimationFrame"
 [@@mel.send]
 
+external set_timeout : Dom.window -> (unit -> unit) -> float -> int = "setTimeout"
+[@@mel.send]
+
+external clear_timeout : Dom.window -> int -> unit = "clearTimeout"
+[@@mel.send]
+
 external defer : (unit -> unit) -> unit = "queueMicrotask"
 external inner_width : Dom.window -> float = "innerWidth" [@@mel.get]
 external inner_height : Dom.window -> float = "innerHeight" [@@mel.get]
@@ -337,11 +343,19 @@ let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
           | Some window ->
               let id = request_frame window (fun _ -> callback ()) in
               fun () -> cancel_frame window id);
+      set_timeout =
+        (fun ~delay_ms callback ->
+          match window with
+          | None -> fun () -> ()
+          | Some window ->
+              let id = set_timeout window callback delay_ms in
+              fun () -> clear_timeout window id);
       defer;
       now_ms;
       read_layout;
       measure_blocks;
       render;
+      render_overlays = (fun _ -> false);
       set_attributes =
         (fun ~editor:outer ~content:inner ->
           sync_attributes editor !editor_attrs outer;
@@ -351,6 +365,8 @@ let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
       set_selection;
       set_event_names;
       has_focus;
+      has_overlay_focus = (fun () -> false);
+      keyboard_platform = View.Keymap.Other;
       focus = (fun () -> Dom.focus ~prevent_scroll:true content);
       hit_test;
       caret_rect;
