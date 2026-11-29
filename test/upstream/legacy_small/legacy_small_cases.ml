@@ -4,8 +4,9 @@ open Mode
 (* Expectations recorded from @codemirror/legacy-modes@6.5.5 using the
    @codemirror/language@6.13.1 StringStream. Each entry records the exclusive
    UTF-16 end offset and the exact callback style. *)
-let scan parser state line =
+let scan ?(from = 0) parser state line =
   let stream = Stream.create ~tab_size:4 ~indent_unit:2 line in
+  Stream.set_pos stream from;
   let rec loop acc =
     if Stream.eol stream then List.rev acc
     else
@@ -154,8 +155,108 @@ let troff () =
       ];
     ]
 
+let check_copy parser ~setup ~replace ~resume ~from ~original ~snapshot =
+  let state = parser.Parser.start_state 2 in
+  ignore (scan parser state (text setup));
+  let copied = parser.copy_state state in
+  ignore (scan parser state (text replace));
+  assert (scan ~from parser state (text resume) = original);
+  assert (scan ~from parser copied (text resume) = snapshot)
+
+let z80 () =
+  check Z80.z80 "z80"
+    [
+      [
+        ("label ld hl,2", "5_ 6_ 8_ 9_ 11_ 12_ 13_");
+        ("ld 8", "2_ 3_ 4_");
+        ("nop", "3_");
+        ("\tLD A,0FFH", "1_ 3k 4_ 5v 6_ 10n");
+        ( "\tld hl,101b 77o 30d 123 hlx ixh slia sll",
+          "1_ 3k 4_ 6v 7_ 11n 12_ 15n 16_ 19n 20_ 23n 24_ 27_ 28_ 31e 32_ 36e \
+           37_ 40e" );
+        ("  CALL nz,done", "2_ 6k 7_ 9p 10_ 14_");
+        ("  JP po,pe", "2_ 4k 5_ 7p 8_ 10_");
+        ("  ret nz z", "2_ 5k 6_ 8p 9_ 10_");
+      ];
+      [
+        ("#include \"a\\\"b\" ;note", "8d 9_ 15s 16_ 21c");
+        (" .org $ABCD %101", "1_ 5d 6_ 11n 12_ 16n");
+        (" $X %X", "1_ 2_ 3_ 4_ 5_ 6_");
+        (" '\\n' 'A' 'x", "1_ 5n 6_ 9n 10_ 11_ 12_");
+        (".word", "5d");
+        ("  rst 10", "2_ 5k 6_ 8_");
+        ( "  INDR LEA RST.L STMix RSMIX",
+          "2_ 6k 7_ 10_ 11_ 14k 16d 17_ 22_ 23_ 28_" );
+      ];
+    ]
+
+let ez80 () =
+  check Z80.ez80 "z80"
+    [
+      [
+        ("  lea ix,128", "2_ 5k 6_ 8v 9_ 12n");
+        ("  pea.sis hl", "2_ 9k 10_ 12v");
+        ("  RST.L nz,7", "2_ 7k 8_ 10p 11_ 12n");
+        ("  jr.sil z,x", "2_ 8k 9_ 10p 11_ 12_");
+        ("  in2r otirx outd2r tstio slp", "2_ 6k 7_ 12k 13_ 19k 20_ 25k 26_ 29k");
+        ("  LD.unknown A.x,9d.more", "2_ 12k 13_ 16v 17_ 24n");
+        ("  STMix m,17", "2_ 7k 8_ 9p 10_ 12n");
+      ];
+      [
+        ("  ret po", "2_ 5k 6_ 8p");
+        ("  ld af", "2_ 4k 5_ 7v");
+        ("  stmix c", "2_ 7k 8_ 9p");
+        ("  exx d", "2_ 5k 6_ 7v");
+        ("label nop", "5_ 6_ 9_");
+      ];
+    ]
+
+let mumps () =
+  check Mumps.mumps "mumps"
+    [
+      [
+        ("TAG(x) SET x=12", "3t 4b 5v 6b 7e 10K 11e 12v 13o 15n");
+        ("  SET X=-12.5E+3_+2", "1e 2e 5K 6e 7v 8o 16n 17o 19n");
+        ("TAG;label comment", "3t 17t");
+        (";start", "6t");
+        ("  ;comment", "1e 2e 10c");
+        ("SET Y=1", "3t 4e 5v 6o 7n");
+        (" SET:OK X=1 W X", "1e 4K 5_ 7v 8e 9v 10o 11n 12e 13K 14e 15v");
+        (" SET  X  W X", "1e 4K 5e 6e 7K 8e 9e 10K 11e 12v");
+        (" . . SET X=2", "1e 2_ 3e 4_ 5e 8K 9e 10v 11o 12n");
+        ("\tWRITE X", "1e 6K 7e 8v");
+      ];
+      [
+        (" S X=\"str\"\"twice\"", "1e 2K 3e 4v 5o 6s 9v 10s 11s 16v 17s");
+        (" S X=\"unfinished", "1e 2K 3e 4v 5o 6s 16v");
+        ( " S X=$ASCII(\"x\")+$A(\"c\")+$QSUBSCRIPT(Y,1)+$Other+^GVN+@IND",
+          "1e 2K 3e 4v 5o 11B 12b 13s 14v 15s 16b 17o 19B 20b 21s 22v 23s 24b \
+           25o 36B 37b 38v 39_ 40n 41b 42o 43B 48v 49o 50B 53v 54o 55S 58v" );
+        ( " S X'=1 X<=2 X>=3 X'>4 X'<5 Y[[Z]]",
+          "1e 2K 3e 4v 6o 7n 8e 9K 11o 12n 13e 14v 16o 17n 18e 19K 21o 22n 23e \
+           24v 26o 27n 28e 29v 30o 31o 32v 33o 34o" );
+        ( " S Y=1e+ X=1. Y=.3 Z=+9",
+          "1e 2K 3e 4v 5o 6n 7v 8o 9e 10K 11o 12n 13_ 14e 15v 16o 17_ 18n 19e \
+           20v 21o 23n" );
+        ( "  SETX %var _hello! α 😀",
+          "1e 2e 6v 7e 11v 12e 13o 18v 19o 20e 21e 22e 23e 24e" );
+      ];
+    ]
+
 let () =
   brainfuck ();
   brainfuck_copy ();
   apl ();
-  troff ()
+  troff ();
+  z80 ();
+  ez80 ();
+  mumps ();
+  check_copy Z80.z80 ~setup:"  ld" ~replace:"  jp" ~resume:"  a" ~from:2
+    ~original:[ (3, None) ]
+    ~snapshot:[ (3, Some "variable") ];
+  check_copy Mumps.mumps ~setup:" S" ~replace:"TAG()" ~resume:"  write" ~from:2
+    ~original:[ (7, Some "variable") ]
+    ~snapshot:[ (7, Some "controlKeyword") ];
+  check_line Mumps.mumps
+    (Mumps.mumps.start_state 2)
+    (" A[]A (] )] |] []Z", "1e 2v 4o 5v 6e 8o 9e 11o 12e 14o 15e 17o 18v")
