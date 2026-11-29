@@ -1,0 +1,4 @@
+(library
+ (name codemirror_perf_cases)
+ (modes native melange)
+ (libraries codemirror_perf))
