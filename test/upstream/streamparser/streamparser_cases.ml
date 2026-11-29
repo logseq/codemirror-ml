@@ -53,6 +53,18 @@ let cursor_bounds () =
   check (Stream.indent_unit s = 3) "indent unit field can be changed";
   check_text (text "z") (Stream.peek s) "changing the line preserves the cursor"
 
+let substring_search () =
+  let s = stream (text "ababababaca😃z") in
+  check (Stream.skip_to s (text "ababaca") && Stream.pos s = 4)
+    "find the first overlapping multi-unit pattern";
+  check (not (Stream.skip_to s (text "abababa")) && Stream.pos s = 4)
+    "repeated prefix miss leaves cursor alone";
+  check (Stream.skip_to s (units [| 0xde03; 122 |]) && Stream.pos s = 12)
+    "matches can start inside a surrogate pair";
+  Stream.set_pos s 5;
+  check (not (Stream.skip_to s (text "ababaca")) && Stream.pos s = 5)
+    "search begins at the cursor"
+
 let eat_matchers () =
   let s = stream (text "aaX") in
   check (Stream.eat s (Stream.String (text "aa")) = None)
@@ -99,6 +111,10 @@ let visual_columns () =
   check (Stream.column s = 7) "supplementary character spans two columns";
   Stream.set_start s 1;
   check (Stream.column s = 7) "column cache only moves forward";
+  check (Stream.indentation s = 5) "indentation ignores cursor and token start";
+  Stream.set_string s (text "  w");
+  check (Stream.indentation s = 2) "changing the line invalidates indentation";
+  check (Stream.column s = 7) "changing the line preserves the token-column cache";
   let s = Stream.create ~override_indent:0 ~tab_size:4 ~indent_unit:2 (text "\t") in
   check (Stream.indentation s = 0) "explicit zero overrides indentation"
 
@@ -149,6 +165,7 @@ let () =
     [
       ("UTF-16 cursor", utf16_cursor);
       ("cursor bounds", cursor_bounds);
+      ("substring search", substring_search);
       ("eat matchers", eat_matchers);
       ("whitespace", whitespace);
       ("visual columns", visual_columns);

@@ -13,8 +13,8 @@ val create : ?override_indent:int -> tab_size:int -> indent_unit:int -> Text.t -
 
 val string : t -> Text.t
 val set_string : t -> Text.t -> unit
-(** Replace the upstream public line field. The cursor and column cache
-    retain their current values. *)
+(** Replace the upstream public line field and invalidate cached indentation.
+    The cursor and token-column cache retain their current values. *)
 
 val indent_unit : t -> int
 val set_indent_unit : t -> int -> unit
@@ -38,6 +38,9 @@ val eat_while : t -> matcher -> bool
 val eat_space : t -> bool
 val skip_to_end : t -> unit
 val skip_to : t -> Text.t -> bool
+(** Search in linear time using scratch space proportional to the pattern.
+    Searches for a single code unit use constant scratch space. *)
+
 val back_up : t -> int -> unit
 
 val column : t -> int

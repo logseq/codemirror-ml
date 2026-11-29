@@ -18,6 +18,7 @@ type t = {
   mutable start : int;
   mutable last_column_pos : int;
   mutable last_column_value : int;
+  mutable cached_indentation : int option;
 }
 
 let create ?override_indent ~tab_size ~indent_unit string =
@@ -31,10 +32,14 @@ let create ?override_indent ~tab_size ~indent_unit string =
     start = 0;
     last_column_pos = 0;
     last_column_value = 0;
+    cached_indentation = None;
   }
 
 let string stream = stream.string
-let set_string stream string = stream.string <- string
+let set_string stream string =
+  if stream.string != string then (
+    stream.string <- string;
+    stream.cached_indentation <- None)
 let indent_unit stream = stream.indent_unit
 let set_indent_unit stream indent_unit = stream.indent_unit <- indent_unit
 let pos stream = stream.pos
@@ -102,29 +107,60 @@ let eat_space stream =
 
 let skip_to_end stream = stream.pos <- Text.length stream.string
 
-let skip_to stream needle =
-  let length = Text.length stream.string in
+let find_substring text from needle =
+  let length = Text.length text in
   let needle_length = Text.length needle in
-  let rec search index =
-    if index > length - needle_length then false
-    else if Text.equal (Text.sub stream.string index needle_length) needle then (
+  if needle_length = 0 then Some from
+  else if needle_length > length - from then None
+  else if needle_length = 1 then
+    let unit = Text.get needle 0 in
+    let rec find index =
+      if index = length then None
+      else if Text.get text index = unit then Some index
+      else find (index + 1)
+    in
+    find from
+  else
+    (* Knuth-Morris-Pratt. On a mismatch, keep the longest matched prefix
+       that is also a suffix, so overlapping matches never rescan the line. *)
+    let fallback = Array.make needle_length 0 in
+    let rec advance matched unit =
+      if Text.get needle matched = unit then matched + 1
+      else if matched = 0 then 0
+      else advance fallback.(matched - 1) unit
+    in
+    for index = 1 to needle_length - 1 do
+      fallback.(index) <- advance fallback.(index - 1) (Text.get needle index)
+    done;
+    let rec find index matched =
+      if index = length then None
+      else
+        let matched = advance matched (Text.get text index) in
+        if matched = needle_length then Some (index + 1 - needle_length)
+        else find (index + 1) matched
+    in
+    find from 0
+
+let skip_to stream needle =
+  let from = min (Text.length stream.string) (max 0 stream.pos) in
+  match find_substring stream.string from needle with
+  | None -> false
+  | Some index ->
       stream.pos <- index;
-      true)
-    else search (index + 1)
-  in
-  search (min length (max 0 stream.pos))
+      true
 
 let back_up stream count = stream.pos <- stream.pos - count
+
+let advance_column ~tab_size column code_unit =
+  if code_unit = 9 then column + tab_size - (column mod tab_size)
+  else column + 1
 
 let rec count_columns text ~tab_size ~stop index column =
   if index >= stop then column
   else if index >= Text.length text then column + (stop - index)
   else
-    let width =
-      if Text.get text index = 9 then tab_size - (column mod tab_size)
-      else 1
-    in
-    count_columns text ~tab_size ~stop (index + 1) (column + width)
+    let column = advance_column ~tab_size column (Text.get text index) in
+    count_columns text ~tab_size ~stop (index + 1) column
 
 let column stream =
   if stream.last_column_pos < stream.start then (
@@ -135,16 +171,21 @@ let column stream =
   stream.last_column_value
 
 let indentation stream =
-  match stream.override_indent with
-  | Some indent -> indent
-  | None ->
-      let rec first_nonspace index =
-        match code_unit_at stream.string index with
-        | Some unit when is_whitespace_code_unit unit -> first_nonspace (index + 1)
-        | _ -> index
+  match (stream.override_indent, stream.cached_indentation) with
+  | Some indent, _ | _, Some indent -> indent
+  | None, None ->
+      let length = Text.length stream.string in
+      let rec scan index column =
+        if index = length then column
+        else
+          let unit = Text.get stream.string index in
+          if is_whitespace_code_unit unit then
+            scan (index + 1) (advance_column ~tab_size:stream.tab_size column unit)
+          else column
       in
-      count_columns stream.string ~tab_size:stream.tab_size
-        ~stop:(first_nonspace 0) 0 0
+      let indent = scan 0 0 in
+      stream.cached_indentation <- Some indent;
+      indent
 
 let slice_index text index =
   let length = Text.length text in
