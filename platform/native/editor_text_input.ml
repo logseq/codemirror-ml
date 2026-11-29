@@ -96,7 +96,8 @@ let sync t input state =
   let from, to_ = window (Text.length doc) selection in
   let previous_window =
     match t.snapshot with
-    | Some snapshot when snapshot.revision = t.revision && snapshot.from = from ->
+    | Some snapshot when snapshot.revision = t.revision && snapshot.from = from
+      ->
         t.snapshot
     | _ -> None
   in
@@ -113,7 +114,14 @@ let sync t input state =
             Text.slice_string doc ~from ~to_ () |> State.Utf16.compact
       in
       let snapshot =
-        Some { Input.revision = t.revision; from; text; selection; marked = t.marked }
+        Some
+          {
+            Input.revision = t.revision;
+            from;
+            text;
+            selection;
+            marked = t.marked;
+          }
       in
       t.snapshot <- snapshot;
       input.Input.set_surrounding_text snapshot
@@ -133,18 +141,26 @@ let dispatch_selection view state selection =
   let old_selection = Editor.selection state in
   if host_selection (Selection.main old_selection) = selection then true
   else
-    let selection = Selection.replace_range old_selection (editor_range selection) in
+    let selection =
+      Selection.replace_range old_selection (editor_range selection)
+    in
     Result.is_ok
-      (View.dispatch_specs view [ Transaction.spec ~selection ~user_event:"select" () ])
+      (View.dispatch_specs view
+         [ Transaction.spec ~selection ~user_event:"select" () ])
 
 let edit_transaction state ~composition (edit : Input.text_edit) =
   let inserted = Editor.to_text state edit.insert in
   let from = edit.replace.from and to_ = edit.replace.to_ in
   let changes =
     Editor.changes state
-      (Change.Edit { from; to_ = Some to_; insert = Some (Change.Text inserted) })
+      (Change.Edit
+         { from; to_ = Some to_; insert = Some (Change.Text inserted) })
   in
-  if not (Option.for_all (valid_selection (Change.new_length changes)) edit.selection)
+  if
+    not
+      (Option.for_all
+         (valid_selection (Change.new_length changes))
+         edit.selection)
   then None
   else
     let old_selection = Editor.selection state in
@@ -158,17 +174,23 @@ let edit_transaction state ~composition (edit : Input.text_edit) =
     in
     let selection =
       Option.map
-        (fun range -> Selection.replace_range (Selection.map old_selection (Change.desc changes)) range)
+        (fun range ->
+          Selection.replace_range
+            (Selection.map old_selection (Change.desc changes))
+            range)
         main_after
     in
     let composition, _ = Composition.reduce composition Record_change in
     (* Direct native composition phases leave no delayed browser edit to time. *)
-    let composition, origin = Composition.classify_default_insert composition ~now_ms:0. in
+    let composition, origin =
+      Composition.classify_default_insert composition ~now_ms:0.
+    in
     let tr =
       Editor.update state
         [
           Transaction.spec ~changes:(Change.Set changes) ?selection
-            ~user_event:(Composition.user_event origin) ~scroll_into_view:true ();
+            ~user_event:(Composition.user_event origin)
+            ~scroll_into_view:true ();
         ]
     in
     Some (tr, composition)
@@ -208,13 +230,19 @@ let handle t input view event =
   else
     match event with
     | Input.Text_edit edit
-      when current t state edit.revision && writable state
+      when current t state edit.revision
+           && writable state
            && valid_range length edit.replace ->
         dispatch_edit t input view state edit
-    | Input.Selection_changed { revision; selection = Some selection } ->
+    | Input.Selection_changed { revision; selection }
+      when Option.is_some selection || not (current t state revision) ->
         let handled =
-          current t state revision && valid_selection length selection
-          && dispatch_selection view state selection
+          current t state revision
+          && Option.exists
+               (fun selection ->
+                 valid_selection length selection
+                 && dispatch_selection view state selection)
+               selection
         in
         if not (View.destroyed view) then (
           let state = View.state view in
@@ -227,9 +255,9 @@ let handle t input view event =
         handled
     | Input.Composition { phase; revision; marked }
       when current t state revision
-           && Option.for_all (valid_range length) marked ->
-        (match phase with
-        | Start | Update when writable state ->
+           && Option.for_all (valid_range length) marked -> (
+        match phase with
+        | (Start | Update) when writable state ->
             if phase = Start then finish_composition t;
             let composition, _ =
               Composition.begin_or_update t.composition ~state

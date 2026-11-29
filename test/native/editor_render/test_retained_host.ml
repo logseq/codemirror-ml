@@ -204,6 +204,10 @@ let input_and_ime () =
     "stale edit and composition are discarded";
   check ((Host.host t).input.selection () = Some selection)
     "a stale native selection leaves the authoritative caret in place";
+  ignore (Host.emit t (Input.Selection_changed
+    { revision = before.revision; selection = None }));
+  check ((Host.host t).input.selection () = Some selection)
+    "a stale selection clear also leaves the authoritative caret in place";
   emit End after.revision None;
   check (not (View.Editor_view.composing view)) "current composition ends";
   destroy t;
