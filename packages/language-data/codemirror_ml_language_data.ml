@@ -286,7 +286,20 @@ module Make (Async : Language_description.Async) = struct
 
   type 'error loader = request -> (Language.Support.t, 'error load_error) result Async.t
 
-  let languages ?(load = fun request -> Async.return (Error (Unavailable request))) () =
+  let default_loader request =
+    let support =
+      match request with
+      | Legacy { module_name; export } ->
+          Legacy_provider.find ~module_name ~export
+      | Legacy_asn1 -> Legacy_provider.find ~module_name:"asn1" ~export:"asn1"
+      | _ -> None
+    in
+    Async.return
+      (match support with
+      | Some support -> Ok support
+      | None -> Error (Unavailable request))
+
+  let languages ?(load = default_loader) () =
     List.map
       (fun { name; aliases; extensions; filename; request } ->
         Description.create ~name ~aliases ~extensions ?filename

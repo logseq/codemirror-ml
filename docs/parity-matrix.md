@@ -292,25 +292,37 @@ upstream case flags, anchors, and line terminator rules. The catalog shares
 immutable metadata and allocates independent load state per construction.
 Filename and name matching retain upstream declaration-order scans.
 
-| Catalog entries | Provider needed for successful loads |
+| Catalog entries | Default provider status |
 | --- | --- |
-| 33 modern descriptions | The corresponding 22 `lang-*` packages. C and C++ both use the C++ factory. JavaScript has default, JSX, TypeScript and TSX modes. Sass has indented and SCSS modes. SQL uses eight dialects. |
-| 110 legacy descriptions | The named stream mode exports in `legacy-modes`. ASN.1 requires calling the factory with default configuration before wrapping the stream parser. |
+| 33 modern descriptions | Typed `Unavailable` for 32 requests across 21 `lang-*` packages. Integration of modern providers is pending. |
+| 110 legacy descriptions | Production `Stream_parser.define_legacy` for 106 requests across 94 mode subpaths. ASN.1 calls the factory with default configuration before wrapping the stream parser. Requests for configured modes select the configured exports. |
 
 All 143 entries can be discovered now. A native or Melange host instantiates
-`Make (Async)` and can pass a resolver for any of the 138 distinct requests to
-`languages ~load ()`. The default resolver reports `Unavailable` for all 143 entries at
-this revision. Provider integration and parser behavior remain pending for
-all entries. The shared suite uses a real stream-backed support fixture to
-verify deferred execution, shared pending loads, cached success and retry
-after a recoverable error.
+`Make (Async)` and can pass its own resolver to `languages ~load ()`. The
+resolver can delegate to `default_loader` for any request. Reuse the
+constructed catalog to retain per-description load caches. The host's async
+implementation controls completion timing. The catalog links the legacy
+mode library through the selected native or Melange regexp backend. The
+support wrapper is built on the first load of a description and retains
+the typed language metadata.
 
-The pinned release registers zero upstream Node and zero browser cases. One
-local contract suite runs on native and Melange/Node. It checks all 143
+The pinned release registers zero upstream Node and zero browser cases.
+Two local contract cases run on native and Melange/Node. They check all 143
 ordered rows and their loader requests, all 182 distinct name/alias keys,
 all 224 distinct declared extensions, all eight filename predicates and
-fuzzy matching. Regenerate the fixture using the ESM build of the pinned
-upstream oracle workspace:
+fuzzy matching. The production case checks 110 complete smoke parses
+against the upstream language names and trees, 11 representative
+EditorState trees and comment metadata, second-line indentation for the
+eight multiline samples, the 33 typed unavailable modern descriptions,
+and load caching. The resolver contract
+exercises shared pending loads and retry after a recoverable error by
+delegating to the production provider. Existing legacy tokenizer
+differences are recorded in the Legacy modes section below. In the typed
+metadata API, JSON-LD's absent comment configuration is an empty list.
+Upstream returns a list containing one null value for that key.
+
+Regenerate the fixture using the ESM builds in the pinned upstream oracle
+workspace:
 
 ```sh
 node test/upstream/language-data/generate_oracle.mjs "$ORACLE_WORKSPACE/language-data" \

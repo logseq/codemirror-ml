@@ -7,9 +7,17 @@ import assert from "node:assert/strict"
 
 const commit = "e0a0578fc1d1d678bec348fd409d0100a834be34"
 const workspace = resolve(process.argv[2])
-assert.equal(execFileSync("git", ["-C", workspace, "rev-parse", "HEAD"], {encoding: "utf8"}).trim(), commit)
-assert.equal(execFileSync("git", ["-C", workspace, "status", "--porcelain", "--", "src"], {encoding: "utf8"}), "")
+function pinned(dir, commit) {
+  assert.equal(execFileSync("git", ["-C", dir, "rev-parse", "HEAD"], {encoding: "utf8"}).trim(), commit)
+  assert.equal(execFileSync("git", ["-C", dir, "status", "--porcelain", "--", "src"], {encoding: "utf8"}), "")
+}
+pinned(workspace, commit)
+pinned(resolve(workspace, "../language"), "21a38068286652eceb17d8e02da88cbed52f8263")
+pinned(resolve(workspace, "../state"), "651084c8a322b3a19b2bb3e00eee7d4a61d641af")
+pinned(resolve(workspace, "../legacy-modes"), "cee55a6909d5497a48960d19ed7d53ce8e5d59a7")
 const {languages} = await import(pathToFileURL(resolve(workspace, "dist/index.js")))
+const {getIndentation, syntaxTree} = await import(pathToFileURL(resolve(workspace, "../language/dist/index.js")))
+const {EditorState} = await import(pathToFileURL(resolve(workspace, "../state/dist/index.js")))
 const Description = languages[0].constructor
 
 function target(description) {
@@ -66,5 +74,41 @@ for (const name of ["[JS]", "js)", "(js", "a_js_b", "(js2)", "js (js)", "(JS) (c
                     "XÙ", "xÙ", "[xÙ]", "😀js😀", "ÐjsÐ", "not a language"]) {
   const match = fuzzy => option(Description.matchLanguageName(languages, name, fuzzy))
   console.log("  (" + quote(name) + ", " + match(false) + ", " + match(true) + ");")
+}
+console.log("]")
+
+console.log("\nlet legacy_smoke_doc = " + quote("value 42\n"))
+console.log("\nlet legacy_smoke = [")
+for (const d of languages.filter(d => target(d).startsWith("legacy-modes/"))) {
+  const support = await d.load()
+  const tree = support.language.parser.parse("value 42\n")
+  console.log("  (" + [d.name, support.language.name, tree.toString()].map(quote).join(", ") + ");")
+}
+console.log("]\n")
+
+const details = [
+  ["ASN.1", "Foo ::= SEQUENCE {\nbar INTEGER\n}\n-- hi"],
+  ["C#", "class C {\nint x;\n}"],
+  ["Cython", "cdef int x\n"],
+  ["Esper", "select * from Event\n"],
+  ["JSON-LD", '{"@context": "x", "n": 0}'],
+  ["ClojureScript", "(defn f [x]\n(+ x 1))"],
+  ["LaTeX", "\\begin{env}\nbody\n\\end{env}"],
+  ["SystemVerilog", "module test;\nlogic a;\nendmodule"],
+  ["Dockerfile", "FROM alpine\nRUN echo ok"],
+  ["Xù", "msc { a=>b; }"],
+  ["MsGenny", "msc { a=>b; }"]
+]
+const some = (value, encode) => value == null ? "None" : "Some " + encode(value)
+console.log("let legacy_details = [")
+for (const [name, doc] of details) {
+  const support = await languages.find(d => d.name === name).load()
+  const state = EditorState.create({doc, extensions: [support]})
+  const comment = state.languageDataAt("commentTokens", 0)[0]
+  const block = some(comment?.block, b => "(" + quote(b.open) + ", " + quote(b.close) + ")")
+  const comments = some(comment, c => "(" + some(c.line, quote) + ", " + block + ")")
+  const indent = state.doc.lines > 1 ? getIndentation(state, state.doc.line(2).from) : null
+  console.log("  (" + [quote(name), quote(doc), quote(syntaxTree(state).toString()),
+                       some(indent, String), comments].join(", ") + ");")
 }
 console.log("]")
