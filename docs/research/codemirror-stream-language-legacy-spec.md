@@ -1,6 +1,6 @@
 # Stream language and legacy modes
 
-This slice uses Streamparser 6.0.0, Language 6.12.4 and Legacy Modes 6.5.5 at the
+This slice uses Streamparser 6.0.0, Language 6.13.1 and Legacy Modes 6.5.5 at the
 revisions in the [parity matrix](../parity-matrix.md).
 
 ## Stream language
@@ -41,6 +41,8 @@ revisions in the [parity matrix](../parity-matrix.md).
   native and Node through Melange. The pinned packages have no upstream test
   files of their own. Derive supplemental fixtures by running the pinned
   tokenizer and preserve upstream results, including counterintuitive results.
+  Port the Language package's stream-language assertions at the same observable
+  boundary where possible, and track assertions requiring syntax trees.
 
 ## Acceptance
 
