@@ -1,0 +1,37 @@
+(test
+ (name html_completion_cases)
+ (package codemirror-ml)
+ (modes native)
+ (libraries
+  codemirror-ml.autocomplete
+  codemirror-ml.lang-html
+  codemirror-ml.language
+  codemirror-ml.lezer_common
+  codemirror-ml.state
+  codemirror-ml.unicode))
+
+(alias
+ (name native-tests)
+ (deps
+  (alias runtest)))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (module_systems commonjs)
+ (libraries
+  codemirror-ml.autocomplete
+  codemirror-ml.lang-html
+  codemirror-ml.language
+  codemirror-ml.language_clock_melange
+  codemirror-ml.lezer_common
+  codemirror-ml.state
+  codemirror-ml.unicode
+  codemirror-ml.weak_identity_map_melange))
+
+(rule
+ (alias melange-tests)
+ (deps
+  (alias melange-compile))
+ (action
+  (run node %{dep:output/test/upstream/lang_html/html_completion_cases.js})))
