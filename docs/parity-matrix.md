@@ -17,8 +17,8 @@ build and runtime smoke tests.
 | --- | --- | --- | ---: | --- |
 | `state` | `6.7.6` | [`651084c8a322b3a19b2bb3e00eee7d4a61d641af`](https://code.haverbeke.berlin/codemirror/state/commit/651084c8a322b3a19b2bb3e00eee7d4a61d641af) | 7 | Not started |
 | `view` | `6.44.2` | [`139478818ccfd18b2625d3b6a7e5449087065225`](https://code.haverbeke.berlin/codemirror/view/commit/139478818ccfd18b2625d3b6a7e5449087065225) | 13 | Not started |
-| `language` | `6.13.1` | [`21a38068286652eceb17d8e02da88cbed52f8263`](https://code.haverbeke.berlin/codemirror/language/commit/21a38068286652eceb17d8e02da88cbed52f8263) | 3 | Not started |
-| `streamparser` | `6.0.0` | [`9419d08a7c8559151f73545425e1953fb1d2e0f8`](https://code.haverbeke.berlin/codemirror/streamparser/commit/9419d08a7c8559151f73545425e1953fb1d2e0f8) | 0 | Not started |
+| `language` | `6.13.1` | [`21a38068286652eceb17d8e02da88cbed52f8263`](https://code.haverbeke.berlin/codemirror/language/commit/21a38068286652eceb17d8e02da88cbed52f8263) | 3 | Partial. 5 supplemental cases and isolated portions of 2/13 upstream cases verified. 0/13 complete upstream cases. |
+| `streamparser` | `6.0.0` | [`9419d08a7c8559151f73545425e1953fb1d2e0f8`](https://code.haverbeke.berlin/codemirror/streamparser/commit/9419d08a7c8559151f73545425e1953fb1d2e0f8) | 0 | Partial. `StringStream` and typed tokenizer configuration, 8 supplemental cases verified. |
 | `commands` | `6.11.2` | [`2d2511920a7201ba65e3a9d86e5bd941aef8dc25`](https://code.haverbeke.berlin/codemirror/commands/commit/2d2511920a7201ba65e3a9d86e5bd941aef8dc25) | 5 | Not started |
 | `search` | `6.7.3` | [`d1153bef3f36e9576108f928f0bc3251ff7ba4c9`](https://code.haverbeke.berlin/codemirror/search/commit/d1153bef3f36e9576108f928f0bc3251ff7ba4c9) | 3 | Not started |
 | `autocomplete` | `6.20.4` | [`5e4c57ab8d0bfd0a8428c6c129741f4a47faa8fc`](https://code.haverbeke.berlin/codemirror/autocomplete/commit/5e4c57ab8d0bfd0a8428c6c129741f4a47faa8fc) | 1 | Not started |
@@ -57,6 +57,51 @@ For each port, record the upstream tests and their corresponding OCaml tests,
 with the verification status on both platforms. Record any approved omission
 with the upstream test file and name, the reason, the equivalent invariant
 covered, and the approval reference.
+
+### Streamparser and language slices
+
+| Upstream source | OCaml correspondence | Native | Melange (Node) |
+| --- | --- | --- | --- |
+| `streamparser/src/stringstream.ts` | `codemirror-ml.streamparser` → `String_stream`. Its `Text` aliases the shared lossless `Utf16` type. Column counting stays here because the upstream stream counts UTF-16 units, including paired surrogates. | 8 supplemental cases pass | 8 supplemental cases pass |
+| `streamparser/src/index.ts` | The Dune package wrapper re-exports `String_stream` and `Stream_parser`. The latter holds the typed callback configuration extracted from the TypeScript entry point. | Built | Built |
+| `language/src/stream-parser.ts` | `codemirror-ml.language` → `Stream_parser` for the progress guard and `String_stream` re-export. | 1 supplemental case passes | 1 supplemental case passes |
+| `language/src/indent.ts` | `codemirror-ml.language` → `Indent` for priority-ordered unit validation, width and rendering. | 2 isolated case portions pass | 2 isolated case portions pass |
+| `language/src/language.ts` | `codemirror-ml.language` → `Language.Description` for language matching and load caching, and `Language.Data` for typed metadata contributions and base precedence. | 4 supplemental cases pass | 4 supplemental cases pass |
+
+The indentation tests carry the assertions from `test/test-syntax.ts` L44
+(“tracks indent units”) and L59 (“errors for bad indent units”). Their
+`EditorState` construction and facet wiring remain pending. See the
+[language case map](research/codemirror-language-test-mapping.md) for all 13
+full cases and the tree, transaction and view requirements for each.
+An additional local differential with the upstream `EditorState` verified
+332 indentation configurations and 10,336 rendered strings.
+
+`String_stream` takes positive integer tab sizes. Its regex and Unicode
+lowercase matcher callbacks require the corresponding host behavior for upstream
+parity. A local differential run against Streamparser 6.0.0 on Node covered
+65,536 BMP code units for indentation and whitespace and 32,000 seeded stream
+operations, with Node's regex and Unicode lowercase used as callback providers.
+Another 32,000 seeded checks verified the linear substring search and
+indentation cache on mutated lines against the same release.
+The typed tokenizer configuration requires start and copy callbacks to specify
+the OCaml state representation. The future Language driver will consume its
+metadata and token-merging flag when building Lezer trees.
+
+`Language.Description` takes typed adapters for ECMAScript UTF-16 text
+operations and serialized async execution. The native and Melange tests use
+controllable async completions and verify first-match order, shared in-flight
+loads, cached success and retry after failure. `Language.Data` currently
+operates on already ordered contributions. EditorState facets and Lezer
+mounted-language queries will supply the contributions by position.
+
+Run `dune build --force @streamparser-perf` to measure repeated-prefix substring
+search, repeated indentation queries and token slicing with advancing columns
+at 8,192 and 32,768 code units. The benchmark checks elapsed-time and allocation
+scaling. It reports OCaml allocated bytes and Node/V8 sampled allocated bytes
+separately. Token slices are constant-time views of the existing immutable line.
+Token columns advance incrementally with start offsets. Line indentation is
+computed once per assigned line. Extra substring search space is bounded by
+the pattern length and single-unit searches use constant extra space.
 
 ### Unicode primitives
 
