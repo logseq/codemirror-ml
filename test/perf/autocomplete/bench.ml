@@ -65,10 +65,13 @@ let insertion () =
     !slices !copied_units;
   fun () -> List.length (plan ()).changes
 
-let snippet ~linked count =
+let snippet ~prefix ~linked count =
   let input =
-    String.concat "" (List.init count (fun i ->
-      if linked then "${1:x}" else Printf.sprintf "${%d:x}" (i + 1))) |> ascii
+    let fields =
+      List.init count (fun i ->
+        if linked then "${1:x}" else Printf.sprintf "${%d:x}" (i + 1))
+    in
+    ascii (String.concat "" (prefix :: fields))
   in
   fun () ->
     let template = Snippet.parse input in
@@ -79,8 +82,15 @@ let run ~allocated_bytes =
   measure ~allocated_bytes ~name:"rank 8,000 candidates" ~iterations:80 (ranking 8_000);
   measure ~allocated_bytes ~name:"apply across 256 cursors" ~iterations:3_000 (insertion ());
   measure ~allocated_bytes ~name:"parse 1,000 unique snippet fields" ~iterations:40
-    (snippet ~linked:false 1_000);
+    (snippet ~prefix:"" ~linked:false 1_000);
   measure ~allocated_bytes ~name:"parse 8,000 unique snippet fields" ~iterations:20
-    (snippet ~linked:false 8_000);
+    (snippet ~prefix:"" ~linked:false 8_000);
   measure ~allocated_bytes ~name:"parse 8,000 linked snippet fields" ~iterations:20
-    (snippet ~linked:true 8_000)
+    (snippet ~prefix:"" ~linked:true 8_000);
+  let unclosed count =
+    snippet ~prefix:("${" ^ String.make count 'a') ~linked:true count
+  in
+  measure ~allocated_bytes ~name:"parse unclosed prefix with 4,000 inner fields" ~iterations:20
+    (unclosed 4_000);
+  measure ~allocated_bytes ~name:"parse unclosed prefix with 8,000 inner fields" ~iterations:20
+    (unclosed 8_000)

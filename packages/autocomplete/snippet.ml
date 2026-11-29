@@ -82,14 +82,6 @@ let link_line units =
 
 let unit_at line i unit = i <> line.sentinel && line.units.(i) = unit
 
-let scan_linked line predicate first =
-  let rec scan i length =
-    if i <> line.sentinel && predicate line.units.(i)
-    then scan line.next.(i) (length + 1)
-    else i, length
-  in
-  scan first 0
-
 let unit_reader line start =
   let cursor = ref start in
   fun _ ->
@@ -112,66 +104,105 @@ type placeholder = {
   prefix_length : int;
 }
 
-let numeric_placeholder line start =
-  let digits_end, digits = scan_linked line is_digit start in
-  if digits = 0 || digits_end = line.sentinel then None
-  else
-    match line.units.(digits_end) with
-    | 0x7d ->
-        Some { close = digits_end; seq = ordinal line start digits;
-          name_start = digits_end; name_length = 0; prefix_length = 2 + digits }
-    | 0x3a ->
-        let name_start = line.next.(digits_end) in
-        let close, name_length = scan_linked line (fun unit -> not (is_brace unit)) name_start in
-        if unit_at line close 0x7d then
-          Some { close; seq = ordinal line start digits; name_start; name_length;
-            prefix_length = 3 + digits }
-        else None
-    | _ -> None
+type numeric_prefix = Digits | Default of { digits : int; colon : int } | Named
+type checkpoint = { at : int; consumed : int; numeric : numeric_prefix }
+type opener = { marker : int; offset : int }
+type waiter = {
+  parent : opener;
+  before_blocker : int;
+  consumed_prefix : int;
+  numeric_prefix : numeric_prefix;
+  sensitive_tail : checkpoint list;
+}
 
-let named_placeholder line start =
-  (* A greedy escaped closing brace can also close the match if the rest
-     of the body fails to match. *)
-  let rec scan i length fallback =
-    if i = line.sentinel then fallback
-    else
-      let next = line.next.(i) in
-      match line.units.(i) with
-      | 0x5c when next <> line.sentinel && is_brace line.units.(next) ->
-          let fallback =
-            if unit_at line next 0x7d then Some (next, length + 1) else fallback
-          in
-          scan line.next.(next) (length + 2) fallback
-      | 0x7d -> Some (i, length)
-      | 0x7b -> fallback
-      | _ -> scan next (length + 1) fallback
-  in
-  Option.map (fun (close, name_length) ->
-    { close; seq = None; name_start = start; name_length; prefix_length = 2 })
-    (scan start 0 None)
+type search = Find of int * int | Resume of waiter
 
-let find_placeholder line first first_offset =
-  let rec search i offset first_failed =
+let find_placeholder line search waiters =
+  let rec find i offset =
     if i = line.sentinel then None
     else
       let next = line.next.(i) in
       if is_marker line.units.(i) && unit_at line next 0x7b then
-        let start = line.next.(next) in
-        let matched =
-          match numeric_placeholder line start with
-          | Some _ as result -> result
-          | None -> named_placeholder line start
-        in
-        (match matched with
-         | Some result -> Some (i, offset, first_failed, result)
-         | None ->
-             let first_failed =
-               match first_failed with Some _ -> first_failed | None -> Some (i, offset)
-             in
-             search next (offset + 1) first_failed)
-      else search next (offset + 1) first_failed
+        scan { marker = i; offset } [] (line.next.(next)) 0 Digits [] None
+      else find next (offset + 1)
+  and scan opener waiters i consumed numeric sensitive fallback =
+    let body () = line.next.(line.next.(opener.marker)) in
+    let capture close seq name_start name_length prefix_length =
+      Some (opener, waiters, { close; seq; name_start; name_length; prefix_length })
+    in
+    let capture_named close length = capture close None (body ()) length 2 in
+    let capture_default close length digits colon =
+      capture close (ordinal line (body ()) digits) line.next.(colon)
+        (length - digits - 1) (3 + digits)
+    in
+    if i = line.sentinel then
+      match fallback with
+      | Some (close, length) -> capture_named close length
+      | None -> None
+    else
+      let unit = line.units.(i) and next = line.next.(i) in
+      match unit with
+      | 0x7d ->
+          (match numeric with
+           | Digits when consumed > 0 ->
+               capture i (ordinal line (body ()) consumed) i 0 (2 + consumed)
+           | Default { digits; colon } -> capture_default i consumed digits colon
+           | Digits | Named -> capture_named i consumed)
+      | 0x7b ->
+          (* The first unescaped brace has no opener. Edits later on this
+             line cannot remove it or re-enable any of these waiters. *)
+          (match fallback with
+           | Some (close, length) -> capture_named close length
+           | None -> find next (opener.offset + 3 + consumed))
+      | 0x5c when next <> line.sentinel && is_brace line.units.(next) ->
+          (match numeric with
+           | Default { digits; colon } when unit_at line next 0x7d ->
+               capture_default next (consumed + 1) digits colon
+           | Digits | Default _ | Named ->
+               let fallback =
+                 if unit_at line next 0x7d then Some (next, consumed + 1) else fallback
+               in
+               scan opener waiters line.next.(next) (consumed + 2) Named [] fallback)
+      | unit when is_marker unit && unit_at line next 0x7b ->
+          (match fallback with
+           | Some (close, length) -> capture_named close length
+           | None ->
+               (* This candidate cannot match until the inner opener brace
+                  disappears. Save the already scanned prefix while trying
+                  that opener, so a growing malformed prefix is read once. *)
+               let waiter =
+                 { parent = opener; before_blocker = line.previous.(i);
+                   consumed_prefix = consumed; numeric_prefix = numeric;
+                   sensitive_tail = sensitive }
+               in
+               let inner = { marker = i; offset = opener.offset + 2 + consumed } in
+               scan inner (waiter :: waiters) line.next.(next) 0 Digits [] None)
+      | unit ->
+          let sensitive =
+            if is_marker unit || unit = 0x5c then { at = i; consumed; numeric } :: sensitive
+            else []
+          in
+          let numeric =
+            match numeric with
+            | Digits when is_digit unit -> Digits
+            | Digits when unit = 0x3a && consumed > 0 ->
+                Default { digits = consumed; colon = i }
+            | Digits | Named -> Named
+            | Default _ -> numeric
+          in
+          scan opener waiters next (consumed + 1) numeric sensitive fallback
   in
-  search first first_offset None
+  match search with
+  | Find (i, offset) -> find i offset
+  | Resume waiter ->
+      (* The splice can form an opener or escape with the preceding unit.
+         Rewind that unit if it can participate in either token. *)
+      (match waiter.sensitive_tail with
+       | [] ->
+           scan waiter.parent waiters line.next.(waiter.before_blocker)
+             waiter.consumed_prefix waiter.numeric_prefix [] None
+       | { at; consumed; numeric } :: tail ->
+           scan waiter.parent waiters at consumed numeric tail None)
 
 module Ordinals = Map.Make (Float)
 
@@ -272,10 +303,11 @@ let parse template =
   let fields = { ordinals = Ordinals.empty; names = Names.empty; named_in_reverse = [] } in
   let parse_placeholders text first_opener =
     let line = link_line text in
-    let rec loop cursor offset length max_first positions =
-      match find_placeholder line cursor offset with
+    let rec loop search waiters length max_first positions =
+      match find_placeholder line search waiters with
       | None -> finish_line line length positions
-      | Some (start, first, first_failed, placeholder) ->
+      | Some (opener, waiters, placeholder) ->
+          let first = opener.offset in
           let raw_name = Array.init placeholder.name_length (unit_reader line placeholder.name_start) in
           let name = unescape_braces raw_name (fun _ -> ()) in
           let stop = get_field fields placeholder.seq name in
@@ -285,20 +317,17 @@ let parse template =
             if first >= max_first then first else shift_positions positions first shift
           in
           let pos = { stop; first; last = first + Array.length name } in
-          let before = remove_placeholder line start placeholder in
-          let cursor, offset =
-            (* A failed opener may become valid after an inner match. Otherwise
-               only a marker immediately before this edit can begin a new
-               earlier match. *)
-            match first_failed with
-            | Some restart -> restart
-            | None when before = line.sentinel -> line.next.(line.sentinel), 0
-            | None -> before, first - 1
+          let before = remove_placeholder line opener.marker placeholder in
+          let search, waiters =
+            match waiters with
+            | waiter :: rest -> Resume waiter, rest
+            | [] when before = line.sentinel -> Find (line.next.(line.sentinel), 0), []
+            | [] -> Find (before, first - 1), []
           in
-          loop cursor offset (length - placeholder.prefix_length - 1)
+          loop search waiters (length - placeholder.prefix_length - 1)
             max_first (pos :: positions)
     in
-    loop first_opener first_opener (Array.length text) 0 []
+    loop (Find (first_opener, first_opener)) [] (Array.length text) 0 []
   in
   let parse_line text =
     match first_opener text with

@@ -75,6 +75,16 @@ let escaped_and_nested_placeholders () =
   check_instance {|${a\}b\}c{|} {|a}b\c{|} [field 0 7 11];
   check_instance "${outer ${2:}value}" "outer value" [field 0 13 13; field 1 7 18]
 
+let blocked_placeholder_resume () =
+  check_instance "prefix ${unfinished ${1:one}-${1:two}-${2:three}"
+    "prefix ${unfinished one-two-three" [field 0 27 30; field 0 31 34; field 1 35 40];
+  check_instance "${1:${2:abc}-${2:abc}-${2:abc}-"
+    "${1:abc-abc-abc-" [field 0 11 14; field 0 15 18; field 0 19 22];
+  check_instance "q${outer $${1}{inner}}" "qouter inner"
+    [field 0 13 13; field 1 14 19; field 2 8 19];
+  check_instance {|q${2:outer \${1}}x}|} {|qouter \x}|}
+    [field 0 15 15; field 1 8 15]
+
 let ordinal_rounding () =
   check_instance
     "${0:zero}${1000000000:same}${1000000001:greater}${9007199254740992:x}${9007199254740993:y}${z}"
@@ -239,6 +249,7 @@ let run_tests () =
     upstream_zero_stop;
   run "linked ordinal, named, anonymous and mixed zero fields" links_by_ordinal_and_name;
   run "escaped brace backtracking and nested coordinates" escaped_and_nested_placeholders;
+  run "blocked outer placeholders resume across inner edits" blocked_placeholder_resume;
   run "ordinal sentinel, rounding and overflow" ordinal_rounding;
   run "indentation and lossless UTF-16 lines" multiline_utf16;
   run "insertion, selection and lazy installation dispatch" start_dispatch;

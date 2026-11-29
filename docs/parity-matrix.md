@@ -167,7 +167,7 @@ covering ranking, source and result updates, static lists and application.
 case for selecting the first field and using `${0}` as the final stop. The
 native and Melange runners use the same fixtures. [Pinned upstream test](https://code.haverbeke.berlin/codemirror/autocomplete/src/commit/5e4c57ab8d0bfd0a8428c6c129741f4a47faa8fc/test/webtest-autocomplete.ts)
 
-Supplemental coverage includes eight completion fixtures and ten snippet
+Supplemental coverage includes eight completion fixtures and eleven snippet
 fixtures. `test_completion_match.ml` adds 32 matcher fixture groups with
 88 candidate checks. Eight of those groups isolate matcher behavior from
 scenarios already counted above. The remaining 24 cover strict matching,
@@ -200,7 +200,8 @@ the converted payload and reads the main prefix at most once. Literal
 matching uses a linear substring search and the upstream approximate scan
 limit. Snippet mapping shares unchanged ranges, and checks explicit
 multiple selections with a sorted containment sweep. Single-line snippets
-need no document indentation read.
+need no document indentation read. The parser resumes blocked outer
+placeholders at the inner rewrite seam to avoid rescanning long prefixes.
 
 Run the measurement workloads with
 `dune exec test/perf/autocomplete/native_runner.exe`,
