@@ -1,6 +1,6 @@
 (library
  (name codemirror_merge)
  (public_name codemirror-ml.merge)
- (private_modules Merge_word_char)
+ (private_modules Merge_spacing Merge_word_char)
  (libraries codemirror-ml.state codemirror-ml.view)
  (modes byte native melange))
