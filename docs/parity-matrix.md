@@ -82,7 +82,7 @@ covered, and the approval reference.
 | Upstream source | OCaml modules | Reason for a split or adaptation |
 | --- | --- | --- |
 | `index.ts` | `Codemirror_ml_state` | Public package namespace |
-| `text.ts` | `Text` | Text, logical lines, and cursors share one interface. Long logical lines use a private rope of bounded UTF-16 chunks. |
+| `text.ts` | `Text` | Text, logical lines, and cursors share one interface. Long logical lines use a private rope of bounded UTF-16 chunks. `line_bounds` and `line_bounds_at` expose the geometry of upstream `line` and `lineAt` without materializing line text. |
 | `change.ts` | `Change.Desc`, `Change.Set` (`Change_desc`, `Change_set`) | Separate description and payload-bearing types use the same private `Change_sections` algorithms. |
 | `selection.ts` | `Selection`, `Editor_selection`, `Selection_range` | A nonempty selection and one range have separate interfaces under the selection module. |
 | `rangeset.ts` | `Range_set`, `Range_value`, `Range` | Typed values carry a comparison family. Builder, cursors, spans, and comparison stay in Range_set. |
@@ -105,7 +105,7 @@ runs a shared OCaml test suite through both the native compiler and Melange.
 | `test-state.ts` | `test_editor_state.ml` | 27/27 | 27/27 |
 | `test-text.ts` | `test_text.ml` | 29/29 | 29/29 |
 | Total upstream | | **172/172** | **172/172** |
-| Supplemental | UTF-16 surrogates and sharing, mapping, and config composition | 5/5 | 5/5 |
+| Supplemental | UTF-16 surrogates, sharing, line bounds, mapping, and config composition | 6/6 | 6/6 |
 
 `dune build @state-benchmarks` runs an opt-in native benchmark and checks
 facet recomputation counts. In one run, local editing allocated 6,028 bytes per
@@ -119,6 +119,23 @@ and document-changing updates, the document-dependent provider ran 1,001
 times (including creation), and its facet combined twice (definition default
 and creation). Timing measurements depend on the machine.
 
+The shared release benchmarks `state/line-bounds-by-number` and
+`state/line-bounds-at` query one long line in a document of short neighboring
+lines. Both lookups follow cached outer-tree metadata and never descend into
+the line's content rope. Median nanoseconds per query across seven samples
+of 500,000 queries on an Apple M4 Pro VM (OCaml 5.5.0, Melange 7.0.1-55,
+Node 24.21.0) were:
+
+| Queried line (UTF-16 units) | Document (UTF-16 units) | Native by number | Native by position | Melange by number | Melange by position |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 32,768 | 41,975 | 20.3 | 20.2 | 59.1 | 59.8 |
+| 262,144 | 335,863 | 22.8 | 21.5 | 67.5 | 62.6 |
+| 2,097,152 | 2,686,967 | 25.0 | 24.5 | 71.1 | 70.4 |
+
+Native allocated 48 bytes per query in all six cases. The Node harness reports
+throughput and checksums. The native and Melange checksums matched at each
+size.
+
 The shared state engine uses an injectable float millisecond clock and
 defaults to zero. Callers can pass `wall_clock_ms` from the native or Melange
 adapter to use wall-clock time. Arbitrary boxed values use OCaml identity as
@@ -127,7 +144,9 @@ supply it explicitly. Language data names are generative typed keys. JSON
 values use the OCaml `Json` tree with lossless UTF-16 strings. Out-of-order
 RangeSet builder inputs are rejected according to the documented sorted input
 contract. RangeSet updates and mapping spills can still visit many layers
-when ranges overlap heavily.
+when ranges overlap heavily. Mapping uses non-strict first-fit placement in
+spill encounter order, followed by the mapped original layers. A future
+optimization must preserve that placement and layer order.
 
 ## Typed identity
 
@@ -750,13 +769,13 @@ still follows the upstream checkpoints and is a best-effort budget.
 
 The upstream `@codemirror/view` package corresponds to `codemirror-ml.view` under
 `packages/view`. Rendering and input use the platform adapters. The original
-layout modules keep their upstream responsibilities. The core document will
-provide UTF-16 line geometry through `Heightmap.Document.Source`. The State
-adapter needs geometry-only lookups to avoid materializing the contents of long
-lines. View state will supply sorted changed ranges covering text and
-height-relevant decoration updates. It will also select wrapping metrics and
-provide measurements in visual block order. The decoration point sweep is
-scoped to height-map construction.
+layout modules keep their upstream responsibilities. An adapter for
+`Heightmap.Document.Source` can use State's `Text.line_bounds` and
+`Text.line_bounds_at` to supply UTF-16 geometry for long lines without
+materializing their contents. View state will supply sorted changed ranges
+covering text and height-relevant decoration updates. It will also select
+wrapping metrics and provide measurements in visual block order. The
+decoration point sweep is scoped to height-map construction.
 The full `@codemirror/state` range-set API and transaction mapping remain state
 workstream responsibilities.
 

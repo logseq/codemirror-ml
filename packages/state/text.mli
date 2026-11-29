@@ -6,6 +6,10 @@
 
 type t
 
+type line_bounds = private { from : int; to_ : int; number : int }
+(** UTF-16 bounds of one logical line, excluding its structural break.
+    [number] is one-based. *)
+
 type line = { from : int; to_ : int; number : int; text : Utf16.t }
 
 val empty : t
@@ -34,6 +38,13 @@ val line_at : t -> int -> line
 (** Look up the line containing a code-unit position. A position at a break
     belongs to the previous line. A position outside the document raises
     [Invalid_argument]. *)
+
+val line_bounds : t -> int -> line_bounds
+(** Like [line], without reading or materializing line contents. *)
+
+val line_bounds_at : t -> int -> line_bounds
+(** Like [line_at], without reading or materializing line contents.
+    The position equal to the document length belongs to the last line. *)
 
 val line_length : line -> int
 

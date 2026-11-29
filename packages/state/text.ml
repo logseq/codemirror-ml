@@ -147,6 +147,8 @@ type t = {
 
 and node = Leaf of Line_content.t array | Branch of t array
 
+type line_bounds = { from : int; to_ : int; number : int }
+
 type line = { from : int; to_ : int; number : int; text : Utf16.t }
 
 let branch_shift = 5
@@ -305,40 +307,44 @@ let reaches target end_pos end_line =
   | Position pos -> pos <= end_pos
   | Number number -> number <= end_line
 
-let rec find_line doc target offset number =
+let rec find_line doc target offset number describe =
   match doc.node with
-  | Leaf text ->
-      let rec scan index offset =
-        let line = text.(index) in
-        let end_pos = offset + Line_content.length line in
-        let number = number + index in
-        if reaches target end_pos number then (offset, end_pos, number, line)
-        else scan (index + 1) (end_pos + 1)
-      in
-      scan 0 offset
-  | Branch children ->
-      let rec scan index offset number =
-        let child = children.(index) in
-        let end_pos = offset + child.length and end_line = number + child.lines - 1 in
-        if reaches target end_pos end_line then find_line child target offset number
-        else scan (index + 1) (end_pos + 1) (end_line + 1)
-      in
-      scan 0 offset number
+  | Leaf text -> find_line_in_leaf text target 0 offset number describe
+  | Branch children -> find_line_in_branch children target 0 offset number describe
 
-let describe_line (from, to_, number, text) =
+and find_line_in_leaf text target index offset number describe =
+  let line = text.(index) in
+  let end_pos = offset + Line_content.length line in
+  if reaches target end_pos number then describe offset end_pos number line
+  else find_line_in_leaf text target (index + 1) (end_pos + 1) (number + 1) describe
+
+and find_line_in_branch children target index offset number describe =
+  let child = children.(index) in
+  let end_pos = offset + child.length and end_line = number + child.lines - 1 in
+  if reaches target end_pos end_line then find_line child target offset number describe
+  else
+    find_line_in_branch children target (index + 1) (end_pos + 1) (end_line + 1)
+      describe
+
+let describe_line from to_ number text =
   { from; to_; number; text = Line_content.to_utf16 text }
 
-let line_at doc pos =
+let describe_bounds from to_ number _ : line_bounds = { from; to_; number }
+
+let find_line_at doc pos describe =
   if pos < 0 || pos > doc.length then
     invalid_arg (Printf.sprintf "Invalid position %d in document of length %d" pos doc.length);
-  describe_line (find_line doc (Position pos) 0 1)
+  find_line doc (Position pos) 0 1 describe
 
-let find_line_number doc number =
+let find_line_number doc number describe =
   if number < 1 || number > doc.lines then
     invalid_arg (Printf.sprintf "Invalid line number %d in %d-line document" number doc.lines);
-  find_line doc (Number number) 0 1
+  find_line doc (Number number) 0 1 describe
 
-let line doc number = describe_line (find_line_number doc number)
+let line doc number = find_line_number doc number describe_line
+let line_at doc pos = find_line_at doc pos describe_line
+let line_bounds doc number = find_line_number doc number describe_bounds
+let line_bounds_at doc pos = find_line_at doc pos describe_bounds
 
 let clip doc from to_ =
   let from = max 0 (min doc.length from) in
@@ -600,13 +606,11 @@ let iter_lines doc ?from ?(to_ = doc.lines + 1) () =
     match from with
     | None -> iter doc
     | Some number ->
-        let start, _, _, _ = find_line_number doc number in
+        let start = (line_bounds doc number).from in
         let stop =
           if to_ = doc.lines + 1 then doc.length
           else if to_ <= 1 then 0
-          else
-            let _, stop, _, _ = find_line_number doc (to_ - 1) in
-            stop
+          else (line_bounds doc (to_ - 1)).to_
         in
         iter_range doc ~from:start ~to_:(max start stop) ()
   in
