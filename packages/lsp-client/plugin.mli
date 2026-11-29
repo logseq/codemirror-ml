@@ -79,6 +79,11 @@ val get : editor -> t option
 val view : t -> editor
 val uri : t -> string
 val alive : t -> bool
+
+val on_destroy : t -> (unit -> unit) -> unit -> unit
+(** Register teardown, returning an unsubscribe function. If the plugin has
+    already been destroyed, run teardown immediately. *)
+
 val positions : Codemirror_ml_state.Text.t Pos.document
 val to_position : ?doc:Codemirror_ml_state.Text.t -> t -> int -> Pos.t option
 val from_position : ?doc:Codemirror_ml_state.Text.t -> t -> Pos.t -> int option

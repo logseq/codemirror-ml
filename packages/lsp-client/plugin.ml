@@ -5,6 +5,7 @@ module View = Codemirror_ml_view
 module Language = Codemirror_ml_language.Language
 module Highlight = Codemirror_ml_lezer_highlight.Highlight
 module Registry = Map.Make (String)
+module Cleanup = Map.Make (Int)
 
 type editor = View.Editor_view.t
 type client = (State.Text.t, State.Change_set.t) Client.t
@@ -77,6 +78,8 @@ type t = {
   view : editor;
   uri : string;
   mutable active : bool;
+  mutable cleanup : (unit -> unit) Cleanup.t;
+  mutable next_cleanup : int;
 }
 
 let positions : State.Text.t Pos.document =
@@ -172,7 +175,16 @@ let register view (connection, uri, language_id) =
         Option.fold ~none:"" ~some:Language.name
           (State.Editor_state.facet state Language.language)
   in
-  let t = { connection; view; uri; active = true } in
+  let t =
+    {
+      connection;
+      view;
+      uri;
+      active = true;
+      cleanup = Cleanup.empty;
+      next_cleanup = 0;
+    }
+  in
   if Workspace.get_file (Client.workspace connection.client) uri <> None then
     invalid_arg "LSP workspace already has an open editor for this URI";
   connection.views := Registry.add uri view !(connection.views);
@@ -204,7 +216,27 @@ let update t update =
 let destroy t =
   t.active <- false;
   t.connection.views := Registry.remove t.uri !(t.connection.views);
-  Client.close_file (client t) ~uri:t.uri
+  let cleanup = t.cleanup in
+  t.cleanup <- Cleanup.empty;
+  let failure = ref None in
+  let run f =
+    match f () with
+    | () -> ()
+    | exception exn -> if !failure = None then failure := Some exn
+  in
+  run (fun () -> Client.close_file (client t) ~uri:t.uri);
+  Cleanup.iter (fun _ callback -> run callback) cleanup;
+  Option.iter raise !failure
+
+let on_destroy t callback =
+  if t.active then (
+    let id = t.next_cleanup in
+    t.next_cleanup <- id + 1;
+    t.cleanup <- Cleanup.add id callback t.cleanup;
+    fun () -> t.cleanup <- Cleanup.remove id t.cleanup)
+  else (
+    callback ();
+    fun () -> ())
 
 let plugin =
   let spec = { View.View_plugin.default_spec with update; destroy } in

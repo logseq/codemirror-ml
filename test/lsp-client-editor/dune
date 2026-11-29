@@ -1,0 +1,21 @@
+(test
+ (name editor_lsp_cases)
+ (package codemirror-ml)
+ (modes native)
+ (libraries codemirror-ml.lsp_client))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (module_systems commonjs)
+ (libraries
+  codemirror-ml.lsp_client
+  codemirror-ml.language_clock_melange
+  codemirror-ml.weak_identity_map_melange))
+
+(rule
+ (alias melange-tests)
+ (deps
+  (alias melange-compile))
+ (action
+  (run node %{dep:output/test/lsp-client-editor/editor_lsp_cases.js})))
