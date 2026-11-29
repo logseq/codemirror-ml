@@ -1,4 +1,4 @@
-(** HTML completion for [@codemirror/lang-html] 6.4.12. *)
+(** HTML language and completion for [@codemirror/lang-html] 6.4.12. *)
 
 type text = Codemirror_ml_state.Utf16.t
 
@@ -42,3 +42,53 @@ val auto_close_tags_handler :
 (** Complete the typed HTML tag for the active language. When handled, dispatch
     the default insertion followed by the completion transaction. This function
     has the editor input-handler signature after binding a language. *)
+
+val html_language :
+  Lezer_html.context Codemirror_ml_language.Language.Lr_language.t
+(** HTML with default script, style and attribute nesting. *)
+
+val html_lr_language :
+  ?match_closing_tags:bool ->
+  ?self_closing_tags:bool ->
+  ?nested_languages:Lezer_html.tag list ->
+  ?nested_attributes:Lezer_html.attribute list ->
+  unit ->
+  Lezer_html.context Codemirror_ml_language.Language.Lr_language.t
+(** Match closing tags by default. Enable arbitrary self-closing syntax with
+    [self_closing_tags]. Custom nesting rules precede the default rules. *)
+
+type configured_html
+(** A configured LR language together with its support extensions. *)
+
+val configure_html :
+  ?match_closing_tags:bool ->
+  ?self_closing_tags:bool ->
+  ?nested_languages:Lezer_html.tag list ->
+  ?nested_attributes:Lezer_html.attribute list ->
+  ?auto_close_tags:bool ->
+  ?extra_tags:(text * tag_spec) list ->
+  ?extra_global_attributes:(text * attribute_spec) list ->
+  unit ->
+  configured_html
+
+val configured_lr_language :
+  configured_html ->
+  Lezer_html.context Codemirror_ml_language.Language.Lr_language.t
+
+val configured_support :
+  configured_html -> Codemirror_ml_language.Language.Support.t
+(** The language in this support object is the language of
+    [configured_lr_language]. *)
+
+val html :
+  ?match_closing_tags:bool ->
+  ?self_closing_tags:bool ->
+  ?nested_languages:Lezer_html.tag list ->
+  ?nested_attributes:Lezer_html.attribute list ->
+  ?auto_close_tags:bool ->
+  ?extra_tags:(text * tag_spec) list ->
+  ?extra_global_attributes:(text * attribute_spec) list ->
+  unit ->
+  Codemirror_ml_language.Language.Support.t
+(** Install configured HTML with HTML, JavaScript and CSS completions. Automatic
+    closing is enabled by default. *)

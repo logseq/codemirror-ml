@@ -5,3 +5,4 @@ val element_name :
   Codemirror_ml_state.Utf16.t
 
 val source : Schema.t -> Codemirror_ml_autocomplete.Editor.source
+val is_space : int -> bool

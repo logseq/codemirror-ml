@@ -7,6 +7,7 @@
   codemirror-ml.lang-html
   codemirror-ml.language
   codemirror-ml.lezer_common
+  codemirror-ml.regexp.native
   codemirror-ml.state
   codemirror-ml.unicode
   codemirror-ml.view))
@@ -26,6 +27,7 @@
   codemirror-ml.language
   codemirror-ml.language_clock_melange
   codemirror-ml.lezer_common
+  codemirror-ml.regexp.melange
   codemirror-ml.state
   codemirror-ml.unicode
   codemirror-ml.view
