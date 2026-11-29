@@ -17,11 +17,22 @@ type ('custom, 'node) widgets = {
 
 type ('custom, 'node) t
 
+type 'custom positioned_widget =
+  block:bool ->
+  position:(unit -> int option) ->
+  Codemirror_ml_view.Decoration.Widget.t ->
+  'custom option
+(** The position is read from the current tile. It is absent before the initial
+    mount and after retirement. Equal widgets retain their custom content and
+    position callback. Other changes remount them. *)
+
 val create :
   ?widgets:('custom, 'node) widgets ->
+  ?positioned_widget:'custom positioned_widget ->
   ('custom, 'node) Host.t ->
   ('custom, 'node) t
-(** Uses the host's [Surface.Content] root. *)
+(** Uses the host's [Surface.Content] root. On mount, [positioned_widget]
+    receives the first opportunity to provide custom content. *)
 
 val update :
   ('custom, 'node) t ->

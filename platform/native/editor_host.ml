@@ -221,8 +221,10 @@ let bind ?editor_node ?(measure_blocks = fun _ -> []) ?scroll_into_view
   in
   (host, bind_input)
 
-let bind_retained ?editor_node ?widgets native =
-  let make_renderer () = Editor_render.create ?widgets native in
+let bind_retained ?editor_node ?widgets ?positioned_widget native =
+  let make_renderer () =
+    Editor_render.create ?widgets ?positioned_widget native
+  in
   let renderer = ref (make_renderer ()) in
   let destroy () = Editor_render.destroy !renderer in
   let render (request : Core.render) =

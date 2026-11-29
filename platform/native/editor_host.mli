@@ -21,6 +21,7 @@ val bind :
 val bind_retained :
   ?editor_node:'node ->
   ?widgets:('custom, 'node) Editor_render.widgets ->
+  ?positioned_widget:'custom Editor_render.positioned_widget ->
   ('custom, 'node) Host.t ->
   View.View_host.t * (View.Editor_view.t -> unit)
 (** Bind the host's content root to the retained document renderer. *)

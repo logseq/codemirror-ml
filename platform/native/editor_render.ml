@@ -12,9 +12,16 @@ type ('custom, 'node) widgets = {
   destroy : 'node -> Decoration.Widget.t -> unit;
 }
 
+type 'custom positioned_widget =
+  block:bool ->
+  position:(unit -> int option) ->
+  Decoration.Widget.t ->
+  'custom option
+
 type 'node handle = {
   key : int;
   node : 'node;
+  positioned : bool;
   mutable children : 'node handle list;
   mutable placement : Geometry.rect option;
 }
@@ -40,22 +47,46 @@ let attributes = function
   | Tile.Gap _ -> [ ("class", "cm-gap"); ("aria-hidden", "true") ]
   | Tile.Break | Tile.Text _ | Tile.Widget _ -> []
 
-let make_handle key node = { key; node; children = []; placement = None }
+let make_handle ?(positioned = false) key node =
+  { key; node; positioned; children = []; placement = None }
 
-let create ?widgets host =
+let create ?widgets ?positioned_widget host =
   let surface = host.Host.surface in
   let next = ref 0 in
   let nodes = Hashtbl.create 32 and pending = Hashtbl.create 16 in
   let root = make_handle 0 (surface.root Surface.Content) in
-  let make contents =
+  let make ?positioned contents =
     incr next;
-    let handle = make_handle !next (surface.create contents) in
+    let handle = make_handle ?positioned !next (surface.create contents) in
     Hashtbl.add nodes handle.key handle;
     handle
   in
   let from_custom = function
     | Some custom -> Surface.Custom custom
     | None -> Surface.Element
+  in
+  let document = ref None in
+  let mount_widget ~block widget =
+    let mount_positioned render =
+      let mounted = ref None in
+      let position () =
+        match (!document, !mounted) with
+        | Some view, Some handle ->
+            Option.map Tile.from (Doc_view.find_handle view handle)
+        | _ -> None
+      in
+      Option.map
+        (fun custom ->
+          let handle = make ~positioned:true (Surface.Custom custom) in
+          mounted := Some handle;
+          handle)
+        (render ~block ~position widget)
+    in
+    match Option.bind positioned_widget mount_positioned with
+    | Some handle -> handle
+    | None ->
+        make
+          (from_custom (Option.bind widgets (fun w -> w.mount ~block widget)))
   in
   let adapter : _ Doc_view.host =
     {
@@ -74,32 +105,28 @@ let create ?widgets host =
       set_children =
         (fun parent children ->
           Hashtbl.replace pending parent.key (parent, children));
-      mount_widget =
-        (fun ~block widget ->
-          make
-            (from_custom (Option.bind widgets (fun w -> w.mount ~block widget))));
+      mount_widget;
       update_widget =
         (fun handle ~previous widget ->
-          match
-            Option.bind widgets (fun w -> w.update handle.node ~previous widget)
-          with
-          | None -> false
-          | Some custom ->
-              surface.update handle.node (Surface.Custom custom);
-              true);
+          if handle.positioned then false
+          else
+            match
+              Option.bind widgets (fun w ->
+                  w.update handle.node ~previous widget)
+            with
+            | None -> false
+            | Some custom ->
+                surface.update handle.node (Surface.Custom custom);
+                true);
       destroy_widget =
         (fun handle widget ->
-          Option.iter (fun w -> w.destroy handle.node widget) widgets);
+          if not handle.positioned then
+            Option.iter (fun w -> w.destroy handle.node widget) widgets);
     }
   in
-  {
-    host;
-    view = Doc_view.create adapter ~root;
-    root;
-    nodes;
-    pending;
-    busy = false;
-  }
+  let view = Doc_view.create adapter ~root in
+  document := Some view;
+  { host; view; root; nodes; pending; busy = false }
 
 let has_parent surface ~parent child =
   Option.exists (surface.Surface.same parent.node) (surface.parent child.node)
