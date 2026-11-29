@@ -5,6 +5,8 @@
 open Codemirror_ml_state
 module Language = Codemirror_ml_language.Language
 module Clipboard = Codemirror_ml_view.Clipboard
+module Editor_view = Codemirror_ml_view.Editor_view
+module View_event = Codemirror_ml_view.View_event
 module Tree = Lezer_common.Tree
 module Node = Tree.Syntax_node
 module Cursor = Tree.Tree_cursor
@@ -98,3 +100,16 @@ let paste_url_as_link ~language ~state payload =
                  ~scroll_into_view:true ();
              ])
     | _ -> None
+
+let extension ~language =
+  let handle view event =
+    match View_event.get View_event.paste event with
+    | Some (Clipboard.Clipboard_data { plain = Some _; _ } as payload) -> (
+        match
+          paste_url_as_link ~language ~state:(Editor_view.state view) payload
+        with
+        | Some tr -> Result.is_ok (Editor_view.dispatch view tr)
+        | None -> false)
+    | _ -> false
+  in
+  Editor_view.event_handlers [ ("paste", handle) ]
