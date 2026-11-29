@@ -209,8 +209,15 @@
             "cm6:5ce2cedf95057791134e7e81baa879a0dbd8a9e61c376ea33e83e8671590bc00",
             "cm6:2c19f42242dd2c511e224110d0fe8e2d649d461c1985b2e7c736d5517b041393"
           ],
-          "status": "blocked",
-          "reason": "The remaining cases use live browser offsetLeft values as the bidi reference."
+          "status": "covered",
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/upstream/view/bidi_browser/browser_bidi.ml",
+            "binding": "cases",
+            "key": "title"
+          }
         },
         {
           "cases": [
@@ -633,51 +640,42 @@
           "cases": [
             "cm6:c2248d27b5b49c4e6c6eb57fc1dfb43be58af11ca6b7a4ce1f853835b7740e9f"
           ],
-          "status": "adapted",
-          "reason": "Supplies deterministic viewport geometry and measurements to View_state.",
+          "status": "covered",
           "targets": [
-            "native",
-            "melange-node"
+            "melange-browser"
           ],
           "registration": {
-            "file": "test/upstream/view/viewport_state/upstream_cases.ml",
-            "binding": "tests",
-            "key": "title",
-            "name": "scrolls the selection into view when asked"
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "selection_scroll",
+            "key": "title"
           }
         },
         {
           "cases": [
             "cm6:edf39ab9168b34f2d77696381c2d9195216d0da4c889bee011726ff0ab2ee4a1"
           ],
-          "status": "adapted",
-          "reason": "Supplies deterministic viewport geometry and measurements to View_state.",
+          "status": "covered",
           "targets": [
-            "native",
-            "melange-node"
+            "melange-browser"
           ],
           "registration": {
-            "file": "test/upstream/view/viewport_state/upstream_cases.ml",
-            "binding": "tests",
-            "key": "title",
-            "name": "can scroll ranges into view"
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "range_scroll",
+            "key": "title"
           }
         },
         {
           "cases": [
             "cm6:53158b5f74c88da14afd274dc806b45aaadbf6622a65c140f66740dd8202dd00"
           ],
-          "status": "adapted",
-          "reason": "Supplies deterministic viewport geometry and measurements to View_state.",
+          "status": "covered",
           "targets": [
-            "native",
-            "melange-node"
+            "melange-browser"
           ],
           "registration": {
-            "file": "test/upstream/view/viewport_state/upstream_cases.ml",
-            "binding": "tests",
-            "key": "title",
-            "name": "keeps a drawn area around selection ends"
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "selection_windows",
+            "key": "title"
           }
         },
         {
@@ -701,51 +699,42 @@
           "cases": [
             "cm6:3fda07bfc6854cffd70f57670efc2dbaaa819809ce5586fcaa4ec5cef6eb8416"
           ],
-          "status": "adapted",
-          "reason": "Supplies deterministic viewport geometry and measurements to View_state.",
+          "status": "covered",
           "targets": [
-            "native",
-            "melange-node"
+            "melange-browser"
           ],
           "registration": {
-            "file": "test/upstream/view/viewport_state/upstream_cases.ml",
-            "binding": "tests",
-            "key": "title",
-            "name": "stabilizes the scroll position in the middle"
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "anchor_middle",
+            "key": "title"
           }
         },
         {
           "cases": [
             "cm6:06f2ff238111c330f0d1e4d6dea11e7ad997eb938b0eb851316e4c31651bbf05"
           ],
-          "status": "adapted",
-          "reason": "Supplies deterministic viewport geometry and measurements to View_state.",
+          "status": "covered",
           "targets": [
-            "native",
-            "melange-node"
+            "melange-browser"
           ],
           "registration": {
-            "file": "test/upstream/view/viewport_state/upstream_cases.ml",
-            "binding": "tests",
-            "key": "title",
-            "name": "stabilizes the scroll position at the end"
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "anchor_bottom",
+            "key": "title"
           }
         },
         {
           "cases": [
             "cm6:ad2a60c7ed6e8d50c4e692706c28387177b14d3a51c6d033c764b2e16297d122"
           ],
-          "status": "adapted",
-          "reason": "Supplies deterministic viewport geometry and measurements to View_state.",
+          "status": "covered",
           "targets": [
-            "native",
-            "melange-node"
+            "melange-browser"
           ],
           "registration": {
-            "file": "test/upstream/view/viewport_state/upstream_cases.ml",
-            "binding": "tests",
-            "key": "title",
-            "name": "doesn't overcompensate scroll position for poorly estimated height"
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "anchor_estimated_widget",
+            "key": "title"
           }
         },
         {
@@ -921,7 +910,10 @@
         {
           "cases": "all",
           "status": "covered",
-          "targets": ["native", "melange-node"],
+          "targets": [
+            "native",
+            "melange-node"
+          ],
           "registration": {
             "file": "test/upstream/language/test_fold_state.ml",
             "binding": "upstream_cases",
@@ -938,7 +930,10 @@
         {
           "cases": "all",
           "status": "covered",
-          "targets": ["native", "melange-node"],
+          "targets": [
+            "native",
+            "melange-node"
+          ],
           "registration": {
             "file": "test/upstream/language/test_stream_language.ml",
             "binding": "upstream_cases",
@@ -959,7 +954,10 @@
           ],
           "status": "adapted",
           "reason": "Lezer Common parsers and a controllable clock preserve assertions about ParseContext completion, progress across a time budget, and fragment reuse through edits. The exact syntax tree and LR wall-clock path require the generated JavaScript grammar.",
-          "targets": ["native", "melange-node"],
+          "targets": [
+            "native",
+            "melange-node"
+          ],
           "registration": {
             "file": "test/upstream/language/test_language_state.ml",
             "binding": "adapted_upstream_cases",
@@ -972,7 +970,10 @@
             "cm6:6e8a94c5eca786da28b49f0bfb11a1bb6628ca7102582ef68e913fb04f83573e"
           ],
           "status": "covered",
-          "targets": ["native", "melange-node"],
+          "targets": [
+            "native",
+            "melange-node"
+          ],
           "registration": {
             "file": "test/upstream/language/test_indent_state.ml",
             "binding": "upstream_cases",

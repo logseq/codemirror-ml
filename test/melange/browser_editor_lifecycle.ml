@@ -450,6 +450,179 @@ let ancestor_scroll () =
               bounds.document_origin.y < initial -. 200.
               && near (E.document_top view) bounds.document_origin.y)))
 
+let with_scroller ?extensions ?widgets ~height ~doc fn =
+  with_editor ?extensions ?widgets ~doc
+    (fun ~document:_ ~root:_ ~editor ~content ~parent:_ ~view ~binding:_ ->
+      Dom.set_attribute editor "style" (Printf.sprintf "height: %dpx" height);
+      Dom.set_attribute (element content) "style"
+        "font: 16px/24px monospace; overflow: auto";
+      let scroller = element (child (Dom.node_of_element editor) 0) in
+      Dom.set_scroll_top scroller 0.;
+      E.measure view;
+      fn view scroller content;
+      Js.Promise.resolve ())
+
+let dispatch view spec = ignore (Result.get_ok (E.dispatch_specs view [ spec ]))
+
+let require_visible ?(top = true) ?(bottom = true) view scroller pos =
+  let bounds = Browser.Geometry.element_box scroller in
+  let rect = get (E.coords_at_pos view pos) in
+  check
+    (Printf.sprintf "scroll target %d above scroller" pos)
+    ((not top) || Browser.Geometry.top bounds <= rect.top);
+  check
+    (Printf.sprintf "scroll target %d below scroller" pos)
+    ((not bottom) || Browser.Geometry.bottom bounds >= rect.bottom)
+
+let selection_scroll =
+  ( "EditorView drawing scrolls the selection into view when asked",
+    fun () ->
+      with_scroller ~height:150 ~doc:(String.make 500 '\n')
+        (fun view scroller _ ->
+          dispatch view
+            (State.Transaction.spec
+               ~selection:(State.Editor_selection.single 250)
+               ~scroll_into_view:true ());
+          E.measure view;
+          require_visible view scroller 250) )
+
+let range_scroll =
+  ( "EditorView drawing can scroll ranges into view",
+    fun () ->
+      with_scroller ~height:150 ~doc:(String.make 500 '\n')
+        (fun view scroller _ ->
+          let scroll range =
+            dispatch view
+              (State.Transaction.spec ~effects:[ E.scroll_into_view range ] ());
+            E.measure view
+          in
+          scroll (State.Selection_range.cursor 250);
+          require_visible view scroller 250;
+          scroll (State.Selection_range.range ~anchor:403 400);
+          require_visible ~bottom:false view scroller 400;
+          require_visible ~top:false view scroller 403;
+          scroll (State.Selection_range.range ~anchor:300 400);
+          require_visible view scroller 400;
+          scroll (State.Selection_range.range ~anchor:150 100);
+          require_visible view scroller 100) )
+
+external text_content : Dom.node -> string = "textContent" [@@mel.get]
+
+let selection_windows =
+  ( "EditorView drawing keeps a drawn area around selection ends",
+    fun () ->
+      let doc =
+        "\nsecond\n"
+        ^ String.concat "" (List.init 500 (fun _ -> "x\n"))
+        ^ "last"
+      in
+      with_scroller ~height:300 ~doc (fun view _ content ->
+          dispatch view
+            (State.Transaction.spec
+               ~selection:
+                 (State.Editor_selection.single ~head:(String.length doc) 1)
+               ());
+          E.focus view;
+          E.measure view;
+          let text = text_content content in
+          check "editor only draws visible content and the selection ends"
+            (String.length text < 500);
+          check "selection anchor stays drawn"
+            (Js.String.includes ~search:"second" text);
+          check "selection head stays drawn"
+            (Js.String.includes ~search:"last" text)) )
+
+let enlarged_lines =
+  let large = Decoration.line ~attributes:[ ("style", "font-size: 300%") ] () in
+  let decorations =
+    Decoration.set
+      (List.init 10 (fun i ->
+           Decoration.range large ~from:(100 + i) ~to_:(100 + i)))
+  in
+  State.Facet.of_ E.decorations (Static decorations)
+
+let anchor_middle =
+  ( "EditorView drawing stabilizes the scroll position in the middle",
+    fun () ->
+      with_scroller ~extensions:enlarged_lines ~height:100
+        ~doc:(String.make 400 '\n') (fun view scroller _ ->
+          Dom.set_scroll_top scroller (E.line_block_at view 300).top;
+          E.measure view;
+          check "line 300 stays within two pixels of the scroller top"
+            (abs_float
+               ((E.line_block_at view 300).top -. Dom.scroll_top scroller)
+            < 2.)) )
+
+external scroll_height : Dom.element -> float = "scrollHeight" [@@mel.get]
+external client_height : Dom.element -> float = "clientHeight" [@@mel.get]
+
+let anchor_bottom =
+  ( "EditorView drawing stabilizes the scroll position at the end",
+    fun () ->
+      with_scroller ~extensions:enlarged_lines ~height:100
+        ~doc:(String.make 400 '\n') (fun view scroller _ ->
+          Dom.set_scroll_top scroller 1e9;
+          E.measure view;
+          check "measurement keeps the scroller within two pixels of the bottom"
+            (abs_float
+               (scroll_height scroller -. client_height scroller
+              -. Dom.scroll_top scroller)
+            < 2.)) )
+
+let anchor_estimated_widget =
+  ( "EditorView drawing doesn't overcompensate scroll position for poorly \
+     estimated height",
+    fun () ->
+      let widgets : Browser.Editor_render.widget_host =
+        {
+          mount =
+            (fun _ ->
+              let div =
+                Dom.create_element (get (Dom.global_document ())) "div"
+              in
+              Dom.set_attribute div "style" "height: 100px";
+              Some div);
+          update = (fun _ ~previous:_ _ -> false);
+          destroy = (fun _ _ -> ());
+          editable = (fun _ -> false);
+          coords = (fun _ _ ~offset:_ ~side:_ -> None);
+        }
+      in
+      let decorations _ =
+        let widget = Widget.create ~estimated_height:1. () in
+        let decoration = Decoration.widget ~block:true widget in
+        E.Static
+          (Decoration.set [ Decoration.range decoration ~from:200 ~to_:200 ])
+      in
+      let field =
+        State.State_field.define ~create:decorations
+          ~update:(fun _ -> decorations)
+          ~provide:(State.Facet.from E.decorations)
+          ()
+      in
+      let extensions = State.State_field.extension field in
+      with_scroller ~widgets ~extensions ~height:100 ~doc:(String.make 400 '\n')
+        (fun view scroller _ ->
+          dispatch view
+            (State.Transaction.spec
+               ~effects:
+                 [
+                   E.scroll_into_view ~y:Start
+                     (State.Selection_range.cursor 205);
+                 ]
+               ());
+          E.measure view;
+          let before = Dom.scroll_top scroller in
+          dispatch view
+            (State.Transaction.spec
+               ~selection:(State.Editor_selection.single 205)
+               ());
+          E.measure view;
+          check
+            "selection update leaves the measured anchor scroll offset \
+             unchanged"
+            (Dom.scroll_top scroller = before)) )
+
 let run () =
   List.fold_left
     (fun work (_, run) -> work |> Js.Promise.then_ (fun () -> run ()))
@@ -466,4 +639,10 @@ let run () =
       nested_wrapper_padding;
       ( "external scroller clips the viewport and drives measurement",
         ancestor_scroll );
+      selection_scroll;
+      range_scroll;
+      selection_windows;
+      anchor_middle;
+      anchor_bottom;
+      anchor_estimated_widget;
     ]
