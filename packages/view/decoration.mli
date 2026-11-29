@@ -117,6 +117,10 @@ val replace_within : set -> from:int -> to_:int -> range list -> set
 (** Remove ranges contained in [[from, to_]] and insert the supplied sorted
     ranges, preserving untouched portions of the index. *)
 
+val filter : ?filter_from:int -> ?filter_to:int -> (int -> int -> t -> bool) -> set -> set
+(** Retain decorations for which the predicate succeeds. An optional window
+    limits filtering to decorations touching that window. *)
+
 val join : set list -> set
 (** Combine sources at the same rendering precedence, as used for outer
     decorations. *)

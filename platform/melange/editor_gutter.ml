@@ -639,6 +639,16 @@ let gutters ~fixed =
   State.Extension.group [ Facet.of_ enabled true; Facet.of_ unfixed (not fixed) ]
 
 let gutter config = Facet.of_ Shared.sources (Browser config)
+
+let gutter_if ~deps ~enabled:include_column config =
+  let sources = [ Browser config ] in
+  State.Extension.group
+    [
+      gutters ~fixed:true;
+      Facet.compute_n Shared.sources deps (fun state ->
+          if include_column state then sources else []);
+    ]
+
 let line_numbers = Shared.line_numbers ()
 let highlight_active_line = Shared.highlight_active_line ()
 
