@@ -1,0 +1,12 @@
+(library
+ (name codemirror_ml_lang_css)
+ (public_name codemirror-ml.lang-css)
+ (modes native byte melange)
+ (libraries
+  codemirror-ml.autocomplete
+  codemirror-ml.language
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_css
+  codemirror-ml.lezer_lr
+  codemirror-ml.state)
+ (private_modules complete completion_data))
