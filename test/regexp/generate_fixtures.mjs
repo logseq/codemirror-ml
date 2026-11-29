@@ -186,8 +186,8 @@ invalid("trailing backslash", "x\\", "");
 add("wide capture index survives backreference and reset", [
   repeat("()", 255), raw`(?:(a)|b)+\256`,
 ], "gu", "aba aa");
-add("maximum explicit captures at construction", [repeat("()", 32767)], "u", "", {
-  exec: [], from: [],
+add("maximum explicit captures", [repeat("()|", 32766), "()"], "u", "", {
+  from: [],
 });
 invalid("one over maximum explicit captures", [repeat("()", 32768)], "u");
 const longName = repeat("𐐀", 2048);
@@ -200,7 +200,10 @@ add("deeply nested groups inside lookbehind", [
 add("deeply nested counted repetitions", [
   repeat("(?:", 512), "x", repeat("){1,2}?", 512),
 ], "u", "x");
-add("deeply nested Unicode sets", [repeat("[", 1024), "x", repeat("]", 1024)], "v", "x");
+add("deeply nested Unicode set intersection and subtraction", [
+  raw`[[\p{Letter}&&`, repeat("[", 1024), raw`\p{ASCII}`, repeat("]", 1024),
+  raw`]--[s\q{Q}]]`,
+], "gvi", "KkKſsSqQ");
 
 const list = (items, show) => "[" + items.map(show).join("; ") + "]";
 const option = (value, show) => value == null ? "None" : "Some (" + show(value) + ")";
@@ -238,11 +241,12 @@ function patternUnits(pattern) {
 
 function matched({ indices }) {
   const shown = indices.map((index) => option(index, span));
-  let prefix = 1;
-  while (prefix < shown.length && shown[prefix] === shown[0]) prefix++;
-  const captures = prefix < 32 ? list(shown, (index) => index) :
-    "(List.init " + prefix + " (fun _ -> " + shown[0] + ") @ " +
-    list(shown.slice(prefix), (index) => index) + ")";
+  let suffix = shown.length - 1;
+  while (suffix > 0 && shown[suffix - 1] === shown[shown.length - 1]) suffix--;
+  const count = shown.length - suffix;
+  const captures = count < 32 ? list(shown, (index) => index) :
+    "(" + list(shown.slice(0, suffix), (index) => index) + " @ List.init " +
+    count + " (fun _ -> " + shown[shown.length - 1] + "))";
   const named = option(indices.groups, (groups) =>
     list(Object.entries(groups), ([key, index]) => "(" + units(key) + ", " + option(index, span) + ")"));
   return "{ span = " + span(indices[0]) + "; captures = " + captures + "; named_captures = " + named + " }";

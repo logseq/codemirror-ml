@@ -46,12 +46,12 @@ DEF(negative_lookahead_match, 1) /* must come after */
 DEF(save_start, 3) /* save start position */
 DEF(save_end, 3) /* save end position, must come after saved_start */
 DEF(save_reset, 5) /* reset save positions */
-DEF(loop, 7) /* decrement the top the stack and goto if != 0 */
-DEF(loop_split_goto_first, 11) /* loop and then split */
-DEF(loop_split_next_first, 11)
-DEF(loop_check_adv_split_goto_first, 11) /* loop and then check advance and split */
-DEF(loop_check_adv_split_next_first, 11)
-DEF(set_i32, 7) /* store the immediate value to a register */
+DEF(loop, 9) /* decrement the top the stack and goto if != 0 */
+DEF(loop_split_goto_first, 13) /* loop and then split */
+DEF(loop_split_next_first, 13)
+DEF(loop_check_adv_split_goto_first, 13) /* loop and then check advance and split */
+DEF(loop_check_adv_split_next_first, 13)
+DEF(set_i32, 9) /* store the immediate value to a register */
 DEF(word_boundary, 1)
 DEF(word_boundary_i, 1)
 DEF(not_word_boundary, 1)
@@ -66,8 +66,8 @@ DEF(range32, 3) /* variable length */
 DEF(range32_i, 3) /* variable length */
 DEF(lookahead, 5)
 DEF(negative_lookahead, 5) /* must come after */
-DEF(set_char_pos, 3) /* store the character position to a register */
-DEF(check_advance, 3) /* check that the register is different from the character position */
+DEF(set_char_pos, 5) /* store the character position to a register */
+DEF(check_advance, 5) /* check that the register is different from the character position */
 DEF(prev, 1) /* go to the previous char */
 
 #endif /* DEF */
