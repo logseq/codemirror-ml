@@ -1,4 +1,4 @@
-(** Editor-independent pieces of CodeMirror's stream-language driver. *)
+(** CodeMirror's editor-independent stream-language driver. *)
 
 module String_stream = Codemirror_ml_streamparser.String_stream
 
@@ -11,3 +11,18 @@ val read_token :
   (string option, token_error) result
 (** Set the token start and allow up to ten calls for the tokenizer to advance
     past it. A successful token may have no style. *)
+
+val define :
+  ?token_table:
+    (string * Codemirror_ml_lezer_highlight.Highlight.Tag.t list) list ->
+  ?indent:
+    ('state ->
+    String_stream.Text.t ->
+    Indent.Tree_indent_context.t ->
+    int option) ->
+  ('state, Language.Data.t) Codemirror_ml_streamparser.Stream_parser.t ->
+  Language.t
+(** Create a non-nesting language from a line-oriented tokenizer. The optional
+    [token_table] extends the standard highlight tags. The optional [indent]
+    callback receives the complete indentation context and takes precedence over
+    the tokenizer's unit-width callback. *)
