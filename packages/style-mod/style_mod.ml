@@ -2,7 +2,7 @@
    https://code.haverbeke.berlin/marijn/style-mod/commit/016e312a96913014ac794434ab777cbd2c5c0344.
    Copyright (C) 2018 by Marijn Haverbeke and others. See LICENSE. *)
 
-type t = { id : int; rules : string list; sheet_bytes : int }
+type t = { id : int; rules : string list; rule_count : int; sheet_bytes : int }
 
 type style = (string * value) list
 and value = Value of string | Rules of style | Null
@@ -219,7 +219,13 @@ let create ?(finish = Fun.id) spec =
                 (fun bytes rule -> bytes + String.length rule + 1)
                 0 rules
         in
-        Ok { id = Atomic.fetch_and_add next_id 1; rules; sheet_bytes }
+        Ok
+          {
+            id = Atomic.fetch_and_add next_id 1;
+            rules;
+            rule_count = List.length rules;
+            sheet_bytes;
+          }
     | (selector, style) :: rest ->
         let value =
           match style with Some style -> Rules style | None -> Null
@@ -298,23 +304,17 @@ module Registry = struct
     in
     write registry.root.next
 
-  let mount registry ?nonce modules =
-    let nonce =
-      match nonce with
-      | Some value when value <> "" && nonce <> registry.current_nonce ->
-          registry.current_nonce <- nonce;
-          nonce
-      | _ -> None
-    in
+  let reorder registry ~on_existing ~on_insert modules =
     let stamp = ref () in
     (* The cursor separates the scanned prefix from the untouched suffix. A
        stamp marks prefix membership without rescanning it on a conflict. *)
     let rec advance current stop =
       current.visited <- stamp;
+      Option.iter on_existing current.style;
       if current == stop then current.next else advance current.next stop
     in
     let rec place cursor changed = function
-      | [] -> if changed then Some (css_text registry) else None
+      | [] -> changed
       | style :: rest -> (
           match Hashtbl.find registry.links style.id with
           | link when link.visited != stamp ->
@@ -322,6 +322,7 @@ module Registry = struct
           | link ->
               detach link;
               insert_before link cursor;
+              on_insert style;
               place cursor true rest
           | exception Not_found ->
               let link =
@@ -335,9 +336,34 @@ module Registry = struct
               Hashtbl.add registry.links style.id link;
               insert_before link cursor;
               registry.sheet_bytes <- registry.sheet_bytes + style.sheet_bytes;
+              on_insert style;
               place cursor true rest)
     in
-    { css_text = place registry.root.next false modules; nonce }
+    place registry.root.next false modules
+
+  let mount registry ?nonce modules =
+    let nonce =
+      match nonce with
+      | Some value when value <> "" && nonce <> registry.current_nonce ->
+          registry.current_nonce <- nonce;
+          nonce
+      | _ -> None
+    in
+    let changed = reorder registry ~on_existing:ignore ~on_insert:ignore modules in
+    { css_text = (if changed then Some (css_text registry) else None); nonce }
+
+  let insert_rules registry ~insert_rule modules =
+    let position = ref 0 in
+    let on_existing style = position := !position + style.rule_count in
+    let on_insert style =
+      (* CSSOM keeps existing rules, even when their module moves. *)
+      List.iter
+        (fun rule ->
+          insert_rule ~index:!position rule;
+          incr position)
+        style.rules
+    in
+    ignore (reorder registry ~on_existing ~on_insert modules)
 end
 
 module Style_spec = Style_spec

@@ -506,7 +506,7 @@ single native, bytecode, and Melange Dune library within its package directory.
 | Upstream package | Release source | Upstream source → OCaml |
 | --- | --- | --- |
 | `crelt` | [1.0.7, `86f0f8a`](https://code.haverbeke.berlin/marijn/crelt/commit/86f0f8a7ebc3a8655aa55c307e5f2d97c72c2d46) | `index.js` → `packages/crelt/crelt.ml` (`Crelt`) |
-| `style-mod` | [4.1.5, `016e312`](https://code.haverbeke.berlin/marijn/style-mod/commit/016e312a96913014ac794434ab777cbd2c5c0344) | `src/style-mod.js` → `packages/style-mod/style_mod.ml` (`Style_mod`) |
+| `style-mod` | [4.1.5, `016e312`](https://code.haverbeke.berlin/marijn/style-mod/commit/016e312a96913014ac794434ab777cbd2c5c0344) | `src/style-mod.js` → `packages/style-mod/style_mod.ml` and `platform/melange/style_mod_dom.ml` |
 | `w3c-keyname` | [2.2.8, `5ea93b0`](https://github.com/marijnh/w3c-keyname/commit/5ea93b04bb62230c7de4165e3a9b5c840f05cd44) | `index.js` → `packages/w3c-keyname/w3c_keyname.ml` (`W3c_keyname`) |
 
 #### crelt
@@ -536,12 +536,20 @@ counters on native.
 The upstream file's `StyleModule` compiler and portable `StyleSet` order are
 kept in `Style_mod`. CSS input is a typed, ordered spec with serialized scalar
 values. Invalid nested properties return a typed error. Class names use the
-upstream prefix and sequence scoped to the OCaml runtime. The adapter must
-convert between UTF-8 OCaml strings and browser strings and attach a style sink
-with the upstream root and nonce lifecycle. `Style_mod.Registry` supplies the
-logical ordering and stylesheet text of the upstream `<style>` path.
-Document and ShadowRoot attachment, shared constructed stylesheets, and CSSOM
-`insertRule` behavior belong to the platform adapter and remain pending.
+upstream prefix and sequence scoped to the OCaml runtime. The adapter consumes
+compiled modules and converts UTF-8 CSS to browser strings. The portable
+registry drives both style-tag text replacement and the indexed CSSOM
+insertions used by constructed sheets.
+
+`test/melange/browser_style_mod.ml` uses real Chromium under
+`@melange-browser-tests`. It covers first-child placement, reuse and
+reattachment, style-tag text and cascade order, initial and live nonce updates,
+ShadowRoot fallback, and a non-ASCII selector. The constructed-sheet path
+covers shared cascade and reorder across roots, retention of old CSSOM rules,
+attachment order and preservation of existing sheets, reattachment, isolation
+by owning document in an iframe, and partial insertion on a CSSOM error.
+Browser coverage is Chromium on macOS. CSP enforcement, other browser engines,
+and EditorView theme/highlight installation remain unverified.
 
 #### w3c-keyname
 
@@ -565,7 +573,7 @@ outside the typed contract.
 | [`@lezer/highlight/src/highlight.ts`](https://code.haverbeke.berlin/lezer/highlight/src/commit/411321ba47cffc8845e79e1a3c773e0bcaf8b5b5/src/highlight.ts) (`1.2.5`) | `lezer/highlight/highlight.ml`, `codemirror-ml.lezer_highlight` | Tag identity, full built-in vocabulary, modifier fallback and class matching. `tag_highlighter` accepts typed payloads and `tag_class_highlighter` realizes upstream class string semantics. `styleTags`, `getStyleTags`, tree and text spans, inheritance, opacity, and mounted-tree handling require Lezer Common integration. |
 | `@codemirror/language/src/highlight.ts` | `packages/language/highlight.ml`, `codemirror-ml.language` | Pure `Highlight_style`, default rules and active-registration selection. Scope predicates live on registrations so this slice can consume future Common node types and language data identities. CodeMirror facets, CSS style-module installation, arbitrary highlighter extensions, and the incremental tree decoration plugin are pending. |
 | `@codemirror/view/src/theme.ts` and the `EditorView.theme` entry point in `src/editorview.ts` | `packages/view/theme.ml`, `codemirror-ml.view` | Semantic targets cover the One Dark selectors and compose the dark-mode flag. The theme descriptor covers the portion of `EditorView.theme` that defines its input. The view still needs extension registration, arbitrary selector handling, selector scoping, generated classes, and base theme rules. |
-| `style-mod` (`4.1.5`) declaration input | `packages/style-mod/style_spec.ml`, `codemirror-ml.style-mod` | The explicit declaration subset lives in a shared module to give both language and view the same style values. It covers properties used by the ported rules. Generic CSS properties, nested style compilation, and browser style mounting remain adapter work. |
+| `style-mod` (`4.1.5`) declaration input | `packages/style-mod/style_spec.ml`, `codemirror-ml.style-mod` | The explicit declaration subset gives both language and view the same style values. It covers properties used by the ported rules. `Style_mod` compiles generic and nested styles, and the Melange host mounts compiled modules. Connecting the theme and highlight descriptors to the editor's style lifecycle is pending. |
 | `@codemirror/theme-one-dark/src/one-dark.ts` | `packages/theme-one-dark/one_dark.ml`, `codemirror-ml.theme_one_dark` | Preserves all 16 palette entries, 19 ordered editor rules, 16 ordered highlight specs, and theme-before-highlighter composition. The descriptor stream will need conversion to state extensions and rendering. |
 
 Adapters consume a rule's semantic target and ordered declarations. The web
