@@ -310,3 +310,404 @@ let apply_to_range ~view ~insert item ~from ~to_ =
   | Custom apply -> apply view item ~from ~to_
   | Insert_text text when Array.length text > 0 -> insert text ~from ~to_ ~picked:item
   | Insert_text _ | Default_label -> insert item.label ~from ~to_ ~picked:item
+
+module Editor = Codemirror_ml_state
+module Editor_view = Codemirror_ml_view.Editor_view
+module Overlay = Codemirror_ml_view.Overlay
+module Completion_config = Config
+module Source_ids = Map.Make (Int)
+
+type editor_active =
+  ( Editor.Editor_state.t,
+    Editor_view.t,
+    Overlay.node,
+    Editor.Change_desc.t )
+  active
+
+type active_source = { source : editor_source; value : editor_active }
+
+type dialog = {
+  id : string;
+  anchor : int;
+  above : bool;
+  options : (int, Editor_view.t, Overlay.node) ranked array;
+  completions : editor_completion list;
+  selected : int option;
+  disabled : bool;
+  opened_at : float;
+}
+
+type editor_state = {
+  id : string;
+  active : active_source list;
+  by_id : active_source Source_ids.t;
+  dialog : dialog option;
+}
+
+let active_sources state = state.active
+let find_source state id = Source_ids.find_opt id state.by_id
+let source_id entry = source_id entry.source
+let is_pending = function Pending _ -> true | Inactive | Ready _ -> false
+
+let has_pending sources =
+  List.exists (fun entry -> is_pending entry.value) sources
+
+let is_active = function Inactive -> false | Pending _ | Ready _ -> true
+
+let has_active state =
+  List.exists (fun entry -> is_active entry.value) state.active
+
+let map_position changes assoc pos =
+  let assoc = match assoc with Default_association -> -1 | After -> 1 in
+  Editor.Change_desc.map_pos changes ~assoc pos
+
+let map_active changes = function
+  | Ready ready as value when not (Editor.Change_desc.is_empty changes) -> (
+      (match ready.data.map with
+        | Some map -> map ready.data changes
+        | None -> Some ready.data)
+      |> function
+      | None -> Inactive
+      | Some data ->
+          let from, to_ = ready.range in
+          let mapped_from = map_position changes Default_association from
+          and mapped_to = map_position changes After to_
+          and limit = map_position changes Default_association ready.limit in
+          if
+            data == ready.data && limit = ready.limit && mapped_from = from
+            && mapped_to = to_
+          then value
+          else
+            Ready { ready with data; limit; range = (mapped_from, mapped_to) })
+  | value -> value
+
+type publication = { values : editor_active Source_ids.t; time : float }
+
+let publish_effect =
+  Editor.State_effect.define
+    ~map:(fun publication changes ->
+      Some
+        {
+          publication with
+          values = Source_ids.map (map_active changes) publication.values;
+        })
+    ()
+
+let publish ~time values =
+  let values =
+    List.fold_left
+      (fun index (id, value) -> Source_ids.add id value index)
+      Source_ids.empty values
+  in
+  Editor.State_effect.of_ publish_effect { values; time }
+
+let selected_effect : int Editor.State_effect.key =
+  Editor.State_effect.define ()
+
+let set_selected_completion index =
+  Editor.State_effect.of_ selected_effect index
+
+type source_effect = Start of activation | Close | Publish of publication
+
+type editor_update = {
+  transaction : (Editor.Editor_state.t, Editor.Change_desc.t) transaction;
+  effects : source_effect list;
+  published_at : float option;
+}
+
+let interaction (config : Config.t) tr =
+  let open Editor in
+  let user_event = Transaction.is_user_event tr in
+  if
+    user_event "input.complete"
+    && Option.fold ~none:false ~some:config.activate_on_completion
+         (Transaction.annotation tr picked_completion)
+  then Reset { activate = true }
+  else if user_event "input.type" then
+    Typing { activate = config.activate_on_typing }
+  else if user_event "delete.backward" then Backspace
+  else if Option.is_some (Transaction.selection tr) then
+    Reset { activate = false }
+  else Other
+
+let editor_update config tr =
+  let open Editor in
+  let after = Transaction.state tr in
+  let changes = Change_set.desc (Transaction.changes tr) in
+  let published_at = ref None in
+  let effects =
+    List.filter_map
+      (fun entry ->
+        match State_effect.get start_effect entry with
+        | Some activation -> Some (Start activation)
+        | None when State_effect.is close_effect entry -> Some Close
+        | None ->
+            Option.map
+              (fun publication ->
+                published_at := Some publication.time;
+                Publish publication)
+              (State_effect.get publish_effect entry))
+      (Transaction.effects tr)
+  in
+  {
+    transaction =
+      {
+        state_after = after;
+        cursor_before = cursor (Transaction.start_state tr);
+        cursor_after = cursor after;
+        changes;
+        doc_changed = Transaction.doc_changed tr;
+        interaction = interaction config tr;
+        slice;
+        map_pos = map_position changes;
+        touches =
+          (fun ~from ~to_ ->
+            Change_desc.touches_range changes ~from ~to_ () <> Untouched);
+      };
+    effects;
+    published_at = !published_at;
+  }
+
+let update_editor_active update ~id value =
+  List.fold_left
+    (fun value -> function
+      | Start activation -> Pending activation
+      | Close -> Inactive
+      | Publish { values; _ } ->
+          Option.value (Source_ids.find_opt id values) ~default:value)
+    (update_active update.transaction value)
+    update.effects
+
+let unicode : Filter.unicode =
+  let lower text =
+    Editor.Utf16.of_code_units text
+    |> Codemirror_unicode.Case.to_lowercase |> Editor.Utf16.to_code_units
+  in
+  let upper text =
+    Array.map
+      (fun c ->
+        if (c >= 0x61 && c <= 0x7a) || (c >= 0xe0 && c <= 0xfe && c <> 0xf7)
+        then c - 0x20
+        else c)
+      text
+  in
+  { lowercase = lower; uppercase = upper }
+
+let rank_sources ~state (config : Config.t) active =
+  let anchor = ref max_int in
+  let inputs =
+    List.filter_map
+      (fun entry ->
+        match entry.value with
+        | Inactive | Pending _ -> None
+        | Ready ready ->
+            let from, to_ = ready.range in
+            anchor := min from !anchor;
+            let pattern =
+              match ready.data.filter with
+              | Filter -> slice state ~from ~to_
+              | Unfiltered -> [||]
+            in
+            Some { source = source_id entry; result = ready.data; pattern })
+      active
+  in
+  ( !anchor,
+    rank ~unicode ~strict:config.filter_strict
+      ~compare_completions:config.compare_completions inputs )
+
+let build_dialog ~state ~id ~time ~published (config : Config.t) previous active
+    =
+  let pending = has_pending active in
+  let disable previous =
+    if previous.disabled then previous else { previous with disabled = true }
+  in
+  match previous with
+  | Some previous when pending && not published -> Some (disable previous)
+  | _ -> (
+      let anchor, ranked = rank_sources ~state config active in
+      match ranked with
+      | [] -> if pending then Option.map disable previous else None
+      | _ ->
+          let options = Array.of_list ranked in
+          let default = if config.select_on_open then Some 0 else None in
+          let selected =
+            match previous with
+            | Some { selected = Some index; options = prior; _ }
+              when Some index <> default -> (
+                let completion = prior.(index).completion in
+                match
+                  Array.find_index
+                    (fun option -> option.completion == completion)
+                    options
+                with
+                | Some _ as index -> index
+                | None -> default)
+            | _ -> default
+          in
+          let completions = List.map (fun option -> option.completion) ranked in
+          let opened_at =
+            match previous with Some d -> d.opened_at | None -> time
+          in
+          Some
+            {
+              id;
+              anchor;
+              above = config.above_cursor;
+              options;
+              completions;
+              selected;
+              disabled = false;
+              opened_at;
+            })
+
+let dialog_counter = Atomic.make 0
+
+let create_editor_state _ =
+  let id = "cm-ac-" ^ string_of_int (Atomic.fetch_and_add dialog_counter 1) in
+  { id; active = []; by_id = Source_ids.empty; dialog = None }
+
+let map_dialog_anchor changes dialog =
+  let anchor = map_position changes Default_association dialog.anchor in
+  if anchor = dialog.anchor then dialog else { dialog with anchor }
+
+let select_effects effects dialog =
+  List.fold_left
+    (fun dialog entry ->
+      match (dialog, Editor.State_effect.get selected_effect entry) with
+      | Some dialog, Some index when index < Array.length dialog.options ->
+          let selected = if index < 0 then None else Some index in
+          if selected = dialog.selected then Some dialog
+          else Some { dialog with selected }
+      | _ -> dialog)
+    dialog effects
+
+let update_editor_state previous tr =
+  let open Editor in
+  let state = Transaction.state tr in
+  let config = Completion_config.get state in
+  let sources =
+    match config.override with
+    | Some sources -> sources
+    | None -> Editor_state.language_data_at state language_data (cursor state)
+  in
+  let update = editor_update config tr in
+  let inherited = if has_active previous then Pending Implicit else Inactive in
+  let active =
+    List.map
+      (fun source ->
+        let id = Completion.source_id source in
+        let entry =
+          match find_source previous id with
+          | Some entry -> entry
+          | None -> { source; value = inherited }
+        in
+        let value = update_editor_active update ~id entry.value in
+        if value == entry.value then entry else { entry with value })
+      sources
+  in
+  let active =
+    if List.equal ( == ) active previous.active then previous.active else active
+  in
+  let dialog =
+    if update.transaction.doc_changed then
+      Option.map (map_dialog_anchor update.transaction.changes) previous.dialog
+    else previous.dialog
+  in
+  let published = Option.is_some update.published_at in
+  let previous_values, values =
+    let before = List.map (fun entry -> entry.value) previous.active in
+    ( before,
+      if active == previous.active then before
+      else List.map (fun entry -> entry.value) active )
+  in
+  let dialog =
+    if
+      needs_rerank
+        ~selection_set:(Option.is_some (Transaction.selection tr))
+        ~published ~touches:update.transaction.touches ~previous:previous_values
+        ~current:values
+    then
+      let time =
+        match update.published_at with
+        | Some time -> time
+        | None ->
+            Option.value
+              (Transaction.annotation tr Transaction.time)
+              ~default:0.
+      in
+      build_dialog ~state ~id:previous.id ~time ~published config dialog active
+    else if
+      Option.fold ~none:false ~some:(fun dialog -> dialog.disabled) dialog
+      && not (has_pending active)
+    then None
+    else dialog
+  in
+  let cleared = clear_unmatched ~has_dialog:(Option.is_some dialog) values in
+  let active =
+    if cleared == values then active
+    else
+      List.map2
+        (fun entry value ->
+          if value == entry.value then entry else { entry with value })
+        active cleared
+  in
+  let dialog = select_effects (Transaction.effects tr) dialog in
+  if active == previous.active && dialog == previous.dialog then previous
+  else
+    let by_id =
+      if active == previous.active then previous.by_id
+      else
+        List.fold_left
+          (fun index entry -> Source_ids.add (source_id entry) entry index)
+          Source_ids.empty active
+    in
+    { previous with active; by_id; dialog }
+
+let attrs state =
+  let base = [ ("aria-autocomplete", "list") ] in
+  match state.dialog with
+  | None -> if state.active = [] then [] else base
+  | Some { id; selected; _ } -> (
+      let attrs =
+        ("aria-haspopup", "listbox") :: ("aria-controls", id) :: base
+      in
+      match selected with
+      | None -> attrs
+      | Some index ->
+          ("aria-activedescendant", id ^ "-" ^ string_of_int index) :: attrs)
+
+let field =
+  Editor.State_field.define ~create:create_editor_state
+    ~update:update_editor_state
+    ~provide:(fun field ->
+      Editor.Facet.from_map Editor_view.content_attributes field (fun state ->
+          Editor_view.Static_attributes (attrs state)))
+    ()
+
+let get state = Editor.Editor_state.field_opt state field
+let dialog state = Option.bind (get state) (fun state -> state.dialog)
+
+let enabled_dialog state =
+  match dialog state with
+  | Some dialog when not dialog.disabled -> Some dialog
+  | _ -> None
+
+let completion_status state =
+  match get state with
+  | Some field when has_pending field.active -> Some `Pending
+  | Some field when has_active field -> Some `Active
+  | _ -> None
+
+let current_completions state =
+  Option.fold ~none:[]
+    ~some:(fun dialog -> dialog.completions)
+    (enabled_dialog state)
+
+let selected_completion_index state =
+  Option.bind (enabled_dialog state) (fun dialog -> dialog.selected)
+
+let selected_completion state =
+  Option.bind (enabled_dialog state) (fun dialog ->
+      Option.map
+        (fun index -> dialog.options.(index).completion)
+        dialog.selected)

@@ -97,3 +97,63 @@ val apply_to_range :
   unit
 (** String apply uses [insert] with the picked completion. Custom apply
     owns dispatch and is responsible for the picked annotation. *)
+
+type editor_active =
+  ( Codemirror_ml_state.Editor_state.t,
+    Codemirror_ml_view.Editor_view.t,
+    Codemirror_ml_view.Overlay.node,
+    Codemirror_ml_state.Change_desc.t )
+  active
+
+type active_source = private { source : editor_source; value : editor_active }
+type editor_state
+
+type dialog = private {
+  id : string;
+  anchor : int;
+  above : bool;
+  options :
+    ( int,
+      Codemirror_ml_view.Editor_view.t,
+      Codemirror_ml_view.Overlay.node )
+    ranked
+    array;
+  completions : editor_completion list;
+  selected : int option;
+  disabled : bool;
+  opened_at : float;
+}
+(** Treat [options] as immutable. Its identity survives selection changes and
+    edits that only move the anchor. [id] is stable for the field's lifetime. *)
+
+val field : editor_state Codemirror_ml_state.State_field.t
+val get : Codemirror_ml_state.Editor_state.t -> editor_state option
+val dialog : Codemirror_ml_state.Editor_state.t -> dialog option
+val active_sources : editor_state -> active_source list
+val find_source : editor_state -> int -> active_source option
+val has_active : editor_state -> bool
+
+type editor_update
+
+val interaction : Config.t -> Codemirror_ml_state.Transaction.t -> interaction
+
+val editor_update :
+  Config.t -> Codemirror_ml_state.Transaction.t -> editor_update
+
+val update_editor_active :
+  editor_update -> id:int -> editor_active -> editor_active
+
+val publish :
+  time:float -> (int * editor_active) list -> Codemirror_ml_state.State_effect.t
+
+val completion_status :
+  Codemirror_ml_state.Editor_state.t -> [ `Active | `Pending ] option
+
+val current_completions :
+  Codemirror_ml_state.Editor_state.t -> editor_completion list
+
+val selected_completion :
+  Codemirror_ml_state.Editor_state.t -> editor_completion option
+
+val selected_completion_index : Codemirror_ml_state.Editor_state.t -> int option
+val set_selected_completion : int -> Codemirror_ml_state.State_effect.t

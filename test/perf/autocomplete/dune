@@ -8,14 +8,18 @@
  (name native_runner)
  (modules native_runner)
  (modes native)
- (libraries autocomplete_perf))
+ (libraries autocomplete_perf codemirror-ml.regexp.native))
 
 (melange.emit
  (target output)
  (alias melange-compile)
  (modules melange_runner)
  (module_systems commonjs)
- (libraries autocomplete_perf))
+ (libraries
+  autocomplete_perf
+  codemirror-ml.regexp.melange
+  codemirror-ml.language_clock_melange
+  codemirror-ml.weak_identity_map_melange))
 
 (rule
  (alias autocomplete-melange-perf)
