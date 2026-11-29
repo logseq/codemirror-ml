@@ -92,7 +92,7 @@ implementation slices and their recorded runs.
 | Upstream workspace | Covered | Adapted | Blocked | Missing |
 | --- | ---: | ---: | ---: | ---: |
 | state | 172 | 0 | 0 | 0 |
-| view | 122 | 260 | 11 | 0 |
+| view | 122 | 271 | 0 | 0 |
 | language | 11 | 2 | 0 | 0 |
 | commands | 152 | 48 | 0 | 0 |
 | search | 49 | 0 | 0 | 0 |
@@ -111,7 +111,7 @@ implementation slices and their recorded runs.
 | lang-liquid | 26 | 0 | 0 | 0 |
 | lang-less | 21 | 0 | 0 | 0 |
 | lang-jinja | 37 | 0 | 0 | 0 |
-| **Total** | 788 | 400 | 11 | 0 |
+| **Total** | 788 | 411 | 0 | 0 |
 
 <!-- END GENERATED OCAML CASE COVERAGE -->
 
@@ -1232,11 +1232,13 @@ All 24 cases (118 assertions) passed on native OCaml and on Melange with Node,
 along with nine supplemental invariants, via `dune runtest` and
 `dune build @melange-tests`.
 
-Of the 369 pinned View web cases, 98 run directly in Chromium and 260
-have adaptations. The adaptations include 19 composition cases and 27
+Of the 369 pinned View web cases, 98 run directly in Chromium and 271
+have adaptations. The adaptations include 30 composition cases and 27
 DOM-change cases exercised with synthetic Chromium input or a deterministic
-host. The 11 blocked composition cases require native IME node retention
-through decoration, widget, or browser-created wrapper changes. The
+host. Chromium verifies composition node retention through decoration,
+widget and browser-created wrapper changes. The shared retained fixture
+checks UTF-16 indexing and composition cleanup on Native OCaml and
+Melange/Node, including a lone surrogate and an unaffected line. The
 [exact case inventory](view-web-case-coverage.md) records each upstream title,
 source line, status and corresponding suite. The generated OCaml coverage
 table counts the 98 direct Chromium cases and 24 HeightMap cases together as

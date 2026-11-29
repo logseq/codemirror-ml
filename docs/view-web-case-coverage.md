@@ -2,12 +2,12 @@
 
 Pinned upstream commit `139478818ccfd18b2625d3b6a7e5449087065225`. The 24 Node HeightMap cases are tracked separately in the [parity matrix](parity-matrix.md).
 
-The 260 adaptations run through deterministic native and Melange/Node models or through synthetic input and DOM mutations in Chromium. The 98 direct cases run in Chromium. The table uses the same classifications as the machine-readable ledger.
+The 271 adaptations run through deterministic native and Melange/Node models or through synthetic input and DOM mutations in Chromium. The 98 direct cases run in Chromium. The table uses the same classifications as the machine-readable ledger.
 
 | Upstream file | Adapted | Chromium | Blocked | Total |
 | --- | ---: | ---: | ---: | ---: |
 | `webtest-bidi.ts` | 96 | 40 | 0 | 136 |
-| `webtest-composition.ts` | 19 | 0 | 11 | 30 |
+| `webtest-composition.ts` | 30 | 0 | 0 | 30 |
 | `webtest-coords.ts` | 0 | 31 | 0 | 31 |
 | `webtest-direction.ts` | 0 | 2 | 0 | 2 |
 | `webtest-domchange.ts` | 27 | 0 | 0 | 27 |
@@ -17,7 +17,7 @@ The 260 adaptations run through deterministic native and Melange/Node models or 
 | `webtest-extension.ts` | 6 | 0 | 0 | 6 |
 | `webtest-hover.ts` | 0 | 4 | 0 | 4 |
 | `webtest-motion.ts` | 0 | 2 | 0 | 2 |
-| **Total** | 260 | 98 | 11 | 369 |
+| **Total** | 271 | 98 | 0 | 369 |
 
 Line numbers and titles follow the pinned upstream manifest.
 The [machine-readable ledger](../test/oracle/codemirror-ocaml-coverage.json)
@@ -180,8 +180,10 @@ real DOM text mutations and selection with synthetic composition events. The
 16 cases to normalized edits and State transactions (lines 79, 88, 97, 105,
 116, 126, 140, 244, 254, 264, 283, 315, 325, 348, 358 and 368). The four
 fake-host-only cases lack DOM retention assertions through line changes.
-The blocked cases require retaining the native composition across
-decoration, widget or browser-created wrapper changes.
+The 11 decorated composition cases assert text and ancestor identity, live
+focus node and offset, and final editor content. They use an input event to
+drain the browser's mutation observer and observe the OCaml input lifecycle.
+Eight of the 11 failed on the retained host before composition ancestry adoption.
 
 | Line | Status | Upstream title |
 | ---: | --- | --- |
@@ -192,29 +194,29 @@ decoration, widget or browser-created wrapper changes.
 | 116 | Chromium EditorView | Composition supports composition inside existing text |
 | 126 | Chromium EditorView | Composition can deal with Android-style newline-after-composition |
 | 140 | Chromium EditorView | Composition handles replacement of existing words |
-| 149 | Blocked | Composition doesn't get interrupted by changes in decorations |
-| 157 | Blocked | Composition works inside highlighted text |
-| 166 | Blocked | Composition can handle compositions spanning multiple tokens |
-| 179 | Blocked | Composition doesn't overwrite widgets next to the composition |
-| 190 | Blocked | Composition works for composition in the middle of a mark |
-| 201 | Blocked | Composition works when composition rewraps the middle of a mark |
+| 149 | Chromium EditorView | Composition doesn't get interrupted by changes in decorations |
+| 157 | Chromium EditorView | Composition works inside highlighted text |
+| 166 | Chromium EditorView | Composition can handle compositions spanning multiple tokens |
+| 179 | Chromium EditorView | Composition doesn't overwrite widgets next to the composition |
+| 190 | Chromium EditorView | Composition works for composition in the middle of a mark |
+| 201 | Chromium EditorView | Composition works when composition rewraps the middle of a mark |
 | 220 | Chromium EditorView | Composition cancels composition when a change fully overlaps with it |
 | 228 | Chromium EditorView | Composition cancels composition when a change partially overlaps with it |
 | 236 | Chromium EditorView | Composition cancels composition when a change happens inside of it |
 | 244 | Chromium EditorView | Composition doesn't cancel composition when a change happens elsewhere |
 | 254 | Fake host only | Composition doesn't cancel composition when the composition is moved into a new line |
 | 264 | Fake host only | Composition doesn't cancel composition when a line break is inserted in front of it |
-| 274 | Blocked | Composition works before a block widget |
+| 274 | Chromium EditorView | Composition works before a block widget |
 | 283 | Fake host only | Composition properly handles line break insertion at end of composition |
-| 291 | Blocked | Composition can handle browsers inserting new wrapper nodes around the composition |
-| 302 | Blocked | Composition can handle siblings being moved into a new wrapper |
+| 291 | Chromium EditorView | Composition can handle browsers inserting new wrapper nodes around the composition |
+| 302 | Chromium EditorView | Composition can handle siblings being moved into a new wrapper |
 | 315 | Fake host only | Composition doesn't cancel composition when a newline is added immediately in front |
 | 325 | Chromium EditorView | Composition handles compositions rapidly following each other |
 | 348 | Chromium EditorView | Composition applies compositions at secondary cursors |
 | 358 | Chromium EditorView | Composition applies compositions at secondary cursors even when the change is before the cursor |
 | 368 | Chromium EditorView | Composition doesn't try to apply multi-cursor composition in a single node |
-| 377 | Blocked | Composition can handle IME merging spans |
-| 404 | Blocked | Composition can handle IME extending text nodes |
+| 377 | Chromium EditorView | Composition can handle IME merging spans |
+| 404 | Chromium EditorView | Composition can handle IME extending text nodes |
 
 ## webtest-coords.ts
 

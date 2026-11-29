@@ -1125,20 +1125,22 @@
             "cm6:2b33d271e4d11292c9741388c9ed7603f547eb37a7122f8af804768b57a0a068",
             "cm6:1bb485d04ea91c60c69728bf2fe321021bf937d9575335074142302482e6dc56",
             "cm6:0e472e5bc577a161de3c2b75084918447f2953a254e6e2d914fe21bf6b51224c",
-            "cm6:62900b3be6feaf306069779989ef5f7e3dea9310283f30556a6e04c2b49c7722"
-          ],
-          "status": "blocked",
-          "reason": "Requires preservation of the active native composition text and its ancestor chain across mark, token, or widget boundaries."
-        },
-        {
-          "cases": [
+            "cm6:62900b3be6feaf306069779989ef5f7e3dea9310283f30556a6e04c2b49c7722",
             "cm6:068c70683b4f410e00c03387c3c5e2498c8fe68009d60391bea5be6a6d883d91",
             "cm6:2c6b4392b4217c63cfbb8c05684f07ab6b32963ac892d7a11f7646547e7218a0",
             "cm6:af629d20ee33b13851b1d035283ebaccb3df1e9dd92daee22f288b05b5aa9f2e",
             "cm6:15d7c6f9cd2d377a94ed3bdafbc48a653f3f2a713e45c7289fdf1f51721f9c4c"
           ],
-          "status": "blocked",
-          "reason": "Requires retaining the browser-created wrapper or moved text ancestors through composition updates."
+          "status": "adapted",
+          "reason": "Replays the pinned DOM and selection mutations with synthetic CompositionEvents. An input event drains the real Chromium observer, and assertions cover the live text, ancestor and focus identities, adjacent widgets and final content. The fixture observes the OCaml input lifecycle instead of the upstream private composition flag.",
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/melange/browser_editor_input.ml",
+            "binding": "decorated_composition_cases",
+            "key": "title"
+          }
         }
       ]
     },
