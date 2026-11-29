@@ -27,6 +27,7 @@
 
 (rule
  (alias melange-tests)
+ (deps (alias melange-compile))
  (action
   (run node %{dep:output/test/upstream/lezer_lr/bench/node_main.js})))
 
@@ -37,6 +38,7 @@
 
 (rule
  (alias lezer-lr-melange-benchmark)
+ (deps (alias melange-compile))
  (action
   (run node %{dep:profile_allocations.cjs}
    %{dep:output/test/upstream/lezer_lr/bench/node_main.js} --benchmark)))
