@@ -19,12 +19,18 @@ module Document_source = struct
   let columns = 80
   let stride = columns + 1
   let start index = index * stride
-  let length doc = start doc.lines - 1 + Bool.to_int (doc.inserted_at < doc.lines)
+
+  let length doc =
+    start doc.lines - 1 + Bool.to_int (doc.inserted_at < doc.lines)
 
   let line doc number : Heightmap.Document.line =
     let index = number - 1 in
     let from = start index + Bool.to_int (index > doc.inserted_at) in
-    { from; to_ = from + columns + Bool.to_int (index = doc.inserted_at); number }
+    {
+      from;
+      to_ = from + columns + Bool.to_int (index = doc.inserted_at);
+      number;
+    }
 
   let line_at doc pos =
     (* Normalize the extended line's newline and all subsequent positions. *)

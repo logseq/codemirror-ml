@@ -33,7 +33,9 @@ let () =
     Arg.usage options usage;
     exit 2
   in
-  let matches selected value = Option.fold ~none:true ~some:(( = ) value) selected in
+  let matches selected value =
+    Option.fold ~none:true ~some:(( = ) value) selected
+  in
   let workloads =
     Array.to_list View_workloads.catalog
     |> List.filter (fun (name, _) -> matches !selected_case name)
@@ -41,11 +43,12 @@ let () =
   if workloads = [] then fail "Unknown workload";
   if Option.fold ~none:false ~some:(fun n -> n <= 0) !iterations_override then
     fail "--iterations must be positive";
-  if not
-       (List.exists
-          (fun (_, scales) ->
-            Array.exists (fun (size, _) -> matches !selected_size size) scales)
-          workloads)
+  if
+    not
+      (List.exists
+         (fun (_, scales) ->
+           Array.exists (fun (size, _) -> matches !selected_size size) scales)
+         workloads)
   then fail "--size must be a listed size for the selected workload(s)";
   print_endline
     "case,size,iterations,seconds,ops_per_second,bytes_per_op,allocation_growth_vs_smallest,allocation_samples";
@@ -72,7 +75,7 @@ let () =
                 Printf.sprintf "%.2f" (float iterations /. elapsed)
               else ""
             in
-            Printf.printf "%s,%d,%d,%.6f,%s,%.2f,%s,\n%!"
-              name size iterations elapsed throughput bytes_per_op growth))
+            Printf.printf "%s,%d,%d,%.6f,%s,%.2f,%s,\n%!" name size iterations
+              elapsed throughput bytes_per_op growth))
         scales)
     workloads
