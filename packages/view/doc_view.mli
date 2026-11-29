@@ -24,6 +24,7 @@ val update :
   ?changes:Codemirror_ml_state.Change_desc.t ->
   ?block_wrappers:Tile.Block_wrapper.set list ->
   ?allow_block:(int -> bool) ->
+  ?composition:(int * int * 'node * 'node) ->
   doc:Codemirror_ml_state.Text.t ->
   ranges:(int * int) list ->
   decorations:Decoration.set list ->
@@ -32,7 +33,10 @@ val update :
 (** Replace the document and render windows. [changes] relates the last document
     to [doc] and is used to retain handles over moved content. The first update
     can omit it. Decorations and wrappers use new-document offsets;
-    shorter-lived decoration sources may be checked with [allow_block]. In a
+    shorter-lived decoration sources may be checked with [allow_block].
+    [composition] is a nonempty text range in the new document, its host
+    handle, and its existing parent. It can be adopted within a text run under
+    that parent. In a
     single window with empty decoration and wrapper sources, unchanged line
     subtrees can remain physically shared at their original offsets. Reentrant
     calls and updates after destruction raise [Invalid_argument]. *)

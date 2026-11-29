@@ -22,6 +22,7 @@ type input = {
   decorations : Decoration.set list;
   wrappers : Tile.Block_wrapper.set list;
   plain : bool;
+  composition : (int * int * int * int) option;
 }
 
 type 'node t = {
@@ -152,13 +153,15 @@ let select bucket try_entry =
      Bound the work when a source supplies many zero-width tiles at one offset. *)
   scan [] 6 !bucket
 
-let find_candidate t pool (plan : Tile.plan) =
+let find_candidate t pool ~reserved (plan : Tile.plan) =
   let next = plan.content in
   let category = Tile.Internal.category next in
   let at pos predicate =
     match Hashtbl.find_opt pool (pos, category) with
     | None -> None
-    | Some bucket -> select bucket predicate
+    | Some bucket ->
+        select bucket (fun old ->
+            reserved <> Some (t.host.key (Tile.handle old)) && predicate old)
   in
   let next_widget = custom next in
   let equal old =
@@ -212,16 +215,23 @@ let equal_children host a b =
     (fun a b -> host.key (Tile.handle a) = host.key (Tile.handle b))
     a b
 
-let sync t pool handles plans =
-  let rec mount (plan : Tile.plan) =
-    let previous = find_candidate t pool plan in
+let sync t pool handles composition plans =
+  let reserved =
+    Option.map (fun (_, _, node, _) -> t.host.key node) composition
+  in
+  let rec mount adoption (plan : Tile.plan) =
+    let previous =
+      if Option.is_some adoption then None
+      else find_candidate t pool ~reserved plan
+    in
     let widget = custom plan.content in
     let handle =
-      match (previous, widget) with
-      | Some previous, _ -> Tile.handle previous
-      | None, Some widget ->
+      match (adoption, previous, widget) with
+      | Some node, _, _ -> node
+      | None, Some previous, _ -> Tile.handle previous
+      | None, None, Some widget ->
           t.host.mount_widget ~block:(block_widget plan.content) widget
-      | None, None -> t.host.create_node plan.content
+      | None, None, None -> t.host.create_node plan.content
     in
     let key = t.host.key handle in
     Option.iter
@@ -235,7 +245,7 @@ let sync t pool handles plans =
                (Tile.Internal.content_equal (Tile.content previous) plan.content)
         then t.host.update_node handle plan.content)
       previous;
-    let children = List.map mount plan.children in
+    let children = mount_children handle plan.children in
     (if has_children plan.content then
        let before =
          match previous with None -> [] | Some tile -> Tile.children tile
@@ -247,8 +257,36 @@ let sync t pool handles plans =
       invalid_arg "Doc_view: host returned a duplicate live handle";
     Hashtbl.add handles key tile;
     tile
+  and mount_children parent plans =
+    match composition with
+    | Some (from, to_, node, expected_parent)
+      when t.host.key parent = t.host.key expected_parent ->
+        List.concat_map
+          (fun (plan : Tile.plan) ->
+            match plan.content with
+            | Tile.Text text when plan.from <= from && to_ <= plan.to_ ->
+                let part start stop =
+                  {
+                    plan with
+                    from = start;
+                    to_ = stop;
+                    content =
+                      Tile.Text
+                        (State.Utf16.sub text (start - plan.from) (stop - start));
+                  }
+                in
+                let after =
+                  if to_ = plan.to_ then []
+                  else [ mount None (part to_ plan.to_) ]
+                in
+                let pinned = mount (Some node) (part from to_) :: after in
+                if from = plan.from then pinned
+                else mount None (part plan.from from) :: pinned
+            | _ -> [ mount None plan ])
+          plans
+    | _ -> List.map (mount None) plans
   in
-  List.map mount plans
+  mount_children t.root plans
 
 let dispose t removals =
   let first_error = ref None in
@@ -293,7 +331,7 @@ let clear t =
     (fun () -> t.host.set_children t.root [])
 
 let same_input (a : input) (b : input) =
-  a.doc == b.doc && a.ranges = b.ranges
+  a.doc == b.doc && a.ranges = b.ranges && a.composition = b.composition
   && ((a.plain && b.plain)
      || List.equal ( == ) a.decorations b.decorations
         && List.equal ( == ) a.wrappers b.wrappers)
@@ -366,7 +404,7 @@ let index_retained host handles =
   in
   List.iter index
 
-let update t ?changes ?(block_wrappers = []) ?allow_block ~doc ~ranges
+let update t ?changes ?(block_wrappers = []) ?allow_block ?composition ~doc ~ranges
     ~decorations () =
   if t.busy || t.destroyed then invalid_arg "Doc_view.update: unavailable view";
   let length = Text.length doc in
@@ -376,7 +414,15 @@ let update t ?changes ?(block_wrappers = []) ?allow_block ~doc ~ranges
     List.for_all (fun set -> set == Decoration.none) decorations
     && List.for_all State.Range_set.is_empty block_wrappers
   in
-  let input = { doc; ranges; decorations; wrappers = block_wrappers; plain } in
+  let identity =
+    Option.map
+      (fun (from, to_, node, parent) ->
+        (from, to_, t.host.key node, t.host.key parent))
+      composition
+  in
+  let input =
+    { doc; ranges; decorations; wrappers = block_wrappers; plain; composition = identity }
+  in
   (match (t.previous, changes) with
   | Some before, Some changes
     when Change_desc.length changes <> Text.length before.doc
@@ -393,7 +439,13 @@ let update t ?changes ?(block_wrappers = []) ?allow_block ~doc ~ranges
       (fun () ->
         let edits = edits changes in
         let work =
-          match plain_update t.previous input edits t.tiles with
+          let previous =
+            match t.previous with
+            | Some previous when Option.is_some previous.composition
+                                 && Option.is_none identity -> None
+            | previous -> previous
+          in
+          match plain_update previous input edits t.tiles with
           | Some work -> work
           | None ->
               let plans =
@@ -408,7 +460,7 @@ let update t ?changes ?(block_wrappers = []) ?allow_block ~doc ~ranges
         index_retained t.host handles work.after;
         let next =
           try
-            let dirty = sync t pool handles work.plans in
+            let dirty = sync t pool handles composition work.plans in
             let next = List.rev_append work.before_rev (dirty @ work.after) in
             if not (equal_children t.host t.tiles next) then
               t.host.set_children t.root (List.map Tile.handle next);

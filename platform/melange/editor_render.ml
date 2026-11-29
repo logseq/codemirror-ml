@@ -46,6 +46,7 @@ type node = {
 type t = {
   root : node;
   handles : (Dom.node, node) weak_map;
+  register_text : Dom.node -> node;
   view : node Doc_view.t;
   scratch : Geometry.scratch Lazy.t;
   widgets : widget_host option;
@@ -247,18 +248,36 @@ let create ?widgets ~root () =
   {
     root;
     handles;
+    register_text = (fun dom -> register dom);
     view = Doc_view.create host ~root;
     scratch = lazy (Geometry.scratch document);
     widgets;
     length = None;
   }
 
-let update t ?changes ?block_wrappers ?allow_block ~doc ~ranges ~decorations ()
+let update t ?changes ?block_wrappers ?allow_block ?composition ~doc ~ranges ~decorations ()
     =
+  let composition =
+    Option.bind composition (fun (from, to_, dom) ->
+        if from < 0 || to_ <= from || to_ > State.Text.length doc then None
+        else
+          match (Dom.as_text dom, Option.bind (Dom.parent dom) (weak_get t.handles)) with
+          | Some text, Some parent
+            when to_ <= (State.Text.line_bounds_at doc from).to_
+                 && Utf16.to_js_string (Dom.text text)
+                    = Utf16.to_js_string (to_dom_text (State.Text.slice_string doc ~from ~to_ ())) ->
+              let node =
+                match weak_get t.handles dom with
+                | Some node -> node
+                | None -> t.register_text dom
+              in
+              Some (from, to_, node, parent)
+          | _ -> None)
+  in
   let before = Doc_view.tiles t.view in
   let next_length = Some (State.Text.length doc) in
   match
-    Doc_view.update t.view ?changes ?block_wrappers ?allow_block ~doc ~ranges
+    Doc_view.update t.view ?changes ?block_wrappers ?allow_block ?composition ~doc ~ranges
       ~decorations ()
   with
   | () ->
