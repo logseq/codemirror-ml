@@ -230,6 +230,8 @@ No behavioral difference is accepted merely because a platform lacks a convenien
 
 ### 6.1 Design principles
 
+- Mirror upstream CodeMirror's implementation modularization. Port package by package and preserve the responsibility boundaries of upstream source modules where feasible; do not recombine unrelated logic merely because it is convenient for one backend.
+- OCaml module names and library boundaries should make the upstream TypeScript module correspondence obvious (for example `State`, `Text`, `Change`, `Selection`, `Rangeset`, `Facet`, `Transaction`, `Editorview`, `Heightmap`, `Decoration`, `Input`). A justified merge or split must be documented in `docs/parity-matrix.md`.
 - Use immutable persistent data structures for document and editor state.
 - Use regular variants for closed state machines and polymorphic variants only for controlled extension points.
 - Use records for stable public configuration objects.
