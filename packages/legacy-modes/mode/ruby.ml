@@ -197,30 +197,33 @@ let opening = function '[' -> ']' | '{' -> '}' | '(' -> ')' | char -> char
 let is_open = function '[' | '{' | '(' -> true | _ -> false
 let is_close = function ']' | '}' | ')' -> true | _ -> false
 
+type pending_slash =
+  | No_slash
+  | Slash of { depth : int; pos : int; previous : pending_slash }
+
 let regexp_candidates line from =
   (* A closing slash resolves all slash starts at the same depth. A closing
      bracket discards the starts that can no longer see a slash at their depth. *)
   let closes = Hashtbl.create 16 in
-  let pending = ref [] in
-  let parents = ref [] in
+  let pending = ref No_slash in
+  let depth = ref 0 in
   let escaped = ref false in
+  let rec resolve ~matched = function
+    | Slash slash when slash.depth = !depth ->
+        if matched then Hashtbl.replace closes slash.pos ();
+        resolve ~matched slash.previous
+    | pending -> pending
+  in
   for pos = from to Text.length line - 1 do
     let char = ascii (Text.get line pos) in
-    (if char = '/' then (
-       if not !escaped then (
-         List.iter (fun start -> Hashtbl.replace closes start ()) !pending;
-         pending := []);
-       pending := pos :: !pending)
-     else if not !escaped then
-       if is_open char then (
-         parents := !pending :: !parents;
-         pending := [])
-       else if is_close char then
-         match !parents with
-         | [] -> pending := []
-         | parent :: rest ->
-             pending := parent;
-             parents := rest);
+    if char = '/' then (
+      if not !escaped then pending := resolve ~matched:true !pending;
+      pending := Slash { depth = !depth; pos; previous = !pending })
+    else if not !escaped then
+      if is_open char then incr depth
+      else if is_close char then (
+        pending := resolve ~matched:false !pending;
+        decr depth);
     escaped := (not !escaped) && char = '\\'
   done;
   { line; from; closes }
