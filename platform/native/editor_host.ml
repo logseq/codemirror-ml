@@ -2,7 +2,13 @@ module View = Codemirror_ml_view
 module Core = View.View_host
 module Event = View.View_event
 module Range = Codemirror_ml_state.Selection_range
+module Tooltip = Core.Tooltip_surface
 
+type ('custom, 'node) tooltip_keys = ('custom, 'node) Tooltip_host.keys
+
+let tooltip_keys = Tooltip_host.keys
+let tooltip_content = Tooltip_host.content
+let tooltip_parent = Tooltip_host.parent
 let event_keys = Hashtbl.create 24
 
 let event_key name =
@@ -60,10 +66,17 @@ let direction = function
   | Geometry.Left_to_right -> Core.Left_to_right
   | Right_to_left -> Right_to_left
 
-let bind ?editor_node ?(measure_blocks = fun _ -> []) ?covered ?scroll_into_view
-    ?(destroy = fun () -> ()) (native : (_, _) Host.t) ~render =
+let bind ?editor_node ?tooltip_keys:keys ?(measure_blocks = fun _ -> [])
+    ?covered ?scroll_into_view ?(destroy = fun () -> ()) (native : (_, _) Host.t)
+    ~render =
   let { Host.clock; geometry; input; surface } = native in
   let content = surface.root Surface.Content in
+  let tooltip_surface, tooltip_target =
+    Tooltip_host.make
+      (match keys with Some keys -> keys | None -> tooltip_keys ())
+      native
+  in
+  let listens_for_hover = ref false in
   let subscription = ref None in
   let disposed = ref false in
   let view_ref = ref None in
@@ -124,12 +137,53 @@ let bind ?editor_node ?(measure_blocks = fun _ -> []) ?covered ?scroll_into_view
           (input.listen (fun delivery ->
                let payload = delivery.Input.event in
                (match payload with
+               | Input.Pointer (Move, pointer)
+                 when !listens_for_hover && pointer.device = Mouse ->
+                   let in_content =
+                     match delivery.target with
+                     | None -> true
+                     | Some target ->
+                         Tooltip_host.contains surface content target
+                   in
+                   ignore
+                     (View.Editor_view.handle_event view
+                        (Event.create Tooltip.move
+                           (Tooltip.Move
+                              {
+                                at = point pointer.at;
+                                in_content;
+                                widget_pos = None;
+                              })))
+               | Input.Pointer ((Leave | Cancel), pointer)
+                 when !listens_for_hover && pointer.device = Mouse ->
+                   let toward_editor =
+                     Option.exists
+                       (Tooltip_host.contains surface
+                          (Option.value editor_node ~default:content))
+                       delivery.related_target
+                   in
+                   ignore
+                     (View.Editor_view.handle_event view
+                        (Event.create Tooltip.leave
+                           (Tooltip.Leave
+                              {
+                                target =
+                                  Option.map tooltip_target delivery.target;
+                                related =
+                                  Option.map tooltip_target
+                                    delivery.related_target;
+                                toward_editor;
+                              })))
+               | _ -> ());
+               (match payload with
                | Input.Composition { phase = Start | Update; _ } ->
                    View.Editor_view.set_composing view true
                | Composition { phase = End | Cancel_composition; _ } ->
                    View.Editor_view.set_composing view false
-               | Invalidated _ | Scrolled ->
-                   View.Editor_view.request_measure view
+               | Invalidated _ ->
+                   View.Editor_view.request_measure view;
+                   View.Editor_view.reposition_tooltips view
+               | Scrolled -> View.Editor_view.request_measure view
                | _ -> ());
                let event =
                  Event.create ~default_prevented:delivery.default_prevented
@@ -174,6 +228,10 @@ let bind ?editor_node ?(measure_blocks = fun _ -> []) ?covered ?scroll_into_view
           let (_ : Clock.cancel) = clock.set_timeout ~delay_ms:0. callback in
           ());
       now_ms = clock.now_ms;
+      set_timeout = clock.set_timeout;
+      tooltip_surface = Some tooltip_surface;
+      set_event_names =
+        (fun names -> listens_for_hover := List.mem Tooltip.move_name names);
       read_layout;
       measure_blocks;
       scroll_into_view;
@@ -222,7 +280,7 @@ let bind ?editor_node ?(measure_blocks = fun _ -> []) ?covered ?scroll_into_view
   in
   (host, bind_input)
 
-let bind_retained ?editor_node ?widgets ?covered native =
+let bind_retained ?editor_node ?tooltip_keys ?widgets ?covered native =
   let make_renderer () = Editor_render.create ?widgets native in
   let renderer = ref (make_renderer ()) in
   let destroy () = Editor_render.destroy !renderer in
@@ -277,4 +335,4 @@ let bind_retained ?editor_node ?widgets ?covered native =
     | block :: _ when block.range.from = range.from -> collect None blocks
     | _ -> []
   in
-  bind ?editor_node ~measure_blocks ?covered ~destroy native ~render
+  bind ?editor_node ?tooltip_keys ~measure_blocks ?covered ~destroy native ~render

@@ -49,6 +49,84 @@ type render = {
 val tile_ranges : render -> (int * int) list
 val tile_decorations : render -> Decoration.set list
 
+(** Typed host operations for embedded and portal tooltip surfaces. *)
+module Tooltip_surface : sig
+  type payload
+  type 'a key
+
+  val key : unit -> 'a key
+  val pack : 'a key -> 'a -> payload
+  val unpack : 'a key -> payload -> 'a option
+
+  type content =
+    | Empty
+    | Text of Codemirror_ml_state.Utf16.t
+    | Custom of payload
+
+  type node = payload
+  type position = Fixed | Absolute
+  type role = Tooltip | Hover | Section | Arrow
+
+  type placement = {
+    left : float;
+    top : float;
+    height : float option;
+    above : bool;
+    arrow_left : float;
+    width : float;
+    visible_height : float;
+  }
+
+  type geometry = {
+    visible : rect;
+    space : rect;
+    parent : rect;
+    scale : point;
+    fixed_left : float;
+    fixed_supported : bool;
+  }
+
+  type pointer =
+    | Move of { at : point; in_content : bool; widget_pos : int option }
+    | Leave of {
+        target : node option;
+        related : node option;
+        toward_editor : bool;
+      }
+
+  val move_name : string
+  val leave_name : string
+  val move : pointer View_event.key
+  val leave : pointer View_event.key
+
+  type t = {
+    container : payload option -> node;
+        (** Acquire the editor's tooltip root or a new external container. *)
+    release_container : node -> unit;
+    create : role -> content -> node;
+    remove : node -> unit;
+    sync : parent:node -> node list -> unit;
+        (** Mount or order the given children without replacing retained nodes.
+            The root may contain children owned by other editor features. *)
+    contains : node -> node -> bool;
+    position : node -> position -> unit;
+    arrow : node -> bool -> unit;
+    rect : node -> rect option;
+    pointer_rect : node -> rect option;
+        (** The client-space hit area, extended vertically to include any arrow.
+        *)
+    geometry :
+      parent:node -> position:position -> first:node -> geometry option;
+    place : node -> placement option -> unit;
+        (** Apply local positioning, or hide the node from view. *)
+    watch :
+      node -> resize:(unit -> unit) -> leave:(bool -> unit) -> unit -> unit;
+        (** Observe layout changes and departure from the node. The leave
+            callback receives whether the pointer returned to the editor.
+            Returns cancellation for the subscriptions. *)
+  }
+end
+
 type t = {
   request_frame : (unit -> unit) -> unit -> unit;
       (** Schedule asynchronously on the host domain and return a cancellation.
@@ -56,6 +134,8 @@ type t = {
   defer : (unit -> unit) -> unit;
       (** Schedule after the current host callback. *)
   now_ms : unit -> float;
+  set_timeout : delay_ms:float -> (unit -> unit) -> unit -> unit;
+  tooltip_surface : Tooltip_surface.t option;
   read_layout : unit -> layout option;
   measure_blocks : range -> Heightmap.measurement list;
       (** Measure the currently mounted blocks in the specified render viewport.

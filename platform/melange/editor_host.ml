@@ -4,6 +4,10 @@ module Event = View.View_event
 module E = View.Editor_view
 module State = Codemirror_ml_state
 module Range = State.Selection_range
+module Tooltip = Core.Tooltip_surface
+
+let tooltip_content = Tooltip_host.content
+let tooltip_parent = Tooltip_host.parent
 
 type event =
   | Plain of [ `Plain ] Input.event
@@ -35,6 +39,12 @@ external cancel_frame : Dom.window -> int -> unit = "cancelAnimationFrame"
 [@@mel.send]
 
 external defer : (unit -> unit) -> unit = "queueMicrotask"
+
+external set_timeout : Dom.window -> (unit -> unit) -> float -> int
+  = "setTimeout"
+[@@mel.send]
+
+external clear_timeout : Dom.window -> int -> unit = "clearTimeout" [@@mel.send]
 external inner_width : Dom.window -> float = "innerWidth" [@@mel.get]
 external inner_height : Dom.window -> float = "innerHeight" [@@mel.get]
 external offset_width : Dom.element -> float = "offsetWidth" [@@mel.get]
@@ -160,12 +170,18 @@ let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
     ?(position = fun ~assoc:_ _ -> None) ?pos_from_dom
     ?(hit_test = fun ~precise:_ _ -> None) ?caret_rect
     ?(grapheme_rect = fun _ -> None) ?(line_direction = fun _ -> None) ?line_at
-    ?covered ?scroll_into_view ?(destroy = fun () -> ()) ~render () =
+    ?(hover_widget_at = fun _ -> None) ?covered ?scroll_into_view
+    ?(destroy = fun () -> ()) ~render () =
   let document = Dom.document_of_root root in
   let window = Dom.window document in
   let scratch = lazy (Geometry.scratch document) in
   let node = Dom.node_of_element content in
   let content_target = Dom.target_of_node node in
+  let editor_target = Dom.target_of_node (Dom.node_of_element editor) in
+  let tooltip_surface, tooltip_target =
+    Tooltip_host.make ~root ~editor ~scroller
+      ~covered:(Option.value covered ~default:(fun () -> []))
+  in
   let event_target name =
     if name = "scroll" then Dom.target_of_node (Dom.node_of_element scroller)
     else content_target
@@ -201,6 +217,40 @@ let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
     let target = event_target name in
     let on event wrap = Input.listen target event (deliver name wrap) in
     match name with
+    | name when name = Tooltip.move_name ->
+        Input.listen editor_target Input.mousemove (fun event ->
+            let mouse = Input.mouse event in
+            let target = Option.bind (Input.target event) Dom.node_of_target in
+            Option.iter
+              (fun view ->
+                ignore
+                  (E.handle_event view
+                     (Event.create Tooltip.move
+                        (Tooltip.Move
+                           {
+                             at = { x = mouse.x; y = mouse.y };
+                             in_content =
+                               Option.exists (Dom.contains node) target;
+                             widget_pos = Option.bind target hover_widget_at;
+                           }))))
+              !view)
+    | name when name = Tooltip.leave_name ->
+        Input.listen editor_target Input.mouseleave (fun event ->
+            let related =
+              Option.bind (Input.related_target event) Dom.node_of_target
+            in
+            Option.iter
+              (fun view ->
+                ignore
+                  (E.handle_event view
+                     (Event.create Tooltip.leave
+                        (Tooltip.Leave
+                           {
+                             target = None;
+                             related = Option.map tooltip_target related;
+                             toward_editor = false;
+                           }))))
+              !view)
     | "keydown" -> on Input.keydown (fun event -> Keyboard event)
     | "keyup" -> on Input.keyup (fun event -> Keyboard event)
     | "mousedown" -> on Input.mousedown (fun event -> Mouse event)
@@ -253,7 +303,11 @@ let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
     Option.map
       (fun window ->
         Input.listen (Dom.target_of_window window) Input.resize (fun _ ->
-            Option.iter E.request_measure !view))
+            Option.iter
+              (fun view ->
+                E.request_measure view;
+                E.reposition_tooltips view)
+              !view))
       window
   in
   let disconnect_layout =
@@ -457,6 +511,14 @@ let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
               fun () -> cancel_frame window id);
       defer;
       now_ms;
+      set_timeout =
+        (fun ~delay_ms callback ->
+          match window with
+          | None -> fun () -> ()
+          | Some window ->
+              let id = set_timeout window callback delay_ms in
+              fun () -> clear_timeout window id);
+      tooltip_surface = Some tooltip_surface;
       read_layout;
       measure_blocks;
       render;
@@ -571,6 +633,42 @@ let base_style =
                 ("width", "0");
                 ("display", "inline");
               ];
+            rule ".cm-tooltip"
+              [
+                ("z-index", "500");
+                ("box-sizing", "border-box");
+                ("border", "1px solid #bbb");
+                ("background-color", "#f5f5f5");
+              ];
+            rule ".cm-tooltip-section:not(:first-child)"
+              [ ("border-top", "1px solid #bbb") ];
+            rule ".cm-tooltip-arrow"
+              [
+                ("position", "absolute");
+                ("width", "14px");
+                ("height", "7px");
+                ("overflow", "hidden");
+                ("z-index", "-1");
+              ];
+            rule ".cm-tooltip-arrow::before,.cm-tooltip-arrow::after"
+              [
+                ("content", "''");
+                ("position", "absolute");
+                ("width", "0");
+                ("height", "0");
+                ("border-left", "7px solid transparent");
+                ("border-right", "7px solid transparent");
+              ];
+            rule ".cm-tooltip-above .cm-tooltip-arrow" [ ("bottom", "-7px") ];
+            rule ".cm-tooltip-below .cm-tooltip-arrow" [ ("top", "-7px") ];
+            rule ".cm-tooltip-above .cm-tooltip-arrow::before"
+              [ ("border-top", "7px solid #bbb") ];
+            rule ".cm-tooltip-above .cm-tooltip-arrow::after"
+              [ ("border-top", "7px solid #f5f5f5"); ("bottom", "1px") ];
+            rule ".cm-tooltip-below .cm-tooltip-arrow::before"
+              [ ("border-bottom", "7px solid #bbb") ];
+            rule ".cm-tooltip-below .cm-tooltip-arrow::after"
+              [ ("border-bottom", "7px solid #f5f5f5"); ("top", "1px") ];
           ]))
 
 type retained = {
@@ -660,9 +758,10 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce () =
   in
   let line_at pos = Editor_render.line_element !renderer ~pos in
   let host, attach =
+    let hover_widget_at node = Editor_render.widget_at !renderer node in
     bind ~root ~editor ~scroller ~content ~measure_blocks ~position
       ~pos_from_dom ~hit_test ~caret_rect ~grapheme_rect ~line_direction
-      ~line_at ?covered ~destroy ~render ()
+      ~line_at ~hover_widget_at ?covered ~destroy ~render ()
   in
   let attach view =
     attach view;
