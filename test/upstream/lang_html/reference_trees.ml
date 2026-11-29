@@ -437,4 +437,248 @@ let snapshots =
                 ];
             ];
         ] );
+    ( "<em",
+      node 16 "Document" 0 3
+        [
+          node 21 "Element" 0 3
+            [
+              node 37 "OpenTag" 0 3
+                [ leaf 6 "StartTag" 0 1; leaf 23 "TagName" 1 3; leaf 0 "⚠" 3 3 ];
+            ];
+        ] );
+    ( "<em>",
+      node 16 "Document" 0 4
+        [
+          node 21 "Element" 0 4
+            [
+              node 37 "OpenTag" 0 4
+                [
+                  leaf 6 "StartTag" 0 1;
+                  leaf 23 "TagName" 1 3;
+                  leaf 4 "EndTag" 3 4;
+                ];
+            ];
+        ] );
+    ( "<em></em>",
+      node 16 "Document" 0 9
+        [
+          node 21 "Element" 0 9
+            [
+              node 37 "OpenTag" 0 4
+                [
+                  leaf 6 "StartTag" 0 1;
+                  leaf 23 "TagName" 1 3;
+                  leaf 4 "EndTag" 3 4;
+                ];
+              node 38 "CloseTag" 4 9
+                [
+                  leaf 11 "StartCloseTag" 4 6;
+                  leaf 23 "TagName" 6 8;
+                  leaf 4 "EndTag" 8 9;
+                ];
+            ];
+        ] );
+    ( "<em><",
+      node 16 "Document" 0 5
+        [
+          node 21 "Element" 0 5
+            [
+              node 37 "OpenTag" 0 4
+                [
+                  leaf 6 "StartTag" 0 1;
+                  leaf 23 "TagName" 1 3;
+                  leaf 4 "EndTag" 3 4;
+                ];
+              leaf 14 "IncompleteTag" 4 5;
+            ];
+        ] );
+    ( "<em></",
+      node 16 "Document" 0 6
+        [
+          node 21 "Element" 0 6
+            [
+              node 37 "OpenTag" 0 4
+                [
+                  leaf 6 "StartTag" 0 1;
+                  leaf 23 "TagName" 1 3;
+                  leaf 4 "EndTag" 3 4;
+                ];
+              leaf 15 "IncompleteCloseTag" 4 6;
+            ];
+        ] );
+    ( "<p>",
+      node 16 "Document" 0 3
+        [
+          node 21 "Element" 0 3
+            [
+              node 37 "OpenTag" 0 3
+                [
+                  leaf 6 "StartTag" 0 1;
+                  leaf 23 "TagName" 1 2;
+                  leaf 4 "EndTag" 2 3;
+                ];
+            ];
+        ] );
+    ( "<p>>",
+      node 16 "Document" 0 4
+        [
+          node 21 "Element" 0 4
+            [
+              node 37 "OpenTag" 0 3
+                [
+                  leaf 6 "StartTag" 0 1;
+                  leaf 23 "TagName" 1 2;
+                  leaf 4 "EndTag" 2 3;
+                ];
+              leaf 17 "Text" 3 4;
+            ];
+        ] );
+    ( "<p></p>",
+      node 16 "Document" 0 7
+        [
+          node 21 "Element" 0 7
+            [
+              node 37 "OpenTag" 0 3
+                [
+                  leaf 6 "StartTag" 0 1;
+                  leaf 23 "TagName" 1 2;
+                  leaf 4 "EndTag" 2 3;
+                ];
+              node 38 "CloseTag" 3 7
+                [
+                  leaf 11 "StartCloseTag" 3 5;
+                  leaf 23 "TagName" 5 6;
+                  leaf 4 "EndTag" 6 7;
+                ];
+            ];
+        ] );
+    ( "<div><div</div>",
+      node 16 "Document" 0 15
+        [
+          node 21 "Element" 0 15
+            [
+              node 37 "OpenTag" 0 5
+                [
+                  leaf 6 "StartTag" 0 1;
+                  leaf 23 "TagName" 1 4;
+                  leaf 4 "EndTag" 4 5;
+                ];
+              node 21 "Element" 5 15
+                [
+                  node 37 "OpenTag" 5 9
+                    [
+                      leaf 6 "StartTag" 5 6;
+                      leaf 23 "TagName" 6 9;
+                      leaf 0 "⚠" 9 9;
+                    ];
+                  node 38 "CloseTag" 9 15
+                    [
+                      leaf 11 "StartCloseTag" 9 11;
+                      leaf 23 "TagName" 11 14;
+                      leaf 4 "EndTag" 14 15;
+                    ];
+                ];
+            ];
+        ] );
+    ( "<div><div></div>",
+      node 16 "Document" 0 16
+        [
+          node 21 "Element" 0 16
+            [
+              node 37 "OpenTag" 0 5
+                [
+                  leaf 6 "StartTag" 0 1;
+                  leaf 23 "TagName" 1 4;
+                  leaf 4 "EndTag" 4 5;
+                ];
+              node 21 "Element" 5 16
+                [
+                  node 37 "OpenTag" 5 10
+                    [
+                      leaf 6 "StartTag" 5 6;
+                      leaf 23 "TagName" 6 9;
+                      leaf 4 "EndTag" 9 10;
+                    ];
+                  node 38 "CloseTag" 10 16
+                    [
+                      leaf 11 "StartCloseTag" 10 12;
+                      leaf 23 "TagName" 12 15;
+                      leaf 4 "EndTag" 15 16;
+                    ];
+                ];
+            ];
+        ] );
+    ( "<div><div></div></div>",
+      node 16 "Document" 0 22
+        [
+          node 21 "Element" 0 22
+            [
+              node 37 "OpenTag" 0 5
+                [
+                  leaf 6 "StartTag" 0 1;
+                  leaf 23 "TagName" 1 4;
+                  leaf 4 "EndTag" 4 5;
+                ];
+              node 21 "Element" 5 16
+                [
+                  node 37 "OpenTag" 5 10
+                    [
+                      leaf 6 "StartTag" 5 6;
+                      leaf 23 "TagName" 6 9;
+                      leaf 4 "EndTag" 9 10;
+                    ];
+                  node 38 "CloseTag" 10 16
+                    [
+                      leaf 11 "StartCloseTag" 10 12;
+                      leaf 23 "TagName" 12 15;
+                      leaf 4 "EndTag" 15 16;
+                    ];
+                ];
+              node 38 "CloseTag" 16 22
+                [
+                  leaf 11 "StartCloseTag" 16 18;
+                  leaf 23 "TagName" 18 21;
+                  leaf 4 "EndTag" 21 22;
+                ];
+            ];
+        ] );
+    ( "<em</em>",
+      node 16 "Document" 0 8
+        [
+          node 21 "Element" 0 8
+            [
+              node 37 "OpenTag" 0 3
+                [ leaf 6 "StartTag" 0 1; leaf 23 "TagName" 1 3; leaf 0 "⚠" 3 3 ];
+              node 38 "CloseTag" 3 8
+                [
+                  leaf 11 "StartCloseTag" 3 5;
+                  leaf 23 "TagName" 5 7;
+                  leaf 4 "EndTag" 7 8;
+                ];
+            ];
+        ] );
+    ( "<br",
+      node 16 "Document" 0 3
+        [
+          node 21 "Element" 0 3
+            [
+              node 39 "SelfClosingTag" 0 3
+                [
+                  leaf 10 "StartTag" 0 1; leaf 23 "TagName" 1 3; leaf 0 "⚠" 3 3;
+                ];
+            ];
+        ] );
+    ( "<br>",
+      node 16 "Document" 0 4
+        [
+          node 21 "Element" 0 4
+            [
+              node 39 "SelfClosingTag" 0 4
+                [
+                  leaf 10 "StartTag" 0 1;
+                  leaf 23 "TagName" 1 3;
+                  leaf 4 "EndTag" 3 4;
+                ];
+            ];
+        ] );
   ]

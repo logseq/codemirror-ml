@@ -5,6 +5,8 @@ open Codemirror_ml_lang_html
 open Codemirror_ml_autocomplete
 open Codemirror_ml_state
 open Lezer_common
+module Domchange = Codemirror_ml_view.Domchange
+module Editor_view = Codemirror_ml_view.Editor_view
 module Language = Codemirror_ml_language.Language
 
 let text = Utf16.of_utf8
@@ -309,10 +311,73 @@ let run cases =
       | exception exn -> failwith (title ^ ": " ^ Printexc.to_string exn))
     cases
 
+let html_auto_close_cases =
+  [
+    ( "HTML auto-close emits ordered default and completion transactions",
+      fun () ->
+        List.iter
+          (fun (marked, insertion, expected) ->
+            let doc, pos = mark marked in
+            let state = create_state doc pos in
+            let dispatched = ref [] in
+            let view =
+              Editor_view.create ~state
+                ~dispatch_transactions:(fun transactions view ->
+                  dispatched := transactions;
+                  Editor_view.update view transactions)
+                ()
+            in
+            let inserted = Text.of_string (text insertion) in
+            let edit =
+              { Domchange.replaced = { from_ = pos; to_ = pos }; inserted }
+            in
+            let base =
+              Editor_state.update state
+                [
+                  Editor_state.replace_selection state
+                    (Change_set.Text inserted);
+                ]
+            in
+            let handled =
+              auto_close_tags_handler fixture_language view edit
+                ~default:(fun () -> base)
+            in
+            (match (expected, !dispatched) with
+            | Some (output, cursor), [ first; completion ] ->
+                assert handled;
+                assert (first == base);
+                assert (
+                  Transaction.start_state completion == Transaction.state base);
+                assert (Transaction.is_user_event completion "input.complete");
+                assert (Transaction.scroll_into_view completion);
+                let state = Editor_view.state view in
+                assert (
+                  Utf16.equal (Editor_state.slice_doc state ()) (text output));
+                assert (
+                  Selection_range.head
+                    (Editor_selection.main (Editor_state.selection state))
+                  = cursor)
+            | None, [] ->
+                assert (not handled);
+                assert (Editor_view.state view == state)
+            | _ -> failwith ("unexpected HTML auto-close dispatch for " ^ marked));
+            assert (Editor_view.destroy view = Ok ()))
+          [
+            ("<em|", ">", Some ("<em></em>", 4));
+            ("<em><|", "/", Some ("<em></em>", 9));
+            ("<p|>", ">", Some ("<p></p>", 3));
+            ("<div><div|</div>", ">", Some ("<div><div></div></div>", 10));
+            ("<em|</em>", ">", None);
+            ("<br|", ">", None);
+          ] );
+  ]
+
 let () =
   run html_completion_cases;
   run supplemental_completion_cases;
+  run html_auto_close_cases;
   Printf.printf
-    "HTML completion: %d upstream cases and %d supplemental cases passed\n"
+    "HTML language: %d completion registrations and %d supplemental cases passed\n"
     (List.length html_completion_cases)
-    (List.length supplemental_completion_cases)
+    (List.length supplemental_completion_cases
+    + List.length html_auto_close_cases)

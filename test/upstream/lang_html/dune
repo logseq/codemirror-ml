@@ -8,7 +8,8 @@
   codemirror-ml.language
   codemirror-ml.lezer_common
   codemirror-ml.state
-  codemirror-ml.unicode))
+  codemirror-ml.unicode
+  codemirror-ml.view))
 
 (alias
  (name native-tests)
@@ -27,6 +28,7 @@
   codemirror-ml.lezer_common
   codemirror-ml.state
   codemirror-ml.unicode
+  codemirror-ml.view
   codemirror-ml.weak_identity_map_melange))
 
 (rule
