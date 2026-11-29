@@ -10,13 +10,13 @@ The upstream harness inventory recorded 1,199 executable cases across 20
 packages, with 745 Node cases in 35 files and 454 browser cases in 14 files.
 These counts exclude additional Lezer and utility dependency suites. The test
 file column follows the specification's package inventory (52 files).
-OCaml upstream conformance coverage is 0 ported cases. Both platforms have
+The package rows track upstream conformance coverage. Both platforms have
 build and runtime smoke tests.
 
 | Upstream repository | Release | Commit | Test files (spec) | Port status |
 | --- | --- | --- | ---: | --- |
 | `state` | `6.7.6` | [`651084c8a322b3a19b2bb3e00eee7d4a61d641af`](https://code.haverbeke.berlin/codemirror/state/commit/651084c8a322b3a19b2bb3e00eee7d4a61d641af) | 7 | Not started |
-| `view` | `6.44.2` | [`139478818ccfd18b2625d3b6a7e5449087065225`](https://code.haverbeke.berlin/codemirror/view/commit/139478818ccfd18b2625d3b6a7e5449087065225) | 13 | Not started |
+| `view` | `6.44.2` | [`139478818ccfd18b2625d3b6a7e5449087065225`](https://code.haverbeke.berlin/codemirror/view/commit/139478818ccfd18b2625d3b6a7e5449087065225) | 13 | Partial. See the [view layout slice](#view-layout-slice). |
 | `language` | `6.13.1` | [`21a38068286652eceb17d8e02da88cbed52f8263`](https://code.haverbeke.berlin/codemirror/language/commit/21a38068286652eceb17d8e02da88cbed52f8263) | 3 | Not started |
 | `streamparser` | `6.0.0` | [`9419d08a7c8559151f73545425e1953fb1d2e0f8`](https://code.haverbeke.berlin/codemirror/streamparser/commit/9419d08a7c8559151f73545425e1953fb1d2e0f8) | 0 | Not started |
 | `commands` | `6.11.2` | [`2d2511920a7201ba65e3a9d86e5bd941aef8dc25`](https://code.haverbeke.berlin/codemirror/commands/commit/2d2511920a7201ba65e3a9d86e5bd941aef8dc25) | 5 | Not started |
@@ -57,3 +57,28 @@ For each port, record the upstream tests and their corresponding OCaml tests,
 with the verification status on both platforms. Record any approved omission
 with the upstream test file and name, the reason, the equivalent invariant
 covered, and the approval reference.
+
+## View layout slice
+
+| CodeMirror View module | OCaml module | Port scope |
+| --- | --- | --- |
+| `src/heightmap.ts` | `Codemirror_ml_view_model.Heightmap` | Sparse gap, text, and block nodes, balanced splices, block and line queries, measurement and estimated heights. |
+| `src/decoration.ts` | `Codemirror_ml_view_model.Decoration` | Semantic decorations, widgets and range ordering for height layout. |
+
+The upstream `@codemirror/view` package is split between `codemirror-ml.view_model`
+for shared logic and the platform adapters for rendering and input. The original
+layout modules keep their upstream responsibilities. The core document will
+provide UTF-16 line geometry through `Heightmap.Document.Source`. View state
+will supply sorted changed ranges covering text and height-relevant decoration
+updates. It will also select wrapping metrics and provide measurements in visual
+block order. The decoration point sweep is scoped to height-map construction.
+The full `@codemirror/state` range-set API and transaction mapping remain state
+workstream responsibilities.
+
+All 24 display-free cases in [`test/test-heightmap.ts`](https://code.haverbeke.berlin/codemirror/view/src/commit/139478818ccfd18b2625d3b6a7e5449087065225/test/test-heightmap.ts)
+have counterparts in [`test_height_map.ml`](../test/upstream/view/test_height_map.ml).
+All 24 passed on native OCaml and on Melange with Node, along with eight
+supplemental invariants, via `dune runtest` and `dune build @melange-tests`.
+The 369 upstream browser cases, block wrappers, view lifecycle, automatic
+height-relevant decoration diffing, renderer measurement and oracle refresh
+policy, and widget lifecycle remain outside this slice.
