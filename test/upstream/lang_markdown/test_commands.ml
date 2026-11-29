@@ -4,8 +4,13 @@
 
 open Codemirror_ml_state
 open Codemirror_ml_language
-module Commands = Codemirror_ml_lang_markdown.Commands
+module Markdown = Codemirror_ml_lang_markdown
 module Keymap = Codemirror_ml_view.Keymap
+
+(* Upstream installs only [markdown().language] for the command tests. The
+   supplemental keymap and paste tests install the full support. *)
+let support = Markdown.markdown ()
+let language = Language.Support.language support
 
 let insert_newline_continue_markup_cases =
   [
@@ -204,11 +209,11 @@ let show doc selection =
   in
   chunks 0 (Editor_selection.ranges selection) |> Utf16.concat |> Utf16.to_utf8
 
-let state_with_selection ?(tabs = false) ?(extra = fun _ -> []) doc selection =
-  let language = Oracle_syntax.language doc in
+let state_with_selection ?(tabs = false) ?(extra = [])
+    ?(setup = Language.Support.extension support) doc selection =
   let extensions =
     [
-      Language.extension language;
+      setup;
       Facet.of_ Language.parse_clock (fun () -> 0.);
       Facet.of_ Editor_state.allow_multiple_selections true;
     ]
@@ -218,7 +223,7 @@ let state_with_selection ?(tabs = false) ?(extra = fun _ -> []) doc selection =
            Facet.of_ Indent.indent_unit (Utf16.of_utf8 "\t");
          ]
        else [])
-    @ extra language
+    @ extra
   in
   let state =
     Editor_state.create ~doc:(Change_set.String doc) ~selection
@@ -228,9 +233,9 @@ let state_with_selection ?(tabs = false) ?(extra = fun _ -> []) doc selection =
   assert (Language.syntax_tree_available state);
   (state, language)
 
-let state ?tabs ?extra text =
+let state ?tabs ?extra ?setup text =
   let doc, selection = input text in
-  state_with_selection ?tabs ?extra doc selection
+  state_with_selection ?tabs ?extra ?setup doc selection
 
 let show_result state = function
   | None -> show (Editor_state.doc state) (Editor_state.selection state)
@@ -244,14 +249,16 @@ let run_cases command user_event =
   List.iter (fun (title, examples) ->
       List.iter
         (fun (source, expected, tabs, should_handle) ->
-          let state, language = state ~tabs source in
+          let state, _ =
+            state ~tabs ~setup:(Language.extension language) source
+          in
           let transaction = ref None in
           let dispatch tr =
             if Option.is_some !transaction then
               failwith (title ^ ": dispatched twice");
             transaction := Some tr
           in
-          let handled = command ~language ~state ~dispatch in
+          let handled = command ~state ~dispatch in
           if handled <> should_handle || handled <> Option.is_some !transaction
           then failwith (title ^ ": unexpected command outcome");
           Option.iter
@@ -268,7 +275,7 @@ let run_cases command user_event =
 let test_markdown_keymap () =
   let run key source expected fallback_expected =
     let fallback_used = ref false in
-    let extra language =
+    let extra =
       let fallback ~state:_ ~dispatch:_ =
         fallback_used := true;
         true
@@ -281,11 +288,7 @@ let test_markdown_keymap () =
           ~run:(Keymap.state_command fallback)
           ()
       in
-      [
-        Precedence.high
-          (Facet.of_ Keymap.keymap (Commands.markdown_keymap ~language));
-        Facet.of_ Keymap.keymap [ later_binding ];
-      ]
+      [ Facet.of_ Keymap.keymap [ later_binding ] ]
     in
     let state, _ = state ~extra source in
     let map = Result.get_ok (Keymap.state_map ~platform:Keymap.Other state) in
@@ -376,19 +379,8 @@ let test_paste_policy () =
 let test_paste_event () =
   let open Codemirror_ml_view in
   let doc = Utf16.of_utf8 "one" in
-  let state, _ =
-    state_with_selection doc (Editor_selection.single 0 ~head:3)
-      ~extra:(fun language ->
-        [ Codemirror_ml_lang_markdown.Paste.extension ~language ])
-  in
-  let dispatched = ref [] in
-  let view =
-    Editor_view.create ~state
-      ~dispatch_transactions:(fun transactions _ ->
-        dispatched := !dispatched @ transactions;
-        Ok ())
-      ()
-  in
+  let state, _ = state_with_selection doc (Editor_selection.single 0 ~head:3) in
+  let view = Editor_view.create ~state () in
   let run plain =
     let event =
       View_event.create View_event.paste
@@ -400,21 +392,19 @@ let test_paste_event () =
     handled
   in
   assert (not (run "plain text"));
-  assert (!dispatched = []);
+  assert (Editor_view.state view == state);
   assert (run "https://example.org/path");
-  (match !dispatched with
-  | [ tr ] ->
-      expect "paste event" "[one](https://example.org/path)"
-        (Transaction.new_doc tr |> Text.to_string |> Utf16.to_utf8)
-  | _ -> failwith "Expected one Markdown paste transaction");
+  expect "paste event" "[one](https://example.org/path)"
+    (Editor_state.doc (Editor_view.state view)
+    |> Text.to_string |> Utf16.to_utf8);
   ignore (Editor_view.destroy view)
 
 let () =
   assert (List.length insert_newline_continue_markup_cases = 40);
   assert (List.length delete_markup_backward_cases = 17);
-  run_cases Commands.insert_newline_continue_markup "input"
+  run_cases Markdown.insert_newline_continue_markup "input"
     insert_newline_continue_markup_cases;
-  run_cases Commands.delete_markup_backward "delete"
+  run_cases Markdown.delete_markup_backward "delete"
     delete_markup_backward_cases;
   test_markdown_keymap ();
   test_paste_policy ();

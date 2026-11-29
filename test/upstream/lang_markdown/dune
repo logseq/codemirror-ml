@@ -6,6 +6,7 @@
   codemirror-ml.lang-markdown
   codemirror-ml.language
   codemirror-ml.lezer_common
+  codemirror-ml.regexp.native
   codemirror-ml.state
   codemirror-ml.view))
 
@@ -18,6 +19,7 @@
   codemirror-ml.language
   codemirror-ml.language_clock_melange
   codemirror-ml.lezer_common
+  codemirror-ml.regexp.melange
   codemirror-ml.state
   codemirror-ml.view
   codemirror-ml.weak_identity_map_melange))

@@ -2,8 +2,12 @@
  (name codemirror_ml_lang_markdown)
  (public_name codemirror-ml.lang-markdown)
  (modes native byte melange)
+ (private_modules html_completion markdown markdown_text)
  (libraries
+  codemirror-ml.autocomplete
+  codemirror-ml.lang-html
   codemirror-ml.language
   codemirror-ml.lezer_common
+  codemirror-ml.lezer_markdown
   codemirror-ml.state
   codemirror-ml.view))
