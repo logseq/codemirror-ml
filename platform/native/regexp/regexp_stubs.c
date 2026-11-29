@@ -164,12 +164,14 @@ CAMLprim value cm_regexp_exec(value bytecode, value input, value from)
     const uint8_t *units = length ? Caml_ba_data_val(input)
                                   : (const uint8_t *)&empty_input;
     int alloc_count = lre_get_alloc_count(program);
-    uint8_t *small_captures[64];
-    uint8_t **captures = small_captures;
+    /* Preserve the previous stack budget for captures and registers. */
+    int needs_scratch = alloc_count > 768;
+    uint8_t *local_captures[needs_scratch ? 1 : alloc_count];
+    uint8_t **captures = local_captures;
 
     if (length > INT_MAX / 2)
         caml_failwith("regular expression input is too large");
-    if (alloc_count > 64) {
+    if (needs_scratch) {
         scratch = caml_alloc_custom_mem(&capture_scratch_ops,
                                         alloc_count * sizeof(*captures), 0);
         captures = Data_custom_val(scratch);
@@ -182,7 +184,7 @@ CAMLprim value cm_regexp_exec(value bytecode, value input, value from)
 
     int slots = 2 * lre_get_capture_count(program);
     positions = caml_alloc(slots, 0);
-    if (alloc_count > 64)
+    if (needs_scratch)
         captures = Data_custom_val(scratch);
     for (int i = 0; i < slots; ++i)
         Field(positions, i) = Val_long(captures[i] ? (captures[i] - units) / 2 : -1);

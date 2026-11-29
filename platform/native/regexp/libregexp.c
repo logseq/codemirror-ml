@@ -490,7 +490,7 @@ static __maybe_unused void lre_dump_bytecode(const uint8_t *buf,
     re_flags = lre_get_flags(buf);
     bc_len = get_u32(buf + RE_HEADER_BYTECODE_LEN);
     assert(bc_len + RE_HEADER_LEN <= buf_len);
-    printf("flags: 0x%x capture_count=%d reg_count=%d\n",
+    printf("flags: 0x%x capture_count=%d reg_count=%u\n",
            re_flags, lre_get_capture_count(buf), get_u32(buf + RE_HEADER_REGISTER_COUNT));
     if (re_flags & LRE_FLAG_NAMED_GROUPS) {
         const char *p;
@@ -1482,8 +1482,6 @@ static int re_parse_nested_class(REParseState *s, REStringList *result, const ui
             if ((folded->cr.len != 0 || folded->n_strings != 0) &&
                 re_string_list_op(cr, folded, CR_OP_UNION))
                 goto memory_error;
-            re_string_list_free(folded);
-            re_string_list_init(s, folded);
             if (frame->invert) {
                 /* XXX: use the syntactic MayContainStrings property. */
                 if (cr->n_strings != 0) {
@@ -1493,6 +1491,7 @@ static int re_parse_nested_class(REParseState *s, REStringList *result, const ui
                 if (cr_invert(&cr->cr))
                     goto memory_error;
             }
+            re_string_list_free(folded);
             if (depth == 1) {
                 *result = *cr;
                 *pp = p;

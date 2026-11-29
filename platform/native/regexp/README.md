@@ -21,3 +21,19 @@ The C boundary encodes patterns as WTF-8 in full Unicode mode and CESU-8 in
 legacy mode, as QuickJS does. Subjects use a native UTF-16 buffer. Match ranges
 remain UTF-16 offsets. The OCaml adapter converts the engine's C errors,
 capture positions and named groups to the common engine contract.
+
+QuickJS 2026-06-04 stores the capture and quantifier register counts in
+single-byte header fields, parses group names into a fixed 128-byte buffer,
+and recursively parses groups and Unicode sets. This port widens capture
+indices to 16 bits and register operands to 32 bits, grows group-name storage
+with the pattern, and uses explicit stacks for groups and sets. Small parser
+frames and capture buffers use local storage. A pattern that needs more
+capture or register slots gets a buffer sized to that pattern.
+
+For Node 24's `vi` behavior, ASCII property escapes preserve exact ranges.
+Single-code-point class strings preserve their canonicalized code point.
+When a set operation mixes exact and folded ranges, the compiler expands
+the folded ranges to their matching input code points before combining them.
+[V8 ASCII property handling](https://github.com/nodejs/node/blob/v24.21.0/deps/v8/src/regexp/regexp-parser.cc#L2045-L2065)
+and [V8 class strings](https://github.com/nodejs/node/blob/v24.21.0/deps/v8/src/regexp/regexp-parser.cc#L2605-L2662)
+show both behaviors.
