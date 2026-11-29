@@ -1,18 +1,24 @@
 (test
  (name run_merge_native)
  (modules run_merge_native run_merge test_chunk test_diff test_merge_view_common
-  test_split_view)
+  test_split_view test_unified_view)
  (package codemirror-ml)
  (modes native)
- (libraries codemirror-ml.merge codemirror-ml.state codemirror-ml.view unix))
+ (libraries
+  codemirror-ml.merge codemirror-ml.state codemirror-ml.view
+  codemirror-ml.language codemirror-ml.lezer_common codemirror-ml.lezer_highlight
+  unix))
 
 (melange.emit
  (target output)
  (alias melange-compile)
  (modules run_merge_melange run_merge test_chunk test_diff test_merge_view_common
-  test_split_view)
+  test_split_view test_unified_view)
  (module_systems commonjs)
- (libraries codemirror-ml.merge codemirror-ml.state codemirror-ml.view))
+ (libraries
+  codemirror-ml.merge codemirror-ml.state codemirror-ml.view
+  codemirror-ml.language codemirror-ml.lezer_common codemirror-ml.lezer_highlight
+  codemirror-ml.language_clock_melange codemirror-ml.weak_identity_map_melange))
 
 (rule
  (alias melange-tests)

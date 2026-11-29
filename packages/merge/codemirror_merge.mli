@@ -7,6 +7,7 @@ module Merge_state = Merge_state
 module Merge_deco = Merge_deco
 module Merge_widget = Merge_widget
 module Merge_view = Merge_view
+module Unified = Unified
 
 val diff : ?config:Diff.config -> Utf16.t -> Utf16.t -> Diff.result
 val presentable_diff : ?config:Diff.config -> Utf16.t -> Utf16.t -> Diff.result

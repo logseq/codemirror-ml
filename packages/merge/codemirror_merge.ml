@@ -5,6 +5,7 @@ module Merge_state = Merge_state
 module Merge_deco = Merge_deco
 module Merge_widget = Merge_widget
 module Merge_view = Merge_view
+module Unified = Unified
 
 let diff = Diff.diff
 let presentable_diff = Diff.presentable_diff

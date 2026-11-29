@@ -31,6 +31,11 @@ whole line's chunk bounds. The native run also asserts that one incremental
 update allocates less than 64 KiB, which catches materialization of the whole
 line during line-boundary lookups. Allocation uses `Gc.allocated_bytes`.
 
+The same aliases exercise a localized transaction through each production
+Merge view on two 20,000-line documents. They count UTF-16 input units with
+the public diff override and require at most 4,002 units per dispatch.
+They also require physical reuse of the two chunks outside the edit window.
+
 Example production State rope measurements on Apple arm64 with OCaml 5.5
 and Node 24.21. Timing is observational.
 

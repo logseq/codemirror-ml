@@ -2,5 +2,10 @@
  (name codemirror_merge)
  (public_name codemirror-ml.merge)
  (private_modules Merge_spacing Merge_word_char)
- (libraries codemirror-ml.state codemirror-ml.view)
+ (libraries
+  codemirror-ml.state
+  codemirror-ml.view
+  codemirror-ml.language
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_highlight)
  (modes byte native melange))

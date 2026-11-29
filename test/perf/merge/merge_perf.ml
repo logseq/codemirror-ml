@@ -1,5 +1,6 @@
 open Codemirror_merge
 module State = Codemirror_ml_state
+module View = Codemirror_ml_view
 
 let line_width = 41
 let update_iterations = 2_000
@@ -208,6 +209,80 @@ let check_long_line ?allocated_bytes ~now_ms width =
   measure ?allocated_bytes ~now_ms ~slice_counts:false "update_b"
     update_iterations update
 
+let check_editor_diff_window () =
+  let line_count = 20_000 in
+  let original =
+    State.Text.of_string (Utf16.of_units (fixture_units line_count))
+  in
+  let replacement (from, char) =
+    State.Change_set.Edit
+      {
+        from;
+        to_ = Some (from + 1);
+        insert = Some (String (Utf16.of_utf8 (String.make 1 char)));
+      }
+  in
+  let edited =
+    let changes =
+      State.Change_set.of_spec
+        ~length:(State.Text.length original)
+        (State.Change_set.Specs (List.map replacement (other_edits line_count)))
+    in
+    State.Change_set.apply changes original
+  in
+  let total_units = ref 0 in
+  let override a b =
+    total_units := !total_units + Utf16.length a + Utf16.length b;
+    (Diff.diff a b).changes
+  in
+  let diff_config = Diff.config ~override () in
+  let edit = replacement (List.nth (update_edits line_count) 1) in
+  let check name view =
+    let chunks () =
+      match Merge_state.get_chunks (View.Editor_view.state view) with
+      | Some (chunks, Some B) -> chunks
+      | _ -> failwith (name ^ " missing comparison")
+    in
+    let before = chunks () in
+    total_units := 0;
+    (match
+       View.Editor_view.dispatch_specs view
+         [ State.Transaction.spec ~changes:edit () ]
+     with
+    | Ok () -> ()
+    | Error _ -> failwith (name ^ " failed to dispatch localized edit"));
+    require
+      (!total_units > 0 && !total_units <= 4_002)
+      (Printf.sprintf "%s used %d diff input units for a local edit" name
+         !total_units);
+    (match (before, chunks ()) with
+    | [ first; last ], [ first_after; _; last_after ] ->
+        require
+          (first == first_after && last == last_after)
+          (name ^ " lost the identity of unaffected chunks")
+    | _ -> failwith (name ^ " did not install the expected chunks"));
+    Printf.printf "%s localized dispatch: %d UTF-16 diff input units\n%!" name
+      !total_units
+  in
+  let unified =
+    View.Editor_view.create ~doc:(State.Change_set.Text edited)
+      ~extensions:
+        (Unified.unified_merge_view ~original:(State.Change_set.Text original)
+           ~diff_config ())
+      ()
+  in
+  Fun.protect
+    ~finally:(fun () -> ignore (View.Editor_view.destroy unified))
+    (fun () -> check "Unified Merge" unified);
+  let config = Merge_view.config ~diff_config () in
+  let editor doc = Merge_view.editor_config ~doc:(State.Change_set.Text doc) () in
+  let split =
+    Merge_view.create ~config ~a:(editor original) ~b:(editor edited) ()
+  in
+  Fun.protect
+    ~finally:(fun () -> Merge_view.destroy split)
+    (fun () -> check "Split Merge" (Merge_view.b split))
+
 let run ?allocated_bytes ~now_ms () =
   ignore
     (run_fixture ?allocated_bytes ~now_ms ~slice_counts:false "State.Text"
@@ -222,4 +297,5 @@ let run ?allocated_bytes ~now_ms () =
     "local slice volume changed across edit positions or document sizes";
   Printf.printf
     "State.Text and instrumented checks passed at all six edit positions.\n%!";
-  List.iter (check_long_line ?allocated_bytes ~now_ms) [ 32_768; 1_048_576 ]
+  List.iter (check_long_line ?allocated_bytes ~now_ms) [ 32_768; 1_048_576 ];
+  check_editor_diff_window ()
