@@ -205,6 +205,8 @@ type document_item = {
 }
 
 type range = { start : Pos.t; end_ : Pos.t }
+type text_edit = { range : range; new_text : string }
+type location = { uri : string; range : range }
 type content_change = Replace of string | Edit of range * string
 
 type did_change_params = {
@@ -213,15 +215,57 @@ type did_change_params = {
   changes : content_change list;
 }
 
-let position (pos : Pos.t) =
+let encode_position (pos : Pos.t) =
   Object [ ("line", Int pos.line); ("character", Int pos.character) ]
+
+let decode_position = function
+  | Object fields -> (
+      match
+        (List.assoc_opt "line" fields, List.assoc_opt "character" fields)
+      with
+      | Some (Int line), Some (Int character) -> Ok { Pos.line; character }
+      | _ -> Error "Expected integer position line and character")
+  | _ -> Error "Expected position object"
+
+let decode_range = function
+  | Object fields -> (
+      match (List.assoc_opt "start" fields, List.assoc_opt "end" fields) with
+      | Some start, Some end_ ->
+          Result.bind (decode_position start) (fun start ->
+              Result.map (fun end_ -> { start; end_ }) (decode_position end_))
+      | _ -> Error "Missing range endpoints")
+  | _ -> Error "Expected range object"
+
+let decode_text_edit = function
+  | Object fields -> (
+      match
+        (List.assoc_opt "range" fields, List.assoc_opt "newText" fields)
+      with
+      | Some range, Some (String new_text) ->
+          Result.map (fun range -> { range; new_text }) (decode_range range)
+      | _ -> Error "Expected edit range and newText")
+  | _ -> Error "Expected text edit object"
+
+let decode_location = function
+  | Object fields -> (
+      match (List.assoc_opt "uri" fields, List.assoc_opt "range" fields) with
+      | Some (String uri), Some range ->
+          Result.map (fun range -> { uri; range }) (decode_range range)
+      | _ -> Error "Expected location URI and range")
+  | _ -> Error "Expected location object"
+
+let text_document uri = Object [ ("uri", String uri) ]
 
 let change = function
   | Replace text -> Object [ ("text", String text) ]
   | Edit ({ start; end_ }, text) ->
       Object
         [
-          ("range", Object [ ("start", position start); ("end", position end_) ]);
+          ( "range",
+            Object
+              [
+                ("start", encode_position start); ("end", encode_position end_);
+              ] );
           ("text", String text);
         ]
 
@@ -254,7 +298,7 @@ let did_change =
 
 let did_close =
   notification "textDocument/didClose" ~encode:(fun uri ->
-      Some (Object [ ("textDocument", Object [ ("uri", String uri) ]) ]))
+      Some (Object [ ("textDocument", text_document uri) ]))
 
 type message_severity = Error | Warning | Info | Log | Other of int
 type window_message = { severity : message_severity; message : string }

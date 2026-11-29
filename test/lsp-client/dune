@@ -2,14 +2,18 @@
  (name lsp_cases)
  (package codemirror-ml)
  (modes native)
- (libraries codemirror-ml.lsp_client))
+ (libraries codemirror-ml.lsp_client codemirror-ml.regexp.native))
 
 (melange.emit
  (target output)
  (alias melange-compile)
  (modules lsp_cases)
  (module_systems commonjs)
- (libraries codemirror-ml.lsp_client))
+ (libraries
+  codemirror-ml.lsp_client
+  codemirror-ml.regexp.melange
+  codemirror-ml.language_clock_melange
+  codemirror-ml.weak_identity_map_melange))
 
 (rule
  (alias melange-tests)

@@ -2765,36 +2765,268 @@
       "claims": [
         {
           "cases": [
-            "cm6:ae6e48adb2f019707ea7b9580016c3402d43733ca79686ea36adf07e6f9bf343",
-            "cm6:6aa58ed3bb406e5c6279cb41c384f3e6e8bdd374be0e55fd1ef611bd557db115",
-            "cm6:82503a1a53b70c9df5718707307025ba68102e002418571acf03a9ca3837e3bd",
-            "cm6:be4919febb86af7c176353d3771bb1f8065af84f24e3ac2d688d1e822a9ac59e"
+            "cm6:19e7ad7560b8f695ccf05c5ec366ecbfa336ac1c262761ae6843c34963a6aeca",
+            "cm6:c8eb87fe97afac0e2a7bca02fb18ff70090e168b0a58d03493e7f60b778673cd",
+            "cm6:6f2765739d33cd97f676eac0a2ffd2878c65712aad20938ebb4322294d303a9e",
+            "cm6:3c3f91ad352bb475a7bbc352d04b742ae13ea1200f4b3f5c24ffdbc7284c1310",
+            "cm6:0eda9df391bbef0df81e325349394df9433ba82dedce1912256f4f265174ae21",
+            "cm6:f2feccb8dd4b86c6b3e96b1f89a355f5fbcdb426caecd1cb88a2dfe7a6a97879"
           ],
-          "status": "blocked",
-          "reason": "Requires editor message or error UI and Markdown rendering."
+          "status": "adapted",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/lsp-client/lsp_cases.ml",
+            "binding": "upstream_cases",
+            "key": "line"
+          },
+          "reason": "A deterministic server and transport replace the browser and WebSocket. The adapted tests drive initialization, file lifecycle, and server-side incremental text reconstruction."
         },
         {
           "cases": [
-            "cm6:cda5f4b6e095857a8fb7740bc3e88c1898cb5dbe86f7e420a13acbc054376718",
-            "cm6:f4f10be0d1048621ec4fec0784062110d3cb0f3d9253e733aadc60496b602129",
-            "cm6:c80d1a9c309f2d03511bff780ca1c8f411c3f9568a4ad67e0467d49a264c8174",
-            "cm6:0b716c4b03a53a26170dec8bd770048f19685bbd5fad8daf729dc5a8b10e562e",
+            "cm6:8542d6fa680edfaf379e29291d1104252bef139d7bbf45837df88b9f008cef61",
+            "cm6:6b4a436e14c308bc8025d2ace3c68e839fd95be697cd035ad622b90baaa82f1f"
+          ],
+          "status": "adapted",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/lsp-client/lsp_cases.ml",
+            "binding": "upstream_cases",
+            "key": "line"
+          },
+          "reason": "The fake server holds the original request response while the workspace edits and syncs, verifying mapped positions across the same request history."
+        },
+        {
+          "cases": [
+            "cm6:bb6b27f3dc4cf34159dc592fffabe11e27e8439e78277ec4bca3b1579490194a",
+            "cm6:a3959f30a08736e1ac841aa27c8871bc1b20edb9db47c60536b9e1d28a1e22f0",
+            "cm6:d5beb3a5c28349b9c79837382e1436cda08f7c280f8f3837c01d97a742f3844e",
+            "cm6:478b7f7bc89ecadb3a259d1699307858b738e63b866ed235bbc85a0f0994c222"
+          ],
+          "status": "adapted",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/lsp-client/lsp_cases.ml",
+            "binding": "upstream_cases",
+            "key": "line"
+          },
+          "reason": "The fake transport injects method errors, parameterized notifications and a send failure. Send failures are typed request outcomes in OCaml."
+        },
+        {
+          "cases": [
+            "cm6:ae6e48adb2f019707ea7b9580016c3402d43733ca79686ea36adf07e6f9bf343"
+          ],
+          "status": "adapted",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/lsp-client-editor/plugin_cases.ml",
+            "binding": "cases",
+            "key": "title",
+            "prefix": "LSPClient "
+          },
+          "reason": "A fake warning notification reaches the real EditorView plugin. The typed dialog payload captures the label, severity class and top placement. The browser dialog DOM is outside this run."
+        },
+        {
+          "cases": [
+            "cm6:6aa58ed3bb406e5c6279cb41c384f3e6e8bdd374be0e55fd1ef611bd557db115"
+          ],
+          "status": "adapted",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/lsp-client-editor/plugin_cases.ml",
+            "binding": "cases",
+            "key": "title",
+            "prefix": "LSPClient LSPPlugin "
+          },
+          "reason": "A deterministic Markdown host returns the heading HTML. The assertion checks the exact output after Plugin applies the sanitizer. Full Marked parsing is a host dependency."
+        },
+        {
+          "cases": [
+            "cm6:82503a1a53b70c9df5718707307025ba68102e002418571acf03a9ca3837e3bd"
+          ],
+          "status": "adapted",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/lsp-client-editor/plugin_cases.ml",
+            "binding": "cases",
+            "key": "title",
+            "prefix": "LSPClient LSPPlugin "
+          },
+          "reason": "A deterministic Markdown host supplies a fenced block. A keyword-only StreamLanguage drives production Lezer parsing and highlight output. The test checks the exact tok-keyword HTML. Full Marked and JavaScript grammars are outside this run."
+        },
+        {
+          "cases": [
+            "cm6:2e918fee5afbef77b49086ddce4e0470d07883defb53d7552da9d57996170801",
+            "cm6:e0a9c008172e015745d0aa2b0e0f8161d244582cde8a32acad7f4ae051935a0d"
+          ],
+          "status": "adapted",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/lsp-client/lsp_cases.ml",
+            "binding": "upstream_cases",
+            "key": "line"
+          },
+          "reason": "An indexed UTF-16 snapshot supplies the same input text and position assertions. The editor integration additionally exercises Plugin positions over real State.Text."
+        },
+        {
+          "cases": [
+            "cm6:be4919febb86af7c176353d3771bb1f8065af84f24e3ac2d688d1e822a9ac59e"
+          ],
+          "status": "adapted",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/lsp-client-editor/plugin_cases.ml",
+            "binding": "cases",
+            "key": "title",
+            "prefix": "LSPClient LSPPlugin "
+          },
+          "reason": "The typed dialog host captures the error class, error label and top placement from Plugin.report_error. The browser dialog DOM is outside this run."
+        },
+        {
+          "cases": [
+            "cm6:cda5f4b6e095857a8fb7740bc3e88c1898cb5dbe86f7e420a13acbc054376718"
+          ],
+          "status": "adapted",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/lsp-client-editor/command_cases.ml",
+            "binding": "cases",
+            "key": "title",
+            "name": "renameSymbol can run a rename"
+          },
+          "reason": "A typed rename prompt stands in for form mounting, focus and requestSubmit. Real EditorView transactions exercise the submitted name and keep concurrent edits while applying the deterministic server response."
+        },
+        {
+          "cases": [
+            "cm6:f4f10be0d1048621ec4fec0784062110d3cb0f3d9253e733aadc60496b602129"
+          ],
+          "status": "adapted",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/lsp-client-editor/command_cases.ml",
+            "binding": "cases",
+            "key": "title",
+            "name": "renameSymbol can handle changes during the request"
+          },
+          "reason": "A typed rename prompt stands in for form mounting, focus and requestSubmit. Real EditorView transactions exercise the submitted name and keep concurrent edits while applying the deterministic server response."
+        },
+        {
+          "cases": [
+            "cm6:c80d1a9c309f2d03511bff780ca1c8f411c3f9568a4ad67e0467d49a264c8174"
+          ],
+          "status": "adapted",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/lsp-client-editor/command_cases.ml",
+            "binding": "cases",
+            "key": "title",
+            "name": "formatDocument can make format requests"
+          },
+          "reason": "An EditorView format command and deterministic response exercise formatting options and the edited document. The fixture replaces the browser and server transport."
+        },
+        {
+          "cases": [
+            "cm6:0b716c4b03a53a26170dec8bd770048f19685bbd5fad8daf729dc5a8b10e562e"
+          ],
+          "status": "adapted",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/lsp-client-editor/completion_cases.ml",
+            "binding": "cases",
+            "key": "title",
+            "prefix": "LSPClient completion "
+          },
+          "reason": "A deterministic server and scheduler deliver results after typing. Typed ArrowDown and Enter events exercise selection and acceptance. The fake popup checks the selected documentation and class without a browser completionInfo element or visual layout."
+        },
+        {
+          "cases": [
             "cm6:ca0657f509fd7d0ff781e488f339626722d9fffc48b407aeda756c3a6c3efd0a",
             "cm6:46a1211c0757136993cde0ce8a73e0330c360c8d05a4a1e3dda61d478d0bfaeb",
-            "cm6:5d3ff55b17c1353a9e4fd9c8174952cd19bf0d2fc13b23d2b4cc0c9020d84911",
-            "cm6:82b16d6db26b4ad28ba4797c1cf94ecce81246ca8c00f97de41235d84a63b634",
+            "cm6:5d3ff55b17c1353a9e4fd9c8174952cd19bf0d2fc13b23d2b4cc0c9020d84911"
+          ],
+          "status": "adapted",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/lsp-client-editor/completion_cases.ml",
+            "binding": "cases",
+            "key": "title",
+            "prefix": "LSPClient completion "
+          },
+          "reason": "Real EditorView transactions with deterministic results verify snippet expansion with a literal dollar escape, auto-import edits, and mapping an additional edit across the inserted header."
+        },
+        {
+          "cases": [
+            "cm6:82b16d6db26b4ad28ba4797c1cf94ecce81246ca8c00f97de41235d84a63b634"
+          ],
+          "status": "adapted",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/lsp-client-editor/tooltip_cases.ml",
+            "binding": "cases",
+            "key": "title",
+            "name": "343 can retrieve hover info"
+          },
+          "reason": "A typed offset replaces browser pointer geometry. A single-quote-only StreamLanguage drives production Lezer highlighting. The fake tooltip checks its anchor and exact tok-string output. Browser hit testing, mount and layout, and the full JavaScript grammar are outside this run."
+        },
+        {
+          "cases": [
             "cm6:8d0d458f9679e5f4f114910567f835aa6d6b8eae41af63aa3b571268e326f185"
           ],
-          "status": "blocked",
-          "reason": "Requires the rename, format, completion, hover and signature editor integrations."
+          "status": "adapted",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/lsp-client-editor/tooltip_cases.ml",
+            "binding": "cases",
+            "key": "title",
+            "name": "363 can display a signature"
+          },
+          "reason": "Real EditorView commands use deterministic signature results with tuple labels and change the active parameter from b to y. The fake tooltip captures the HTML and anchor. Browser DOM mounting and layout are outside this run."
         }
-      ],
-      "review": {
-        "reason": "Fourteen runnable cases are registered by imperative run calls, including changed names. Map each ID to an exact call or named binding and record the fake transport and clock adaptation.",
-        "files": [
-          "test/lsp-client/lsp_cases.ml"
-        ]
-      }
+      ]
     },
     {
       "package": "lang-javascript",
