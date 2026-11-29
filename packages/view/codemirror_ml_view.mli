@@ -1,1 +1,3 @@
-(** Backend-neutral editor view library namespace corresponding to upstream @codemirror/view. *)
+(** Backend-neutral editor view library corresponding to [@codemirror/view]. *)
+
+module Theme = Theme

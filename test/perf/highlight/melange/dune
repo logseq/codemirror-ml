@@ -1,0 +1,7 @@
+(melange.emit
+ (target output)
+ (alias melange-highlight-perf)
+ (module_systems commonjs)
+ (preprocess
+  (pps melange.ppx))
+ (libraries highlight_perf))

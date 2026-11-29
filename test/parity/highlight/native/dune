@@ -1,0 +1,5 @@
+(test
+ (name run)
+ (package codemirror-ml)
+ (modes native)
+ (libraries highlight_cases))

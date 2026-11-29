@@ -1,0 +1,9 @@
+(library
+ (name codemirror_ml_theme_one_dark)
+ (public_name codemirror-ml.theme_one_dark)
+ (modes native byte melange)
+ (libraries
+  codemirror-ml.language
+  codemirror-ml.lezer_highlight
+  codemirror-ml.style_mod
+  codemirror-ml.view))

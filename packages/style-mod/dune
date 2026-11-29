@@ -1,0 +1,4 @@
+(library
+ (name codemirror_ml_style_mod)
+ (public_name codemirror-ml.style_mod)
+ (modes native byte melange))

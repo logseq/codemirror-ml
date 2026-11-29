@@ -1,0 +1,8 @@
+(library
+ (name codemirror_ml_language)
+ (public_name codemirror-ml.language)
+ (modes native byte melange)
+ (libraries
+  codemirror-ml.lezer_highlight
+  codemirror-ml.style_mod
+  codemirror-ml.view))

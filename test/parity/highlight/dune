@@ -1,0 +1,9 @@
+(library
+ (name highlight_cases)
+ (modes native melange)
+ (libraries
+  codemirror-ml.theme_one_dark
+  codemirror-ml.language
+  codemirror-ml.lezer_highlight
+  codemirror-ml.style_mod
+  codemirror-ml.view))
