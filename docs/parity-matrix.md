@@ -86,7 +86,7 @@ implementation slices and their recorded runs.
 | Upstream workspace | Covered | Adapted | Blocked | Missing |
 | --- | ---: | ---: | ---: | ---: |
 | state | 172 | 0 | 0 | 0 |
-| view | 118 | 14 | 4 | 257 |
+| view | 122 | 14 | 0 | 257 |
 | language | 11 | 2 | 0 | 0 |
 | commands | 95 | 48 | 57 | 0 |
 | search | 49 | 0 | 0 | 0 |
@@ -105,7 +105,7 @@ implementation slices and their recorded runs.
 | lang-liquid | 0 | 0 | 0 | 26 |
 | lang-less | 0 | 0 | 0 | 21 |
 | lang-jinja | 0 | 0 | 0 | 37 |
-| **Total** | 445 | 96 | 90 | 568 |
+| **Total** | 449 | 96 | 86 | 568 |
 
 <!-- END GENERATED OCAML CASE COVERAGE -->
 
@@ -998,15 +998,17 @@ along with nine supplemental invariants, via `dune runtest` and
 `dune build @melange-tests`.
 
 Of the 369 pinned View web cases, 214 have deterministic adaptations on both
-backends and 94 run in Chromium. 61 remain open, comprising 57
-browser-input adapter cases and four hover-tooltip cases. The [exact case inventory](view-web-case-coverage.md)
+backends and 98 run in Chromium. The 57 remaining cases require the
+browser-input adapter. The [exact case inventory](view-web-case-coverage.md)
 records each upstream title, source line, status and corresponding suite.
 The generated OCaml coverage table above recognizes literal test registrations.
 The case inventory also credits verified imperative and parameterized suites.
 
-The Melange adapter uses the existing DOM and Style_mod host. Trusted IME
-transactions, DOM mutation readback and repair, and Firefox and Safari
-behavior remain open. A reduced VisualViewport fallback is verified by a
+The Melange adapter uses the existing DOM and Style_mod host, including
+scoped editor and base themes. The tooltip suites exercise hover ordering and
+cancellation, placement, portal relocation, and disposal. Native tooltip size
+changes use toolkit invalidation. Trusted IME transactions, DOM mutation
+readback and repair, and Firefox and Safari behavior remain open. A reduced VisualViewport fallback is verified by a
 Chromium adapter contract. Real mobile pinch and on-screen keyboard
 scenarios remain unverified. Native geometry depends on the toolkit host. Per-line native text
 direction and inline virtual gap sizing need toolkit support.
@@ -1018,6 +1020,18 @@ Retained subtrees keep their block, leaf and handle entries. The top-level
 index still composes entries for the visible plan, and a shifted tile can
 reuse its host handle after reconstruction. Unsafe crossing boundaries fall
 back to rebuilding their containing scope.
+
+The retained benchmark (`dune build @view-retained-perf-native` and
+`@view-retained-perf-melange`) alternates one-code-unit edits and selection
+marks on a 20,000-line document with 40,000 syntax marks, two 300-line
+windows and one block wrapper. In 120 updates on macOS arm64, native took
+3.19 ms and allocated 16.66 MB incrementally, and took 660.74 ms and
+allocated 971.76 MB when rebuilding the visible plan. Melange on Node 24
+took 21.28 ms and sampled 55.46 MB incrementally, and took 1,520.29 ms
+and sampled 3.93 GB for rebuilding. The last update shares 593 top-level
+tiles incrementally and zero in the rebuild on both runtimes. These
+measurements use the same integer host. Chromium DOM identity is tested
+separately.
 
 The [View performance suite](../test/perf/view/README.md) separates
 throughput from allocation reporting and shares its workloads between native

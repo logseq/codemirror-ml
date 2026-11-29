@@ -896,8 +896,17 @@
             "cm6:0c7d195fd188f7a9246c3518fcb7906ffe000ed643d03207b3d234c4823ec001",
             "cm6:57d0cb8e4882e50ec413f00b023ccc3975eaf4a064704fad799320a33d596b89"
           ],
-          "status": "blocked",
-          "reason": "Requires the hover tooltip extension and tooltip host mounting."
+          "status": "covered",
+          "targets": [
+            "native",
+            "melange-node",
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/upstream/view/tooltip/tooltip_cases.ml",
+            "binding": "cases",
+            "key": "title"
+          }
         }
       ]
     },

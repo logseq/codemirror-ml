@@ -2,7 +2,7 @@
 
 Pinned upstream commit `139478818ccfd18b2625d3b6a7e5449087065225`. The 24 Node HeightMap cases are tracked separately in the [parity matrix](parity-matrix.md).
 
-The 214 adaptations run in native OCaml and Melange with Node. They substitute deterministic inputs for browser-dependent observations. The 94 direct cases run in Chromium. Where a case has both types of tests, this table counts it under Chromium.
+The 214 adaptations run in native OCaml and Melange with Node. They substitute deterministic inputs for browser-dependent observations. The 98 direct cases run in Chromium. Where a case has both types of tests, this table counts it under Chromium.
 
 | Upstream file | Adapted | Chromium | Browser | Browser input adapter | Host feature | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -15,9 +15,9 @@ The 214 adaptations run in native OCaml and Melange with Node. They substitute d
 | `webtest-draw.ts` | 14 | 13 | 0 | 0 | 0 | 27 |
 | `webtest-events.ts` | 7 | 0 | 0 | 0 | 0 | 7 |
 | `webtest-extension.ts` | 6 | 0 | 0 | 0 | 0 | 6 |
-| `webtest-hover.ts` | 0 | 0 | 0 | 0 | 4 | 4 |
+| `webtest-hover.ts` | 0 | 4 | 0 | 0 | 0 | 4 |
 | `webtest-motion.ts` | 0 | 2 | 0 | 0 | 0 | 2 |
-| **Total** | 214 | 94 | 0 | 57 | 4 | 369 |
+| **Total** | 214 | 98 | 0 | 57 | 0 | 369 |
 
 Line numbers and titles follow the pinned upstream manifest.
 
@@ -482,14 +482,14 @@ DOM identity cases run against the mounted EditorView in [the retained Chromium 
 
 [Pinned source](https://code.haverbeke.berlin/codemirror/view/src/commit/139478818ccfd18b2625d3b6a7e5449087065225/test/webtest-hover.ts)
 
-Requires the hover tooltip extension and tooltip host mounting.
+[The four shared hover cases](../test/upstream/view/tooltip/tooltip_cases.ml) run through native retained and Melange Node deterministic hosts and a mounted Chromium editor. Their registry entries list all three targets.
 
 | Line | Status | Upstream title |
 | ---: | --- | --- |
-| 57 | Host feature | hoverTooltip renders one tooltip view in container |
-| 64 | Host feature | hoverTooltip renders two tooltip views in container |
-| 72 | Host feature | hoverTooltip adds tooltip view if mouse moves into the range |
-| 85 | Host feature | hoverTooltip removes tooltip view if mouse moves outside of the range |
+| 57 | Chromium | hoverTooltip renders one tooltip view in container |
+| 64 | Chromium | hoverTooltip renders two tooltip views in container |
+| 72 | Chromium | hoverTooltip adds tooltip view if mouse moves into the range |
+| 85 | Chromium | hoverTooltip removes tooltip view if mouse moves outside of the range |
 
 ## webtest-motion.ts
 
