@@ -96,7 +96,48 @@ let test_simple_mode () =
     <> [ (0, 1, Some "plain"); (1, 2, Some "positive") ]
   then failwith "lone UTF-16 code unit"
 
+let test_rust () =
+  let mode = Rust.rust in
+  check_lines "rust" mode Rust_golden.lines;
+  check_metadata mode ~name:"rust" ~line:"//" ~block:("/*", "*/")
+    ~electric:[ ("}", true); ("\t}", true); (" } ", false); ("]", false) ]
+    ()
+
+let test_factor () =
+  let mode = Factor.factor in
+  check_lines "factor" mode Factor_golden.lines;
+  check_metadata mode ~name:"factor" ~line:"!" ()
+
+let test_nsis () =
+  let mode = Nsis.nsis in
+  check_lines "nsis" mode Nsis_golden.lines;
+  check_metadata mode ~name:"nsis" ~line:"#" ~block:("/*", "*/")
+    ~electric:
+      [
+        ("  SectionGroupEnd", true);
+        ("functionEND", true);
+        ("!ENDIF", true);
+        ("${LoopUntil}", true);
+        ("${endunless}", true);
+        ("${EndSelect}", false);
+        ("!else", false);
+        ("SectionEnd ", false);
+      ]
+    ()
+
 let () =
   test_simple_mode ();
-  Printf.printf "legacy simple mode: %d pinned lines\n"
-    (List.length Simple_mode_golden.lines)
+  test_rust ();
+  test_factor ();
+  test_nsis ();
+  let counts =
+    List.map List.length
+      [
+        Simple_mode_golden.lines;
+        Rust_golden.lines;
+        Factor_golden.lines;
+        Nsis_golden.lines;
+      ]
+  in
+  Printf.printf "legacy simple modes: %d pinned lines\n"
+    (List.fold_left ( + ) 0 counts)
