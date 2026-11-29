@@ -1,7 +1,7 @@
 # StreamLanguage specification
 
 Port `@codemirror/language` 6.13.1's `src/stream-parser.ts` and seven
-`test/test-stream.ts` cases at upstream revision
+`test/test-stream-parser.ts` cases at upstream revision
 `21a38068286652eceb17d8e02da88cbed52f8263`.
 
 ## Public contract

@@ -4,7 +4,8 @@
   test_doc_input
   test_fold_state
   test_indent_state
-  test_language_state)
+  test_language_state
+  test_stream_language)
  (package codemirror-ml)
  (modes native)
  (libraries codemirror-ml.language))
@@ -33,4 +34,5 @@
    (run node %{dep:output/test/upstream/language/test_doc_input.js})
    (run node %{dep:output/test/upstream/language/test_fold_state.js})
    (run node %{dep:output/test/upstream/language/test_indent_state.js})
-   (run node %{dep:output/test/upstream/language/test_language_state.js}))))
+   (run node %{dep:output/test/upstream/language/test_language_state.js})
+   (run node %{dep:output/test/upstream/language/test_stream_language.js}))))
