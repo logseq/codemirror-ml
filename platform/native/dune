@@ -2,4 +2,5 @@
  (name codemirror_ml_native)
  (public_name codemirror-ml.native)
  (modes native byte)
- (libraries codemirror-ml.view))
+ (private_modules fake_clock fake_surface)
+ (libraries codemirror-ml.unicode codemirror-ml.view))
