@@ -414,7 +414,7 @@ let indent_range ?tree state ~from ~to_ =
   in
   Editor_state.changes state (Change_set.Specs (collect [] from))
 
-let indent_on_input_rule = Language.Data.key ()
+let indent_on_input_rule = Editor_state.Language_data.indent_on_input
 let dont_indent_beyond = 200
 
 let input_filter tr =

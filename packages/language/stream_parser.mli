@@ -26,3 +26,10 @@ val define :
     [token_table] extends the standard highlight tags. The optional [indent]
     callback receives the complete indentation context and takes precedence over
     the tokenizer's unit-width callback. *)
+
+val define_legacy :
+  ('state, Codemirror_ml_state.Editor_state.Language_data.value list)
+    Codemirror_ml_streamparser.Stream_parser.t ->
+  Language.t
+(** Install a legacy mode as a CodeMirror language, with its typed metadata
+    available through the editor's language data queries. *)

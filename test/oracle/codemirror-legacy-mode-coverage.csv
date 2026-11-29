@@ -1,0 +1,104 @@
+upstream_module,upstream_runtime_exports,ocaml_module,ocaml_exports,status,native,melange,test_evidence,notes
+mode/apl.js,apl,Apl,apl,complete,pass,pass,test/upstream/legacy_small,
+mode/asciiarmor.js,asciiArmor,Asciiarmor,ascii_armor,complete,pass,pass,test/upstream/legacy_formats,
+mode/asn1.js,asn1,Asn1,asn1,complete,pass,pass,test/upstream/legacy_hardware/asn1,
+mode/asterisk.js,asterisk,Asterisk,asterisk,complete,pass,pass,test/upstream/legacy_misc/asterisk,
+mode/brainfuck.js,brainfuck,Brainfuck,brainfuck,complete,pass,pass,test/upstream/legacy_small,Direct token call at EOL raises OCaml Invalid_argument for the upstream throw
+mode/clike.js,clike c cpp java csharp scala kotlin shader nesC objectiveC objectiveCpp squirrel ceylon dart,Clike,context_kind context_indentation context_column context_alignment context_token parent_context state_context state_indentation at_start_of_line previous_token set_tokenizer words recognize config clike c cpp java csharp scala kotlin shader nes_c objective_c objective_cpp squirrel ceylon dart,complete,pass,pass,test/upstream/legacy_systems,Preserves shared C-like context alignment and Ceylon's module-scoped interpolation
+mode/clojure.js,clojure,Clojure,clojure,complete,pass,pass,test/upstream/legacy_functional,Preserves shared indentation frames across shallow copies
+mode/cmake.js,cmake,Cmake,cmake,complete,pass,pass,test/upstream/legacy_config,
+mode/cobol.js,cobol,Cobol,cobol,complete,pass,pass,test/upstream/legacy_hardware/cobol,
+mode/coffeescript.js,coffeeScript,Coffeescript,coffee_script,complete,pass,pass,test/upstream/legacy_web/coffeescript,
+mode/commonlisp.js,commonLisp,Commonlisp,common_lisp,complete,pass,pass,test/upstream/legacy_functional,Preserves shared indentation frames across shallow copies
+mode/crystal.js,crystal,Crystal,crystal,complete,pass,pass,test/upstream/legacy_systems/crystal,
+mode/css.js,mkCSS keywords css sCSS less gss,Css,set_tokenizer keywords default_config mk_css css s_css less gss,complete,pass,pass,test/upstream/legacy_styles/css,
+mode/cypher.js,cypher,Cypher,cypher,complete,pass,pass,test/upstream/legacy_small/cypher,Preserves nested context aliasing across copies
+mode/d.js,d,D,d,complete,pass,pass,test/upstream/legacy_systems,Preserves context alignment aliasing across copies
+mode/diff.js,diff,Diff,diff,complete,pass,pass,test/upstream/legacy_formats,
+mode/dockerfile.js,dockerFile,Dockerfile,docker_file,complete,pass,pass,test/upstream/legacy_simple,
+mode/dtd.js,dtd,Dtd,dtd,complete,pass,pass,test/upstream/legacy_config,
+mode/dylan.js,dylan,Dylan,dylan,complete,pass,pass,test/upstream/legacy_misc/dylan,
+mode/ebnf.js,ebnf,Ebnf,ebnf,complete_with_deviation,pass,pass,test/upstream/legacy_functional,Consumes raw ECMAScript line terminators in quotes and comments where upstream may hang
+mode/ecl.js,ecl,Ecl,ecl,complete,pass,pass,test/upstream/legacy_misc/ecl,
+mode/eiffel.js,eiffel,Eiffel,eiffel,complete,pass,pass,test/upstream/legacy_small/eiffel,
+mode/elm.js,elm,Elm,elm,complete,pass,pass,test/upstream/legacy_functional,
+mode/erlang.js,erlang,Erlang,erlang,complete,pass,pass,test/upstream/legacy_python/erlang,
+mode/factor.js,factor,Factor,factor,complete,pass,pass,test/upstream/legacy_simple,
+mode/fcl.js,fcl,Fcl,fcl,complete,pass,pass,test/upstream/legacy_shell,
+mode/forth.js,forth,Forth,forth,complete,pass,pass,test/upstream/legacy_shell,
+mode/fortran.js,fortran,Fortran,fortran,complete,pass,pass,test/upstream/legacy_science/mathematica_fortran,
+mode/gas.js,gas gasArm,Gas,gas gas_arm,complete,pass,pass,test/upstream/legacy_hardware/gas,Prototype-named words raise Invalid_argument in token; upstream fails when it consumes the resulting non-string style
+mode/gherkin.js,gherkin,Gherkin,gherkin,complete,pass,pass,test/upstream/legacy_small/gherkin,
+mode/go.js,go,Go,go,complete,pass,pass,test/upstream/legacy_systems,Preserves shared case and delimiter state across copies
+mode/groovy.js,groovy,Groovy,groovy,complete,pass,pass,test/upstream/legacy_systems/groovy,Preserves shared nested flags and tokenizer continuations across copies
+mode/haskell.js,haskell,Haskell,haskell,complete,pass,pass,test/upstream/legacy_functional,
+mode/haxe.js,haxe hxml,Haxe,haxe hxml,complete,pass,pass,test/upstream/legacy_systems/haxe,
+mode/http.js,http,Http,http,complete,pass,pass,test/upstream/legacy_formats,
+mode/idl.js,idl,Idl,idl,complete,pass,pass,test/upstream/legacy_science/idl_yacas,
+mode/javascript.js,javascript json jsonld typescript,Javascript,javascript json jsonld typescript,complete,pass,pass,test/upstream/legacy_web/javascript,
+mode/jinja2.js,jinja2,Jinja2,block_comment_line jinja2,complete,pass,pass,test/upstream/legacy_python/jinja2,
+mode/julia.js,julia,Julia,julia,complete,pass,pass,test/upstream/legacy_science/julia_modelica,
+mode/livescript.js,liveScript,Livescript,live_script,complete,pass,pass,test/upstream/legacy_web/livescript,
+mode/lua.js,lua,Lua,lua,complete,pass,pass,test/upstream/legacy_shell,
+mode/mathematica.js,mathematica,Mathematica,mathematica,complete,pass,pass,test/upstream/legacy_science/mathematica_fortran,
+mode/mbox.js,mbox,Mbox,mbox,complete,pass,pass,test/upstream/legacy_formats,
+mode/mirc.js,mirc,Mirc,mirc,complete,pass,pass,test/upstream/legacy_misc/mirc,
+mode/mllike.js,oCaml fSharp sml,Mllike,o_caml f_sharp sml,complete,pass,pass,test/upstream/legacy_functional,
+mode/modelica.js,modelica,Modelica,modelica,complete,pass,pass,test/upstream/legacy_science/julia_modelica,
+mode/mscgen.js,mscgen msgenny xu,Mscgen,mscgen msgenny xu,complete,pass,pass,test/upstream/legacy_misc/mscgen,
+mode/mumps.js,mumps,Mumps,mumps,complete,pass,pass,test/upstream/legacy_small,
+mode/nginx.js,nginx,Nginx,nginx,complete,pass,pass,test/upstream/legacy_config/nginx,
+mode/nsis.js,nsis,Nsis,nsis,complete,pass,pass,test/upstream/legacy_simple,
+mode/ntriples.js,ntriples,Ntriples,ntriples,complete,pass,pass,test/upstream/legacy_config,
+mode/octave.js,octave,Octave,octave,complete,pass,pass,test/upstream/legacy_shell,
+mode/oz.js,oz,Oz,oz indent_on_inut,complete,pass,pass,test/upstream/legacy_functional,
+mode/pascal.js,pascal,Pascal,pascal,complete,pass,pass,test/upstream/legacy_shell,
+mode/pegjs.js,pegjs,Pegjs,pegjs,complete_with_deviation,pass,pass,test/upstream/legacy_web/pegjs,Consumes raw line separators in strings and block comments where upstream may hang
+mode/perl.js,perl,Perl,perl,complete,pass,pass,test/upstream/legacy_scripting/perl,
+mode/pig.js,pig,Pig,pig,complete,pass,pass,test/upstream/legacy_data/rdf_pig,
+mode/powershell.js,powerShell,Powershell,power_shell,complete,pass,pass,test/upstream/legacy_scripting/powershell,
+mode/properties.js,properties,Properties,properties,complete,pass,pass,test/upstream/legacy_formats,
+mode/protobuf.js,protobuf,Protobuf,protobuf,complete,pass,pass,test/upstream/legacy_formats,
+mode/pug.js,pug,Pug,pug,partial,pass,pass,test/upstream/legacy_web/pug,The JavaScript attribute probe recognizes lexical boundaries but does not reject every malformed ECMAScript expression; for example -x ** 2 and /foo(/
+mode/puppet.js,puppet,Puppet,puppet,complete,pass,pass,test/upstream/legacy_python/puppet,
+mode/python.js,mkPython python cython,Python,pattern mk_python python cython,complete,pass,pass,test/upstream/legacy_python/python,
+mode/q.js,q,Q,q,complete,pass,pass,test/upstream/legacy_shell,
+mode/r.js,r,R,r,complete,pass,pass,test/upstream/legacy_science/r_sas,
+mode/rpm.js,rpmChanges rpmSpec,Rpm,rpm_changes rpm_spec,complete,pass,pass,test/upstream/legacy_config/rpm,
+mode/ruby.js,ruby,Ruby,ruby,complete,pass,pass,test/upstream/legacy_scripting/ruby,indent_number preserves NaN on malformed interpolation; integer indent returns None
+mode/rust.js,rust,Rust,rust,complete,pass,pass,test/upstream/legacy_simple,
+mode/sas.js,sas,Sas,sas,complete,pass,pass,test/upstream/legacy_science/r_sas,
+mode/sass.js,sass,Sass,sass,complete,pass,pass,test/upstream/legacy_styles/sass,
+mode/scheme.js,scheme,Scheme,scheme,complete,pass,pass,test/upstream/legacy_functional,
+mode/shell.js,shell,Shell,shell,complete,pass,pass,test/upstream/legacy_shell,
+mode/sieve.js,sieve,Sieve,sieve,complete,pass,pass,test/upstream/legacy_data/sieve,
+mode/simple-mode.js,simpleMode,Simple_mode,regexp rule mode_name merge_tokens dont_indent_states simple_mode simple_mode_exn,complete,pass,pass,test/upstream/legacy_simple,
+mode/smalltalk.js,smalltalk,Smalltalk,smalltalk,complete,pass,pass,test/upstream/legacy_misc/smalltalk,indent_number preserves fractional columns; integer indent truncates
+mode/solr.js,solr,Solr,solr,complete,pass,pass,test/upstream/legacy_config/solr,
+mode/sparql.js,sparql,Sparql,sparql,complete,pass,pass,test/upstream/legacy_data/rdf_pig,
+mode/spreadsheet.js,spreadsheet,Spreadsheet,spreadsheet,complete_with_deviation,pass,pass,test/upstream/legacy_config/spreadsheet,Consumes a raw ECMAScript line terminator in string content where upstream may hang
+mode/sql.js,sql standardSQL msSQL mySQL mariaDB sqlite cassandra plSQL hive pgSQL gql gpSQL sparkSQL esper,Sql,sql standard_sql ms_sql my_sql maria_db sqlite cassandra pl_sql hive pg_sql gql gp_sql spark_sql esper,complete,pass,pass,test/upstream/legacy_data/sql,
+mode/stex.js,stex stexMath,Stex,stex stex_math,complete,pass,pass,test/upstream/legacy_data/stex,
+mode/stylus.js,stylus,Stylus,stylus,complete,pass,pass,test/upstream/legacy_styles/stylus,Preserves context alignment aliasing across copies
+mode/swift.js,swift,Swift,swift,complete,pass,pass,test/upstream/legacy_systems/swift,
+mode/tcl.js,tcl,Tcl,tcl,complete,pass,pass,test/upstream/legacy_shell,
+mode/textile.js,textile,Textile,textile,complete,pass,pass,test/upstream/legacy_styles/textile,
+mode/tiddlywiki.js,tiddlyWiki,Tiddlywiki,tiddly_wiki,complete,pass,pass,test/upstream/legacy_styles/tiddlywiki,
+mode/tiki.js,tiki,Tiki,tiki,complete,pass,pass,test/upstream/legacy_styles/tiki,
+mode/toml.js,toml,Toml,toml,complete_with_deviation,pass,pass,test/upstream/legacy_formats,Consumes U+2028 after a quote where upstream hangs
+mode/troff.js,troff,Troff,troff,complete,pass,pass,test/upstream/legacy_small,
+mode/ttcn-cfg.js,ttcnCfg,Ttcn_cfg,ttcn_cfg,complete,pass,pass,test/upstream/legacy_hardware/ttcn_cfg,
+mode/ttcn.js,ttcn,Ttcn,ttcn,complete,pass,pass,test/upstream/legacy_hardware/ttcn,
+mode/turtle.js,turtle,Turtle,turtle,complete,pass,pass,test/upstream/legacy_data/rdf_pig,
+mode/vb.js,vb,Vb,vb,complete,pass,pass,test/upstream/legacy_scripting/vb,
+mode/vbscript.js,vbScript vbScriptASP,Vbscript,vb_script vb_script_asp,complete,pass,pass,test/upstream/legacy_scripting/vbscript,
+mode/velocity.js,velocity,Velocity,velocity,complete,pass,pass,test/upstream/legacy_python/velocity,
+mode/verilog.js,verilog tlv,Verilog,verilog tlv,complete,pass,pass,test/upstream/legacy_hardware/verilog,Preserves sharing of pending delimiter alignment in Verilog and TL-Verilog
+mode/vhdl.js,vhdl,Vhdl,vhdl,complete,pass,pass,test/upstream/legacy_hardware/vhdl,Preserves shared delimiter alignment across copies
+mode/wast.js,wast,Wast,wast,complete,pass,pass,test/upstream/legacy_simple,
+mode/webidl.js,webIDL,Webidl,web_idl,complete,pass,pass,test/upstream/legacy_config,
+mode/xml.js,mkXML xml html,Xml,mk_xml xml html skip_attribute xml_current_tag xml_current_context,complete,pass,pass,test/upstream/legacy_data/xml,Custom multiline indent factors and indent_number preserve fractional columns
+mode/xquery.js,xQuery,Xquery,x_query,complete_with_deviation,pass,pass,test/upstream/legacy_data/xquery,Consumes an unfinished quoted EQName through end of line where upstream hangs
+mode/yacas.js,yacas,Yacas,yacas,complete,pass,pass,test/upstream/legacy_science/idl_yacas,
+mode/yaml.js,yaml,Yaml,yaml,complete,pass,pass,test/upstream/legacy_formats,
+mode/z80.js,z80 ez80,Z80,z80 ez80,complete,pass,pass,test/upstream/legacy_small,

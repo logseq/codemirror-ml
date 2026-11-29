@@ -1,0 +1,20 @@
+(test
+ (name cypher_cases)
+ (package codemirror-ml)
+ (modes native)
+ (libraries codemirror-ml.legacy-modes codemirror-ml.regexp.native))
+
+(melange.emit
+ (target cypher_output)
+ (alias melange-compile)
+ (module_systems commonjs)
+ (libraries codemirror-ml.legacy-modes codemirror-ml.regexp.melange))
+
+(rule
+ (alias melange-tests)
+ (deps
+  (alias melange-compile))
+ (action
+  (run
+   node
+   %{dep:cypher_output/test/upstream/legacy_small/cypher/cypher_cases.js})))

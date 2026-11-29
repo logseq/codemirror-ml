@@ -48,6 +48,11 @@ val compile : ?flags:string -> Utf16.t -> (t, compile_error) result
     surrogate pair can match from the start of that pair. *)
 val exec : ?last_index:int -> t -> Utf16.t -> match_ option * int
 
+val exec_suffix : ?last_index:int -> t -> Utf16.t -> start:int -> match_ option * int
+(** Execute against the suffix beginning at [start]. Anchors, captures and
+    [last_index] are relative to the suffix. Repeated calls share the prepared
+    input, without converting every suffix from UTF-16 code units. *)
+
 (** All ranges are half-open and measured in UTF-16 code units. *)
 val span : match_ -> span
 

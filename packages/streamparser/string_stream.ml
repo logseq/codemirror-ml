@@ -2,6 +2,10 @@
    Copyright (C) 2018-2021 by Marijn Haverbeke and others. See LICENSE. *)
 
 module Text = Codemirror_unicode.Utf16
+module Line_cache = Codemirror_ml_typed_key.Make ()
+
+type 'a cache_key = 'a Line_cache.t
+let cache_key = Line_cache.create
 
 let is_whitespace_code_unit = function
   | 0x0009 | 0x000a | 0x000b | 0x000c | 0x000d | 0x0020 | 0x00a0 | 0x1680
@@ -19,6 +23,7 @@ type t = {
   mutable last_column_pos : int;
   mutable last_column_value : int;
   mutable cached_indentation : int option;
+  mutable cached_line : Line_cache.packed option;
 }
 
 let create ?override_indent ~tab_size ~indent_unit string =
@@ -33,13 +38,27 @@ let create ?override_indent ~tab_size ~indent_unit string =
     last_column_pos = 0;
     last_column_value = 0;
     cached_indentation = None;
+    cached_line = None;
   }
 
 let string stream = stream.string
 let set_string stream string =
   if stream.string != string then (
     stream.string <- string;
-    stream.cached_indentation <- None)
+    stream.cached_indentation <- None;
+    stream.cached_line <- None)
+
+let memoize_line key prepare stream =
+  let cached = match stream.cached_line with
+    | None -> None
+    | Some packed -> Line_cache.project key packed
+  in
+  match cached with
+  | Some value -> value
+  | None ->
+      let value = prepare stream.string in
+      stream.cached_line <- Some (Line_cache.pack key value);
+      value
 let indent_unit stream = stream.indent_unit
 let set_indent_unit stream indent_unit = stream.indent_unit <- indent_unit
 let pos stream = stream.pos

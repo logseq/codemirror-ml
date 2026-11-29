@@ -115,6 +115,10 @@ module Data : sig
 
   val get : 'a key -> t -> 'a option
 
+  val of_values : Codemirror_ml_state.Editor_state.Language_data.value list -> t
+  (** Use an existing typed property list. Queries take the first value for
+      each key. *)
+
   val combine : ?base:t -> t list -> t list
   (** Keep contributions in their supplied precedence order, with optional
       default data after the last contribution. *)

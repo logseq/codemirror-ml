@@ -163,6 +163,8 @@ module Data = struct
     in
     List.find_map project data
 
+  let of_values values = values
+
   let combine ?base contributions =
     match base with
     | None -> contributions
