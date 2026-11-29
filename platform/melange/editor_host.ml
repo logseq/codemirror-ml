@@ -1,0 +1,291 @@
+module View = Codemirror_ml_view
+module Core = View.View_host
+module Event = View.View_event
+module E = View.Editor_view
+module Range = Codemirror_ml_state.Selection_range
+
+type event =
+  | Plain of [ `Plain ] Input.event
+  | Keyboard of [ `Keyboard ] Input.event
+  | Mouse of [ `Mouse ] Input.event
+  | Touch of [ `Touch ] Input.event
+  | Text_input of [ `Text_input ] Input.event
+  | Composition of [ `Composition ] Input.event
+  | Clipboard of [ `Clipboard ] Input.event
+  | Drag of [ `Drag ] Input.event
+
+let keys : (string, event Event.key) Hashtbl.t = Hashtbl.create 24
+
+let event_key name =
+  match Hashtbl.find_opt keys name with
+  | Some key -> key
+  | None ->
+      let key = Event.define name in
+      Hashtbl.add keys name key;
+      key
+
+external now_ms : unit -> float = "now" [@@mel.scope "Date"]
+external request_frame : Dom.window -> (float -> unit) -> int = "requestAnimationFrame" [@@mel.send]
+external cancel_frame : Dom.window -> int -> unit = "cancelAnimationFrame" [@@mel.send]
+external defer : (unit -> unit) -> unit = "queueMicrotask"
+external inner_width : Dom.window -> float = "innerWidth" [@@mel.get]
+external inner_height : Dom.window -> float = "innerHeight" [@@mel.get]
+external offset_width : Dom.element -> float = "offsetWidth" [@@mel.get]
+external offset_height : Dom.element -> float = "offsetHeight" [@@mel.get]
+external client_width : Dom.element -> float = "clientWidth" [@@mel.get]
+external client_height : Dom.element -> float = "clientHeight" [@@mel.get]
+external client_left : Dom.element -> float = "clientLeft" [@@mel.get]
+external client_top : Dom.element -> float = "clientTop" [@@mel.get]
+external scroll_height : Dom.element -> float = "scrollHeight" [@@mel.get]
+external is_connected : Dom.node -> bool = "isConnected" [@@mel.get]
+type style
+external computed_style : Dom.window -> Dom.element -> style = "getComputedStyle" [@@mel.send]
+external property : style -> string -> string = "getPropertyValue" [@@mel.send]
+
+let px value fallback =
+  let length = String.length value in
+  if length > 2 && String.sub value (length - 2) 2 = "px" then
+    match float_of_string_opt (String.sub value 0 (length - 2)) with
+    | Some value when Float.is_finite value -> value
+    | _ -> fallback
+  else fallback
+
+let view_rect box : Core.rect =
+  { left = Geometry.left box; top = Geometry.top box;
+    right = Geometry.right box; bottom = Geometry.bottom box }
+
+let sync_attributes element previous next =
+  List.iter
+    (fun (name, _) -> if not (List.mem_assoc name next) then Dom.remove_attribute element name)
+    previous;
+  List.iter
+    (fun (name, value) ->
+      if List.assoc_opt name previous <> Some value then Dom.set_attribute element name value)
+    next
+
+let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
+    ?(position = fun ~assoc:_ _ -> None) ?(hit_test = fun ~precise:_ _ -> None)
+    ?scroll_into_view ?(destroy = fun () -> ()) ~render () =
+  let document = Dom.document_of_root root in
+  let window = Dom.window document in
+  let scratch = lazy (Geometry.scratch document) in
+  let node = Dom.node_of_element content in
+  let content_target = Dom.target_of_node node in
+  let event_target name =
+    if name = "scroll" then Dom.target_of_node (Dom.node_of_element scroller)
+    else content_target
+  in
+  let editor_attrs = ref [] and content_attrs = ref [] in
+  let subscriptions = Hashtbl.create 12 in
+  let disposed = ref false in
+  let view = ref None in
+  let names = ref [] in
+  let has_focus () =
+    Dom.has_focus document
+    && match Dom.active_element root with
+       | Some active -> Dom.same_node node (Dom.node_of_element active)
+       | None -> false
+  in
+  let deliver name wrap raw =
+    match !view with
+    | None -> ()
+    | Some view ->
+        (match name with
+         | "compositionstart" | "compositionupdate" -> E.set_composing view true
+         | "compositionend" -> E.set_composing view false
+         | _ -> ());
+        let event =
+          Event.create ~default_prevented:(Input.default_prevented raw)
+            (event_key name) (wrap raw)
+        in
+        if E.handle_event view event then Input.prevent_default raw
+  in
+  let subscribe name =
+    let target = event_target name in
+    let on event wrap = Input.listen target event (deliver name wrap) in
+    match name with
+    | "keydown" -> on Input.keydown (fun event -> Keyboard event)
+    | "keyup" -> on Input.keyup (fun event -> Keyboard event)
+    | "mousedown" -> on Input.mousedown (fun event -> Mouse event)
+    | "mousemove" -> on Input.mousemove (fun event -> Mouse event)
+    | "mouseup" -> on Input.mouseup (fun event -> Mouse event)
+    | "touchstart" -> on Input.touchstart (fun event -> Touch event)
+    | "touchmove" -> on Input.touchmove (fun event -> Touch event)
+    | "touchend" -> on Input.touchend (fun event -> Touch event)
+    | "touchcancel" -> on Input.touchcancel (fun event -> Touch event)
+    | "beforeinput" -> on Input.beforeinput (fun event -> Text_input event)
+    | "input" -> on Input.input (fun event -> Text_input event)
+    | "compositionstart" -> on Input.compositionstart (fun event -> Composition event)
+    | "compositionupdate" -> on Input.compositionupdate (fun event -> Composition event)
+    | "compositionend" -> on Input.compositionend (fun event -> Composition event)
+    | "copy" -> on Input.copy (fun event -> Clipboard event)
+    | "cut" -> on Input.cut (fun event -> Clipboard event)
+    | "paste" -> on Input.paste (fun event -> Clipboard event)
+    | "dragstart" -> on Input.dragstart (fun event -> Drag event)
+    | "dragend" -> on Input.dragend (fun event -> Drag event)
+    | "dragover" -> on Input.dragover (fun event -> Drag event)
+    | "dragleave" -> on Input.dragleave (fun event -> Drag event)
+    | "drop" -> on Input.drop (fun event -> Drag event)
+    | _ -> on (Input.plain name) (fun event -> Plain event)
+  in
+  let set_event_names requested =
+    let requested = List.sort_uniq String.compare
+        ("compositionstart" :: "compositionupdate" :: "compositionend" :: requested)
+    in
+    names := requested;
+    if Option.is_some !view then (
+      Hashtbl.filter_map_inplace
+        (fun name subscription ->
+          if List.mem name requested then Some subscription
+          else (Input.remove subscription; None))
+        subscriptions;
+      List.iter
+        (fun name ->
+          if not (Hashtbl.mem subscriptions name) then
+            Hashtbl.add subscriptions name (subscribe name))
+        requested)
+  in
+  let resize =
+    Option.map (fun window -> Input.listen (Dom.target_of_window window) Input.resize
+        (fun _ -> Option.iter E.request_measure !view)) window
+  in
+  let read_layout () =
+    match (window, Dom.parent node) with
+    | Some window, Some _ when is_connected node ->
+        let content_box = view_rect (Geometry.element_box content) in
+        let scroll_box = view_rect (Geometry.element_box scroller) in
+        let ratio measured offset = if measured > 0. && offset > 0. then measured /. offset else 1. in
+        let sx = ratio (content_box.right -. content_box.left) (offset_width content) in
+        let sy = ratio (content_box.bottom -. content_box.top) (offset_height content) in
+        let scroll_sx = ratio (scroll_box.right -. scroll_box.left) (offset_width scroller) in
+        let scroll_sy = ratio (scroll_box.bottom -. scroll_box.top) (offset_height scroller) in
+        let scroll_left = scroll_box.left +. (client_left scroller *. scroll_sx) in
+        let scroll_top = scroll_box.top +. (client_top scroller *. scroll_sy) in
+        let viewport : Core.rect =
+          { left = max 0. scroll_left; top = max 0. scroll_top;
+            right = min (inner_width window) (scroll_left +. (client_width scroller *. scroll_sx));
+            bottom = min (inner_height window) (scroll_top +. (client_height scroller *. scroll_sy)) }
+        in
+        let css = computed_style window content in
+        let padding name = px (property css name) 0. in
+        let font_size = px (property css "font-size") 14. in
+        let line_height = px (property css "line-height") (max 14. font_size) in
+        let direction = if property css "direction" = "rtl" then Core.Right_to_left else Left_to_right in
+        let white_space = property css "white-space" in
+        let padding_top = padding "padding-top" and padding_bottom = padding "padding-bottom" in
+        let scroll_offset = Dom.scroll_top scroller in
+        let editor_box = view_rect (Geometry.element_box editor) in
+        let max_scroll_y = scroll_height scroller -. client_height scroller in
+        Some ({
+          viewport;
+          document_origin = { x = content_box.left +. (padding "padding-left" *. sx);
+                              y = content_box.top +. (padding "padding-top" *. sy) };
+          scale = { x = sx; y = sy };
+          content_width = max 0. (client_width content -. padding "padding-left" -. padding "padding-right");
+          content_height = max 0. (client_height content -. padding_top -. padding_bottom);
+          editor_size = { x = editor_box.right -. editor_box.left;
+                          y = editor_box.bottom -. editor_box.top };
+          padding_top; padding_bottom; scroll_offset;
+          scrolled_to_bottom = max_scroll_y > 1. && scroll_offset >= max_scroll_y -. 1.;
+          line_height;
+          char_width = max 1. (font_size *. 0.5);
+          text_height = font_size;
+          wrapping = white_space <> "pre" && white_space <> "nowrap";
+          direction;
+        } : Core.layout)
+    | _ -> None
+  in
+  let set_selection range =
+    match Selection.get root with
+    | Some selection when has_focus () ||
+         Option.fold ~none:false ~some:(Selection.is_inside content) (Selection.read selection) ->
+        let head = Range.head range and anchor = Range.anchor range in
+        let assoc = Range.assoc range in
+        (match position ~assoc head with
+         | Some focus when head = anchor -> Selection.collapse selection focus
+         | Some focus -> (
+             match position ~assoc:(if anchor < head then 1 else -1) anchor with
+             | Some anchor_point ->
+                 Selection.set selection ~anchor:anchor_point ~focus
+                   ~direction:(if anchor <= head then Forward else Backward)
+             | None -> ())
+         | None -> ())
+    | _ -> ()
+  in
+  let text_box point from to_ =
+    match Dom.as_text point.Dom.node with
+    | Some text ->
+        Some (view_rect (Geometry.text_box (Lazy.force scratch) text ~from ~to_))
+    | None -> None
+  in
+  let caret_rect ~assoc offset =
+    Option.bind (position ~assoc offset) (fun point -> text_box point point.offset point.offset)
+  in
+  let line_top pos =
+    Option.bind !view (fun view ->
+        Option.map (fun (layout : Core.layout) ->
+            let block = E.line_block_at view pos in
+            block.top /. max Float.epsilon layout.scale.y)
+          (read_layout ()))
+  in
+  let scroll_into_view =
+    Option.value scroll_into_view
+      ~default:(fun target -> Editor_scroll.apply ~scroller
+        ~coords_at:(fun side pos ->
+            Option.map (fun (box : Core.rect) ->
+                Geometry.rect ~x:box.left ~y:box.top
+                  ~width:(box.right -. box.left) ~height:(box.bottom -. box.top))
+              (caret_rect ~assoc:(match side with Before -> -1 | After -> 1) pos))
+        ~line_top target)
+  in
+  let adjust_scroll correction =
+    let before = Dom.scroll_top scroller in
+    let after = match correction with
+      | `By delta -> before +. delta
+      | `To_bottom -> scroll_height scroller -. client_height scroller
+    in
+    Dom.set_scroll_top scroller after;
+    Dom.scroll_top scroller <> before
+  in
+  let host =
+    {
+      Core.inert with
+      request_frame = (fun callback ->
+          match window with
+          | None -> fun () -> ()
+          | Some window ->
+              let id = request_frame window (fun _ -> callback ()) in
+              fun () -> cancel_frame window id);
+      defer;
+      now_ms;
+      read_layout;
+      measure_blocks;
+      render;
+      set_attributes = (fun ~editor:outer ~content:inner ->
+          sync_attributes editor !editor_attrs outer;
+          sync_attributes content !content_attrs inner;
+          editor_attrs := outer;
+          content_attrs := inner);
+      set_selection;
+      set_event_names;
+      has_focus;
+      focus = (fun () -> Dom.focus ~prevent_scroll:true content);
+      hit_test;
+      caret_rect;
+      scroll_into_view;
+      adjust_scroll;
+      destroy = (fun () ->
+          disposed := true;
+          view := None;
+          Option.iter Input.remove resize;
+          Hashtbl.iter (fun _ subscription -> Input.remove subscription) subscriptions;
+          Hashtbl.clear subscriptions;
+          destroy ());
+    }
+  in
+  let bind_view editor =
+    if not !disposed && Option.is_none !view then (
+      view := Some editor;
+      set_event_names !names)
+  in
+  (host, bind_view)

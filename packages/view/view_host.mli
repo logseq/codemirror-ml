@@ -1,0 +1,82 @@
+(** Host capabilities consumed by the shared editor lifecycle. All document
+    positions are UTF-16 offsets. Geometry query rectangles are in client space. *)
+
+type range = { from : int; to_ : int }
+type rect = { left : float; top : float; right : float; bottom : float }
+type direction = Left_to_right | Right_to_left
+type point = { x : float; y : float }
+type hit = { pos : int; assoc : int }
+
+type layout = {
+  viewport : rect;
+  (** Clipped visible rectangle in client space. *)
+  document_origin : point;
+  (** Client origin of the first document line. *)
+  scale : point;
+  content_width : float;
+  content_height : float;
+  editor_size : point;
+  padding_top : float;
+  padding_bottom : float;
+  scroll_offset : float;
+  scrolled_to_bottom : bool;
+  line_height : float;
+  char_width : float;
+  text_height : float;
+  wrapping : bool;
+  direction : direction;
+}
+
+type render = {
+  state : Codemirror_ml_state.Editor_state.t;
+  changes : Codemirror_ml_state.Change_set.t option;
+  (** [None] means replacement of the entire document and its retained state. *)
+  viewport : range;
+  visible_ranges : range list;
+  render_ranges : range list;
+  decorations : Decoration.set list;
+  outer_decorations : Decoration.set list;
+  line_gaps : Decoration.set;
+  block_wrappers : Tile.Block_wrapper.set list;
+  allow_block : (int -> bool) option;
+  (** Restrict block decorations by source index in
+      [decorations @ outer @ [line_gaps]], where [outer] is a single joined set
+      when there are outer decorations. *)
+  gap_rect : from:int -> to_:int -> rect;
+  (** The virtual gap's content-local rectangle in unscaled pixels. *)
+}
+
+val tile_ranges : render -> (int * int) list
+val tile_decorations : render -> Decoration.set list
+
+type t = {
+  request_frame : (unit -> unit) -> (unit -> unit);
+  (** Schedule asynchronously on the host domain and return a cancellation. *)
+  defer : (unit -> unit) -> unit;
+  (** Schedule after the current host callback. *)
+  now_ms : unit -> float;
+  read_layout : unit -> layout option;
+  measure_blocks : range -> Heightmap.measurement list;
+  (** Measure the currently mounted blocks in the specified render viewport.
+      Return an empty list when the host has no new measurements. *)
+  render : render -> bool;
+  (** True if the document surface changed. *)
+  set_attributes : editor:View_attributes.t -> content:View_attributes.t -> unit;
+  set_selection : Codemirror_ml_state.Selection_range.t -> unit;
+  set_event_names : string list -> unit;
+  has_focus : unit -> bool;
+  focus : unit -> unit;
+  hit_test : precise:bool -> point -> hit option;
+  caret_rect : assoc:int -> int -> rect option;
+  grapheme_rect : int -> rect option;
+  line_direction : int -> direction option;
+  adjust_scroll : [ `By of float | `To_bottom ] -> bool;
+  (** Return whether the host applied a scroll-anchor correction. *)
+  scroll_into_view : Scroll_target.t -> [ `Unavailable | `Unchanged | `Scrolled ];
+  (** Apply a pending request after the viewport is stable. [`Unavailable]
+      preserves the request for a later layout invalidation. *)
+  destroy : unit -> unit;
+}
+
+val inert : t
+(** A detached host. Call [Editor_view.measure] explicitly to drive measurement. *)

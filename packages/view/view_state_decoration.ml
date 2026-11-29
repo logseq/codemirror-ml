@@ -3,7 +3,7 @@
 
 open Codemirror_ml_state
 
-let point_sets = List.map Decoration.point_ranges
+let point_sets = List.map Decoration.indexed_ranges
 
 let gaps_keep_positions diff =
   let unchanged = ref true in
