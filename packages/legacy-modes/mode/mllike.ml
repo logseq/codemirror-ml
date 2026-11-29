@@ -302,7 +302,6 @@ let base words slash_comments stream state =
     Some style
   in
   match at line pos with
-  | -1 -> None
   | 0x22 ->
       Stream.set_pos stream (pos + 1);
       state.lexer <- String;
@@ -323,11 +322,12 @@ let base words slash_comments stream state =
   | 0x2b | 0x2d | 0x2a | 0x26 | 0x25 | 0x3d | 0x3c | 0x3e | 0x21 | 0x7c | 0x40
   | 0x2e | 0x3a ->
       take (pos + 1) "operator"
-  | ch when identifier ch ->
-      let stop = scan line (pos + 1) identifier in
+  | ch when ch = -1 || identifier ch ->
+      let stop = if ch = -1 then pos else scan line (pos + 1) identifier in
       let style =
         Option.value ~default:"variable"
-          (Words.find_opt words (Text.sub line pos (stop - pos)))
+          (Words.find_opt words
+             (Text.sub line (Stream.start stream) (stop - Stream.start stream)))
       in
       take stop style
   | _ ->

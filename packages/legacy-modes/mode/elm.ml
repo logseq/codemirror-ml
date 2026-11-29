@@ -125,7 +125,7 @@ let base stream state line pos =
   let ch = get pos and start = pos + 1 in
   let next = get start in
   match ch with
-  | -1 -> (pos, None)
+  | -1 -> (pos, Some (if pos = 1 then "def" else "variable"))
   | ch when spaces ch -> (scan line start spaces, None)
   | 0x7b when next = 0x2d -> comment line (start + 1) state 1
   | 0x5b ->

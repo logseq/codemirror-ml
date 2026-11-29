@@ -782,10 +782,6 @@ let is_keyword = word_set (special_forms @ core_symbols)
 let has_body = word_set body_forms
 let comment_form = Mode.text "comment"
 
-let number =
-  Mode.regexp
-    {|^[+\-]?\d+(?:N|[eE][+\-]?\d+|\.?\d*(?:M|[eE][+\-]?\d+)?|/\d+|[xX][0-9a-fA-F]+|r[0-9a-zA-Z]+)?$|}
-
 let character =
   Mode.regexp
     {|^\\(?:backspace|formfeed|newline|return|space|tab|o[0-7]{3}|[ux][0-9A-Fa-f]{4}|.)$|}
@@ -803,6 +799,46 @@ let digit ch = ch >= 0x30 && ch <= 0x39
 
 let rec scan line pos stop =
   if stop (at line pos) then pos else scan line (pos + 1) stop
+
+let number_stop line pos =
+  let get = at line in
+  let skip pos accepts = scan line pos (fun ch -> not (accepts ch)) in
+  let sign ch = ch = 0x2b || ch = 0x2d in
+  let unsigned pos = if sign (get pos) then pos + 1 else pos in
+  let required pos accepts =
+    let stop = skip pos accepts in
+    if stop = pos then None else Some stop
+  in
+  let exponent pos = required (unsigned pos) digit in
+  let integer = unsigned pos in
+  if not (digit (get integer)) then None
+  else
+    let stop = skip integer digit in
+    let stop =
+      match get stop with
+      | 0x4e | 0x4d -> Some (stop + 1)
+      | 0x65 | 0x45 -> exponent (stop + 1)
+      | 0x2e -> (
+          let fraction = skip (stop + 1) digit in
+          match get fraction with
+          | 0x4d -> Some (fraction + 1)
+          | 0x65 | 0x45 -> exponent (fraction + 1)
+          | _ -> Some fraction)
+      | 0x2f -> required (stop + 1) digit
+      | 0x78 | 0x58 ->
+          required (stop + 1) (fun ch ->
+              digit ch
+              || (ch >= 0x41 && ch <= 0x46)
+              || (ch >= 0x61 && ch <= 0x66))
+      | 0x72 ->
+          required (stop + 1) (fun ch ->
+              digit ch
+              || (ch >= 0x41 && ch <= 0x5a)
+              || (ch >= 0x61 && ch <= 0x7a))
+      | _ -> Some stop
+    in
+    Option.bind stop (fun stop ->
+        if number_delimiter (get stop) then Some stop else None)
 
 let token_string stream state =
   let line = Stream.string stream in
@@ -840,13 +876,6 @@ let base stream state =
     Stream.set_pos stream stop;
     (kind, style)
   in
-  let number_stop () =
-    if digit ch || ((ch = 0x2b || ch = 0x2d) && digit (at line (pos + 1))) then
-      let stop = scan line pos number_delimiter in
-      if Mode.test number (Text.sub line pos (stop - pos)) then Some stop
-      else None
-    else None
-  in
   let character_stop () =
     let next = at line (pos + 1) in
     if next = -1 then Some (pos + 1)
@@ -858,12 +887,15 @@ let base stream state =
       else Some (pos + 1)
     else
       let stop = scan line (pos + 1) delimiter in
-      if Mode.test character (Text.sub line pos (stop - pos)) then Some stop
+      if
+        stop - pos <= 10 && Mode.test character (Text.sub line pos (stop - pos))
+      then Some stop
       else None
   in
   if Stream.eat_space stream then (Space, None)
   else
     match ch with
+    | -1 -> (Other, Some "error")
     | 0x2c -> styled_at (pos + 1) Space None
     | 0x22 ->
         Stream.set_pos stream (pos + 1);
@@ -882,7 +914,7 @@ let base stream state =
             Option.map
               (fun stop -> (stop, "string.special"))
               (character_stop ())
-          else Option.map (fun stop -> (stop, "number")) (number_stop ())
+          else Option.map (fun stop -> (stop, "number")) (number_stop line pos)
         in
         match literal with
         | Some (stop, style) -> styled_at stop Other (Some style)

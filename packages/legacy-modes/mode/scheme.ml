@@ -33,27 +33,45 @@ end)
 
 let keywords =
   String.split_on_char ' '
-    {|λ case-lambda call/cc class cond-expand define-class define-values exit-handler field import inherit init-field interface let*-values let-values let/ec mixin opt-lambda override protect provide public rename require require-for-syntax syntax syntax-case syntax-error unit/sig unless when with-syntax and begin call-with-current-continuation call-with-input-file call-with-output-file case cond define define-syntax define-macro defmacro delay do dynamic-wind else for-each if lambda let let* let-syntax letrec letrec-syntax map or syntax-rules abs acos angle append apply asin assoc assq assv atan boolean? caar cadr call-with-input-file call-with-output-file call-with-values car cdddar cddddr cdr ceiling char->integer char-alphabetic? char-ci<=? char-ci<? char-ci=? char-ci>=? char-ci>? char-downcase char-lower-case? char-numeric? char-ready? char-upcase char-upper-case? char-whitespace? char<=? char<? char=? char>=? char>? char? close-input-port close-output-port complex? cons cos current-input-port current-output-port denominator display eof-object? eq? equal? eqv? eval even? exact->inexact exact? exp expt #f floor force gcd imag-part inexact->exact inexact? input-port? integer->char integer? interaction-environment lcm length list list->string list->vector list-ref list-tail list? load log magnitude make-polar make-rectangular make-string make-vector max member memq memv min modulo negative? newline not null-environment null? number->string number? numerator odd? open-input-file open-output-file output-port? pair? peek-char port? positive? procedure? quasiquote quote quotient rational? rationalize read read-char real-part real? remainder reverse round scheme-report-environment set! set-car! set-cdr! sin sqrt string string->list string->number string->symbol string-append string-ci<=? string-ci<? string-ci=? string-ci>=? string-ci>? string-copy string-fill! string-length string-ref string-set! string<=? string<? string=? string>=? string>? string? substring symbol->string symbol? #t tan transcript-off transcript-on truncate values vector vector->list vector-fill! vector-length vector-ref vector-set! with-input-from-file with-output-to-file write write-char zero?|}
+    "λ case-lambda call/cc class cond-expand define-class define-values \
+     exit-handler field import inherit init-field interface let*-values \
+     let-values let/ec mixin opt-lambda override protect provide public rename \
+     require require-for-syntax syntax syntax-case syntax-error unit/sig \
+     unless when with-syntax and begin call-with-current-continuation \
+     call-with-input-file call-with-output-file case cond define define-syntax \
+     define-macro defmacro delay do dynamic-wind else for-each if lambda let \
+     let* let-syntax letrec letrec-syntax map or syntax-rules abs acos angle \
+     append apply asin assoc assq assv atan boolean? caar cadr \
+     call-with-input-file call-with-output-file call-with-values car cdddar \
+     cddddr cdr ceiling char->integer char-alphabetic? char-ci<=? char-ci<? \
+     char-ci=? char-ci>=? char-ci>? char-downcase char-lower-case? \
+     char-numeric? char-ready? char-upcase char-upper-case? char-whitespace? \
+     char<=? char<? char=? char>=? char>? char? close-input-port \
+     close-output-port complex? cons cos current-input-port \
+     current-output-port denominator display eof-object? eq? equal? eqv? eval \
+     even? exact->inexact exact? exp expt #f floor force gcd imag-part \
+     inexact->exact inexact? input-port? integer->char integer? \
+     interaction-environment lcm length list list->string list->vector \
+     list-ref list-tail list? load log magnitude make-polar make-rectangular \
+     make-string make-vector max member memq memv min modulo negative? newline \
+     not null-environment null? number->string number? numerator odd? \
+     open-input-file open-output-file output-port? pair? peek-char port? \
+     positive? procedure? quasiquote quote quotient rational? rationalize read \
+     read-char real-part real? remainder reverse round \
+     scheme-report-environment set! set-car! set-cdr! sin sqrt string \
+     string->list string->number string->symbol string-append string-ci<=? \
+     string-ci<? string-ci=? string-ci>=? string-ci>? string-copy string-fill! \
+     string-length string-ref string-set! string<=? string<? string=? \
+     string>=? string>? string? substring symbol->string symbol? #t tan \
+     transcript-off transcript-on truncate values vector vector->list \
+     vector-fill! vector-length vector-ref vector-set! with-input-from-file \
+     with-output-to-file write write-char zero?"
 
 let indent_keys =
   String.split_on_char ' '
-    {|define let letrec let* lambda define-macro defmacro let-syntax letrec-syntax let-values let*-values define-syntax syntax-rules define-values when unless|}
-
-let binary =
-  Mode.regexp ~flags:"i"
-    {|^(?:[-+]i|[-+][01]+#*(?:\/[01]+#*)?i|[-+]?[01]+#*(?:\/[01]+#*)?@[-+]?[01]+#*(?:\/[01]+#*)?|[-+]?[01]+#*(?:\/[01]+#*)?[-+](?:[01]+#*(?:\/[01]+#*)?)?i|[-+]?[01]+#*(?:\/[01]+#*)?)$|}
-
-let octal =
-  Mode.regexp ~flags:"i"
-    {|^(?:[-+]i|[-+][0-7]+#*(?:\/[0-7]+#*)?i|[-+]?[0-7]+#*(?:\/[0-7]+#*)?@[-+]?[0-7]+#*(?:\/[0-7]+#*)?|[-+]?[0-7]+#*(?:\/[0-7]+#*)?[-+](?:[0-7]+#*(?:\/[0-7]+#*)?)?i|[-+]?[0-7]+#*(?:\/[0-7]+#*)?)$|}
-
-let hex =
-  Mode.regexp ~flags:"i"
-    {|^(?:[-+]i|[-+][\da-f]+#*(?:\/[\da-f]+#*)?i|[-+]?[\da-f]+#*(?:\/[\da-f]+#*)?@[-+]?[\da-f]+#*(?:\/[\da-f]+#*)?|[-+]?[\da-f]+#*(?:\/[\da-f]+#*)?[-+](?:[\da-f]+#*(?:\/[\da-f]+#*)?)?i|[-+]?[\da-f]+#*(?:\/[\da-f]+#*)?)$|}
-
-let decimal =
-  Mode.regexp ~flags:"i"
-    {|^(?:[-+]i|[-+](?:(?:(?:\d+#+\.?#*|\d+\.\d*#*|\.\d+#*|\d+)(?:[esfdl][-+]?\d+)?)|\d+#*\/\d+#*)i|[-+]?(?:(?:(?:\d+#+\.?#*|\d+\.\d*#*|\.\d+#*|\d+)(?:[esfdl][-+]?\d+)?)|\d+#*\/\d+#*)@[-+]?(?:(?:(?:\d+#+\.?#*|\d+\.\d*#*|\.\d+#*|\d+)(?:[esfdl][-+]?\d+)?)|\d+#*\/\d+#*)|[-+]?(?:(?:(?:\d+#+\.?#*|\d+\.\d*#*|\.\d+#*|\d+)(?:[esfdl][-+]?\d+)?)|\d+#*\/\d+#*)[-+](?:(?:(?:\d+#+\.?#*|\d+\.\d*#*|\.\d+#*|\d+)(?:[esfdl][-+]?\d+)?)|\d+#*\/\d+#*)?i|(?:(?:(?:\d+#+\.?#*|\d+\.\d*#*|\.\d+#*|\d+)(?:[esfdl][-+]?\d+)?)|\d+#*\/\d+#*))$|}
+    "define let letrec let* lambda define-macro defmacro let-syntax \
+     letrec-syntax let-values let*-values define-syntax syntax-rules \
+     define-values when unless"
 
 let word_set words =
   let set = Words.create (List.length words) in
@@ -88,54 +106,103 @@ let number_delimiter ch =
 
 let number_start ch = digit ch || ch = 0x2e || ch = 0x2b || ch = 0x2d
 
-let number_char ch =
-  number_start ch
-  ||
-  match lower ch with
-  | 0x23 | 0x2f | 0x40 | 0x61 | 0x62 | 0x63 | 0x64 | 0x65 | 0x66 | 0x69 | 0x6c
-  | 0x73 ->
-      true
-  | _ -> false
+type radix = Binary | Octal | Hexadecimal | Decimal
 
-let number line pos pattern =
-  let stop = scan line pos number_char in
+let digit_in radix ch =
+  match radix with
+  | Binary -> ch >= 0x30 && ch <= 0x31
+  | Octal -> ch >= 0x30 && ch <= 0x37
+  | Hexadecimal -> digit ch || (lower ch >= 0x61 && lower ch <= 0x66)
+  | Decimal -> digit ch
+
+let sign ch = ch = 0x2b || ch = 0x2d
+let unsigned_start line pos = if sign (at line pos) then pos + 1 else pos
+let placeholders line pos = scan line pos (( = ) 0x23)
+
+let unsigned_real line pos radix =
+  let get = at line and digits = digit_in radix in
+  let integer = scan line pos digits in
+  let point = 0x2e and slash = 0x2f in
   if
-    stop <> pos
-    && number_delimiter (at line stop)
-    && Mode.test pattern (Text.sub line pos (stop - pos))
-  then Some stop
-  else None
+    integer = pos
+    && (radix <> Decimal || get pos <> point || not (digit (get (pos + 1))))
+  then None
+  else
+    let whole = placeholders line integer in
+    if get whole = slash then
+      let denominator = whole + 1 in
+      let stop = scan line denominator digits in
+      if stop = denominator then None else Some (placeholders line stop)
+    else if radix <> Decimal then Some whole
+    else
+      let stop =
+        if get whole <> point then whole
+        else
+          let fraction = whole + 1 in
+          (* Digits may occur after a decimal point only before placeholders. *)
+          let stop =
+            if whole = integer then scan line fraction digits else fraction
+          in
+          placeholders line stop
+      in
+      match lower (get stop) with
+      | 0x65 | 0x73 | 0x66 | 0x64 | 0x6c ->
+          let exponent = unsigned_start line (stop + 1) in
+          let last = scan line exponent digits in
+          if last = exponent then Some stop else Some last
+      | _ -> Some stop
+
+let number line pos radix =
+  let get = at line in
+  let unsigned = unsigned_start line pos in
+  let signed = unsigned <> pos in
+  let boundary stop = if number_delimiter (get stop) then Some stop else None in
+  let imaginary stop =
+    if lower (get stop) = 0x69 then boundary (stop + 1) else None
+  in
+  match unsigned_real line unsigned radix with
+  | None -> if signed then imaginary unsigned else None
+  | Some stop -> (
+      match lower (get stop) with
+      | 0x40 ->
+          Option.bind
+            (unsigned_real line (unsigned_start line (stop + 1)) radix)
+            boundary
+      | ch when sign ch ->
+          let next = stop + 1 in
+          imaginary (Option.value ~default:next (unsigned_real line next radix))
+      | 0x69 when signed -> imaginary stop
+      | _ when (not signed) || radix <> Decimal -> boundary stop
+      | _ -> None)
 
 let exactness = function 0x65 | 0x69 -> true | _ -> false
 
 let radix = function
-  | 0x62 -> Some binary
-  | 0x6f -> Some octal
-  | 0x78 -> Some hex
-  | 0x64 -> Some decimal
+  | 0x62 -> Some Binary
+  | 0x6f -> Some Octal
+  | 0x78 -> Some Hexadecimal
+  | 0x64 -> Some Decimal
   | _ -> None
 
 let prefix_number line pos =
   let at = at line in
   let exact = exactness (lower (at (pos + 1))) in
   let start = if exact then pos + 2 else pos in
-  let pattern =
-    if at start = 0x23 then radix (lower (at (start + 1))) else None
-  in
-  match pattern with
-  | Some pattern -> (
+  let base = if at start = 0x23 then radix (lower (at (start + 1))) else None in
+  match base with
+  | Some base -> (
       let start = start + 2 in
       let start =
         if (not exact) && at start = 0x23 && exactness (lower (at (start + 1)))
         then start + 2
         else start
       in
-      match number line start pattern with
+      match number line start base with
       | Some stop -> (stop, Some "number")
       | None -> (start, None))
   | None ->
       if exact && number_start (at start) then
-        match number line start decimal with
+        match number line start Decimal with
         | Some stop -> (stop, Some "number")
         | None -> (start, None)
       else (max start (pos + 1), None)
@@ -194,7 +261,7 @@ let base stream state line pos =
     (stop, Some style)
   in
   match ch with
-  | -1 -> (pos, None)
+  | -1 -> default pos
   | 0x22 ->
       state.lexer <- Quoted Double;
       (next_pos, Some "string")
@@ -220,7 +287,7 @@ let base stream state line pos =
           (next_pos + 1, Some "comment")
       | _ -> prefix_number line pos)
   | ch when number_start ch -> (
-      match number line pos decimal with
+      match number line pos Decimal with
       | Some stop -> (stop, Some "number")
       | None -> default pos)
   | 0x3b -> (Text.length line, Some "comment")
