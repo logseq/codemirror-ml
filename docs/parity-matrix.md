@@ -63,7 +63,7 @@ tracked separately below.
 
 The scaffold contains native and Melange smoke tests. Coverage for the
 runtime regexp primitive, Unicode primitives, streamparser/language slices,
-commands/search slices, rectangular selection, Lezer Common, Merge/Collab computation, State core, typed identity infrastructure, view input primitives, autocomplete/lint cores, runtime utility dependencies, and highlighting/theme primitives are recorded below.
+commands/search slices, rectangular selection, Lezer Common, Merge/Collab computation, State core, typed identity infrastructure, view input primitives, autocomplete/lint cores, runtime utility dependencies, highlighting/theme primitives, and LSP client foundations are recorded below.
 
 For each port, record the upstream tests and their corresponding OCaml tests,
 with the verification status on both platforms. Record the upstream package
@@ -580,6 +580,65 @@ opam exec -- dune exec test/perf/highlight/native/run.exe
 opam exec -- dune build @melange-highlight-perf
 node _build/default/test/perf/highlight/melange/output/test/perf/highlight/melange/run.js
 ```
+
+## `lsp-client` foundations
+
+The Dune library is `codemirror-ml.lsp_client` in `packages/lsp-client`.
+
+| Upstream source | OCaml module | Scope |
+| --- | --- | --- |
+| `src/client.ts` | `Client`, `Json_rpc`, `Protocol` | The lifecycle, notification routing, sync policy, and workspace mappings stay in `Client`. The envelopes and typed LSP descriptors are split out so they can be reused and validated independently of any runtime or editor. |
+| `src/workspace.ts` | `Workspace` | File registry, versions, synchronized snapshots, and staged changes. View selection, dispatch, and opening files through host UI are pending. |
+| `src/pos.ts` | `Pos` | UTF-16 position conversions over an editor-supplied document index. `Pos.Snapshot` is a standalone line index for callers without an editor document. |
+| `src/index.ts` | `Codemirror_ml_lsp_client` | Dune's package namespace exposes the modules available in this slice. |
+| `src/plugin.ts`, `src/text.ts`, `src/theme.ts`, `src/completion.ts`, `src/definition.ts`, `src/diagnostics.ts`, `src/formatting.ts`, `src/hover.ts`, `src/references.ts`, `src/rename.ts`, `src/signature.ts` | Pending | These modules depend on the editor, feature, and view layers. |
+
+The [upstream webtest file](https://code.haverbeke.berlin/codemirror/lsp-client/src/commit/dbb03b05afd3f7f356dc88c3dc5fbfe81a9a3eed/test/webtest-client.ts)
+is paired with the shared `test/lsp-client/lsp_cases.ml`. The upstream
+`test/server.ts` fixture is adapted to a deterministic fake transport and clock.
+
+| Upstream webtest lines | Cases | Native | Melange |
+| --- | --- | --- | --- |
+| 43, 48, 55, 64, 74, 83 | Connect, open, update, multiple changes, close, multiple files | Pass | Pass |
+| 94, 109 | Mapping and mapping across syncs | Pass | Pass |
+| 126, 136, 146, 164 | Invalid method, custom notification, unhandled notification, send exception | Pass | Pass |
+| 195, 203 | Positions to and from LSP coordinates | Pass | Pass |
+| 154, 179, 185, 210 | Editor messages and errors, Markdown rendering and highlighting | Pending | Pending |
+| 219, 234, 251 | Rename, rename across concurrent edits, formatting command | Pending | Pending |
+| 261, 285, 301, 318, 343, 363 | Completions, snippets, additional edits and their mapping, hover, signature help | Pending | Pending |
+
+Additional shared checks cover surrogate pairs and lone surrogates, the
+incremental sync cutoff, request cancellation and timeouts, connection failure
+and recovery, and JSON-RPC optional values. Pending cases remain requirements
+for the editor integration.
+
+Integration assumes immutable document and ChangeSet snapshots, an indexed
+UTF-16 line API with normalized LF separators, and a continuous ChangeSet
+history while mapping positions for an open URI. Adapters supply JSON text
+serialization, string conversion (including lone-surrogate escapes), transport
+framing, and a serialized scheduler. Negotiated server encodings are visible
+through `Protocol.position_encoding`. Wire positions use UTF-16 as in 6.3.1.
+Passing a request handle replaces upstream's parameter-object identity
+for cancellation. The handle only sends a cancellation notification.
+
+The OCaml JSON-RPC codec validates envelopes, including response payload
+presence. The upstream fixture sometimes omits `result` when a handler returns
+JavaScript `undefined`. The adapted fixture sends an explicit JSON `null`.
+Transport errors are reported through typed outcomes and events. Disconnect
+settles outstanding work, and failed request sends release their timers
+immediately. Upstream 6.3.1 can leave these requests or initialization promises
+pending and retains its transport reference after disconnect. The host still
+needs to present `window/showMessage` in an active editor to complete that
+upstream behavior. No real LSP server or production editor adapter is exercised
+by this slice.
+
+`dune build @lsp-perf @lsp-perf-melange` runs a localized edit, sync, and mapping
+benchmark for 4 KiB and 1 MiB documents and a workspace with 1,024 open files.
+The timed edit loop uses prebuilt, structurally shared snapshots and excludes
+initial opening and wire serialization. Both targets check that each edit
+emits a one-byte patch and never invokes whole-document serialization. Native
+reports OCaml heap allocations per edit. Melange reports sampled V8 heap
+allocations from the Node inspector in a separate pass.
 
 ## Lezer Common
 

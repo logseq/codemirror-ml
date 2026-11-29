@@ -16,13 +16,18 @@
  (modules regexp_bench_melange)
  (module_systems commonjs)
  (libraries regexp_bench_core codemirror-ml.regexp.melange)
- (preprocess (pps melange.ppx)))
+ (preprocess
+  (pps melange.ppx)))
 
 (rule
  (alias regexp-bench)
- (deps (alias regexp-bench-melange-compile))
+ (deps
+  (alias regexp-bench-melange-compile))
  (action
   (progn
    (run ./regexp_bench_native.exe)
-   (run node --expose-gc %{dep:profile_allocations.cjs}
+   (run
+    node
+    --expose-gc
+    %{dep:../profile_allocations.cjs}
     %{dep:output/test/perf/regexp/regexp_bench_melange.js}))))
