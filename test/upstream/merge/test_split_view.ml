@@ -246,9 +246,10 @@ let managed_frames () =
         loop [])
       render.decorations
   in
-  let make_host spacers =
+  let make_host time spacers =
     {
       Host.inert with
+      now_ms = (fun () -> time);
       render =
         (fun render ->
           spacers := read_spacers render;
@@ -260,8 +261,8 @@ let managed_frames () =
   let a_spacers = ref [] and b_spacers = ref [] in
   let host : Split.host =
     {
-      a = make_host a_spacers;
-      b = make_host b_spacers;
+      a = make_host 17. a_spacers;
+      b = make_host 41. b_spacers;
       request_frame;
       geometry =
         (fun _ ->
@@ -284,6 +285,13 @@ let managed_frames () =
       ~b:(editor "zero\nshort\nend")
       ()
   in
+  List.iter
+    (fun (view, time) ->
+      let state = Editor.state view in
+      let transaction = S.Editor_state.update state [ Tr.spec () ] in
+      expect "each split editor uses its own host clock"
+        (Tr.annotation transaction Tr.time = Some time))
+    [ (Split.a split, 17.); (Split.b split, 41.) ];
   let get_control () =
     match !controls with
     | Some [ control ] -> control
