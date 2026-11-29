@@ -9,10 +9,10 @@ type context_kind = Top | Case | Delimiter of int
 type punctuation = Mark of int | Case_keyword
 
 type context = {
-  kind : context_kind;
+  mutable kind : context_kind;
   indent : int;
   column : int;
-  align : bool option;
+  mutable align : bool option;
   parent : context option;
 }
 
@@ -200,13 +200,11 @@ let pop state =
       state.context <- parent
 
 let token stream state =
+  let context = state.context in
   if Stream.sol stream then (
-    let context = state.context in
-    let align = if context.align = None then Some false else context.align in
-    let kind = if context.kind = Case then Delimiter 0x7d else context.kind in
-    if align <> context.align || kind <> context.kind then
-      state.context <- { context with align; kind };
-    state.indented <- Stream.indentation stream);
+    if context.align = None then context.align <- Some false;
+    state.indented <- Stream.indentation stream;
+    if context.kind = Case then context.kind <- Delimiter 0x7d);
   if Stream.eat_space stream then None
   else
     let result, punctuation =
@@ -218,15 +216,12 @@ let token stream state =
     match result with
     | Some "comment" -> result
     | _ ->
-        let context = state.context in
-        if context.align = None then
-          state.context <- { context with align = Some true };
+        if context.align = None then context.align <- Some true;
         (match punctuation with
         | Some (Mark 0x7b) -> push state stream 0x7d
         | Some (Mark 0x5b) -> push state stream 0x5d
         | Some (Mark 0x28) -> push state stream 0x29
-        | Some Case_keyword ->
-            state.context <- { state.context with kind = Case }
+        | Some Case_keyword -> context.kind <- Case
         | Some (Mark ch) when context.kind = Delimiter ch -> pop state
         | _ -> ());
         result

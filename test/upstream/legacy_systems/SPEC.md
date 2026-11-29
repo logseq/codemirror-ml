@@ -22,6 +22,10 @@ Run the same cases in native OCaml and in Node through Melange.
   case/default contexts. The electric indentation predicate begins with
   exactly one whitespace code unit before its alternatives.
 
-State snapshots share immutable context tails and copy mutable fields. Test
-copies both during active lexical continuations and before indentation state
-changes. Public metadata values use the shared typed keys.
+State copies use the pinned StreamLanguage default shallow-copy semantics.
+Copies retain shared alignment on C-like and D context frames. Go copies
+observe both alignment and case-to-delimiter updates on shared context frames.
+The Ceylon interpolation resume scanner is shared even between independently
+initialized states, as in the upstream dialect. Test copies during lexical
+continuations and before indentation changes. Public metadata values use the
+shared typed keys.

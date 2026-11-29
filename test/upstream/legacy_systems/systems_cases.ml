@@ -23,7 +23,7 @@ let short = function
   | Some "variableName.special" -> "vs"
   | Some other -> other
 
-let check_line mode state (line, probes, expected) =
+let check_line ?(from = 0) mode state (line, probes, expected) =
   List.iter
     (fun (after, expected) ->
       let actual = mode.Parser.indent state (Mode.text after) ~unit_width:2 in
@@ -34,6 +34,7 @@ let check_line mode state (line, probes, expected) =
              mode.name after line (display actual) (display expected)))
     probes;
   let stream = Stream.create ~tab_size:4 ~indent_unit:2 (Mode.text line) in
+  Stream.set_pos stream from;
   let rec scan stalled acc =
     if Stream.eol stream then List.rev acc
     else
@@ -109,6 +110,23 @@ let check_copy mode seed branch original =
   List.iter (check_line mode snapshot) branch;
   List.iter (check_line mode state) original
 
+let check_shared_state () =
+  let check_alignment mode =
+    let original = mode.Parser.start_state 2 in
+    check_line mode original ("f(", [], "1:v 2:_");
+    let copied = mode.copy_state original in
+    check_line ~from:2 mode copied ("f(x", [ (")", Some 0) ], "3:v");
+    check_line mode original (")", [ (")", Some 1) ], "1:_")
+  in
+  check_alignment Clike.c;
+  check_alignment D.d;
+  let mode = Clike.ceylon in
+  let first = mode.start_state 2 in
+  let second = mode.start_state 2 in
+  check_line mode first ("\"x ``name", [], "5:s 9:v");
+  check_line mode second ("``tail\"", [], "7:s");
+  check_line mode first ("``tail\"", [], "1:_ 2:_ 6:v 7:s")
+
 let check_copy_and_custom_hooks () =
   check_copy Clike.cpp
     [ ("R\"tag(one", [ ("", Some 0) ], "9:s") ]
@@ -127,7 +145,7 @@ let check_copy_and_custom_hooks () =
       ("  case 1:", [ ("", Some 2) ], "2:_ 6:k 7:_ 8:n 9:_");
     ]
     [ ("  item", [ ("case 2:", Some 0) ], "2:_ 6:v") ]
-    [ ("case 2:", [ ("case 2:", Some 0) ], "4:k 5:_ 6:n 7:_") ];
+    [ ("case 2:", [ ("case 2:", Some 2) ], "4:k 5:_ 6:n 7:_") ];
   let declaration = Clike.words [ "make" ] in
   let hook stream _ =
     ignore (Stream.match_string stream (Mode.text "x"));
@@ -721,5 +739,6 @@ let () =
       ("case ", false);
       (" \n", false);
     ];
+  check_shared_state ();
   check_copy_and_custom_hooks ();
   check_edge_code_units ()

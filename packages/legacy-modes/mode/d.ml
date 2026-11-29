@@ -12,7 +12,7 @@ type context = {
   kind : context_kind;
   indent : int;
   column : int;
-  align : bool option;
+  mutable align : bool option;
   parent : context option;
 }
 
@@ -184,9 +184,9 @@ let rec pop_statements state =
     pop_statements state)
 
 let token stream state =
+  let context = state.context in
   if Stream.sol stream then (
-    if state.context.align = None then
-      state.context <- { state.context with align = Some false };
+    if context.align = None then context.align <- Some false;
     state.indented <- Stream.indentation stream);
   if Stream.eat_space stream then None
   else
@@ -199,9 +199,7 @@ let token stream state =
     match result with
     | Some ("comment" | "meta") -> result
     | _ ->
-        let context = state.context in
-        if context.align = None then
-          state.context <- { context with align = Some true };
+        if context.align = None then context.align <- Some true;
         (match punctuation with
         | Some (Mark (0x3b | 0x3a | 0x2c)) when context.kind = Statement ->
             pop state
