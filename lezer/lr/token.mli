@@ -64,10 +64,14 @@ val external_ :
 val local_group : ?else_token:int -> precedence:int -> string -> 'stack t
 (** Decode a local tokenizer's DFA and its precedence table. *)
 
+val local_group_values :
+  ?else_token:int -> precedence:int -> int array -> 'stack t
+(** Make a local tokenizer from decoded data. The tokenizer copies the table. *)
+
 val group :
-  data:int array ->
+  data:Tables.Word16.t ->
   id:int ->
-  precedence_data:int array ->
+  precedence_data:Tables.Word16.t ->
   precedence:int ->
   'stack t
 (** Build a tokenizer from the given group of a generated DFA. The tokenizer

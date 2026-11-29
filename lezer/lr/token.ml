@@ -305,10 +305,12 @@ module Input_stream = struct
           Text.of_code_units units
 end
 
+module Words = Tables.Word16
+
 type automaton = {
-  data : int array;
+  data : Words.t;
   group_mask : int;
-  precedence_data : int array;
+  precedence_data : Words.t;
   precedence : int;
 }
 
@@ -330,10 +332,15 @@ let external_ ?(contextual = false) ?(fallback = false) ?(extend = false) scan =
 let group ~data ~id ~precedence_data ~precedence =
   Group { data; group_mask = 1 lsl id; precedence_data; precedence }
 
-let local_group ?else_token ~precedence encoded =
-  let data = Decode.u16 encoded in
+let local_group_from_words else_token precedence data =
   Local_group
     ({ data; group_mask = 1; precedence_data = data; precedence }, else_token)
+
+let local_group_values ?else_token ~precedence values =
+  local_group_from_words else_token precedence (Words.of_array values)
+
+let local_group ?else_token ~precedence encoded =
+  local_group_from_words else_token precedence (Words.of_encoded encoded)
 
 let contextual = function External options -> options.contextual | _ -> false
 let fallback = function External options -> options.fallback | _ -> false
@@ -341,7 +348,7 @@ let extend = function External options -> options.extend | _ -> false
 let sequence_end = 0xffff
 
 let rec precedence_index table term index =
-  let entry = table.(index) in
+  let entry = Words.get table index in
   if entry = sequence_end then -1
   else if entry = term then index
   else precedence_index table term (index + 1)
@@ -357,40 +364,44 @@ let overrides automaton term previous =
 let rec scan_accepts automaton allows stream previous index stop =
   if index < stop then
     let data = automaton.data in
-    let term = data.(index) in
+    let term = Words.get data index in
     if
-      data.(index + 1) land automaton.group_mask <> 0
+      Words.get data (index + 1) land automaton.group_mask <> 0
       && allows term
       && (previous = -1 || previous = term || overrides automaton term previous)
     then Input_stream.accept_token stream term
     else scan_accepts automaton allows stream previous (index + 2) stop
 
+let rec edge_target data next start low high =
+  if low >= high then -1
+  else
+    let mid = (low + high) lsr 1 in
+    let edge = start + (mid * 3) in
+    let from = Words.get data edge and limit = Words.get data (edge + 1) in
+    let to_ = if limit = 0 then 0x10000 else limit in
+    if next < from then edge_target data next start low mid
+    else if next >= to_ then edge_target data next start (mid + 1) high
+    else Words.get data (edge + 2)
+
 let rec scan_state automaton allows stream state =
   let data = automaton.data in
-  if state < Array.length data && data.(state) land automaton.group_mask <> 0
+  if
+    state < Words.length data
+    && Words.get data state land automaton.group_mask <> 0
   then (
-    let accept_end = data.(state + 1) in
+    let accept_end = Words.get data (state + 1) in
     scan_accepts automaton allows stream stream.Input_stream.token.value
       (state + 3) accept_end;
-    let next = Input_stream.next stream and edges = data.(state + 2) in
+    let next = Input_stream.next stream
+    and edges = Words.get data (state + 2) in
     let last = accept_end + (edges * 3) - 3 in
-    if next < 0 && edges > 0 && data.(last) = sequence_end then
-      scan_state automaton allows stream data.(last + 2)
-    else scan_edges automaton allows stream next accept_end 0 edges)
-
-and scan_edges automaton allows stream next start low high =
-  if low < high then
-    let mid = low + ((high - low) / 2) in
-    let edge = start + (mid * 3) in
-    let data = automaton.data in
-    let from = data.(edge) and limit = data.(edge + 1) in
-    let to_ = if limit = 0 then 0x10000 else limit in
-    if next < from then scan_edges automaton allows stream next start low mid
-    else if next >= to_ then
-      scan_edges automaton allows stream next start (mid + 1) high
-    else (
-      ignore (Input_stream.advance stream);
-      scan_state automaton allows stream data.(edge + 2))
+    if next < 0 && edges > 0 && Words.get data last = sequence_end then
+      scan_state automaton allows stream (Words.get data (last + 2))
+    else
+      let target = edge_target data next accept_end 0 edges in
+      if target >= 0 then (
+        ignore (Input_stream.advance stream);
+        scan_state automaton allows stream target))
 
 let rec scan_local automaton else_token allows stream token start skipped =
   let at_eof = Input_stream.next stream < 0 in
