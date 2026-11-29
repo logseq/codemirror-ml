@@ -1,0 +1,4 @@
+(library
+ (name collab)
+ (public_name codemirror-ml.collab)
+ (modes native byte melange))
