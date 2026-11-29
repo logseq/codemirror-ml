@@ -924,8 +924,7 @@ The Collab fixtures apply updates through production State transactions and
 the Commands history adapter. Supplemental cases cover dropped and shifted
 effects, absent versus present-empty effects, and UTF-16 edits through
 receive and acknowledgement. Collab still needs delivery and dispatch in a
-host editor and end-to-end client integration tests. Merge split and unified
-views, decorations, spacers, conflict controls and their UI tests remain open.
+host editor and end-to-end client integration tests.
 
 The two backends matched the pinned JavaScript diff and presentable diff on
 16,000 generated well-formed UTF-16 pairs. A second corpus generated arbitrary
@@ -961,7 +960,7 @@ list still traverses chunks up to the last affected region and updates
 coordinates in the suffix when the document length changes. Both runtimes
 check full-build equivalence on State ropes, including edits in lines as long
 as 1,048,576 UTF-16 units. The native benchmark caps allocation at 64 KiB
-for a localized update in those lines. Host UI invalidation remains untested.
+for a localized update in those lines.
 
 On repeated seed matches, Diff builds a linear extension index for a seed
 after direct extensions scan a full range's worth of units. The matching
@@ -969,6 +968,21 @@ order and first-occurrence tie rule are unchanged. With two distinct
 endpoints around 32,000 matching spaces, this reduced a stress run of
 the raw diff from seconds to milliseconds on both runtimes. The timeout
 still follows the upstream checkpoints and is a best-effort budget.
+
+### Merge editor integration
+
+See the [Merge view specification](research/codemirror-merge-view-integration.md)
+and [source-derived coverage ledger](../test/oracle/codemirror-merge-view-coverage.json).
+Merge 6.13.0 registers 31 upstream Diff and Chunk cases. It registers zero
+unified, split, or browser view cases. The view tests exercise the pinned
+implementation's source contracts.
+
+| Upstream source | OCaml implementation | Integration boundary |
+| --- | --- | --- |
+| `merge/src/merge.ts` | [`Merge_state`](../packages/merge/merge_state.mli) | Chunk state, typed sides, sibling lookup, and navigation with the original directed scroll range. |
+| `merge/src/deco.ts` | [`Merge_deco`](../packages/merge/merge_deco.mli) | Viewport-scoped UTF-16 decorations, gutter markers, mapped unchanged folds, and expansion effects. |
+| `merge/src/mergeview.ts`, spacer alignment from `src/deco.ts` | [`Merge_view`](../packages/merge/merge_view.mli) | Batch transactions incrementally update one shared chunk list. Revert controls copy edits between sides. The typed host supplies geometry, orientation, controls, and cancellable frames. |
+| `merge/src/unified.ts` | [`Unified`](../packages/merge/unified.mli) | Original-document effects, incremental updates to both sides, accept/reject commands, and lazy deleted block and inline widgets. Deleted syntax follows the active parser and uses host-provided highlight classes. Long deletions use corrected split coordinates at nonzero offsets. |
 
 ### EditorView layout and rendering
 

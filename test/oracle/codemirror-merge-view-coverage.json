@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "workspace": "merge",
+  "version": "6.13.0",
+  "commit": "d206cc871bf9f8bdaaa46e1030265da8bce468b5",
+  "upstream": {
+    "registered_cases": 31,
+    "registered_view_cases": 0,
+    "ledger": "test/oracle/codemirror-ocaml-coverage.json"
+  },
+  "source_contracts": [
+    {
+      "source": ["src/merge.ts", "src/deco.ts"],
+      "fixture": "test/upstream/merge/test_merge_view_common.ml",
+      "targets": ["native", "melange-node"],
+      "cases": [
+        "Chunk field initialization and explicit effect and computation order",
+        "Raw chunk boundaries, wrapped navigation, select.byChunk and directed scrolling",
+        "Unchanged fold initialization, explicit expansion and invalidation by an edited chunk",
+        "Viewport-bounded changed lines and gutter markers with clipped character highlights at UTF-16 offsets"
+      ]
+    },
+    {
+      "source": ["src/mergeview.ts", "src/deco.ts"],
+      "fixture": "test/upstream/merge/test_split_view.ml",
+      "targets": ["native", "melange-node"],
+      "cases": [
+        "Batched edits, one shared incremental comparison, and rejection while the sibling is busy",
+        "Bidirectional revert with source line separators and end-of-document bounds",
+        "Orientation, gutter, highlighting, folding, and diff configuration changes",
+        "Measured spacers, visible control retention, frame coalescing, and destruction"
+      ]
+    },
+    {
+      "source": ["src/unified.ts"],
+      "fixture": "test/upstream/merge/test_unified_view.ml",
+      "targets": ["native", "melange-node"],
+      "cases": [
+        "Original-document effects and simultaneous original and editable changes",
+        "Accept and reject positions, transaction events, and line separators",
+        "Custom controls and positions mapped through edits",
+        "Inline deletion widgets, inserted marks, and changed-line gutters",
+        "Long-deletion truncation and lazy expansion at nonzero offsets",
+        "Parser-based syntax highlights and the fixed 3000 UTF-16 unit limit"
+      ]
+    }
+  ],
+  "limitations": [
+    {
+      "target": "shared",
+      "behavior": "Unified deletion syntax uses the current Language parser. Hosts supply syntax classes with Unified.deletion_highlighter because Language highlighter registrations are not State extensions."
+    },
+    {
+      "target": "shared",
+      "behavior": "Truncated unified deletions at nonzero offsets fix the pinned source's use of absolute positions to index a relative text fragment."
+    }
+  ]
+}
