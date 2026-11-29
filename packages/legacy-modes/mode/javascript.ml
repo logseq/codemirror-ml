@@ -1,6 +1,6 @@
 (* Ported from CodeMirror Legacy Modes 6.5.5, mode/javascript.js, at
    cee55a6909d5497a48960d19ed7d53ce8e5d59a7.
-   Copyright (C) 2018 by Marijn Haverbeke and others. See LICENSE. *)
+   Copyright (C) 2018-2021 by Marijn Haverbeke and others. See LICENSE. *)
 
 module S = Mode.Stream
 module Text = Mode.Text
@@ -63,7 +63,7 @@ type lexical = {
   column : int;
   lex_kind : lexical_kind;
   info : lexical_info;
-  align : alignment;
+  mutable align : alignment;
   outer : lexical option;
 }
 
@@ -1231,8 +1231,7 @@ let parsed cx current =
 
 let parse state stream dialect token =
   let cx = { state; stream; dialect; token; marked = None } in
-  if state.lexical.align = Pending then
-    state.lexical <- { state.lexical with align = Aligned };
+  if state.lexical.align = Pending then state.lexical.align <- Aligned;
   let rec run () =
     let step =
       match state.continuations with
@@ -1283,12 +1282,13 @@ let start_state indent_unit =
     cache = None;
   }
 
+(* The upstream default copy shares lexical nodes. In particular, it shares
+   pending alignment when the caller copies in the middle of a line. *)
 let copy_state state = { state with cache = None }
 
 let token dialect stale stream state =
   if S.sol stream then (
-    if state.lexical.align = Pending then
-      state.lexical <- { state.lexical with align = Unaligned };
+    if state.lexical.align = Pending then state.lexical.align <- Unaligned;
     state.indented <- S.indentation stream;
     find_fat_arrow dialect stream state);
   if state.tokenizer <> Comment && S.eat_space stream then None

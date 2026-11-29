@@ -115,12 +115,26 @@ let check_surrogates () =
     tokens parser state line
     = [ (0, 1, Some "variable"); (1, 2, None); (2, 3, Some "variable") ])
 
+let check_shared_alignment () =
+  let parser = Javascript.javascript in
+  let state = parser.start_state 2 in
+  ignore (tokens parser state (Mode.text "call("));
+  let copy = parser.copy_state state in
+  let indent () = parser.indent copy (Mode.text "x") ~unit_width:2 in
+  assert (indent () = Some 2);
+  let tail = S.create ~tab_size:4 ~indent_unit:2 (Mode.text "call(a") in
+  S.set_pos tail 5;
+  S.set_start tail 5;
+  assert (parser.token tail state = Some "variable");
+  assert (indent () = Some 5)
+
 let () =
   metadata Javascript.javascript "javascript" true;
   metadata Javascript.typescript "typescript" true;
   metadata Javascript.json "json" false;
   metadata Javascript.jsonld "json" false;
   check_copies ();
+  check_shared_alignment ();
   check_surrogates ();
   check "destructuring" Javascript.javascript
     [

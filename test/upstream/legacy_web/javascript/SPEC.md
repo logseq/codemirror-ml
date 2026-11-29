@@ -16,5 +16,6 @@ and indentation-trigger metadata for all four modes.
 
 Use typed continuations for the parser and typed tokenizer states for comments,
 strings, and templates. Keep saved scope and continuation stacks persistent.
+Preserve the default shallow copy's shared lexical alignment.
 Retain only the UTF-16 data needed across lines. Run the same fixture suite
 against the native and Melange implementations.
