@@ -4,6 +4,7 @@
  (package codemirror-ml)
  (modes native)
  (libraries
+  codemirror-ml.regexp.native
   codemirror-ml.autocomplete
   codemirror-ml.lang-javascript
   codemirror-ml.state))
@@ -14,6 +15,7 @@
  (modules editor_cases)
  (modes native)
  (libraries
+  codemirror-ml.regexp.native
   codemirror-ml.autocomplete
   codemirror-ml.lang-javascript
   codemirror-ml.language
@@ -32,6 +34,7 @@
  (module_systems commonjs)
  (modules snippet_cases editor_cases)
  (libraries
+  codemirror-ml.regexp.melange
   codemirror-ml.autocomplete
   codemirror-ml.lang-javascript
   codemirror-ml.language
