@@ -250,18 +250,26 @@ No behavioral difference is accepted merely because a platform lacks a convenien
 The repository is organized as a set of small composable libraries rather than one monolithic library:
 
 ```text
-src/
-  core/             backend-neutral text, changes, selections, ranges, state
-  view_model/       backend-neutral viewport, layout, decoration, input state machines
-  language/         language integration and parser interfaces
-  commands/         command implementations and history
-  search/           search state machines and query engine
-  autocomplete/     completion state machines and snippets
-  lint/             diagnostic state machines
-  collab/           collaboration/rebasing logic
-  merge/            diff and merge state
-  preset/           upstream basic-setup composition and themes
-  lezer/            OCaml Lezer runtime and parser interfaces required by language packages
+packages/
+  state/            upstream @codemirror/state: text, changes, selections, ranges, transactions, facets
+  view/             upstream @codemirror/view: viewport, layout, decoration, input state machines, view state
+  language/         upstream @codemirror/language integration and parser interfaces
+  commands/         upstream @codemirror/commands and history
+  search/           upstream @codemirror/search state machines and query engine
+  autocomplete/     upstream @codemirror/autocomplete state machines and snippets
+  lint/             upstream @codemirror/lint diagnostic state machines
+  collab/           upstream @codemirror/collab collaboration/rebasing logic
+  merge/            upstream @codemirror/merge diff and merge state
+  lsp-client/       upstream @codemirror/lsp-client
+  streamparser/     upstream @codemirror/streamparser
+  legacy-modes/     upstream legacy mode integration
+  lang-*/           upstream language packages, one directory per package
+  codemirror/       upstream basic-setup preset composition
+  theme-one-dark/   upstream One Dark theme data
+lezer/
+  common/           OCaml Lezer common runtime
+  lr/               OCaml Lezer LR runtime
+  highlight/        OCaml Lezer highlight runtime
 platform/
   melange/          DOM/Melange adapter
   native/           native adapter interfaces and reference implementation
@@ -270,6 +278,7 @@ test/
   upstream/         ported upstream tests, organized by upstream package
   parity/           cross-backend parity and golden tests
   property/         property-based invariant tests
+  perf/             throughput, allocation, and memory-regression benchmarks
   melange/          Melange compile/runtime smoke tests
   native/           native-only adapter tests
 docs/
@@ -278,7 +287,7 @@ docs/
   architecture.md   detailed module contracts as they are implemented
 ```
 
-Names may be refined during implementation, but module boundaries must remain explicit.
+Names may be refined only when the upstream package/module correspondence remains explicit. Convenience regrouping that hides upstream responsibility boundaries is not allowed.
 
 ### 6.3 Backend separation
 
@@ -314,6 +323,19 @@ The TypeScript implementation uses dynamically typed values. The OCaml port shou
 ### 6.6 Concurrency and asynchrony
 
 Melange uses JavaScript promises/callback behavior where upstream behavior requires it. Native uses explicit effectful schedulers or Eio-compatible abstractions behind small interfaces. Shared logic must not hard-code either runtime.
+
+### 6.7 Performance and memory requirements
+
+Performance and memory use are correctness-adjacent requirements, not optional polish:
+
+- Persistent document structures must share unchanged nodes; editing a large document must not copy the whole document.
+- Position/line lookup, insertion, deletion, replacement, mapping, and iteration must match upstream asymptotic behavior and avoid accidental quadratic algorithms.
+- Incremental parsing, heightmap/layout updates, decoration indexing, search scanning, and viewport rendering must reuse prior work where upstream does.
+- Hidden allocation hotspots must be minimized: avoid repeated string concatenation, repeated list append/concat on large inputs, unbounded closure capture, and retaining obsolete document/layout/parser snapshots.
+- Cache boundaries must be explicit and keyed by immutable inputs; invalidation must be precise enough to avoid recomputing whole documents or whole layouts for localized edits.
+- Public operations that necessarily scan a document must expose or document that cost; implementation must not introduce additional asymptotic cost behind convenience wrappers.
+- Native and Melange implementations must include allocation/throughput benchmarks for large-document editing, selection/range mapping, search, parsing/highlighting, viewport updates, and undo history growth. Benchmarks must detect gross regressions even when precise cross-platform timing differs.
+- Memory behavior must preserve correctness first: sharing and caching must never mutate visible immutable values or lose lone-surrogate/UTF-16 semantics.
 
 ## 7. Testing strategy
 
@@ -434,9 +456,10 @@ The port is complete only when:
 3. behavior parity is demonstrated for native and Melange;
 4. language integrations pass parser/highlighting golden tests;
 5. core editor scenarios pass end-to-end tests on both backends;
-6. documentation accurately describes module boundaries, parity status, and remaining platform caveats;
-7. no compiler warnings are disabled and no unsafe casts are used;
-8. CI validates native and Melange builds/tests.
+6. large-document performance and memory benchmarks demonstrate persistent-structure sharing, incremental updates, bounded allocation, and no accidental quadratic behavior;
+7. documentation accurately describes module boundaries, parity status, and remaining platform caveats;
+8. no compiler warnings are disabled and no unsafe casts are used;
+9. CI validates native and Melange builds/tests.
 
 Until all criteria are met, the README and parity matrix must state the exact incomplete areas rather than implying full parity.
 
