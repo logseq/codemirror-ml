@@ -60,6 +60,7 @@ type block_wrapper_source =
 
 let state t = t.state
 let destroyed t = t.destroyed
+let update_in_progress t = t.phase <> Idle
 let viewport t = View_layout.viewport t.layout
 let visible_ranges t = View_layout.visible_ranges t.layout
 let render_ranges t = View_layout.render_ranges t.layout
