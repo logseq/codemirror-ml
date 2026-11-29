@@ -2,12 +2,15 @@
 set -eu
 
 compiler=$1
-interface_dir=$2
-shift 2
+shared_cmi_dir=$2
+state_cmi_dir=$3
+view_cmi_dir=$4
+shift 4
 export LC_ALL=C
 
 for fixture do
-  if diagnostics=$("$compiler" -i -I "$interface_dir" "$fixture" 2>&1); then
+  if diagnostics=$("$compiler" -i -I "$shared_cmi_dir" -I "$state_cmi_dir" \
+    -I "$view_cmi_dir" "$fixture" 2>&1); then
     printf 'Expected a type error in %s\n' "$fixture" >&2
     exit 1
   fi

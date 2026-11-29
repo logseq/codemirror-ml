@@ -1,4 +1,6 @@
 open Codemirror_ml_typed_key
+open Codemirror_ml_state_typed_key
+open Codemirror_ml_view_typed_key
 
 module Check (Key : S) = struct
   let recover (type a b) (key : a Key.t) (stored_key : b Key.t) (value : b) :
@@ -25,12 +27,12 @@ module Check (Key : S) = struct
     Key.uid first
 end
 
-module Check_effect = Check (Effect)
-module Check_annotation = Check (Annotation)
-module Check_facet = Check (Facet)
-module Check_field = Check (Field)
-module Check_compartment = Check (Compartment)
-module Check_plugin = Check (Plugin)
+module Check_effect = Check (Transaction.State_effect)
+module Check_annotation = Check (Transaction.Annotation)
+module Check_facet = Check (Facet.Key)
+module Check_field = Check (Facet.State_field)
+module Check_compartment = Check (Facet.Compartment)
+module Check_plugin = Check (Extension.View_plugin)
 
 let () =
   let family_uids =

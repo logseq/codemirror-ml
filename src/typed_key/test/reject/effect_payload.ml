@@ -1,4 +1,4 @@
-open Codemirror_ml_typed_key
+open Codemirror_ml_state_typed_key.Transaction
 
-let effect_key : int Effect.t = Effect.create ()
-let rejected = Effect.pack effect_key "wrong payload"
+let effect_key : int State_effect.t = State_effect.create ()
+let rejected = State_effect.pack effect_key "wrong payload"

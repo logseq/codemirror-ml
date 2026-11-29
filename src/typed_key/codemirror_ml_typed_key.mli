@@ -12,7 +12,7 @@ module type S = sig
       [Failure] if the runtime-local UID space is exhausted. *)
 
   val uid : 'a t -> int
-  (** Identity for indexing slots, unique across the six families in one library
+  (** Identity for indexing slots, unique across the families in one library
       instance. Do not serialize it or compare it across library instances. Use
       {!same} to establish type equality after finding a candidate. *)
 
@@ -27,9 +27,5 @@ module type S = sig
   (** Recover the payload when the packed key is the requested key. *)
 end
 
-module Effect : S
-module Annotation : S
-module Facet : S
-module Field : S
-module Compartment : S
-module Plugin : S
+module Make () : S
+(** Create a key family with its own key and packed payload types. *)

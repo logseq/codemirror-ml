@@ -1,4 +1,6 @@
-open Codemirror_ml_typed_key
+open Codemirror_ml_view_typed_key.Extension
 
-let plugin : string Plugin.t = Plugin.create ()
-let rejected : int option = Plugin.project plugin (Plugin.pack plugin "value")
+let plugin : string View_plugin.t = View_plugin.create ()
+
+let rejected : int option =
+  View_plugin.project plugin (View_plugin.pack plugin "value")

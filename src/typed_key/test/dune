@@ -2,19 +2,27 @@
  (name identity)
  (package codemirror-ml)
  (modes native)
- (libraries codemirror-ml.typed_key))
+ (libraries
+  codemirror-ml.typed_key
+  codemirror-ml.state.typed_key
+  codemirror-ml.view.typed_key))
 
 (melange.emit
  (target output)
  (alias melange-compile)
  (module_systems commonjs)
  (modules identity)
- (libraries codemirror-ml.typed_key))
+ (libraries
+  codemirror-ml.typed_key
+  codemirror-ml.state.typed_key
+  codemirror-ml.view.typed_key))
 
 (rule
  (alias melange-tests)
  (deps
-  (alias melange-compile))
+  (alias melange-compile)
+  ; Node resolves the emitted node_modules tree relative to the entry point.
+  (sandbox none))
  (action
   (run node %{dep:output/src/typed_key/test/identity.js})))
 
@@ -22,6 +30,8 @@
  (alias runtest)
  (deps
   ../.codemirror_ml_typed_key.objs/byte/codemirror_ml_typed_key.cmi
+  (glob_files ../state/.codemirror_ml_state_typed_key.objs/byte/*.cmi)
+  (glob_files ../view/.codemirror_ml_view_typed_key.objs/byte/*.cmi)
   (:fixtures
    (glob_files reject/*.ml)))
  (action
@@ -30,12 +40,16 @@
    %{dep:reject.sh}
    %{ocamlc}
    ../.codemirror_ml_typed_key.objs/byte
+   ../state/.codemirror_ml_state_typed_key.objs/byte
+   ../view/.codemirror_ml_view_typed_key.objs/byte
    %{fixtures})))
 
 (rule
  (alias melange-tests)
  (deps
   ../.codemirror_ml_typed_key.objs/melange/codemirror_ml_typed_key.cmi
+  (glob_files ../state/.codemirror_ml_state_typed_key.objs/melange/*.cmi)
+  (glob_files ../view/.codemirror_ml_view_typed_key.objs/melange/*.cmi)
   (:fixtures
    (glob_files reject/*.ml)))
  (action
@@ -44,4 +58,6 @@
    %{dep:reject.sh}
    %{bin:melc}
    ../.codemirror_ml_typed_key.objs/melange
+   ../state/.codemirror_ml_state_typed_key.objs/melange
+   ../view/.codemirror_ml_view_typed_key.objs/melange
    %{fixtures})))

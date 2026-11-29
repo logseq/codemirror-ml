@@ -38,10 +38,3 @@ module Make () : S = struct
     | Some Type.Equal -> Some value
     | None -> None
 end
-
-module Effect = Make ()
-module Annotation = Make ()
-module Facet = Make ()
-module Field = Make ()
-module Compartment = Make ()
-module Plugin = Make ()
