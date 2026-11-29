@@ -110,10 +110,14 @@ let indent_on_input text =
   matches "case " || matches "default:" || matches "{" || matches "}"
 
 let java_language =
+  let utf16 = Codemirror_ml_state.Utf16.of_utf8 in
   let language_data =
     Data.empty
     |> Data.set Data.comment_tokens
-         { line = Some "//"; block = Some { open_ = "/*"; close = "*/" } }
+         {
+           line = Some (utf16 "//");
+           block = Some { opening = utf16 "/*"; closing = utf16 "*/" };
+         }
     |> Data.set Indent.indent_on_input_rule indent_on_input
   in
   Lezer_java.parser

@@ -124,7 +124,12 @@ let language_data () =
   check (not (Language.allows_nesting active)) "Java allows nested parsing";
   check
     (Editor_state.language_data_at state Language.Data.comment_tokens 7
-    = [ { line = Some "//"; block = Some { open_ = "/*"; close = "*/" } } ])
+    = [
+        {
+          line = Some (Utf16.of_utf8 "//");
+          block = Some { opening = Utf16.of_utf8 "/*"; closing = Utf16.of_utf8 "*/" };
+        };
+      ])
     "Unexpected Java comment tokens";
   match Editor_state.language_data_at state Indent.indent_on_input_rule 7 with
   | [ matches ] ->

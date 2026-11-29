@@ -3,6 +3,7 @@
  (package codemirror-ml)
  (modes native)
  (libraries
+  codemirror-ml.commands
   codemirror-ml.lang-wast
   codemirror-ml.language
   codemirror-ml.lezer_common
@@ -20,6 +21,7 @@
  (alias melange-compile)
  (module_systems commonjs)
  (libraries
+  codemirror-ml.commands
   codemirror-ml.lang-wast
   codemirror-ml.language
   codemirror-ml.lezer_common

@@ -50,9 +50,10 @@ let highlighting =
 
 let language_data =
   let open Language.Data in
+  let utf16 = Codemirror_ml_state.Utf16.of_utf8 in
   empty
   |> set comment_tokens
-       { line = Some ";;"; block = Some { open_ = "(;"; close = ";)" } }
+       { line = Some (utf16 ";;"); block = Some { opening = utf16 "(;"; closing = utf16 ";)" } }
   |> set close_brackets
        { brackets = [ "("; "\"" ]; before = None; string_prefixes = [] }
 

@@ -144,8 +144,15 @@ module Data = struct
   type 'a key = 'a Values.key
   type t = Values.value list
 
-  type block_comment = { open_ : string; close : string }
-  type comment_tokens = { line : string option; block : block_comment option }
+  type block_comment = Values.block_comment = {
+    opening : State.Utf16.t;
+    closing : State.Utf16.t;
+  }
+
+  type comment_tokens = Values.comment_tokens = {
+    line : State.Utf16.t option;
+    block : block_comment option;
+  }
 
   type close_brackets = {
     brackets : string list;
@@ -155,7 +162,7 @@ module Data = struct
 
   let key = State.Typed_key.create
   let word_chars = Values.word_chars
-  let comment_tokens : comment_tokens key = key ()
+  let comment_tokens = Values.comment_tokens
   let close_brackets : close_brackets key = key ()
   let empty = []
 

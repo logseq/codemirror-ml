@@ -117,9 +117,12 @@ let api_smoke () =
   assert (Language.is_active_at language state 0);
   let language_data key = Editor_state.language_data_at state key 0 in
   let open Language.Data in
+  let utf16 = Utf16.of_utf8 in
   assert (
     language_data comment_tokens
-    = [ { line = Some ";;"; block = Some { open_ = "(;"; close = ";)" } } ]);
+    = [
+        { line = Some (utf16 ";;"); block = Some { opening = utf16 "(;"; closing = utf16 ";)" } };
+      ]);
   assert (
     language_data close_brackets
     = [ { brackets = [ "("; "\"" ]; before = None; string_prefixes = [] } ]);
@@ -135,11 +138,23 @@ let api_smoke () =
   assert (fold 6 = Some { Range.from = 98; to_ = 115 });
   check_highlights (Language.syntax_tree state)
 
+let comment_command () =
+  let state =
+    Editor_state.create ~doc:(Change_set.String (Utf16.of_utf8 "(module)"))
+      ~extensions:(Language.Support.extension (wast ())) ()
+  in
+  let dispatch tr =
+    let doc = Editor_state.doc (Transaction.state tr) in
+    assert (Utf16.to_utf8 (Text.to_string doc) = ";; (module)")
+  in
+  assert (Codemirror_ml_commands.Comment.toggle_line_comment ~state ~dispatch)
+
 let cases =
   [
     ("Reference parser: WAST forms and UTF-16 length", reference_parse);
     ("Reference parser: WAST specialization and recovery after an edit", reference_recovery);
     ("API smoke: WAST language support, metadata, indentation, folding and highlights", api_smoke);
+    ("API integration: WAST comment command uses language metadata", comment_command);
   ]
 
 let () =

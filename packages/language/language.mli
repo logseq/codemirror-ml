@@ -103,8 +103,15 @@ module Data : sig
   type t
   (** One contribution, with at most one value per key. *)
 
-  type block_comment = { open_ : string; close : string }
-  type comment_tokens = { line : string option; block : block_comment option }
+  type block_comment = Codemirror_ml_state.Editor_state.Language_data.block_comment = {
+    opening : Codemirror_ml_state.Utf16.t;
+    closing : Codemirror_ml_state.Utf16.t;
+  }
+
+  type comment_tokens = Codemirror_ml_state.Editor_state.Language_data.comment_tokens = {
+    line : Codemirror_ml_state.Utf16.t option;
+    block : block_comment option;
+  }
 
   type close_brackets = {
     brackets : string list;
