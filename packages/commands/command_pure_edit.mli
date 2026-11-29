@@ -43,6 +43,12 @@ type group_services = {
           toward the specified boundary. For a state-only target return [pos]. *)
 }
 
+val is_space : int -> bool
+(** Test for an ECMAScript whitespace or line terminator code unit. *)
+
+val is_matching_ascii_pair : int -> int -> bool
+(** Test two code units for a pair of parentheses, square brackets, or braces. *)
+
 module type Text = sig
   type t
 

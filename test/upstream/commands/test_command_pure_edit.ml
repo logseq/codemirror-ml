@@ -157,133 +157,31 @@ let ascii_group_services doc =
     skip_atomic = (fun ~pos _ -> pos);
   }
 
-type command =
-  | Indent_more | Indent_less | Keep_indent | Newline_and_indent | Trailing_whitespace
-  | Delete_forward | Delete_backward | Move_up | Move_down
-
 let run command tab_unit doc ranges =
+  let open Codemirror_ml_commands.Command_descriptor in
   let config = indentation (if tab_unit then "\t" else "  ") in
   let per_range plan = apply_range_edits doc ranges (List.map plan ranges) in
   let doc, selection =
     match command with
-    | Indent_more -> apply_range_edits doc ranges (Edit.indent_more config doc ranges)
-    | Indent_less -> apply_range_edits doc ranges (Edit.indent_less config doc ranges)
-    | Keep_indent -> per_range (Edit.insert_newline_keep_indent doc)
-    | Newline_and_indent ->
+    | IndentMore -> apply_range_edits doc ranges (Edit.indent_more config doc ranges)
+    | IndentLess -> apply_range_edits doc ranges (Edit.indent_less config doc ranges)
+    | InsertNewlineKeepIndent -> per_range (Edit.insert_newline_keep_indent doc)
+    | InsertNewlineAndIndent ->
         per_range
           (Edit.newline_and_indent config ~at_line_end:false ~matching_brackets:(fun ~pos:_ -> None)
              ~indent_at_break:(fun _ -> None) doc)
-    | Trailing_whitespace -> (apply doc (Edit.delete_trailing_whitespace doc), [])
-    | Delete_forward | Delete_backward ->
-        let direction = if command = Delete_forward then Forward else Backward in
+    | DeleteTrailingWhitespace -> (apply doc (Edit.delete_trailing_whitespace doc), [])
+    | DeleteGroupForward | DeleteGroupBackward ->
+        let direction = if command = DeleteGroupForward then Forward else Backward in
         per_range (fun range -> fst (Edit.delete_group (ascii_group_services doc) direction doc range))
-    | Move_up | Move_down ->
-        let direction = if command = Move_down then Forward else Backward in
-        match Edit.move_lines direction doc ranges with
+    | MoveLineUp | MoveLineDown ->
+        let direction = if command = MoveLineDown then Forward else Backward in
+        (match Edit.move_lines direction doc ranges with
         | None -> (doc, ranges)
-        | Some plan -> (apply doc plan.move_changes, plan.selection_candidates)
+        | Some plan -> (apply doc plan.move_changes, plan.selection_candidates))
+    | _ -> invalid_arg "Command has no pure planner fixture"
   in
   render doc selection
-
-let direct_cases =
-  [
-    (20, Indent_more, false, "adds indentation",
-     "one\ntwo|\nthree", "one\n  two|\nthree");
-    (23, Indent_more, false, "indents all lines in a range",
-     "one\n<two\nthree>", "one\n  <two\n  three>");
-    (26, Indent_more, false, "doesn't double-indent a given line",
-     "on|e|\n<two\nth><ree\nfour>", "  on|e|\n  <two\n  th><ree\n  four>");
-    (29, Indent_more, false, "ignores lines if a range selection ends directly at their start",
-     "on<e\ntwo\n>three", "  on<e\n  two\n>three");
-    (36, Indent_less, false, "removes indentation",
-     "one\n  two|\nthree", "one\ntwo|\nthree");
-    (39, Indent_less, false, "removes one unit of indentation",
-     "one\n    two|\n     three|", "one\n  two|\n   three|");
-    (42, Indent_less, false, "dedents all lines in a range",
-     "one\n  <two\n  three>", "one\n<two\nthree>");
-    (45, Indent_less, false, "takes tabs into account",
-     "   \tone|\n  \ttwo|", "  one|\n  two|");
-    (48, Indent_less, false, "can split tabs",
-     "\tone|", "  one|");
-    (75, Keep_indent, false, "keeps indentation",
-     "  one|", "  one\n  |");
-    (78, Keep_indent, false, "keeps zero indentation",
-     "one|two", "one\n|two");
-    (81, Keep_indent, false, "deletes the selection",
-     "if x:\n  one<two\n  three>four", "if x:\n  one\n  |four");
-    (121, Newline_and_indent, false, "doesn't indent when previous line lacks indentation",
-     "foo|", "foo\n|");
-    (124, Newline_and_indent, false, "indents when previous line uses two space indentation",
-     "  foo|", "  foo\n  |");
-    (127, Newline_and_indent, false, "indents when previous line uses four space indentation",
-     "    foo|", "    foo\n    |");
-    (130, Newline_and_indent, true, "indents when previous line uses tab indentation",
-     "\tfoo|", "\tfoo\n\t|");
-    (133, Newline_and_indent, true, "indents when previous line uses tab indentation and short alignment",
-     "\t  foo|", "\t  foo\n\t  |");
-    (142, Trailing_whitespace, false, "deletes trailing whitespace",
-     "foo   ", "foo");
-    (145, Trailing_whitespace, false, "checks multiple lines",
-     "one\ntwo \nthree   \n   ", "one\ntwo\nthree\n");
-    (148, Trailing_whitespace, false, "can handle empty lines",
-     "one  \n\ntwo ", "one\n\ntwo");
-    (157, Delete_forward, false, "deletes a word",
-     "one |two three", "one | three");
-    (160, Delete_forward, false, "deletes a word with leading space",
-     "one| two three", "one| three");
-    (163, Delete_forward, false, "deletes a group of punctuation",
-     "one|...two", "one|two");
-    (166, Delete_forward, false, "deletes a group of space",
-     "one|  \ttwo", "one|two");
-    (169, Delete_forward, false, "deletes a newline",
-     "one|\ntwo", "one|two");
-    (172, Delete_forward, false, "stops deleting at a newline",
-     "one| \n two", "one|\n two");
-    (175, Delete_forward, false, "stops deleting after a newline",
-     "one|\n two", "one| two");
-    (178, Delete_forward, false, "deletes up to the end of the doc",
-     "one|two", "one|");
-    (181, Delete_forward, false, "does nothing at the end of the doc",
-     "one|", "one|");
-    (190, Delete_backward, false, "deletes a word",
-     "one two| three", "one | three");
-    (193, Delete_backward, false, "deletes a word with trailing space",
-     "one two |three", "one |three");
-    (196, Delete_backward, false, "deletes a group of punctuation",
-     "one...|two", "one|two");
-    (199, Delete_backward, false, "deletes a group of space",
-     "one \t |two", "one|two");
-    (202, Delete_backward, false, "deletes a newline",
-     "one\n|two", "one|two");
-    (205, Delete_backward, false, "stops deleting at a newline",
-     "one \n |two", "one \n|two");
-    (208, Delete_backward, false, "stops deleting after a newline",
-     "one \n|two", "one |two");
-    (211, Delete_backward, false, "deletes up to the start of the doc",
-     "one|two", "|two");
-    (220, Move_up, false, "can move a line up",
-     "one\ntwo|\nthree", "two|\none\nthree");
-    (223, Move_up, false, "preserves multiple cursors on a single line",
-     "one\nt|w|o|\n", "t|w|o|\none\n");
-    (226, Move_up, false, "moves selected blocks as one",
-     "one\ntwo\nthr<ee\nfour\nfive>\n", "one\nthr<ee\nfour\nfive>\ntwo\n");
-    (229, Move_up, false, "moves blocks made of multiple ranges as one",
-     "one\n<two\nth>ree\nfo|u<r\nfive>\n", "<two\nth>ree\nfo|u<r\nfive>\none\n");
-    (232, Move_up, false, "does not include a trailing line after a range",
-     "one\n<two\nthree\n>four", "<two\nthree\n>one\nfour");
-    (241, Move_down, false, "can move a line own",
-     "one\ntwo|\nthree", "one\nthree\ntwo|");
-    (244, Move_down, false, "preserves multiple cursors on a single line",
-     "one\nt|w|o|\nthree", "one\nthree\nt|w|o|");
-    (247, Move_down, false, "moves selected blocks as one",
-     "one\ntwo\nthr<ee\nfour\nfive>\nsix", "one\ntwo\nsix\nthr<ee\nfour\nfive>");
-    (250, Move_down, false, "moves blocks made of multiple ranges as one",
-     "one\n<two\nth>ree\nfo|u<r\nfive>\nsix\n", "one\nsix\n<two\nth>ree\nfo|u<r\nfive>\n");
-    (253, Move_down, false, "does not include a trailing line after a range",
-     "one\n<two\nthree\n>four\n", "one\nfour\n<two\nthree\n>");
-    (256, Move_down, false, "clips the selection when moving to the end of the doc",
-     "one\n<two\nthree\n>four", "one\nfour\n<two\nthree>");
-  ]
 
 let check label condition = if not condition then failwith label
 
@@ -335,7 +233,7 @@ let () =
       if actual <> expected then
         failwith
           (Printf.sprintf "test-commands.ts:%d %s\nexpected %S\nactual   %S" line label expected actual))
-    direct_cases;
+    Test_command_cases.direct_cases;
   supplemental ();
   Printf.printf "%d direct upstream command fixtures and supplemental contracts passed\n"
-    (List.length direct_cases)
+    (List.length Test_command_cases.direct_cases)
