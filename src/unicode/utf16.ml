@@ -1,20 +1,17 @@
 (* Code point helpers follow @codemirror/state 6.7.6, src/char.ts
    (651084c8a322b3a19b2bb3e00eee7d4a61d641af). See LICENSE.upstream. *)
 
-type t = { packed : string; start : int; length : int }
+open Packed_utf16
+
+type t = Packed_utf16.t
 type code_unit_error = Invalid_code_unit of { index : int; value : int }
 type utf8_error = Malformed_utf8 of { byte_offset : int }
 type utf16_error = Unpaired_surrogate of { index : int; code_unit : int }
 
-let empty = { packed = ""; start = 0; length = 0 }
+let empty = view "" ~start:0 ~length:0
 let length text = text.length
-let of_packed packed = { packed; start = 0; length = String.length packed / 2 }
-
-let unit_at text index =
-  (* Melange's String.get_uint16_le copies the source to bytes before reading. *)
-  let offset = text.start + (index * 2) in
-  String.get_uint8 text.packed offset
-  lor (String.get_uint8 text.packed (offset + 1) lsl 8)
+let of_packed packed = view packed ~start:0 ~length:(String.length packed / 2)
+let is_full text = text.length * 2 = String.length text.packed
 
 let get text index =
   if index < 0 || index >= text.length then invalid_arg "Utf16.get";
@@ -25,14 +22,13 @@ let sub text start len =
     invalid_arg "Utf16.sub";
   if len = 0 then empty
   else if len = text.length then text
-  else { text with start = text.start + (start * 2); length = len }
+  else view text.packed ~start:(text.start + (start * 2)) ~length:len
 
 let equal left right =
   let rec loop index =
     index = left.length
     || (unit_at left index = unit_at right index && loop (index + 1))
   in
-  let is_full text = text.length * 2 = String.length text.packed in
   left == right
   || left.length = right.length
      &&
@@ -42,7 +38,7 @@ let equal left right =
 let max_length = Sys.max_string_length / 2
 
 let compact text =
-  if text.length * 2 = String.length text.packed then text
+  if is_full text then text
   else
     let length = text.length * 2 in
     let packed = Bytes.create length in
@@ -91,17 +87,7 @@ let init length f =
 
 let of_code_units units = init (Array.length units) (Array.get units)
 let to_code_units text = Array.init text.length (unit_at text)
-let is_high code = code >= 0xd800 && code < 0xdc00
-let is_low code = code >= 0xdc00 && code < 0xe000
 let code_point_size code = if code < 0x10000 then 1 else 2
-
-let point_at text index =
-  let high = unit_at text index in
-  if is_high high && index + 1 < text.length then
-    let low = unit_at text (index + 1) in
-    if is_low low then 0x10000 + ((high - 0xd800) lsl 10) + (low - 0xdc00)
-    else high
-  else high
 
 let code_point_at text index =
   if index < 0 || index >= text.length then None else Some (point_at text index)

@@ -1,0 +1,4 @@
+(executable
+ (name bench_unicode)
+ (modes native)
+ (libraries codemirror-ml.unicode))
