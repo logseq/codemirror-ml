@@ -1,3 +1,4 @@
+(* Adapted from Lezer Common 1.5.7, tree.ts. See LICENSE. *)
 type type_scope = |
 type tree_scope = |
 

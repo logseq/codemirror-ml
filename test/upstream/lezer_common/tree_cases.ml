@@ -74,7 +74,7 @@ let mk spec =
       | _ -> invalid_arg "unexpected tree fixture character")
     spec;
   Tree_build.build ~node_set ~top_id:0 ~max_buffer_length:10
-    ~min_repeat_type:repeat_id (to_words buffer)
+    ~min_repeat_type:repeat_id (Flat (to_words buffer))
 
 let recur_tree =
   lazy
@@ -392,7 +392,7 @@ let look_ahead_tree () =
   let length = count * 10 in
   append_record buffer (length + 40) length length (-4);
   Tree_build.build ~node_set ~top_id:0 ~max_buffer_length:16
-    ~min_repeat_type:repeat_id ~length (to_words buffer)
+    ~min_repeat_type:repeat_id ~length (Flat (to_words buffer))
 
 let doesnt_over_state_the_look_ahead_of_balanced_repeat_nodes () =
   let checked = ref 0 in

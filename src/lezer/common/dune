@@ -1,0 +1,5 @@
+(library
+ (name lezer_common)
+ (public_name codemirror-ml.lezer_common)
+ (modes native byte melange)
+ (private_modules node_name))

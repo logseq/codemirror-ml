@@ -1,3 +1,4 @@
+(* Adapted from Lezer Common 1.5.7, tree.ts. See LICENSE. *)
 type t = {
   name : string;
   id : int;
@@ -15,6 +16,8 @@ type prop_spec =
   | Source of prop_source
 
 let define ?name ?(top = false) ?(skipped = false) ?(error = false) ?(props = []) id =
+  (* Upstream sources see the properties installed by earlier sources on
+     this same type. The store is only updated during definition. *)
   let node =
     {
       name = Option.value name ~default:"";

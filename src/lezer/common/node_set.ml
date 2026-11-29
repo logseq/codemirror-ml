@@ -1,3 +1,4 @@
+(* Adapted from Lezer Common 1.5.7, tree.ts. See LICENSE. *)
 type t = Node_type.t array
 
 let create types =
