@@ -31,6 +31,23 @@ npm test
 npm test -- --firefox
 ```
 
+For an EditorView reference run, use the installed test tool from the prepared
+workspace. Its package argument selects the 24 Node and 369 browser cases for
+`view`. The browser still uses the pinned development harness's module server.
+
+```sh
+node node_modules/@marijn/testtool/bin/testtool.js view
+MOZ_HEADLESS=1 node node_modules/@marijn/testtool/bin/testtool.js --firefox view
+```
+
+A fresh preparation reproduced the manifest. On macOS arm64, the view-only
+run passed all 393 cases on Firefox 161.0 with geckodriver 0.37.1. Chrome
+158.0.8127.37 with ChromeDriver 158.0.8127.88 passed 387, with the six bidi
+failures listed below. The detached-editor case passed in this run. Record the
+browser and driver versions for comparisons since Selenium provisions these
+outside the npm lock. The OCaml EditorView port can use the manifest IDs to
+compare executions against the pinned TypeScript reference.
+
 ## Manifest format
 
 [The JSON manifest](../../test/oracle/codemirror-upstream-manifest.json) uses

@@ -54,6 +54,14 @@ module Registry : sig
 
       Ordering takes amortized time linear in the number of requested and
       visited modules. CSS is serialized only when module order changes. *)
+
+  val insert_rules :
+    registry -> insert_rule:(index:int -> string -> unit) -> t list -> unit
+  (** Mount into an initially empty CSSOM sheet. Calls [insert_rule] in
+      upstream order for each new or moved module. Existing rules stay in
+      the sheet. If an insertion raises, the registry retains the module
+      placement and the sheet retains the rules already inserted.
+      Use a separate registry for each sheet and style tag. *)
 end
 
 module Style_spec = Style_spec

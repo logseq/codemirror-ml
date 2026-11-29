@@ -10,3 +10,4 @@ module Geometry = Geometry
 module Input = Input
 module Dom_observer = Dom_observer
 module Edit_context = Edit_context
+module Style_mod_dom = Style_mod_dom

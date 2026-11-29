@@ -56,3 +56,28 @@ drag, keyboard, and IME events are dispatched synthetically. Trusted OS
 input, Safari shadow-selection recovery, legacy clipboard and focus
 workarounds, and Firefox/Android/iOS behavior remain to be validated with
 the editor integration.
+
+## Style module mounting
+
+The style sink follows [style-mod 4.1.5](https://code.haverbeke.berlin/marijn/style-mod/src/commit/016e312a96913014ac794434ab777cbd2c5c0344/src/style-mod.js).
+Each root retains its first sink. A document with a head uses a dedicated
+`<style>` at the head's first child. A root without a head uses a constructed
+sheet when it exposes adopted sheets and its owning window provides
+`CSSStyleSheet`. Constructed sheets are shared across eligible roots of the
+same document. The fallback attaches a dedicated style tag directly to its
+root. A later mount reattaches a removed or moved sink and retains the
+position of a sink that is already attached.
+
+Style tags update their text only when module order changes and apply only
+nonempty nonce values. A supplied nonce is compared with the live
+attribute, including after an external change. Constructed sheets apply
+the upstream indexed `insertRule` sequence, including retained older CSSOM
+rules after conflicting mount order. Attachments prepend the shared sheet
+only when absent and preserve the other adopted sheets. Browser exceptions
+retain upstream partial application. A root that exposes adopted sheets but
+lacks an owning window throws when testing the constructor, as upstream does.
+
+The host consumes compiled `Style_mod.t` values and makes one conversion
+from portable UTF-8 to JavaScript strings per changed style tag or appended
+CSSOM rule. Mounting generated themes or highlights and matching their
+selector scopes are responsibilities of the editor integration.

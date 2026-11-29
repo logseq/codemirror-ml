@@ -5,6 +5,7 @@
   {
     "imports": {
       "codemirror-ml.melange/": "./output/node_modules/codemirror-ml.melange/",
+      "codemirror-ml.style-mod/": "./output/node_modules/codemirror-ml.style-mod/",
       "melange/": "./output/node_modules/melange/",
       "melange.js/": "./output/node_modules/melange.js/"
     }
@@ -17,6 +18,8 @@
   try {
     const { run } = await import("./output/test/melange/browser_host.mjs")
     await run()
+    const { run: runStyleMod } = await import("./output/test/melange/browser_style_mod.mjs")
+    await runStyleMod()
     result.dataset.status = "passed"
     result.textContent = "codemirror-ml Melange browser host contract passed"
   } catch (error) {
