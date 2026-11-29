@@ -10,6 +10,8 @@ val viewport : t -> View_host.range
 val visible_ranges : t -> View_host.range list
 val render_ranges : t -> View_host.range list
 val in_view : t -> bool
+val metrics : t -> View_state.metrics
+val sample : t -> View_host.layout option
 
 val update :
   t ->

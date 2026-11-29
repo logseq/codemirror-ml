@@ -858,3 +858,555 @@ let pos_at_coords ?precise t point =
   Option.map
     (fun hit -> hit.View_host.pos)
     (pos_and_side_at_coords ?precise t point)
+
+(* The tooltip extension and hover state machine follow upstream src/tooltip.ts. *)
+module Tooltip_input = View_host.Tooltip_surface
+module Hover_field = State.State_field
+module Hover_effect = State.State_effect
+
+type tooltip = t Tooltip.t
+type hover_value = { tips : tooltip list; until : (Edit.t -> bool) option }
+
+type pending_hover = {
+  pos : int;
+  from_pointer : bool;
+  mutable cancel : (unit -> unit) option;
+  mutable settled : bool;
+}
+
+type hover_pointer = {
+  at : View_host.point;
+  in_content : bool;
+  widget_pos : int option;
+  time : float;
+}
+
+type hover_runtime = {
+  owner : t;
+  field : hover_value Hover_field.t;
+  source : t -> int -> Tooltip.side -> t Tooltip.hover_result;
+  set_hover : hover_value Hover_effect.key;
+  hover_time : float;
+  mutable active : bool;
+  mutable last_pointer : hover_pointer option;
+  mutable wait : (unit -> unit) option;
+  mutable restart : (unit -> unit) option;
+  mutable pending : pending_hover option;
+}
+
+type hover = {
+  field : hover_value Hover_field.t;
+  extension : State.Extension.t;
+}
+
+let empty_hover = { tips = []; until = None }
+
+let close_hover_effect : hover_value Hover_field.t option Hover_effect.key =
+  Hover_effect.define ()
+
+let close_hover_tooltips = Hover_effect.of_ close_hover_effect None
+
+let close_hover_tooltip hover =
+  Hover_effect.of_ close_hover_effect (Some hover.field)
+
+let closes_hover field item =
+  match Hover_effect.get close_hover_effect item with
+  | Some None -> true
+  | Some (Some target) -> field == target
+  | None -> false
+
+let hover_sources : ((unit, hover_runtime) Plugin.t, _) Facet.t =
+  Facet.define_list ()
+
+let hover_tips : (tooltip list, tooltip list) Facet.t =
+  Facet.define ~combine:List.concat ~compare:(List.equal ( == )) ()
+
+let has_hover_tooltips state = Editor_state.facet state hover_tips <> []
+
+let hover_active (hover : hover) state =
+  match Editor_state.field_opt state hover.field with
+  | Some value -> value.tips
+  | None -> []
+
+let tooltip_config : (t Tooltip.config, t Tooltip.config) Facet.t =
+  Facet.define ~combine:Tooltip.combine_config ()
+
+let tooltips config = Facet.of_ tooltip_config config
+
+type tooltip_display = {
+  facet : (tooltip option, tooltip option list) Facet.t;
+  manager : t Tooltip_manager.t option;
+  mutable input : tooltip option list;
+  mutable config : t Tooltip.config;
+}
+
+let hide_hover_on_leave view toward_editor =
+  if not toward_editor then
+    let effects =
+      Editor_state.facet view.state hover_sources
+      |> List.filter_map (fun source ->
+          Option.bind (plugin view source) (fun (hover : hover_runtime) ->
+              let { tips; until } = Editor_state.field view.state hover.field in
+              if tips <> [] && Option.is_none until then
+                Some (Hover_effect.of_ hover.set_hover empty_hover)
+              else None))
+    in
+    if effects <> [] then ignore (dispatch_specs view [ Edit.spec ~effects () ])
+
+let hover_marker _ = Tooltip.contents Tooltip_input.Empty
+
+let update_tooltip_display display ?update view =
+  let input = Editor_state.facet view.state display.facet in
+  let config = Editor_state.facet view.state tooltip_config in
+  let changed = input != display.input || config != display.config in
+  Option.iter
+    (fun manager ->
+      if changed then (
+        display.input <- input;
+        display.config <- config;
+        let entries =
+          input
+          |> List.filter_map (function
+            | None -> None
+            | Some (tip : tooltip) when tip.create == hover_marker ->
+                Some
+                  (Tooltip_manager.Hover
+                     (Editor_state.facet view.state hover_tips))
+            | Some tip -> Some (Tooltip_manager.Tip tip))
+        in
+        Tooltip_manager.reconcile manager ?update config entries)
+      else
+        Option.iter
+          (fun update ->
+            Tooltip_manager.update manager update;
+            if
+              View_update.geometry_changed update
+              || View_update.viewport_changed update
+            then Tooltip_manager.refresh manager)
+          update)
+    display.manager
+
+let tooltip_plugin =
+  let spec =
+    {
+      View_plugin.default_spec with
+      update =
+        (fun display update ->
+          update_tooltip_display display ~update (View_update.view update));
+      destroy =
+        (fun display -> Option.iter Tooltip_manager.destroy display.manager);
+      event_observers =
+        [
+          ( "scroll",
+            fun display _ _ ->
+              Option.iter Tooltip_manager.refresh display.manager );
+        ];
+    }
+  in
+  Plugin.define ~spec (fun view facet ->
+      let config = Editor_state.facet view.state tooltip_config in
+      let manager =
+        Option.map
+          (fun surface ->
+            let hooks : (_, _) Tooltip_manager.hooks =
+              {
+                request = (fun request -> request_measure ~request view);
+                in_view = (fun () -> in_view view);
+                coords = coords_at_pos view;
+                direction =
+                  (fun () ->
+                    match text_direction view with
+                    | Bidi.Ltr -> View_host.Left_to_right
+                    | Rtl -> Right_to_left);
+                line_height =
+                  (fun () -> (View_layout.metrics view.layout).line_height);
+                leave = hide_hover_on_leave view;
+                report = report view;
+              }
+            in
+            Tooltip_manager.create ~surface ~view ~hooks config)
+          view.host.tooltip_surface
+      in
+      let display = { facet; manager; input = []; config } in
+      update_tooltip_display display view;
+      display)
+
+let show_tooltip = Facet.define_list ~enables:(Plugin.of_ tooltip_plugin) ()
+
+let hover_host =
+  Facet.compute show_tooltip
+    [ Facet.dependency hover_tips ]
+    (fun state ->
+      match Editor_state.facet state hover_tips with
+      | [] -> None
+      | first :: _ -> Some (Tooltip.make ~pos:first.pos hover_marker))
+
+let get_tooltip view tip =
+  Option.bind (plugin view tooltip_plugin) (fun display ->
+      Option.bind display.manager (fun manager ->
+          Tooltip_manager.get manager tip))
+
+let reposition_tooltips view =
+  Option.iter
+    (fun display -> Option.iter Tooltip_manager.refresh display.manager)
+    (plugin view tooltip_plugin)
+
+let hover_node view =
+  Option.bind (plugin view tooltip_plugin) (fun display ->
+      Option.bind display.manager Tooltip_manager.hover_node)
+
+let current_hover (hover : hover_runtime) =
+  Option.value
+    (Editor_state.field_opt hover.owner.state hover.field)
+    ~default:empty_hover
+
+let run_hover_effect (hover : hover_runtime) value =
+  let owner = hover.owner in
+  let run () =
+    if hover.active && (not owner.destroyed) && owner.phase = Idle then
+      ignore
+        (dispatch_specs owner
+           [ Edit.spec ~effects:[ Hover_effect.of_ hover.set_hover value ] () ])
+  in
+  if owner.phase = Idle then run () else owner.host.defer run
+
+let cancel_timer = Option.iter (fun cancel -> cancel ())
+
+let cancel_lookup (hover : hover_runtime) =
+  let pending = hover.pending in
+  hover.pending <- None;
+  Option.iter
+    (fun (pending : pending_hover) -> cancel_timer pending.cancel)
+    pending
+
+let resolve_source (hover : hover_runtime) ~from_pointer ?until pos side =
+  cancel_lookup hover;
+  let report exn = report hover.owner "hover tooltip" exn in
+  let show tips = if tips <> [] then run_hover_effect hover { tips; until } in
+  try
+    match hover.source hover.owner pos side with
+    | Tooltip.Immediate tips -> show tips
+    | Async start -> (
+        let pending = { pos; from_pointer; cancel = None; settled = false } in
+        hover.pending <- Some pending;
+        let done_ result =
+          if not pending.settled then (
+            pending.settled <- true;
+            if Option.exists (fun active -> active == pending) hover.pending
+            then (
+              hover.pending <- None;
+              match result with Ok tips -> show tips | Error exn -> report exn))
+        in
+        match start done_ with
+        | cancel ->
+            if Option.exists (fun active -> active == pending) hover.pending
+            then pending.cancel <- Some cancel
+            else if not pending.settled then cancel ()
+        | exception exn -> done_ (Error exn))
+  with exn -> report exn
+
+let source_position view pointer =
+  match pointer.widget_pos with
+  | Some pos -> Some (pos, Tooltip.After)
+  | None when not pointer.in_content -> None
+  | None ->
+      let at = pointer.at in
+      Option.bind (pos_at_coords view at) (fun pos ->
+          Option.bind (coords_at_pos view pos) (fun box ->
+              if at.y < box.top || at.y > box.bottom then None
+              else
+                let line =
+                  State.Text.line_at (Editor_state.doc view.state) pos
+                in
+                let index = pos - line.from in
+                let rtl =
+                  Array.find_opt
+                    (fun (span : Bidi.span) ->
+                      span.from <= index && index <= span.to_)
+                    (bidi_spans view line)
+                  |> Option.exists (fun span ->
+                      Bidi.direction_of_span span = Bidi.Rtl)
+                in
+                let before = at.x < box.left <> rtl in
+                let char_box =
+                  coords_for_char view (if before then pos - 1 else pos)
+                in
+                let default_width =
+                  (View_layout.metrics view.layout).char_width
+                in
+                let width =
+                  Option.fold ~none:default_width
+                    ~some:(fun (box : View_host.rect) ->
+                      max default_width (box.right -. box.left))
+                    char_box
+                in
+                if at.x < box.left -. width || at.x > box.right +. width then
+                  None
+                else Some (pos, if before then Tooltip.Before else After)))
+
+let start_hover (hover : hover_runtime) =
+  cancel_timer hover.restart;
+  hover.restart <- None;
+  if hover.active then
+    Option.iter
+      (fun pointer ->
+        Option.iter
+          (fun (pos, side) -> resolve_source hover ~from_pointer:true pos side)
+          (source_position hover.owner pointer))
+      hover.last_pointer
+
+let rec check_hover (hover : hover_runtime) =
+  hover.wait <- None;
+  if (current_hover hover).tips = [] then
+    Option.iter
+      (fun pointer ->
+        let remaining =
+          hover.hover_time -. (hover.owner.host.now_ms () -. pointer.time)
+        in
+        if remaining > 0. then
+          hover.wait <-
+            Some
+              (hover.owner.host.set_timeout ~delay_ms:remaining (fun () ->
+                   check_hover hover))
+        else start_hover hover)
+      hover.last_pointer
+
+let pointer_within (box : View_host.rect) (at : View_host.point) margin =
+  at.x >= box.left -. margin
+  && at.x <= box.right +. margin
+  && at.y >= box.top -. margin
+  && at.y <= box.bottom +. margin
+
+let over_hover_range view (at : View_host.point) pos end_ =
+  if pos = end_ then pos_at_coords view at = Some pos
+  else (
+    read_measured view;
+    Option.exists
+      (fun (layout : View_host.layout) ->
+        pointer_within layout.viewport at 0.
+        && at.y <= layout.document_origin.y +. content_height view
+        && Option.exists
+             (fun at -> pos <= at && at <= end_)
+             (pos_at_coords ~precise:false view at))
+      (View_layout.sample view.layout))
+
+let hover_pointer_event (hover : hover_runtime) event =
+  let view = hover.owner in
+  let clear () =
+    cancel_lookup hover;
+    if (current_hover hover).tips <> [] then run_hover_effect hover empty_hover
+  in
+  let within_tip test =
+    match (view.host.tooltip_surface, hover_node view) with
+    | Some surface, Some node -> test surface node
+    | _ -> false
+  in
+  let stop_movement () =
+    hover.last_pointer <- None;
+    cancel_timer hover.wait;
+    hover.wait <- None;
+    cancel_timer hover.restart;
+    hover.restart <- None;
+    if Option.exists (fun p -> p.from_pointer) hover.pending then
+      cancel_lookup hover
+  in
+  match event with
+  | Tooltip_input.Move { at; in_content; widget_pos } -> (
+      hover.last_pointer <-
+        Some { at; in_content; widget_pos; time = view.host.now_ms () };
+      if Option.is_none hover.wait then
+        hover.wait <-
+          Some
+            (view.host.set_timeout ~delay_ms:hover.hover_time (fun () ->
+                 check_hover hover));
+      let value = current_hover hover in
+      let over pos end_ =
+        match widget_pos with
+        | Some widget -> pos <= widget && widget <= end_
+        | None -> over_hover_range view at pos end_
+      in
+      let protected =
+        Option.is_some value.until
+        || within_tip (fun surface node ->
+            Option.exists
+              (fun box -> pointer_within box at 4.)
+              (surface.pointer_rect node))
+      in
+      match (value.tips, hover.pending) with
+      | first :: _, _ when not protected ->
+          let end_ = Option.value first.end_ ~default:first.pos in
+          if not (over first.pos end_) then clear ()
+      | _, Some pending
+        when pending.from_pointer && not (over pending.pos pending.pos) ->
+          cancel_lookup hover
+      | _ -> ())
+  | Leave { target; related; toward_editor } ->
+      stop_movement ();
+      let inside target =
+        within_tip (fun surface node ->
+            Option.exists (surface.contains node) target)
+      in
+      if
+        Option.is_none (current_hover hover).until
+        && not (inside related || (toward_editor && inside target))
+      then clear ()
+
+let hover_tooltip ?(hover_time = 300.) ?(hide_on_change = Tooltip.Never)
+    ?hide_on source =
+  let set_hover = Hover_effect.define () in
+  let field_ref = ref None in
+  let update value tr =
+    let doc_changed = Edit.doc_changed tr in
+    let interacted = doc_changed || Option.is_some (Edit.selection tr) in
+    let changes = Edit.changes tr in
+    let value =
+      if value.tips = [] then value
+      else if
+        (hide_on_change <> Tooltip.Never && interacted)
+        || Option.exists (fun until -> until tr) value.until
+      then empty_hover
+      else if doc_changed || Option.is_some hide_on then
+        let tips =
+          List.filter_map
+            (fun (tip : tooltip) ->
+              if Option.exists (fun hide_on -> hide_on tr tip) hide_on then None
+              else if not doc_changed then Some tip
+              else
+                Option.map
+                  (fun pos ->
+                    {
+                      tip with
+                      pos;
+                      end_ = Option.map (Change.map_pos changes) tip.end_;
+                    })
+                  (Change.map_pos_tracked changes ~assoc:(-1)
+                     ~mode:State.Change_desc.Track_del tip.pos))
+            value.tips
+        in
+        if tips = [] then empty_hover
+        else if List.equal ( == ) tips value.tips then value
+        else { value with tips }
+      else value
+    in
+    List.fold_left
+      (fun value item ->
+        match Hover_effect.get set_hover item with
+        | Some value -> value
+        | None
+          when Option.exists (fun field -> closes_hover field item) !field_ref
+          ->
+            empty_hover
+        | None -> value)
+      value (Edit.effects tr)
+  in
+  let field =
+    Hover_field.define
+      ~create:(fun _ -> empty_hover)
+      ~update
+      ~provide:(fun field ->
+        Facet.from_map hover_tips field (fun value -> value.tips))
+      ()
+  in
+  field_ref := Some field;
+  let observe key hover _ event =
+    Option.iter (hover_pointer_event hover) (View_event.get key event)
+  in
+  let spec =
+    {
+      View_plugin.default_spec with
+      update =
+        (fun (hover : hover_runtime) update ->
+          let transactions = View_update.transactions update in
+          let closed =
+            List.exists
+              (fun tr ->
+                List.exists (closes_hover hover.field) (Edit.effects tr))
+              transactions
+          in
+          if closed then (
+            cancel_lookup hover;
+            cancel_timer hover.wait;
+            hover.wait <- None;
+            cancel_timer hover.restart;
+            hover.restart <- None)
+          else if
+            View_update.doc_changed update
+            || View_update.selection_set update
+            || List.exists Edit.reconfigured transactions
+          then
+            Option.iter
+              (fun pending ->
+                cancel_lookup hover;
+                cancel_timer hover.restart;
+                hover.restart <-
+                  (if pending.from_pointer then
+                     Some
+                       (hover.owner.host.set_timeout ~delay_ms:20. (fun () ->
+                            start_hover hover))
+                   else None))
+              hover.pending);
+      destroy =
+        (fun hover ->
+          hover.active <- false;
+          cancel_timer hover.wait;
+          cancel_timer hover.restart;
+          cancel_lookup hover;
+          hover.last_pointer <- None);
+      event_observers =
+        [
+          (Tooltip_input.move_name, observe Tooltip_input.move);
+          (Tooltip_input.leave_name, observe Tooltip_input.leave);
+        ];
+    }
+  in
+  let plugin =
+    Plugin.define ~spec (fun owner () ->
+        {
+          owner;
+          field;
+          source;
+          set_hover;
+          hover_time =
+            (if Float.is_finite hover_time && hover_time <> 0. then
+               max 0. hover_time
+             else 300.);
+          active = true;
+          last_pointer = None;
+          wait = None;
+          restart = None;
+          pending = None;
+        })
+  in
+  {
+    field;
+    extension =
+      State.Extension.group
+        [
+          Hover_field.extension field;
+          Plugin.extension plugin;
+          Facet.of_ hover_sources plugin;
+          hover_host;
+        ];
+  }
+
+let hover_extension (hover : hover) = hover.extension
+
+let activate_hover view ?tooltip ?(until = fun _ -> false) ~pos ~side () =
+  let sources =
+    List.filter_map (plugin view) (Editor_state.facet view.state hover_sources)
+  in
+  let sources =
+    match tooltip with
+    | None -> sources
+    | Some (tooltip : hover) -> (
+        match
+          List.find_opt
+            (fun (source : hover_runtime) -> source.field == tooltip.field)
+            sources
+        with
+        | None -> sources
+        | Some source -> [ source ])
+  in
+  List.iter
+    (fun hover -> resolve_source hover ~from_pointer:false ~until pos side)
+    sources

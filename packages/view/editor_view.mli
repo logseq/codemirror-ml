@@ -166,3 +166,38 @@ val move_by_group :
 val move_to_line_boundary :
   t -> start:State.Selection_range.t -> forward:bool -> State.Selection_range.t
 (** The start or end of a logical line block. *)
+
+type tooltip = t Tooltip.t
+(** Tooltip extensions. The host owns the nodes, timers, and client geometry. *)
+
+type hover
+
+val show_tooltip : (tooltip option, tooltip option list) State.Facet.t
+val tooltips : t Tooltip.config -> State.Extension.t
+
+val hover_tooltip :
+  ?hover_time:float ->
+  ?hide_on_change:Tooltip.hide_on_change ->
+  ?hide_on:(State.Transaction.t -> tooltip -> bool) ->
+  (t -> int -> Tooltip.side -> t Tooltip.hover_result) ->
+  hover
+
+val hover_extension : hover -> State.Extension.t
+val hover_active : hover -> State.Editor_state.t -> tooltip list
+val has_hover_tooltips : State.Editor_state.t -> bool
+val close_hover_tooltips : State.State_effect.t
+val close_hover_tooltip : hover -> State.State_effect.t
+
+val activate_hover :
+  t ->
+  ?tooltip:hover ->
+  ?until:(State.Transaction.t -> bool) ->
+  pos:int ->
+  side:Tooltip.side ->
+  unit ->
+  unit
+(** Activate one or all sources at a UTF-16 position. These tooltips remain open
+    during pointer movement, until explicitly closed or [until] is true. *)
+
+val get_tooltip : t -> tooltip -> t Tooltip.contents option
+val reposition_tooltips : t -> unit

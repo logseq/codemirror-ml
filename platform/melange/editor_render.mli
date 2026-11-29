@@ -52,6 +52,9 @@ val pos_from_dom : t -> Dom.point -> int option
     descendant uses the nearest retained ancestor. Outside points return [None].
 *)
 
+val widget_at : t -> Dom.node -> int option
+(** Start position of the nearest retained widget ancestor. *)
+
 val coords_at_pos :
   t -> ?rtl:bool -> pos:int -> side:int -> unit -> Geometry.rect option
 (** Read the rectangle at the requested side. With [rtl], flatten text and

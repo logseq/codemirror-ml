@@ -17,6 +17,7 @@ module View_plugin = View_plugin
 module Measure = Measure
 module Scroll_target = Scroll_target
 module Panel = Panel
+module Tooltip = Tooltip
 module Gutter = Gutter
 module Layer = Layer
 module Draw_selection = Draw_selection

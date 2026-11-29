@@ -18,6 +18,8 @@ let viewport t = range (View_state.viewport t.state)
 let visible_ranges t = List.map range (View_state.visible_ranges t.state)
 let render_ranges t = List.map range (View_state.render_windows t.state)
 let in_view t = View_state.in_view t.state
+let metrics t = View_state.metrics t.state
+let sample t = t.sample
 
 let flags (flags : View_state.flags) =
   {

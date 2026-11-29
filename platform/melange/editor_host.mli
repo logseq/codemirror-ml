@@ -2,6 +2,9 @@
 
 module View = Codemirror_ml_view
 
+val tooltip_content : Dom.element -> View.Tooltip.Surface.content
+val tooltip_parent : Dom.element -> View.Tooltip.Surface.payload
+
 type event =
   | Plain of [ `Plain ] Input.event
   | Keyboard of [ `Keyboard ] Input.event
@@ -25,6 +28,7 @@ val bind :
   ?caret_rect:(assoc:int -> int -> View.View_host.rect option) ->
   ?grapheme_rect:(int -> View.View_host.rect option) ->
   ?line_direction:(int -> View.View_host.direction option) ->
+  ?hover_widget_at:(Dom.node -> int option) ->
   ?covered:(unit -> Dom.node View.Scroll_layout.covered list) ->
   ?scroll_into_view:
     (View.Scroll_target.t -> [ `Unavailable | `Unchanged | `Scrolled ]) ->

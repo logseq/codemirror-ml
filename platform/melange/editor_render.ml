@@ -281,6 +281,20 @@ let lookup t node =
   Option.bind (weak_get t.handles node) (Doc_view.find_handle t.view)
 
 let contains t node = Dom.contains t.root.dom node
+
+let widget_at t node =
+  let rec nearest node =
+    if Dom.same_node node t.root.dom then None
+    else
+      match lookup t node with
+      | Some tile -> (
+          match Tile.content tile with
+          | Tile.Widget _ -> Some (Tile.from tile)
+          | _ -> None)
+      | None -> Option.bind (Dom.parent node) nearest
+  in
+  if contains t node then nearest node else None
+
 let point node offset : Dom.point = { node; offset }
 let clip ~limit offset = max 0 (min limit offset)
 

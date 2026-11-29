@@ -1,0 +1,12 @@
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (modules run_melange_hover)
+ (module_systems commonjs)
+ (libraries tooltip_cases))
+
+(rule
+ (alias melange-tests)
+ (deps (alias melange-compile))
+ (action
+  (run node %{dep:output/test/upstream/view/tooltip/node/run_melange_hover.js})))
