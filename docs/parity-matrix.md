@@ -312,11 +312,14 @@ ordered rows and their loader requests, all 182 distinct name/alias keys,
 all 224 distinct declared extensions, all eight filename predicates and
 fuzzy matching. The production case checks 110 complete smoke parses
 against the upstream language names and trees, 11 representative
-EditorState trees with indentation and comment metadata, the 33 typed
-unavailable modern descriptions, and load caching. The resolver contract
+EditorState trees and comment metadata, second-line indentation for the
+eight multiline samples, the 33 typed unavailable modern descriptions,
+and load caching. The resolver contract
 exercises shared pending loads and retry after a recoverable error by
 delegating to the production provider. Existing legacy tokenizer
-differences are recorded in the Legacy modes section below.
+differences are recorded in the Legacy modes section below. In the typed
+metadata API, JSON-LD's absent comment configuration is an empty list.
+Upstream returns a list containing one null value for that key.
 
 Regenerate the fixture using the ESM builds in the pinned upstream oracle
 workspace:

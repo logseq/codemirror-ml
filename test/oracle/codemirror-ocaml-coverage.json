@@ -9,8 +9,8 @@
         "file": "test/upstream/language-data/test_language_data.ml",
         "binding": "cases"
       },
-      "scope": "The pinned package registers no upstream tests. The two shared contract cases verify all 143 catalog rows and typed requests, discovery, deferred loading and retry, all 110 production legacy smoke trees and language names, 11 EditorState samples with indentation and comment metadata, and typed unavailability for all 33 modern descriptions.",
-      "gap": "The 33 modern descriptions across 21 language packages still need providers. Existing legacy tokenizer and parser deviations are tracked in the Legacy modes parity matrix and the legacy mode coverage ledger."
+      "scope": "The pinned package registers no upstream tests. The two shared contract cases verify all 143 catalog rows and typed requests, discovery, deferred loading and retry, all 110 production legacy smoke trees and language names, 11 EditorState trees and comment metadata samples, second-line indentation for 8 multiline samples, and typed unavailability for all 33 modern descriptions.",
+      "gap": "The 33 modern descriptions across 21 language packages still need providers. The typed API represents JSON-LD's null comment configuration as absence. Other legacy tokenizer and parser deviations are tracked in the Legacy modes parity matrix and the legacy mode coverage ledger."
     },
     {
       "package": "lang-java",
