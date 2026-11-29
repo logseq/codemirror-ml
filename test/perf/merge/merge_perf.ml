@@ -275,7 +275,9 @@ let check_editor_diff_window () =
     ~finally:(fun () -> ignore (View.Editor_view.destroy unified))
     (fun () -> check "Unified Merge" unified);
   let config = Merge_view.config ~diff_config () in
-  let editor doc = Merge_view.editor_config ~doc:(State.Change_set.Text doc) () in
+  let editor doc =
+    Merge_view.editor_config ~doc:(State.Change_set.Text doc) ()
+  in
   let split =
     Merge_view.create ~config ~a:(editor original) ~b:(editor edited) ()
   in

@@ -471,7 +471,8 @@ let map set changes =
 let filter ?from ?to_ keep set =
   let render =
     Range_set.update ?filter_from:from ?filter_to:to_
-      ~filter:(fun from to_ value -> keep from to_ (State.Range_value.payload value))
+      ~filter:(fun from to_ value ->
+        keep from to_ (State.Range_value.payload value))
       set.render
   in
   if render == set.render then set else with_render render

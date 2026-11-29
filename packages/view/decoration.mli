@@ -101,8 +101,7 @@ val set : range list -> set
 
 val map : set -> Codemirror_ml_state.Change_desc.t -> set
 
-val filter :
-  ?from:int -> ?to_:int -> (int -> int -> t -> bool) -> set -> set
+val filter : ?from:int -> ?to_:int -> (int -> int -> t -> bool) -> set -> set
 (** Retain ranges passing the predicate. Ranges outside the inclusive filter
     window are retained without calling the predicate. *)
 
