@@ -410,6 +410,11 @@ let destroy_mapping mapping =
   let t = mapping.client in
   t.mappings <- Mapping_map.remove mapping.mapping_id t.mappings
 
+let mapping_document mapping ~uri =
+  Option.map
+    (fun (file : _ Workspace.file) -> file.doc)
+    (Workspace.snapshot_file mapping.start_docs uri)
+
 let mapping_changes mapping ~uri =
   if Option.is_none (Workspace.snapshot_file mapping.start_docs uri) then None
   else
@@ -442,8 +447,8 @@ let map_pos mapping ~uri ?(assoc = -1) ?(mode = Workspace.Simple) pos =
 let map_position mapping ~uri ?assoc ?mode position =
   let ops = Workspace.document_ops mapping.client.workspace in
   let offset =
-    Option.bind (Workspace.snapshot_file mapping.start_docs uri) (fun file ->
-        Pos.from_position ops.positions file.doc position)
+    Option.bind (mapping_document mapping ~uri) (fun doc ->
+        Pos.from_position ops.positions doc position)
   in
   Option.bind offset (map_pos mapping ~uri ?assoc ?mode)
 

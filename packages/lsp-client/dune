@@ -1,4 +1,10 @@
 (library
  (name codemirror_ml_lsp_client)
  (public_name codemirror-ml.lsp_client)
- (modes native byte melange))
+ (modes native byte melange)
+ (libraries
+  codemirror-ml.state
+  codemirror-ml.view
+  codemirror-ml.language
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_highlight))

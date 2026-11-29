@@ -56,6 +56,16 @@ type document_item = {
 }
 
 type range = { start : Pos.t; end_ : Pos.t }
+type text_edit = { range : range; new_text : string }
+type location = { uri : string; range : range }
+
+val encode_position : Pos.t -> Json_rpc.json
+val decode_position : Json_rpc.json -> (Pos.t, string) result
+val decode_range : Json_rpc.json -> (range, string) result
+val decode_text_edit : Json_rpc.json -> (text_edit, string) result
+val decode_location : Json_rpc.json -> (location, string) result
+val text_document : string -> Json_rpc.json
+
 type content_change = Replace of string | Edit of range * string
 
 type did_change_params = {

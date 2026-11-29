@@ -102,6 +102,11 @@ val close_file : ('doc, 'changes) t -> uri:string -> unit
 val sync : ('doc, 'changes) t -> unit
 val workspace_mapping : ('doc, 'changes) t -> ('doc, 'changes) mapping
 val destroy_mapping : ('doc, 'changes) mapping -> unit
+val mapping_document : ('doc, 'changes) mapping -> uri:string -> 'doc option
+
+val mapping_changes : ('doc, 'changes) mapping -> uri:string -> 'changes option
+(** Composed synchronized and staged changes relative to [mapping_document].
+    [None] indicates no applicable changes. *)
 
 val map_pos :
   ('doc, 'changes) mapping ->
