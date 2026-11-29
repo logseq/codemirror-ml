@@ -17,12 +17,27 @@ type case = {
   edit : edit option;
 }
 
-let highlight : (Node_prop.type_scope, string list) Node_prop.t =
+type highlight_rule = string list * string list
+
+let highlight : (Node_prop.type_scope, highlight_rule list) Node_prop.t =
   Node_prop.create ()
 
-let highlight_source entries =
+let contextual_highlight_source entries =
   Node_prop.add highlight (fun node_type ->
       List.assoc_opt (Node_type.id node_type) entries)
+
+let highlight_source entries =
+  contextual_highlight_source
+    (List.map (fun (id, tags) -> (id, [([], tags)])) entries)
+
+let highlight_tags cursor =
+  let node_type = Tree_cursor.node_type cursor in
+  Option.bind (Node_type.prop node_type highlight) (fun rules ->
+      List.find_map
+        (fun (context, tags) ->
+          if context = [] || Tree_cursor.match_context cursor context then Some tags
+          else None)
+        rules)
 
 let lookup term entries =
   Parse.Specializer

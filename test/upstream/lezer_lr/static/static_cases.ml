@@ -19,7 +19,7 @@ let snapshot tree =
           ("openedBy", list_prop Node_prop.opened_by);
           ("group", list_prop Node_prop.group);
           ("isolate", Option.map isolate_name (Node_type.prop node_type Node_prop.isolate));
-          ("highlight", list_prop highlight);
+          ("highlight", Option.map (String.concat ",") (highlight_tags cursor));
         ]
         |> List.filter_map (fun (key, value) -> Option.map (fun v -> key ^ "=" ^ v) value)
       in
