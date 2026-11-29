@@ -131,7 +131,9 @@ let panel_main view =
       else
         List.find_map
           (function
-            | Panel_ui.Text { name; main = true; _ } -> Some name | _ -> None)
+            | Panel_ui.Text { name; main = true; _ }
+            | Panel_ui.Commit_text { name; main = true; _ } -> Some name
+            | _ -> None)
           panel.controls)
     (Editor_view.current_panels view)
 
@@ -365,14 +367,14 @@ let panel_plugin =
 let text_controls panel =
   let label key = List.assoc key panel.labels in
   let text name caption main value =
-    Panel_ui.Text
+    Panel_ui.Commit_text
       { name; value = Search_text.to_utf16 value; label = label caption; main }
   in
   let button name caption =
     Panel_ui.Button { name; label = label caption; title = None }
   in
   let checkbox name caption checked =
-    Panel_ui.Checkbox { name; label = label caption; checked }
+    Panel_ui.Commit_checkbox { name; label = label caption; checked }
   in
   let query = panel.query in
   [
@@ -406,6 +408,11 @@ let commit view panel event =
   in
   let query =
     match event with
+    | Panel_ui.Commit fields ->
+        let text name = Option.map Search_text.of_utf16 (fields.text name) in
+        build ?search:(text "search") ?replace:(text "replace")
+          ?case_sensitive:(fields.checked "case") ?regexp:(fields.checked "re")
+          ?whole_word:(fields.checked "word") ()
     | Panel_ui.Text_changed ("search", text) ->
         build ~search:(Search_text.of_utf16 text) ()
     | Panel_ui.Text_changed ("replace", text) ->
@@ -499,7 +506,8 @@ and replace_all view =
       run view (Search.replace_all_with_effects ~effects ()))
 
 and panel_event view panel = function
-  | ( Panel_ui.Text_changed (("search" | "replace"), _)
+  | ( Panel_ui.Commit _
+    | Panel_ui.Text_changed (("search" | "replace"), _)
     | Panel_ui.Checked (("case" | "re" | "word"), _) ) as event ->
       commit view panel event
   | Panel_ui.Click "next" -> navigate Search_core.Forward view

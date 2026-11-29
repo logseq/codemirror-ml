@@ -45,6 +45,23 @@ external client_top : Dom.element -> float = "clientTop" [@@mel.get]
 external scroll_height : Dom.element -> float = "scrollHeight" [@@mel.get]
 external is_connected : Dom.node -> bool = "isConnected" [@@mel.get]
 
+let create_word_segmenter : unit -> (Js.String.t -> int array) option =
+  [%mel.raw {|() => {
+    if (typeof Intl === "undefined" || !Intl.Segmenter) return undefined
+    const segmenter = new Intl.Segmenter(undefined, { granularity: "word" })
+    return text => Array.from(segmenter.segment(text), segment => segment.index)
+  }|}]
+
+let word_segmenter = lazy (create_word_segmenter ())
+
+let word_boundaries text =
+  Option.map
+    (fun segment ->
+      Codemirror_ml_state.Utf16.to_code_units text
+      |> Utf16.of_code_units |> Result.get_ok |> Utf16.to_js_string
+      |> segment |> Array.to_list)
+    (Lazy.force word_segmenter)
+
 type token_list
 
 external class_list : Dom.element -> token_list = "classList" [@@mel.get]
@@ -125,6 +142,7 @@ let bind ~root ~editor ~scroller ~content ?nonce ?(measure_blocks = fun _ -> [])
         let event =
           Event.create
             ~default_prevented:(Input.default_prevented raw)
+            ~on_prevent_default:(fun () -> Input.prevent_default raw)
             (event_key name) wrapped
         in
         let event =
@@ -136,8 +154,7 @@ let bind ~root ~editor ~scroller ~content ?nonce ?(measure_blocks = fun _ -> [])
               | _ -> event)
           | _ -> event
         in
-        if E.handle_event view event then Input.prevent_default raw
-        else
+        if not (E.handle_event view event) then
           match wrapped with
           | Keyboard key when name = "keydown" && not (Input.is_composing key) ->
               Key_event.apply (E.handle_keydown view (Key_event.normalize keys key)) key
@@ -363,6 +380,18 @@ let bind ~root ~editor ~scroller ~content ?nonce ?(measure_blocks = fun _ -> [])
       announce = Panel_dom.announce panels;
       mount_styles = (fun styles -> Style_mod_dom.mount root ?nonce styles);
       read_layout;
+      motion_geometry =
+        (fun () ->
+          Option.map (fun window ->
+            {
+              Core.editor_rect = view_rect (Geometry.element_box editor);
+              content_rect = view_rect (Geometry.element_box content);
+              scroll_rect = view_rect (Geometry.element_box scroller);
+              scroll_client_height = client_height scroller;
+              scroll_height = scroll_height scroller;
+              window_inner_height = inner_height window;
+            }) window);
+      word_boundaries;
       measure_blocks;
       render;
       set_attributes =
@@ -592,16 +621,22 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce () =
   let dom_at_pos ~pos ~side = Editor_render.dom_at_pos !renderer ~pos ~side in
   let pos_from_dom point = Editor_render.pos_from_dom !renderer point in
   let position ~assoc pos = dom_at_pos ~pos ~side:assoc in
+  let caret_rect ~assoc pos =
+    Option.map view_rect
+      (Editor_render.coords_at_pos !renderer ~pos ~side:assoc ())
+  in
   let hit_test ~precise:_ (p : Core.point) =
     Option.bind (caret_at document p.x p.y) (fun point ->
         Option.map
           (fun pos ->
-            { Core.pos; assoc = (if point.offset > 0 then -1 else 1) })
+            let assoc =
+              match (caret_rect ~assoc:(-1) pos, caret_rect ~assoc:1 pos) with
+              | Some before, Some after when before.bottom <= after.top ->
+                  if p.y >= (before.bottom +. after.top) /. 2. then 1 else -1
+              | _ -> if point.offset > 0 then -1 else 1
+            in
+            { Core.pos; assoc })
           (pos_from_dom point))
-  in
-  let caret_rect ~assoc pos =
-    Option.map view_rect
-      (Editor_render.coords_at_pos !renderer ~pos ~side:assoc ())
   in
   let grapheme_rect pos =
     Option.map view_rect (Editor_render.coords_for_char !renderer ~pos)

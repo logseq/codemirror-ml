@@ -88,7 +88,7 @@ implementation slices and their recorded runs.
 | state | 172 | 0 | 0 | 0 |
 | view | 25 | 24 | 84 | 260 |
 | language | 11 | 2 | 0 | 0 |
-| commands | 95 | 48 | 57 | 0 |
+| commands | 152 | 48 | 0 | 0 |
 | search | 49 | 0 | 0 | 0 |
 | autocomplete | 0 | 0 | 1 | 0 |
 | lint | 0 | 7 | 0 | 0 |
@@ -105,7 +105,7 @@ implementation slices and their recorded runs.
 | lang-liquid | 0 | 0 | 0 | 26 |
 | lang-less | 0 | 0 | 0 | 21 |
 | lang-jinja | 0 | 0 | 0 | 37 |
-| **Total** | 352 | 106 | 170 | 571 |
+| **Total** | 409 | 106 | 113 | 571 |
 
 <!-- END GENERATED OCAML CASE COVERAGE -->
 
@@ -311,7 +311,7 @@ for the reproducible commands and performance measurements.
 | Commands `test-commands.ts` | 61/61 | 61/61 | [48 direct State tests and 13 with an injected indentation service](../test/upstream/commands_state/test_commands_state.ml) |
 | Commands `test-history.ts` | 47/47 | 47/47 | [Production State history traces, including the State field JSON round trip](../test/upstream/commands/test_history.ml) |
 | Commands `test-comment.ts` | 35/35 | 35/35 | [34 cases across paired delimiters and one with injected mixed-language data](../test/upstream/commands_state/test_commands_state.ml) |
-| Commands `webtest-commands.ts` | 0/57 | 0/57 | View, keyboard, and browser execution are pending. |
+| Commands `webtest-commands.ts` | 41/57 | 41/57 | [57/57 in Chromium](../test/upstream/commands_view/browser/browser_commands.ml). The fake host skips 14 layout/widget cases and 2 locale-dependent segmentation cases. |
 | Search `test-cursor.ts` | 29/29 | 29/29 | [String cursor on the State rope](../test/upstream/search/test_search_core.ml), [production regexp cursor](../test/upstream/search/test_regexp_upstream.ml) |
 | Search `test-query.ts` | 16/16 | 16/16 | [String queries](../test/upstream/search/test_search_core.ml) and [regexp queries](../test/upstream/search/test_regexp_upstream.ml) against production State |
 | Search `test-selection-match.ts` | 4/4 | 4/4 | [Selection-match transactions](../test/upstream/search/test_search_actions.ml) |
@@ -325,8 +325,11 @@ Upstream carries the original numeric index into selection creation.
 History also runs ten supplemental behavior cases and nine production State
 integration cases per backend. These cover resolved transaction filters and
 extenders, typed effect inversion, replay, JSON rebasing, and lone surrogate
-round trips. The History extension uses the existing State clock or an
-explicit `Transaction.time` annotation for time-based grouping.
+round trips. The [Chromium history bridge test](../test/melange/browser_commands_search.ml)
+verifies that undo and redo cancel the browser default before dispatch, and
+that empty history still cancels the native event. The History extension uses
+the existing State clock or an explicit `Transaction.time` annotation for
+time-based grouping.
 The [history benchmark](../test/perf/history/bench.ml) checks trimming and
 full undo/redo in a one-million-unit document.
 
@@ -341,6 +344,14 @@ for `\B` with `gu` on `1😀` (Node offset 2, native offset 3) and for
 Both targets run four
 [production search integration cases](../test/upstream/search/test_search_state.ml),
 five source-derived regexp cursor policy groups, and a regexp navigation trace.
+They also run four [Search View integration groups](../test/upstream/search_view/search_view_cases.ml)
+and [24 goto-line parser rows and a dialog lifecycle test](../test/upstream/goto_line/goto_line_cases.ml).
+Chromium exercises the [default Search panel](../test/melange/browser_commands_search.ml)
+and [goto-line form](../test/upstream/goto_line/browser/browser_goto_line.html),
+including retained input, query commits on change and key release, scoped key
+bindings, and programmatic submission with a value change between submission
+and the result microtask. Search
+6.7.3 registers no upstream browser or goto-line cases.
 
 The view release has zero named rectangular-selection or crosshair cases. The
 [source-derived suite](../test/upstream/view/rectangular_selection/test_rectangular_selection.ml)
@@ -353,8 +364,11 @@ fallback ranges for the state layer to validate.
 - `commands.ts` maps to `Command_descriptor`, `Command_pure_edit`, and
   `Command_state`. The first two modules hold command identity, keymap order,
   and edit planners. `Command_state` builds production State transactions
-  and resolves 36 commands, including those from `Comment`, which maps to
+  and resolves logical commands, including those from `Comment`, which maps to
   `comment.ts` and reads comment tokens through language data.
+  `Command_view` implements visual commands and the default, standard, Emacs,
+  and History bindings. `Command_syntax` uses active Language syntax and
+  bracket services.
   `history.ts` maps to `History`. Its typed State field, configuration and
   effect-inversion facets, and replay annotations use `History.Make` with the
   production change and effect algebra. The State field uses State's JSON
@@ -364,10 +378,11 @@ fallback ranges for the state layer to validate.
 - Search `cursor.ts` maps to `Search_cursor`. `regexp.ts` maps to
   `Regexp_cursor` and `Search_regexp`, separating portable cursor progression
   from the typed engine contract. `search.ts` maps to `Search_core`,
-  `Search_actions`, and `Search_state`. The split separates query semantics
-  and planning from the typed State field, query effect, and commands.
+  `Search_actions`, `Search_state`, and `Search_view`. The split separates
+  query semantics, State transactions, and retained View integration.
   `selection-match.ts` maps to `Selection_match` and the State selection
-  commands in `Search_state`. `Search_text` exposes a bounded UTF-16 reader
+  commands in `Search_state`, with visible match decorations in `Search_view`.
+  `goto-line.ts` maps to `Goto_line`. `Search_text` exposes a bounded UTF-16 reader
   over shared chunks of the production `Text` rope with indexed physical line
   bounds. Regexp cursors retain the line or multiline subject needed for
   assertions and captures. The [search benchmark](../test/perf/search/search_workloads.ml)
@@ -378,16 +393,15 @@ fallback ranges for the state layer to validate.
 
 #### Integration contracts
 
-- Actual syntax-aware indentation and mixed-language parser data require
-  language integration. Three State commands still require syntax services:
-  `cursorMatchingBracket`, `selectMatchingBracket`, and `selectParentSyntax`.
-  View dependencies include visual motion and selection, line wrapping,
-  atomic ranges, keyboard dispatch, and the browser `beforeinput` bridge for
-  history.
-- Connect search panels, custom view scroll effects, announcements, highlighting,
-  and `goto-line.ts` through the view. Match navigation and replacement already
-  dispatch State scroll requests when advancing to a match. Supply rectangle
-  pointer hit tests and crosshair styling from each host.
+- Syntax-aware commands use an active language where installed. The original
+  language-specific State fixtures still use injected language services.
+  Locale-dependent segmentation is supplied by the host. Melange uses
+  Chromium's `Intl.Segmenter`; native hosts without a segmenter use the
+  character-category fallback.
+- Search custom panels use the typed `Panel_ui` control and event contract.
+  Upstream custom panels accept arbitrary DOM nodes and lifecycle callbacks,
+  which the typed control model does not expose. Supply rectangle pointer hit
+  tests and crosshair styling from each host.
 
 ### View input and State transactions
 

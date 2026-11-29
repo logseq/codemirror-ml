@@ -955,7 +955,22 @@ let length t = State.Text.length (Editor_state.doc t.state)
 let coords_at_pos ?(assoc = 1) t pos =
   read_measured t;
   if t.destroyed || pos < 0 || pos > length t then None
-  else t.host.caret_rect ~assoc pos
+  else
+    let line = State.Text.line_at (Editor_state.doc t.state) pos in
+    let direction, order = line_order t line in
+    let span = order.(Bidi.find_span order ~index:(pos - line.from) ~level:None ~assoc) in
+    let span_direction = Bidi.direction_of_span span in
+    let pos, assoc =
+      if span_direction = direction || line.from = line.to_ then (pos, assoc)
+      else if pos = line.from && assoc < 0 then (line.from + span.to_, -1)
+      else if pos = line.to_ && assoc > 0 then (line.from + span.from, 1)
+      else (pos, assoc)
+    in
+    Option.map
+      (fun (rect : View_host.rect) ->
+        let x = if (assoc < 0) = (span_direction = Bidi.Rtl) then rect.left else rect.right in
+        { rect with left = x; right = x })
+      (t.host.caret_rect ~assoc pos)
 
 let coords_for_char t pos =
   read_measured t;

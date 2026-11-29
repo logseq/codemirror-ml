@@ -5,10 +5,12 @@
  (preprocess (pps melange.ppx))
  (libraries
   codemirror-ml.commands
+  codemirror-ml.language_clock_melange
   codemirror-ml.regexp.melange
   codemirror-ml.search
   codemirror-ml.state
   codemirror-ml.view
+  codemirror-ml.weak_identity_map_melange
   codemirror-ml.melange))
 
 (rule

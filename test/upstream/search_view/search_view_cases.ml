@@ -101,7 +101,8 @@ let panel_event harness event = (only_panel harness).on_event event
 let field_value harness field =
   List.find_map
     (function
-      | Panel_ui.Text { name; value; _ } when name = field ->
+      | (Panel_ui.Text { name; value; _ } | Panel_ui.Commit_text { name; value; _ })
+        when name = field ->
           Some (Utf16.to_utf8 value)
       | _ -> None)
     (only_panel harness).controls

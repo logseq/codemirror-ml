@@ -50,7 +50,7 @@ let host ?(rtl = false) ?(platform = Keymap.Other) ?(scroller_height = 300.)
 
 let fixtures () =
   List.iter
-    (fun ({ suite; title; commands; assertions } : Fixtures.case) ->
+    (fun (_, ({ suite; title; commands; assertions } : Fixtures.case)) ->
       List.iter
         (fun ({ options; after; _ } as assertion : Fixtures.assertion) ->
           let supported =

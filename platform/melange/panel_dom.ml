@@ -59,12 +59,14 @@ let arrange parent elements =
        elements None)
 
 type control_key =
-  | Text of string | Checkbox of string | Button of string
+  | Text of string * bool | Checkbox of string * bool | Button of string
   | Icon of string | Submit of string | Label of string | Break of int
 
 let control_key index : Model.control -> control_key = function
-  | Text { name; _ } -> Text name
-  | Checkbox { name; _ } -> Checkbox name
+  | Text { name; _ } -> Text (name, false)
+  | Commit_text { name; _ } -> Text (name, true)
+  | Checkbox { name; _ } -> Checkbox (name, false)
+  | Commit_checkbox { name; _ } -> Checkbox (name, true)
   | Button { name; _ } -> Button name
   | Icon_button { name; _ } -> Icon name
   | Submit_button { name; _ } -> Submit name
@@ -115,6 +117,25 @@ let create ~root ~editor ~scroller ~keys ~view =
 
 let emit panel event = panel.model.on_event event
 
+let field_value controls name read =
+  List.find_map
+    (fun control ->
+      match control.field with
+      | Some (field, element) when field = name -> read control.key element
+      | _ -> None)
+    controls
+
+let commit panel =
+  let fields = panel.controls in
+  let text name =
+    field_value fields name (fun key input ->
+        match key with Text _ -> Some (state_string (value input)) | _ -> None)
+  and checked name =
+    field_value fields name (fun key input ->
+        match key with Checkbox _ -> Some (checked input) | _ -> None)
+  in
+  ignore (emit panel (Commit { text; checked }))
+
 let control t panel key model =
   let make tag = Dom.create_element t.document tag in
   let create key root ?field ?(listeners = []) configure =
@@ -122,7 +143,7 @@ let control t panel key model =
   in
   let control =
     match model with
-    | Model.Text { name; value = initial; _ } ->
+    | Model.Text { name; value = initial; _ } | Model.Commit_text { name; value = initial; _ } ->
         let input = make "input" in
         set input "type" "text";
         set input "name" name;
@@ -133,11 +154,21 @@ let control t panel key model =
         let changed _ =
           ignore (emit panel (Text_changed (name, state_string (value input))))
         in
+        let listeners =
+          let change = Input.plain "change" in
+          match model with
+          | Model.Commit_text _ ->
+              [ listen input change (fun _ -> commit panel);
+                listen input Input.keyup (fun _ -> commit panel) ]
+          | _ ->
+              [ listen input Input.input changed; listen input Input.keyup changed;
+                listen input change changed ]
+        in
         create key input ~field:(name, input)
-          ~listeners:[ listen input Input.input changed; listen input Input.keyup changed;
-                       listen input (Input.plain "change") changed ]
+          ~listeners
           (function
-            | Model.Text { label; value = text; main; _ } ->
+            | Model.Text { label; value = text; main; _ }
+            | Model.Commit_text { label; value = text; main; _ } ->
                 set input "aria-label" (display_string label);
                 if not panel.form then set input "placeholder" (display_string label);
                 if main then set input "main-field" "true"
@@ -146,7 +177,7 @@ let control t panel key model =
                   let text = native_string text in
                   if value input <> text then set_value input text)
             | _ -> ())
-    | Model.Checkbox { name; _ } ->
+    | Model.Checkbox { name; _ } | Model.Commit_checkbox { name; _ } ->
         let wrapper = make "label" and input = make "input" in
         let caption = Dom.create_text t.document Utf16.empty in
         set input "type" "checkbox";
@@ -156,9 +187,12 @@ let control t panel key model =
         Dom.append_child (node wrapper) (Dom.node_of_text caption);
         create key wrapper ~field:(name, input)
           ~listeners:[ listen input (Input.plain "change") (fun _ ->
-            ignore (emit panel (Checked (name, checked input)))) ]
+            match model with
+            | Model.Commit_checkbox _ -> commit panel
+            | _ -> ignore (emit panel (Checked (name, checked input)))) ]
           (function
-            | Model.Checkbox { label; checked = next; _ } ->
+            | Model.Checkbox { label; checked = next; _ }
+            | Model.Commit_checkbox { label; checked = next; _ } ->
                 let label = display_string label in
                 if Utf16.to_js_string (Dom.text caption) <> label then
                   Dom.set_text caption (Utf16.of_js_string label);
@@ -229,12 +263,13 @@ let read_form panel =
       | _ -> ())
     panel.model.controls
 
-let target_field panel event =
+let target_text panel event =
   Option.bind (Option.bind (Input.target event) Dom.node_of_target) (fun target ->
       List.find_map
         (fun control ->
           match (control.key, control.field) with
-          | Text _, Some (name, field) when Dom.contains (node field) target -> Some name
+          | Text (_, commit), Some (name, field) when Dom.contains (node field) target ->
+              Some (name, commit)
           | _ -> None)
         panel.controls)
 
@@ -261,7 +296,7 @@ let submit () =
       List.find_map
         (fun control ->
           match (control.key, control.field) with
-          | Text field, Some (_, input) when name = field ->
+          | Text (field, _), Some (_, input) when name = field ->
               Some (state_string (value input))
           | _ -> None)
         fields
@@ -282,16 +317,31 @@ let submit () =
           Input.prevent_default raw;
           let event = Key_event.normalize t.keys raw in
           let event = { event with key = View.Keymap.key_of_name "Escape" } in
-          ignore (emit panel (Key (target_field panel raw, event)))
+          ignore (emit panel (Key (Option.map fst (target_text panel raw), event)))
       | _ -> ())
-    else if not (Input.default_prevented raw || Input.is_composing raw) then (
-      let event = Key_event.normalize t.keys raw in
-      (match (panel.model.scope, t.view ()) with
-      | Some scope, Some view ->
-          Key_event.apply (View.Editor_view.run_scope_handlers ~scope view event) raw
-      | _ -> ());
-      if not (Input.default_prevented raw) && emit panel (Key (target_field panel raw, event))
-      then Input.prevent_default raw)
+    else
+      let commit_panel =
+        List.exists (function Model.Commit_text _ -> true | _ -> false) panel.model.controls
+      in
+      if commit_panel || not (Input.default_prevented raw || Input.is_composing raw) then (
+        let event = Key_event.normalize t.keys raw in
+        let cancelled =
+          match (panel.model.scope, t.view ()) with
+          | Some scope, Some view ->
+              let result = View.Editor_view.run_scope_handlers ~scope view event in
+              Key_event.apply result raw;
+              result.prevent_default
+          | _ -> false
+        in
+        if not cancelled then
+          match target_text panel raw with
+          | Some (name, true) when Input.key_code raw = 13 ->
+              Input.prevent_default raw;
+              let event = { event with key = View.Keymap.key_of_name "Enter" } in
+              ignore (emit panel (Key (Some name, event)))
+          | Some (_, true) when View.Keymap.key_name event.key = "Enter" -> ()
+          | field ->
+              if emit panel (Key (Option.map fst field, event)) then Input.prevent_default raw)
   in
   panel.listeners <-
     listen body Input.keydown keydown

@@ -1138,8 +1138,15 @@
       "claims": [
         {
           "cases": "all",
-          "status": "blocked",
-          "reason": "EditorView command execution, keyboard events and the browser runner are pending."
+          "status": "covered",
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/upstream/commands_view/webtest_commands_cases.ml",
+            "binding": "cases",
+            "key": "line"
+          }
         }
       ]
     },
