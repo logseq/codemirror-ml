@@ -159,6 +159,8 @@ add("CodeMirror search: overlapping candidate starts", "fofo", "gmu", "fofofofo"
 });
 add("CodeMirror search: multiline pattern", raw`a[^]*b`, "gmu", "x a\nc\nb y");
 add("CodeMirror search: word boundary and ignore case", raw`\bfoo\b`, "gimu", "Foo foo food afoo");
+add("CodeMirror language: filename selector", raw`(?:^|[/\\])(?:Dockerfile|Containerfile)(?:\.[^./\\]+)?$`, "i",
+  "project/Dockerfile.dev");
 
 invalid("duplicate flag", "x", "gg");
 invalid("unknown flag", "x", "x");
