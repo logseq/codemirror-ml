@@ -61,8 +61,8 @@ tracked separately below.
 
 ## Port coverage
 
-The initial scaffold contains native and Melange smoke tests. No upstream
-case mapping has been recorded here.
+The initial scaffold contains native and Melange smoke tests. The view input
+mapping below covers the shared input primitives.
 
 For each port, record the upstream tests and their corresponding OCaml tests,
 with the verification status on both platforms. Record the upstream package
@@ -70,3 +70,81 @@ and TypeScript module paths alongside their OCaml counterparts, with the
 reason for any module merge or split. Record any approved omission
 with the upstream test file and name, the reason, the equivalent invariant
 covered, and the approval reference.
+
+### View input primitives
+
+The shared modules are in `codemirror-ml.view` and exported by
+`Codemirror_ml_view`. The source comparisons used
+[view HEAD 8a90c7f](https://code.haverbeke.berlin/codemirror/view/commit/8a90c7f7cd110aab365568221c37a3faa12794b8)
+and the release revisions above. The differences in the inspected view input
+files between HEAD and the release affect Android selection handling, which
+still needs a host implementation.
+
+| Upstream module | Shared OCaml module | Responsibility |
+| --- | --- | --- |
+| `src/keymap.ts` | `Keymap` | Typed shortcuts, platform variants, scopes, precedence, catch-alls, chord state, and event effects. The host supplies normalized keys and the ordered facet bindings. |
+| `src/input.ts` composition and `src/domobserver.ts` notifications | `Input` | Composition lifecycle, timing directives and key suppression, and composition history tags. The reducer takes notifications from both source modules so the adapter can own flush scheduling. |
+| `src/domchange.ts` | `Domchange` | UTF-16 region diff, selection replacement detection, atomic cursor placement, and composition edit proposals. |
+| `src/input.ts` mouse and touch handlers, with selection rules from `state/src/selection.ts` | `Pointer` | Default click and drag selection, modifiers, drag arbitration, touch suppression, and scroll intent. This part of `input.ts` is split out because it takes geometry and position mapping rather than mutation observations. The local selection representation is temporary while the state transaction API is integrated. |
+| `src/input.ts` clipboard and drag/drop handlers | `Clipboard` | Copy and cut plans, paste and drop distribution, and linewise transfer policy. This part of `input.ts` is split out so the caller can supply a live snapshot across asynchronous clipboard or file operations. |
+
+#### Test mapping
+
+All 31 display-free fixture groups under
+[`test/upstream/view_input`](../test/upstream/view_input) pass in native OCaml
+and under Melange on Node. Browser fixture references below identify the
+assertions adapted into the shared suites.
+
+| OCaml suite | Groups | Upstream coverage |
+| --- | ---: | --- |
+| `input_keymap_test` | 6 | Derived from `src/keymap.ts`: grammar and platforms, scopes and precedence, catch-all identity and cancellation, character and layout fallback, modifier quirks, chord timing and prefix conflicts. Three catch-all and layout traces were also executed directly against the pinned TypeScript. |
+| `input_composition_test` | 8 | Adapted from `webtest-domchange.ts`: ambiguous backspace, selection replaced by its prefix or suffix, either with additional text, or with new text sharing both ends. Adapted from `webtest-composition.ts`: rapid successive compositions, secondary cursors, edits before the cursor, and suppression when cursors share one composing node. Additional source-derived cases cover lone surrogates, Safari and Android timing, multiline start, read-only input and atomic insertion. |
+| `input_pointer_test` | 9 | The four `state/test/test-selection.ts` cases for the primary range, sorting and merging, adjacent cursors, and merge direction share one fixture group. Eight gesture groups derive from `src/input.ts` and cover click, word and visual-line selection, extension and multiple ranges, drag arbitration, touch suppression, remapping and atomic adjustment, and scroll intent. |
+| `input_clipboard_test` | 8 | Derived from `src/input.ts`: cross-editor linewise copy and paste, same-start insertion and deletion, clipboard marker lifecycle, linewise cut and custom separators, paste payload/UTF-16 handling, drag source, drop mapping, and delayed file results. |
+
+Development comparisons against the pinned TypeScript also covered 132,374
+short `findDiff` inputs and 200,640 normalized replacement inputs. The
+committed tests exercise representative cases from those comparisons.
+
+#### Integration
+
+Create one keymap context per host environment and one identity per editor.
+Reuse compiled maps until the effective binding sequence or platform changes.
+The typed shortcut parser rejects empty segments. Map command IDs to stable
+callback identities and use `prevent_default` for the upstream
+`runScopeHandlers` return value.
+
+Supply localized UTF-16 reads, host clocks, selection and composition spans,
+hit tests, word and line bounds, and resolved atom policy. Apply edit and
+selection proposals through state transaction mapping with their user event
+and scroll metadata. Verify history grouping after the history extension is
+wired. Browser selection and mutation observation, focus and scroll effects,
+EditContext and platform clipboard transports, Android selection handles,
+and real native and browser IME paths still require adapter coverage.
+
+#### Native throughput and allocation
+
+Run `opam exec -- dune exec bench/view_input/view_input_bench.exe`. The
+benchmark preconstructs input snapshots and reports one operation or complete
+chord per measurement. These sample results use arm64 macOS and OCaml 5.5.0.
+
+| Workload | Operations/s | Allocated bytes/op |
+| --- | ---: | ---: |
+| Diff 64 UTF-16 units | 3,257,649 | 88 |
+| Diff 4,096 UTF-16 units | 53,864 | 88 |
+| Detect edit in 64 UTF-16 units | 3,079,767 | 280 |
+| Detect edit in 4,096 UTF-16 units | 54,486 | 280 |
+| Composition edit, 4 ranges | 9,513,051 | 760 |
+| Composition edit, 32 ranges | 1,339,982 | 5,912 |
+| Compile 256 bindings | 15,641 | 285,464 |
+| Compile 512 bindings | 6,527 | 611,464 |
+| Dispatch one key | 24,912,711 | 688 |
+| Dispatch a 65-stroke chord | 142,457 | 46,256 |
+
+Diff cost scales with the observed region and copies only the detected
+insertion. The composition benchmark checks that every document read is one
+UTF-16 unit in a virtual four-million-unit document. The compiled keymap
+shares prefixes and keeps one catch-all list per scope. Pending chords retain
+a compiled prefix node and replay their path when the compiled map changes.
+These measurements cover the shared native primitives. Host text extraction
+and JavaScript allocation are outside the benchmark.
