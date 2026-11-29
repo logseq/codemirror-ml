@@ -1,6 +1,8 @@
 (** Immutable CodeMirror documents with UTF-16 code-unit positions. Structural
     line breaks occupy one position regardless of the separator used to render
-    the document. *)
+    the document. Local edits share untouched subtrees and the untouched
+    chunks of long lines. Rendering a long line as [Utf16.t] can materialize
+    its contents. *)
 
 type t
 

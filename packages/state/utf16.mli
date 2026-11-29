@@ -20,6 +20,10 @@ val to_code_units : t -> int array
 val get : t -> int -> int
 val length : t -> int
 val sub : t -> int -> int -> t
+val compact : t -> t
+(** Copies a partial view to independent storage. A sequence already covering
+    its full backing is returned unchanged. *)
+
 val append : t -> t -> t
 val concat : t list -> t
 val equal : t -> t -> bool

@@ -16,4 +16,9 @@ let run cases =
   Printf.printf "%d/%d State tests passed\n%!" (total - failed) total;
   if failed <> 0 then failwith "State conformance tests failed"
 
-let all () = run (Test_selection.cases @ Test_text.cases @ Test_config.cases)
+let all () =
+  run
+    (List.concat
+       [ Test_text.cases; Test_change.cases; Test_selection.cases; Test_range_set.cases;
+         Test_char_category.cases; Test_facet.cases; Test_editor_state.cases;
+         Test_config.cases ])

@@ -19,7 +19,7 @@
    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
    THE SOFTWARE. *)
 
-open Codemirror_ml_core
+open Codemirror_ml_state
 open Change_desc
 
 let assert_string actual expected =
@@ -104,7 +104,7 @@ let compose = Change_set.compose
 let r random n = Random.State.int random (max 1 n)
 
 let random_string random length =
-  String.init length (fun _ -> Char.chr (97 + r random 26))
+  String.init length (fun _ -> Stdlib.Char.chr (97 + r random 26))
 
 let random_edit random length =
   if length = 0 || r random 3 = 0 then

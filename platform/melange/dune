@@ -2,4 +2,5 @@
  (name codemirror_ml_melange)
  (public_name codemirror-ml.melange)
  (modes melange)
+ (preprocess (pps melange.ppx))
  (libraries codemirror-ml.view))

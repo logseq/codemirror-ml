@@ -1,6 +1,7 @@
 (* Ported from CodeMirror's state/src/charcategory.ts (MIT, Marijn Haverbeke and contributors). *)
 
 type t = Word | Space | Other
+module Code_units = Set.Make (Int)
 
 (* ECMAScript WhiteSpace and LineTerminator code points. *)
 let is_space = function
@@ -19,8 +20,13 @@ let is_word code =
   first_after 0 (Array.length boundaries) mod 2 = 1
 
 let categorizer ~word_chars =
-  let extra_units = Utf16.to_code_units word_chars in
-  let is_extra_word_unit code = Array.exists (Int.equal code) extra_units in
+  let length = Utf16.length word_chars in
+  let rec collect index units =
+    if index = length then units
+    else collect (index + 1) (Code_units.add (Utf16.get word_chars index) units)
+  in
+  let extra_units = collect 0 Code_units.empty in
+  let is_extra_word_unit code = Code_units.mem code extra_units in
   fun text ->
     let rec classify index only_space contains_extra =
       match Utf16.code_point_at text index with

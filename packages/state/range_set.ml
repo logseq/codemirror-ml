@@ -110,7 +110,6 @@ type 'a builder = {
   mutable set_max_point : int;
   mutable last : 'a Range.t option;
   mutable overflow : 'a builder option;
-  mutable finished : bool;
 }
 
 let make_builder () =
@@ -123,11 +122,7 @@ let make_builder () =
     set_max_point = -1;
     last = None;
     overflow = None;
-    finished = false;
   }
-
-let check_builder builder =
-  if builder.finished then invalid_arg "Range_set.Builder: already finished"
 
 let record_chunk builder placed =
   builder.placed <- placed :: builder.placed;
@@ -148,13 +143,8 @@ let fits builder range =
   | Some last ->
       compare_position range.from (start_side range) last.to_ (end_side last)
 
-let add_inner builder ~strict range =
+let add_inner builder range =
   let order = fits builder range in
-  (match builder.last with
-  | Some last when strict && order <= 0 && compare_start range last < 0 ->
-      invalid_arg
-        "Ranges must be added sorted by `from` position and `startSide`"
-  | _ -> ());
   if order < 0 then false
   else (
     if builder.pending_count = chunk_size then flush_chunk builder;
@@ -167,8 +157,8 @@ let add_inner builder ~strict range =
         max builder.chunk_max_point (range.to_ - range.from);
     true)
 
-let rec add_range builder ~strict range =
-  if not (add_inner builder ~strict range) then
+let rec add_spill builder range =
+  if not (add_inner builder range) then
     let next =
       match builder.overflow with
       | Some next -> next
@@ -177,7 +167,7 @@ let rec add_range builder ~strict range =
           builder.overflow <- Some next;
           next
     in
-    add_range next ~strict range
+    add_spill next range
 
 let add_chunk builder placed =
   let entries = placed.chunk.entries in
@@ -191,7 +181,6 @@ let add_chunk builder placed =
 
 let rec finish_inner builder next =
   flush_chunk builder;
-  builder.finished <- true;
   match builder.placed with
   | [] -> next
   | placed ->
@@ -207,19 +196,78 @@ let rec finish_inner builder next =
           max_point = builder.set_max_point;
         }
 
+module Layer_order = Map.Make (Int)
+module Layer_end = Map.Make (struct
+  type t = int * int * int
+  let compare = compare
+end)
+
 module Builder = struct
   type 'a set = 'a t
-  type 'a t = 'a builder
+  type 'a t = {
+    mutable layers : 'a builder list;
+    mutable count : int;
+    mutable free : 'a builder Layer_order.t;
+    mutable occupied : 'a builder Layer_end.t;
+    mutable previous : 'a Range.t option;
+    mutable finished : bool;
+  }
 
-  let create = make_builder
+  let create () =
+    { layers = []; count = 0; free = Layer_order.empty;
+      occupied = Layer_end.empty; previous = None; finished = false }
+
+  let check builder =
+    if builder.finished then invalid_arg "Range_set.Builder: already finished"
+
+  (* For sorted input a layer is available as soon as its previous end is
+     reached. Select the lowest available layer, as in the upstream linear
+     scan, but visit each occupied entry only once before it becomes free. *)
+  let rec release builder range =
+    match Layer_end.min_binding_opt builder.occupied with
+    | Some ((to_, side, index) as key, layer)
+      when compare_position range.from (start_side range) to_ side >= 0 ->
+        builder.occupied <- Layer_end.remove key builder.occupied;
+        builder.free <- Layer_order.add index layer builder.free;
+        release builder range
+    | _ -> ()
+
+  let add_range builder range =
+    check builder;
+    (match builder.previous with
+    | Some previous when compare_start range previous < 0 ->
+        invalid_arg "Ranges must be added sorted by `from` position and `startSide`"
+    | _ -> ());
+    if range.from < -far then invalid_arg "Range start is out of bounds";
+    release builder range;
+    let index, layer =
+      match Layer_order.min_binding_opt builder.free with
+      | Some (index, layer) ->
+          builder.free <- Layer_order.remove index builder.free;
+          index, layer
+      | None ->
+          let index = builder.count in
+          let layer = make_builder () in
+          builder.layers <- layer :: builder.layers;
+          builder.count <- index + 1;
+          index, layer
+    in
+    if not (add_inner layer range) then failwith "Range set layer is occupied";
+    builder.occupied <- Layer_end.add (range.to_, end_side range, index) layer builder.occupied;
+    builder.previous <- Some range
 
   let add builder ~from ~to_ value =
-    check_builder builder;
-    add_range builder ~strict:true { from; to_; value }
+    add_range builder { from; to_; value }
 
   let finish builder =
-    check_builder builder;
-    finish_inner builder Empty
+    check builder;
+    builder.finished <- true;
+    let set = List.fold_left (fun set layer -> finish_inner layer set) Empty builder.layers in
+    builder.layers <- [];
+    builder.free <- Layer_order.empty;
+    builder.occupied <- Layer_end.empty;
+    builder.previous <- None;
+    set
 end
 
 let rec in_order = function
@@ -231,9 +279,9 @@ let of_ranges ?(sort = false) ranges =
     if sort && not (in_order ranges) then List.stable_sort compare_start ranges
     else ranges
   in
-  let builder = make_builder () in
-  List.iter (add_range builder ~strict:true) ranges;
-  finish_inner builder Empty
+  let builder = Builder.create () in
+  List.iter (Builder.add_range builder) ranges;
+  Builder.finish builder
 
 let singleton range = of_ranges [ range ]
 
@@ -251,7 +299,7 @@ let rec update ?(add = []) ?(sort = false) ?filter ?(filter_from = 0) ?filter_to
         let builder = make_builder () in
         let spill = ref [] in
         let append range =
-          if not (add_inner builder ~strict:false range) then
+          if not (add_inner builder range) then
             spill := range :: !spill
         in
         let rec merge chunk_index range_index add =
@@ -407,7 +455,7 @@ let map set changes =
                 in
                 Option.iter keep
                   (map_chunk changes current ~base_pos ~base_side
-                     ~spill:(add_range spilled ~strict:false)))
+                     ~spill:(add_spill spilled)))
           layer.chunks;
         let next = finish_inner spilled (map_layers layer.next) in
         match !placed with

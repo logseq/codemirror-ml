@@ -3,4 +3,4 @@
  (public_name codemirror-ml.state)
  (modes native byte melange)
  (libraries codemirror-ml.unicode codemirror-ml.typed_key)
- (private_modules word_character_data))
+ (private_modules change_sections state_core word_character_data))

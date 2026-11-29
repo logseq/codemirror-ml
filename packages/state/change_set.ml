@@ -40,76 +40,14 @@ let iter_changes t ?(individual = false) f =
     (fun from_a to_a from_b to_b text ->
       f from_a to_a from_b to_b (Option.value text ~default:Text.empty))
 
-type apply_batch = {
-  old_start : int;
-  old_end : int;
-  new_start : int;
-  line : Text.line;
-  fragments : Text.t list;
-}
-
 let apply t doc =
   if length t <> Text.length doc then
     invalid_arg "Applying change set to a document with the wrong length";
-  let output = ref doc and pending = ref None in
-  let replace ~from ~old_width text =
-    output := Text.replace !output ~from ~to_:(from + old_width) text
-  in
-  (* Rebuild each run of same-line edits once, using slices of the unchanged
-     gaps. Apply structural line edits individually to preserve tree balancing. *)
-  let flush batch =
-    let replacement = Change_sections.concat_texts_rev batch.fragments in
-    replace ~from:batch.new_start
-      ~old_width:(batch.old_end - batch.old_start)
-      replacement
-  in
+  let output = ref doc in
+  (* Text.replace edits bounded chunks, including when a logical line is split.
+     Using positions directly avoids materializing the original line per edit. *)
   iter_changes t (fun from_a to_a from_b _ text ->
-      let on_pending = function
-        | Some batch -> from_a >= batch.old_end && from_a <= batch.line.to_
-        | None -> false
-      in
-      let previous = !pending in
-      let same_line = on_pending previous in
-      let candidate =
-        match previous with
-        | Some batch when same_line -> Some batch.line
-        | _ when from_a >= 0 && from_a <= Text.length doc ->
-            Some (Text.line_at doc from_a)
-        | _ -> None
-      in
-      match candidate with
-      | Some line when to_a >= from_a && to_a <= line.to_ && Text.lines text = 1
-        -> (
-          match previous with
-          | Some batch when same_line ->
-              let gap =
-                Utf16.sub line.text
-                  (batch.old_end - line.from)
-                  (from_a - batch.old_end)
-              in
-              let fragments =
-                if Utf16.length gap = 0 then batch.fragments
-                else Text.of_lines [ gap ] :: batch.fragments
-              in
-              pending :=
-                Some
-                  { batch with old_end = to_a; fragments = text :: fragments }
-          | _ ->
-              Option.iter flush previous;
-              pending :=
-                Some
-                  {
-                    old_start = from_a;
-                    old_end = to_a;
-                    new_start = from_b;
-                    line;
-                    fragments = [ text ];
-                  })
-      | _ ->
-          Option.iter flush previous;
-          pending := None;
-          replace ~from:from_b ~old_width:(to_a - from_a) text);
-  Option.iter flush !pending;
+      output := Text.replace !output ~from:from_b ~to_:(from_b + to_a - from_a) text);
   !output
 
 let invert t doc =

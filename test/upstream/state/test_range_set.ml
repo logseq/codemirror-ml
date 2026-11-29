@@ -1,7 +1,7 @@
 (* Adapted from CodeMirror State 6.7.6 (test/test-rangeset.ts), MIT licensed.
    Copyright (C) 2018-2021 by Marijn Haverbeke and others. *)
 
-open Codemirror_ml_core
+open Codemirror_ml_state
 module Set = Range_set
 module Cursor = Set.Cursor
 module Diagnostics = Set.For_testing

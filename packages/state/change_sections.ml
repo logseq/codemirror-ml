@@ -59,19 +59,26 @@ let concat_texts_rev = function
   | [ text ] -> text
   | [ last; first ] -> Text.append first last
   | texts ->
-      (* Combine same-line fragments once to avoid copying growing prefixes.
-         Keep multiline fragments as trees so their subtrees can be reused. *)
+      (* Join single-line runs in pairs to keep copies bounded and share
+         chunks from large inserts. Keep multiline appends in document order
+         because they also determine the outer line-tree structure. *)
       let append_line doc = function
         | [] -> doc
-        | fragments ->
-            let line = Utf16.concat (List.rev fragments) in
-            Text.append doc (Text.of_lines [ line ])
+        | [text] -> Text.append doc text
+        | reversed ->
+            let fragments = Array.of_list (List.rev reversed) in
+            let rec join start count =
+              if count = 1 then fragments.(start)
+              else
+                let half = count / 2 in
+                Text.append (join start half) (join (start + half) (count - half))
+            in
+            Text.append doc (join 0 (Array.length fragments))
       in
       let rec append doc line = function
         | [] -> append_line doc line
         | text :: rest when Text.lines text = 1 ->
-            let fragment = (Text.line_at text 0).Text.text in
-            append doc (fragment :: line) rest
+            append doc (text :: line) rest
         | text :: rest ->
             append (Text.append (append_line doc line) text) [] rest
       in

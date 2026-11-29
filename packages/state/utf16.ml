@@ -18,6 +18,7 @@ let to_code_units = Shared.to_code_units
 let get = Shared.get
 let length = Shared.length
 let sub = Shared.sub
+let compact = Shared.compact
 let append = Shared.append
 let concat = Shared.concat
 let equal = Shared.equal
