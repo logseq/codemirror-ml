@@ -45,6 +45,11 @@ val create :
     diagnostic again. Reported ranges must have nonnegative, ordered endpoints.
     Bounds relative to a particular document are handled at publication. *)
 
+val create_reported_point :
+  severity:severity -> message:string -> int -> ('view, 'node) diagnostic
+(** Creates a point diagnostic at an upstream-reported offset, preserving
+    negative offsets when the reporting protocol uses them. *)
+
 type document = {
   length : int;
   is_line_break : int -> bool;

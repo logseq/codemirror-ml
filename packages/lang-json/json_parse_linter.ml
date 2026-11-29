@@ -325,12 +325,4 @@ let lint editor =
             let message = unexpected_message doc pos in
             (quoted_position doc message, message)
       in
-      (* A quoted line followed by column zero can give upstream offset -1.
-         The shared diagnostic contract validates nonnegative ranges. *)
-      let offset = max 0 offset in
-      match
-        Lint.create ~severity:Lint.Error ~message
-          { from = offset; to_ = offset }
-      with
-      | Ok diagnostic -> [ diagnostic ]
-      | Error Lint.Invalid_range -> assert false)
+      [ Lint.create_reported_point ~severity:Lint.Error ~message offset ])

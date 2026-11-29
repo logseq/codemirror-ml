@@ -24,6 +24,17 @@
       "gap": "Wrapper API behavior is verified with selected references on native and Melange/Node. The raw parser corpus is listed separately."
     },
     {
+      "package": "lang-json",
+      "commit": "ef0c630e5f3735f3c8c1c3d39ea10cde0046cc85",
+      "targets": ["native", "melange-node"],
+      "registration": {
+        "file": "test/upstream/lang_json/test_lang_json.ml",
+        "binding": "cases"
+      },
+      "scope": "One parser reference, three editor API cases, and thirty lint oracle cases from the pinned Node v24.21.0 JSON.parse, including UTF-16 and quoted-offset behavior.",
+      "gap": "Diagnostic wording is pinned to Node/V8. Browser-specific wording and the shared close-brackets extension are outside this verification."
+    },
+    {
       "package": "lang-wast",
       "commit": "3739cffcc59c4c0a443ef78329a2b281fe71ab7c",
       "targets": ["native", "melange-node"],

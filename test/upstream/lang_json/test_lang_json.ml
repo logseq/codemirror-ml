@@ -283,6 +283,9 @@ let cases =
     ( "Lint oracle: line and column from quoted source",
       lint_error "? at line 1 column 5" 4
         {|Unexpected token '?', "? at line 1 column 5" is not valid JSON|} );
+    ( "Lint oracle: quoted column zero preserves the reported point",
+      lint_error "? at line 1 column 0" (-1)
+        {|Unexpected token '?', "? at line 1 column 0" is not valid JSON|} );
     ("Lint oracle: nonexistent quoted line", lint_missing_quoted_line);
     ("Lint oracle: CRLF kept within a physical line", lint_preserved_crlf);
   ]
