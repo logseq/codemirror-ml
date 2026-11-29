@@ -225,7 +225,8 @@ let add_text b text marks open_start =
   (match parent.reverse_children with
   | ({ content = Tile.Text before; _ } as prev) :: _
     when Utf16.length before + Utf16.length text < chunk
-         && not (Option.exists (fun active -> active == prev) b.composing_text)
+         &&
+         (match b.composing_text with None -> true | Some active -> active != prev)
     ->
       prev.content <- Tile.Text (Utf16.append before text);
       prev.to_ <- stop

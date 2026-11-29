@@ -177,9 +177,10 @@ let find_candidate t pool ~reserved (plan : Tile.plan) =
   let next = plan.content in
   let category = Tile.Internal.category next in
   let at pos predicate =
-    match Hashtbl.find_opt pool (pos, category) with
-    | None -> None
-    | Some bucket ->
+    match (Hashtbl.find_opt pool (pos, category), reserved) with
+    | None, _ -> None
+    | Some bucket, [] -> select bucket predicate
+    | Some bucket, _ ->
         select bucket (fun old ->
             (not (List.mem (t.host.key (Tile.handle old)) reserved))
             && predicate old)
