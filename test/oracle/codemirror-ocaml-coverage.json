@@ -1,5 +1,47 @@
 {
   "schema_version": 1,
+  "lezer_dependency_suites": [
+    {
+      "package": "@lezer/json",
+      "commit": "a48f95d0d403b8b13f14d466216bf017dacd7a34",
+      "targets": ["native", "melange-node"],
+      "registration": {
+        "file": "test/upstream/lang_package_grammars/grammar_data.ml",
+        "binding": "json"
+      },
+      "case_count": 24
+    },
+    {
+      "package": "@lezer/java",
+      "commit": "76c6ff8ca0a565be9fbe813b07ea1407d3f4c1f0",
+      "targets": ["native", "melange-node"],
+      "registration": {
+        "file": "test/upstream/lang_package_grammars/grammar_data.ml",
+        "binding": "java"
+      },
+      "case_count": 113
+    },
+    {
+      "package": "@lezer/lezer",
+      "commit": "bd0f0b1b20eaebb680119865400a4b7f5c56602e",
+      "targets": ["native", "melange-node"],
+      "registration": {
+        "file": "test/upstream/lang_package_grammars/grammar_data.ml",
+        "binding": "lezer"
+      },
+      "case_count": 23
+    },
+    {
+      "package": "@lezer/lezer",
+      "commit": "bd0f0b1b20eaebb680119865400a4b7f5c56602e",
+      "targets": ["native", "melange-node"],
+      "registration": {
+        "file": "test/upstream/lang_package_grammars/grammar_data.ml",
+        "binding": "workspace_grammars"
+      },
+      "case_count": 14
+    }
+  ],
   "suites": [
     {
       "package": "state",

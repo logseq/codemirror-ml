@@ -900,6 +900,30 @@ Allocation is measured with OCaml GC counters and estimated with V8
 allocation sampling on Node. The suites guard tokenizer calls and physical
 tree reuse independently of timing and sampling.
 
+### JSON, Java, Lezer grammar, and WAST
+
+The [wave-one specification](language-packages-wave-1.md) covers the parser
+and editor extension contracts. The [language inventory](../test/oracle/codemirror-language-packages.json)
+pins the following revisions and their v14 LR assets.
+
+| Upstream module | Release and commit | OCaml package |
+| --- | --- | --- |
+| `@codemirror/lang-json/src/json.ts`, `src/lint.ts` | `6.0.2` at `ef0c630e` | `codemirror-ml.lang-json` |
+| `@codemirror/lang-java/src/java.ts` | `6.0.2` at `a75c1020` | `codemirror-ml.lang-java` |
+| `@codemirror/lang-lezer/src/lezer.ts` | `6.0.2` at `b963aba9` | `codemirror-ml.lang-lezer` |
+| `@codemirror/lang-wast/src/wast.ts`, `src/wast.grammar` | `6.0.2` at `3739cffc` | `codemirror-ml.lang-wast` |
+| `@lezer/json` | `1.0.3` at `a48f95d0` | `codemirror-ml.lezer_json` |
+| `@lezer/java` | `1.2.1` at `76c6ff8c` | `codemirror-ml.lezer_java` |
+| `@lezer/lezer` | `1.1.3` at `bd0f0b1b` | `codemirror-ml.lezer_grammar` |
+
+The four CodeMirror packages have zero registered upstream cases. The
+[Lezer grammar suite](../test/upstream/lang_package_grammars/grammar_cases.ml)
+compares exact trees and UTF-16 spans for 24 JSON, 113 Java, and 23 Lezer
+upstream file cases. It also runs the upstream Lezer workspace test pattern
+on 14 pinned sibling grammar sources in strict mode. The machine-readable
+ledger records the Lezer dependency registrations and supplemental wrapper
+checks separately from the CodeMirror release counts.
+
 ### Merge computation and Collab state
 
 See the [production State integration specification](research/codemirror-merge-collab-state-integration.md).

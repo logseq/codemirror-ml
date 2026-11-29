@@ -3,6 +3,7 @@ import {createHash} from "node:crypto";
 import {readFileSync, writeFileSync, mkdirSync} from "node:fs";
 import {dirname, resolve} from "node:path";
 import {fileURLToPath} from "node:url";
+import {ocamlString} from "./ocaml_source.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const manifest = JSON.parse(readFileSync(resolve(root, "test/oracle/codemirror-language-packages.json"), "utf8"));
@@ -23,15 +24,6 @@ const required = ["version", ...Object.keys(packed), "nodeNames", "maxTerm", "re
 const optional = ["context", "nodeProps", "propSources", "skippedNodes", "dialects",
                   "dynamicPrecedences", "specialized", "termNames"];
 const propertyKeys = {closedBy: "closed_by", openedBy: "opened_by", isolate: "isolate", group: "group"};
-
-function ocamlString(value) {
-  assert.equal(typeof value, "string");
-  return '"' + Array.from(Buffer.from(value), byte => {
-    if (byte === 34 || byte === 92) return "\\" + String.fromCharCode(byte);
-    if (byte >= 32 && byte < 127) return String.fromCharCode(byte);
-    return "\\" + String(byte).padStart(3, "0");
-  }).join("") + '"';
-}
 
 function int(value) {
   assert(Number.isInteger(value), "Expected an integer");

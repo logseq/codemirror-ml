@@ -189,3 +189,10 @@ The report establishes source mappings. Dune runner wiring, test execution,
 and equivalence of assertions require separate evidence. Historical CSV
 results, supplemental fixtures, upstream support files, and scenarios
 inside a single registration are outside the case totals.
+
+The optional `supplemental_suites` and `lezer_dependency_suites` arrays
+record named OCaml registrations outside those totals. Record the package,
+pinned commit, targets, registration file and binding, and case count. The
+validator checks CodeMirror pins against the release manifest and Lezer pins
+against the language inventory. The JSON report includes each registered
+case title and line number.

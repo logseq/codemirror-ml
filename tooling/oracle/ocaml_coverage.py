@@ -12,6 +12,7 @@ from upstream_inventory import BEGIN, END, counts, matrix_table, release_cases
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = "test/oracle/codemirror-upstream-manifest.json"
 LEDGER = "test/oracle/codemirror-ocaml-coverage.json"
+LANGUAGE_INVENTORY = "test/oracle/codemirror-language-packages.json"
 MATRIX = "docs/parity-matrix.md"
 COVERAGE_BEGIN = "<!-- BEGIN GENERATED OCAML CASE COVERAGE -->"
 COVERAGE_END = "<!-- END GENERATED OCAML CASE COVERAGE -->"
@@ -300,7 +301,7 @@ def check_claim(root, claim, selected, suite, cache, mapped, registrations):
 
 
 def validate_ledger(root, ledger, packages, suites):
-    fields(ledger, ("schema_version", "suites"))
+    fields(ledger, ("schema_version", "suites"), ("supplemental_suites", "lezer_dependency_suites"))
     require(type(ledger["schema_version"]) is int and ledger["schema_version"] == 1,
             "unsupported coverage ledger schema_version")
     require(isinstance(ledger["suites"], list), "suites must be an array")
@@ -334,6 +335,41 @@ def validate_ledger(root, ledger, packages, suites):
         except LedgerError as exc:
             raise LedgerError(f"{LEDGER} suites[{index}]: {exc}") from exc
     return mapped, reviews
+
+
+def local_coverage(root, group, entries, packages):
+    """Validate local cases separately from upstream case identities."""
+    require(isinstance(entries, list), f"{group} must be an array")
+    seen, results, tokens = set(), [], {}
+    for index, entry in enumerate(entries):
+        try:
+            fields(entry, ("package", "commit", "targets", "registration", "case_count"))
+            package = nonempty(entry["package"], "package")
+            require(package in packages and entry["commit"] == packages[package],
+                    f"expected a pinned package commit for {package}")
+            targets = unique_strings(entry["targets"], "targets")
+            require(set(targets) <= set(TARGETS), "unknown target")
+            registration = entry["registration"]
+            fields(registration, ("file", "binding"))
+            file = registration["file"]
+            path = source_file(root, file)
+            binding = nonempty(registration["binding"], "binding")
+            identity = package, file, binding
+            require(identity not in seen, f"duplicate suite {identity}")
+            seen.add(identity)
+            if path not in tokens:
+                tokens[path] = ocaml_tokens(path.read_text(encoding="utf-8"))
+            names = registrants(tokens[path], binding, "title")
+            count = entry["case_count"]
+            require(type(count) is int and count > 0 and len(names) == count,
+                    f"{binding}: case_count {count} differs from {len(names)} registered titles")
+            require(all(len(lines) == 1 for lines in names.values()), f"{binding}: duplicate title")
+            results.append({**entry, "cases": [
+                {"title": title, "line": lines[0]} for title, lines in names.items()
+            ]})
+        except LedgerError as exc:
+            raise LedgerError(f"{LEDGER} {group}[{index}]: {exc}") from exc
+    return results
 
 
 def summarize(cases):
@@ -398,8 +434,15 @@ def validate(root, write_matrix=False):
     start, stop = section(matrix, BEGIN, END)
     require(matrix[start:stop] == f"\n\n{matrix_table(manifest['packages'])}\n\n",
             f"{MATRIX}: release inventory differs from the pinned manifest")
-    mapped, reviews = validate_ledger(root, load_json(root / LEDGER), packages, suites)
+    ledger = load_json(root / LEDGER)
+    mapped, reviews = validate_ledger(root, ledger, packages, suites)
     report = build_report(root, packages, suites, mapped, reviews)
+    dependencies = {
+        entry["npm_package"]: entry["commit"]
+        for entry in load_json(root / LANGUAGE_INVENTORY)["lezer_packages"]
+    } if ledger.get("lezer_dependency_suites") else {}
+    for group, pins in (("supplemental_suites", packages), ("lezer_dependency_suites", dependencies)):
+        report[group] = local_coverage(root, group, ledger.get(group, []), pins)
     start, stop = section(matrix, COVERAGE_BEGIN, COVERAGE_END)
     expected = f"\n\n{coverage_table(report)}\n\n"
     if matrix[start:stop] != expected:

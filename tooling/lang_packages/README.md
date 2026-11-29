@@ -151,6 +151,20 @@ behavior are adapter work. Markdown needs its handwritten incremental
 parser and extensions. Legacy modes need stream state and token styles.
 One Dark needs editor style and highlight precedence on both targets.
 
+## Lezer dependency test corpus
+
+The dependency test corpus records expected trees and UTF-16 node spans
+from the pinned JSON, Java, and Lezer parsers. It also includes the
+official grammar sources used by the Lezer test runner.
+
+```sh
+node tooling/lang_packages/generate_grammar_cases.mjs \
+  ../codemirror-language-oracle ../codemirror-lezer-sources --check
+```
+
+Omit `--check` to regenerate the checked-in corpus. Use the prepared
+inventory workspace to resolve the pinned JavaScript packages.
+
 ## Implementation order
 
 1. Land the shared v14 LR reader, typed hook registration, and Lezer
