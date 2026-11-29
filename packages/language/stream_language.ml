@@ -21,17 +21,24 @@ type 'state parsed = {
   doc : Doc.t;
   widths : widths;
   chunks : 'state chunk Chunks.t;
+  skipped : range list;
+}
+
+type 'state active_parse = {
+  viewport : range option;
+  result : ('state parsed, error) result;
 }
 
 type 'state t = {
   parser : ('state, metadata) Parser.t;
   extension : State.Extension.t;
-  field : ('state parsed, error) result option State.State_field.t;
+  field : 'state active_parse option State.State_field.t;
   data : (metadata, metadata list) State.Facet.t;
 }
 
 let chunk_size = 512
 let fragment_margin = 25
+let max_viewport_distance = 100_000
 let max_line_length = 10_000
 let max_indent_scan = 10_000
 
@@ -71,11 +78,14 @@ type input = {
 }
 
 let whole_input doc from =
-  let first_line = (Doc.line_at doc from).number in
-  let lines = Doc.iter_lines doc ~from:first_line () in
-  let read_line from =
+  let first = Doc.line_at doc from in
+  let lines = Doc.iter_lines doc ~from:first.number () in
+  let read_line position =
     let text = Doc.Cursor.value (Doc.Cursor.next lines) in
-    { text; end_ = from + Stream.Text.length text }
+    if position = from && from <> first.from then
+      { text = Stream.Text.sub text (from - first.from) (first.to_ - from);
+        end_ = first.to_ }
+    else { text; end_ = position + Stream.Text.length text }
   in
   { read_line; advance = (fun _ -> ()); project = None; stop = Doc.length doc }
 
@@ -140,12 +150,13 @@ let ranged_input doc ranges =
   in
   { read_line; advance; project = Some project; stop }
 
-let scan_document parser doc widths ~initial_width ~chunks ~from input =
-  let stop = input.stop in
+let scan_document parser doc widths ~initial_width ~chunks ~skipped ~from
+    ?viewport_end input =
+  let stop = Option.value viewport_end ~default:input.stop in
   let state =
     match Chunks.max_binding_opt chunks with
-    | None -> parser.Parser.start_state initial_width
-    | Some (_, chunk) -> parser.copy_state chunk.after
+    | Some (position, chunk) when position = from -> parser.Parser.copy_state chunk.after
+    | _ -> parser.start_state initial_width
   in
   let chunk_start = ref from and chunks = ref chunks in
   let tokens : token list ref = ref [] in
@@ -169,7 +180,7 @@ let scan_document parser doc widths ~initial_width ~chunks ~from input =
     chunk_start := position
   in
   let rec loop position =
-    if position = stop then Ok { parser; doc; widths; chunks = !chunks }
+    if position >= stop then Ok { parser; doc; widths; chunks = !chunks; skipped }
     else
       let { text = line; end_ } = input.read_line position in
       let length = Stream.Text.length line in
@@ -180,8 +191,8 @@ let scan_document parser doc widths ~initial_width ~chunks ~from input =
       | Error _ as error -> error
       | Ok () ->
           input.advance end_;
-          let next = min stop (end_ + 1) in
-          if next = stop || next - !chunk_start >= chunk_size then
+          let next = min input.stop (end_ + 1) in
+          if next >= stop || next - !chunk_start >= chunk_size then
             finish_chunk next;
           loop next
   in
@@ -195,7 +206,7 @@ let direct_widths tab_size unit_width =
 let parse ?(tab_size = 4) ?unit_width language doc =
   let widths, initial_width = direct_widths tab_size unit_width in
   scan_document language.parser doc widths ~initial_width ~chunks:Chunks.empty
-    ~from:0 (whole_input doc 0)
+    ~skipped:[] ~from:0 (whole_input doc 0)
 
 let active_language =
   State.Facet.define ~static:true
@@ -210,23 +221,54 @@ let is_active id state =
 let state_widths state =
   { tab = Editor.tab_size state; unit = Indent.state_indent_unit state }
 
+let prefix_through chunks through =
+  let prefix, at, _ = Chunks.split through chunks in
+  match at with None -> prefix | Some chunk -> Chunks.add through chunk prefix
+
+let frontier chunks =
+  match Chunks.max_binding_opt chunks with None -> 0 | Some (position, _) -> position
+
 let reuse_prefix chunks changes =
   let first = ref (State.Change_set.length changes) in
   State.Change_desc.iter_changed_ranges (State.Change_set.desc changes)
     (fun from _ _ _ -> first := min !first from);
-  let through = !first - fragment_margin in
-  let prefix, at, _ = Chunks.split through chunks in
-  match at with None -> prefix | Some chunk -> Chunks.add through chunk prefix
+  prefix_through chunks (!first - fragment_margin)
+
+let map_viewport (viewport : range) changes =
+  { from = State.Change_desc.map_pos changes ~assoc:(-1) viewport.from;
+    to_ = State.Change_desc.map_pos changes viewport.to_ }
+
+let set_viewport = State.State_effect.define ~map:(fun viewport changes ->
+  Some (map_viewport viewport changes)) ()
+
+let newly_visible viewport skipped =
+  match viewport with
+  | None -> []
+  | Some viewport ->
+      List.filter (fun (gap : range) -> gap.from < viewport.to_ && viewport.from < gap.to_) skipped
 
 let define parser =
   let id = ref () in
-  let parse_state state widths chunks =
-    let from = match Chunks.max_binding_opt chunks with None -> 0 | Some (pos, _) -> pos in
+  let parse_state state widths chunks skipped viewport =
     let doc = Editor.doc state in
-    Some (scan_document parser doc widths ~initial_width:widths.unit ~chunks ~from (whole_input doc from))
+    let prefix_end = frontier chunks in
+    let skipped = List.filter (fun (gap : range) -> gap.to_ <= prefix_end) skipped in
+    let from, skipped =
+      match viewport with
+      | Some viewport when viewport.from - prefix_end > max_viewport_distance
+                           && viewport.from < viewport.to_ ->
+          (viewport.from, { from = prefix_end; to_ = viewport.from } :: skipped)
+      | _ -> (prefix_end, skipped)
+    in
+    let viewport_end = Option.map (fun (viewport : range) -> viewport.to_) viewport in
+    let result =
+      scan_document parser doc widths ~initial_width:widths.unit ~chunks
+        ~skipped ~from ?viewport_end (whole_input doc from)
+    in
+    Some { viewport; result }
   in
   let create state =
-    if is_active id state then parse_state state (state_widths state) Chunks.empty
+    if is_active id state then parse_state state (state_widths state) Chunks.empty [] None
     else None
   in
   let update previous transaction =
@@ -234,12 +276,34 @@ let define parser =
     if not (is_active id state) then None
     else
       let widths = state_widths state in
+      let changes = State.Transaction.changes transaction in
+      let doc_changed = State.Transaction.doc_changed transaction in
+      let viewport = Option.bind previous (fun parsed -> parsed.viewport) in
+      let viewport =
+        if doc_changed then Option.map (fun viewport -> map_viewport viewport
+          (State.Change_set.desc changes)) viewport
+        else viewport
+      in
+      let length = Doc.length (Editor.doc state) in
+      let viewport = List.fold_left (fun viewport update ->
+        match State.State_effect.get set_viewport update with
+        | Some range when range.from >= 0 && range.from <= range.to_ && range.to_ <= length ->
+            Some range
+        | _ -> viewport
+      ) viewport (State.Transaction.effects transaction) in
       match previous with
-      | Some (Ok parsed) when parsed.widths = widths ->
-          if not (State.Transaction.doc_changed transaction) then previous
-          else parse_state state widths
-            (reuse_prefix parsed.chunks (State.Transaction.changes transaction))
-      | _ -> parse_state state widths Chunks.empty
+      | Some ({ result = Ok parsed; _ } as old) when parsed.widths = widths ->
+          if not doc_changed && old.viewport = viewport then previous
+          else
+            let chunks = if doc_changed then reuse_prefix parsed.chunks changes else parsed.chunks in
+            let visible = newly_visible viewport parsed.skipped in
+            let chunks = List.fold_left (fun chunks (gap : range) ->
+              prefix_through chunks gap.from) chunks visible in
+            if doc_changed || visible <> [] ||
+                Option.fold ~none:false ~some:(fun (range : range) -> range.to_ > frontier chunks) viewport
+            then parse_state state widths chunks parsed.skipped viewport
+            else Some { old with viewport }
+      | _ -> parse_state state widths Chunks.empty [] viewport
   in
   let field = State.State_field.define ~create ~update () in
   let data =
@@ -261,7 +325,8 @@ let define parser =
 let name language = language.parser.name
 let allows_nesting _ = false
 let extension language = language.extension
-let parsed language state = Option.join (Editor.field_opt state language.field)
+let parsed language state =
+  Option.map (fun parsed -> parsed.result) (Option.join (Editor.field_opt state language.field))
 let data language = language.data
 
 let tokens (parsed : 'state parsed) =
@@ -281,7 +346,7 @@ let parse_ranges ?(tab_size = 4) ?unit_width language doc ranges =
       let widths, initial_width = direct_widths tab_size unit_width in
       let input = ranged_input doc (Array.of_list ranges) in
       scan_document language.parser doc widths ~initial_width ~chunks:Chunks.empty
-        ~from:first.from input
+        ~skipped:[] ~from:first.from input
       |> Result.map tokens
   | _ -> Error Invalid_ranges
 

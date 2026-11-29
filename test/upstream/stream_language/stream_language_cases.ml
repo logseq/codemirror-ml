@@ -99,6 +99,43 @@ let find_indent_state () =
       (Ok (Some (pos / 10))) (Language.indent parsed pos))
     [0; 10; 100; 1000]
 
+let viewport_parsing () =
+  let lang = Language.define reference_parser in
+  let line =
+    "1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0\n"
+  in
+  let initial = editor lang (repeat 100 line) in
+  let set_viewport state from to_ =
+    let update = State.State_effect.of_ Language.set_viewport { from; to_ } in
+    State.Transaction.state (Editor.update state [State.Transaction.spec ~effects:[update] ()])
+  in
+  let insert state from value =
+    let changes = State.Change_set.Edit
+      { from; to_ = None; insert = Some (State.Change_set.String (text value)) } in
+    State.Transaction.state (Editor.update state [State.Transaction.spec ~changes ()])
+  in
+  let all state =
+    Language.parsed lang state |> Option.get |> Result.get_ok
+    |> Language.tokens |> List.of_seq
+  in
+  let style_at position tokens =
+    List.find_map (fun (token : Language.token) ->
+      if token.from <= position && position < token.to_ then Some token.style else None)
+      tokens
+  in
+  let state = insert (set_viewport initial 4000 8000) 3000 (repeat 10_000 line) in
+  let tokens = all state in
+  check "viewport skips the distant gap" None (style_at 10_000 tokens);
+  check "viewport restarts at the mapped position" (Some "number") (style_at 805_000 tokens);
+  let count = List.length tokens + 1 in
+  check "viewport bounds the tree size" true (count > 2000 && count < 4000);
+  let tokens = all (insert (set_viewport state 4000 8000) 100_000 "?") in
+  check "parse resumes when a gap becomes visible" (Some "number") (style_at 5000 tokens);
+  check "parse still stops at the viewport" None (style_at 50_000 tokens);
+  let tokens = all (insert (set_viewport initial 0 4000) 5000 (repeat 100 line)) in
+  check "editing beyond the viewport preserves earlier tokens" (Some "number") (style_at 2000 tokens);
+  check "editing beyond the viewport leaves later input unparsed" None (style_at 6000 tokens)
+
 let supports_gaps () =
   let language = Language.define reference_parser in
   let input = doc "1 50 xxx\nxxx\nxxx 60\n70 xxx80xxx 9xxx0" in
@@ -210,9 +247,10 @@ let () =
   parse_content ();
   state_reuse ();
   find_indent_state ();
+  viewport_parsing ();
   supports_gaps ();
   indent_facets ();
   metadata_and_tab_width ();
   utf16_progress_and_blank_lines ();
   regexp_suffix ();
-  print_endline "Stream language passed 6 upstream behavior projections and 3 integration groups"
+  print_endline "Stream language passed 8 upstream behavior projections and 3 integration groups"
