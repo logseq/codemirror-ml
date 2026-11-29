@@ -9,3 +9,4 @@ module Dom_observer = Dom_observer
 module Edit_context = Edit_context
 module Style_mod_dom = Style_mod_dom
 module Editor_host = Editor_host
+module Editor_render = Editor_render

@@ -1,6 +1,6 @@
 (* Adapts native scrollports to CodeMirror View's scroll policy (dom.ts). *)
-module Layout = Codemirror_ml_view__Scroll_layout
-module Target = Codemirror_ml_view__Scroll_target
+module Layout = Codemirror_ml_view.Scroll_layout
+module Target = Codemirror_ml_view.Scroll_target
 
 type result = [ `Unavailable | `Unchanged | `Scrolled ]
 

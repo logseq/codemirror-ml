@@ -22,6 +22,10 @@ val bind :
   ?measure_blocks:(View.View_host.range -> View.Heightmap.measurement list) ->
   ?position:(assoc:int -> int -> Dom.point option) ->
   ?hit_test:(precise:bool -> View.View_host.point -> View.View_host.hit option) ->
+  ?caret_rect:(assoc:int -> int -> View.View_host.rect option) ->
+  ?grapheme_rect:(int -> View.View_host.rect option) ->
+  ?line_direction:(int -> View.View_host.direction option) ->
+  ?covered:(unit -> Dom.node View.Scroll_layout.covered list) ->
   ?scroll_into_view:(View.Scroll_target.t -> [ `Unavailable | `Unchanged | `Scrolled ]) ->
   ?destroy:(unit -> unit) ->
   render:(View.View_host.render -> bool) ->
@@ -29,3 +33,24 @@ val bind :
   View.View_host.t * (View.Editor_view.t -> unit)
 (** Pass the first result to [Editor_view.create], then call the second
     with the created view to enable browser event delivery. *)
+
+type retained = {
+  host : View.View_host.t;
+  attach : View.Editor_view.t -> unit;
+  dom_at_pos : pos:int -> side:int -> Dom.point option;
+  pos_from_dom : Dom.point -> int option;
+}
+
+val bind_retained :
+  root:Dom.root ->
+  editor:Dom.element ->
+  scroller:Dom.element ->
+  content:Dom.element ->
+  ?widgets:Editor_render.widget_host ->
+  ?covered:(unit -> Dom.node View.Scroll_layout.covered list) ->
+  ?nonce:Js.String.t ->
+  unit ->
+  retained
+(** Attach the retained renderer, base styles, geometry, and input observation
+    to an existing editor tree. Pass [host] to [Editor_view.create] and then
+    call [attach] with the view. *)

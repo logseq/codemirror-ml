@@ -1,10 +1,10 @@
 open Codemirror_ml_state
-module Target = Codemirror_ml_view__Scroll_target
-module Layout = Codemirror_ml_view__Scroll_layout
-module Panel = Codemirror_ml_view__Panel
-module Layer = Codemirror_ml_view__Layer
-module Selection = Codemirror_ml_view__Draw_selection
-module Gutter = Codemirror_ml_view__Gutter
+module Target = Codemirror_ml_view.Scroll_target
+module Layout = Codemirror_ml_view.Scroll_layout
+module Panel = Codemirror_ml_view.Panel
+module Layer = Codemirror_ml_view.Layer
+module Selection = Codemirror_ml_view.Draw_selection
+module Gutter = Codemirror_ml_view.Gutter
 module Heightmap = Codemirror_ml_view.Heightmap
 
 let rect left top right bottom : Layout.rect = { left; top; right; bottom }

@@ -26,7 +26,7 @@ val create :
 val update :
   ('custom, 'node) t ->
   ?changes:Codemirror_ml_state.Change_desc.t ->
-  ?block_wrappers:Codemirror_ml_view__Tile.Block_wrapper.set list ->
+  ?block_wrappers:Codemirror_ml_view.Tile.Block_wrapper.set list ->
   ?allow_block:(int -> bool) ->
   doc:Codemirror_ml_state.Text.t ->
   ranges:(int * int) list ->

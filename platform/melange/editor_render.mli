@@ -32,7 +32,7 @@ val create : ?widgets:widget_host -> root:Dom.element -> unit -> t
 val update :
   t ->
   ?changes:Codemirror_ml_state.Change_desc.t ->
-  ?block_wrappers:Codemirror_ml_view__Tile.Block_wrapper.set list ->
+  ?block_wrappers:Codemirror_ml_view.Tile.Block_wrapper.set list ->
   ?allow_block:(int -> bool) ->
   doc:Codemirror_ml_state.Text.t ->
   ranges:(int * int) list ->
@@ -59,6 +59,8 @@ val coords_at_pos :
 
 val coords_for_char : t -> pos:int -> Geometry.rect option
 (** Measure the grapheme starting at [pos] when it is represented by text. *)
+
+val line_element : t -> pos:int -> Dom.element option
 
 val measure_visible_line_heights :
   t -> from:int -> to_:int -> Codemirror_ml_view.Heightmap.measurement list

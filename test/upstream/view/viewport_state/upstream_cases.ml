@@ -5,7 +5,7 @@
 
 open Codemirror_ml_state
 open Codemirror_ml_view
-module V = Codemirror_ml_view__View_state
+module V = Codemirror_ml_view.View_state
 
 let expect message condition = if not condition then failwith message
 let equal_float expected actual = abs_float (expected -. actual) < 0.00001

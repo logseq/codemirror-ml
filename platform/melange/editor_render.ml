@@ -5,8 +5,8 @@ module View = Codemirror_ml_view
 module Decoration = View.Decoration
 module Heightmap = View.Heightmap
 module State = Codemirror_ml_state
-module Doc_view = Codemirror_ml_view__Doc_view
-module Tile = Codemirror_ml_view__Tile
+module Doc_view = View.Doc_view
+module Tile = View.Tile
 
 type ('key, 'value) weak_map
 
@@ -182,9 +182,16 @@ let create ?widgets ~root () =
           (Dom.as_element node.dom)
     | _ -> ()
   in
+  let gap_attributes (size, vertical) =
+    let px = Js.Float.toString size ^ "px" in
+    let style = if vertical then "height: " ^ px
+      else "display: inline-block; width: " ^ px ^ "; height: 2px" in
+    [("contenteditable", "false"); ("aria-hidden", "true"); ("style", style)]
+  in
   let mount_widget ~block widget =
-    match widgets with
-    | Some host -> (
+    match View.View_state.line_gap_widget widget, widgets with
+    | Some gap, _ -> new_element "div" (gap_attributes gap)
+    | None, Some host -> (
         match host.mount widget with
         | None -> placeholder ~block
         | Some element -> (
@@ -198,13 +205,20 @@ let create ?widgets ~root () =
                 ignore (weak_delete handles node.dom);
                 (try host.destroy element widget with _ -> ());
                 raise exn))
-    | None -> placeholder ~block
+    | None, None -> placeholder ~block
   in
   let update_widget node ~previous widget =
-    match (widgets, node.custom) with
-    | Some host, Some element -> host.update element ~previous widget
-    | None, _ -> true
-    | Some _, None -> false
+    match View.View_state.line_gap_widget previous, View.View_state.line_gap_widget widget with
+    | Some _, Some gap ->
+        Option.iter (fun element -> set_attributes node element (gap_attributes gap))
+          (Dom.as_element node.dom);
+        true
+    | Some _, None | None, Some _ -> false
+    | None, None -> (
+        match widgets, node.custom with
+        | Some host, Some element -> host.update element ~previous widget
+        | None, _ -> true
+        | Some _, None -> false)
   in
   let destroy_widget node widget =
     ignore (weak_delete handles node.dom);
@@ -263,6 +277,14 @@ let lookup t node =
 let contains t node = Dom.contains t.root.dom node
 let point node offset : Dom.point = { node; offset }
 let clip ~limit offset = max 0 (min limit offset)
+
+let line_element t ~pos =
+  Option.bind (Doc_view.resolve_block t.view ~pos ~side:1)
+    (fun { tile; _ } ->
+      let node = tile_dom tile in
+      match Tile.content tile with
+      | Tile.Line _ when contains t node -> Dom.as_element node
+      | _ -> None)
 
 let child_index node =
   let rec count i child =

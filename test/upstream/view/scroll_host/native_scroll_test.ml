@@ -1,6 +1,6 @@
 open Codemirror_ml_native
 module Scroll = Codemirror_ml_native__Editor_scroll
-module Target = Codemirror_ml_view__Scroll_target
+module Target = Codemirror_ml_view.Scroll_target
 module State = Codemirror_ml_state
 
 let near actual expected = assert (abs_float (actual -. expected) < 1e-8)

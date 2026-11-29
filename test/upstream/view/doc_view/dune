@@ -1,8 +1,33 @@
+(library
+ (name doc_view_cases)
+ (wrapped false)
+ (modes native melange)
+ (modules fixture test_draw test_draw_decoration supplemental)
+ (libraries codemirror-ml.view codemirror-ml.state))
+
 (test
  (name test_doc_view)
  (package codemirror-ml)
  (modes native)
- (libraries codemirror-ml.view codemirror-ml.state))
+ (modules test_doc_view)
+ (libraries doc_view_cases))
+
+(rule
+ (target run_melange.ml)
+ (action (copy test_doc_view.ml %{target})))
+
+(melange.emit
+ (target output)
+ (alias doc-view-melange)
+ (module_systems commonjs)
+ (modules run_melange)
+ (libraries doc_view_cases))
+
+(rule
+ (alias melange-tests)
+ (deps (alias doc-view-melange))
+ (action
+  (run node %{dep:output/test/upstream/view/doc_view/run_melange.js})))
 
 (alias
  (name native-tests)

@@ -1,6 +1,6 @@
 module Decoration = Codemirror_ml_view.Decoration
-module Doc_view = Codemirror_ml_view__Doc_view
-module Tile = Codemirror_ml_view__Tile
+module Doc_view = Codemirror_ml_view.Doc_view
+module Tile = Codemirror_ml_view.Tile
 
 type ('custom, 'node) widgets = {
   mount : block:bool -> Decoration.Widget.t -> 'custom option;

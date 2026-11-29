@@ -3,7 +3,7 @@
    isolate cases recreate the mark sweep from the mounted editor fixtures. *)
 
 module State = Codemirror_ml_state
-module Bidi = Codemirror_ml_view__Bidi
+module Bidi = Codemirror_ml_view.Bidi
 module Decoration = Codemirror_ml_view.Decoration
 module Range = State.Selection_range
 module Utf16 = State.Utf16

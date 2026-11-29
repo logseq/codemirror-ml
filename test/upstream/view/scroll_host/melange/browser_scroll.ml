@@ -1,6 +1,6 @@
 open Codemirror_ml_melange
 module Scroll = Codemirror_ml_melange__Editor_scroll
-module Target = Codemirror_ml_view__Scroll_target
+module Target = Codemirror_ml_view.Scroll_target
 module State = Codemirror_ml_state
 
 let check message condition = if not condition then failwith message

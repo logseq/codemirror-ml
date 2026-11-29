@@ -38,6 +38,9 @@ external client_left : Dom.element -> float = "clientLeft" [@@mel.get]
 external client_top : Dom.element -> float = "clientTop" [@@mel.get]
 external scroll_height : Dom.element -> float = "scrollHeight" [@@mel.get]
 external is_connected : Dom.node -> bool = "isConnected" [@@mel.get]
+type token_list
+external class_list : Dom.element -> token_list = "classList" [@@mel.get]
+external add_class : token_list -> string -> unit = "add" [@@mel.send]
 type style
 external computed_style : Dom.window -> Dom.element -> style = "getComputedStyle" [@@mel.send]
 external property : style -> string -> string = "getPropertyValue" [@@mel.send]
@@ -65,7 +68,8 @@ let sync_attributes element previous next =
 
 let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
     ?(position = fun ~assoc:_ _ -> None) ?(hit_test = fun ~precise:_ _ -> None)
-    ?scroll_into_view ?(destroy = fun () -> ()) ~render () =
+    ?caret_rect ?(grapheme_rect = fun _ -> None) ?(line_direction = fun _ -> None)
+    ?covered ?scroll_into_view ?(destroy = fun () -> ()) ~render () =
   let document = Dom.document_of_root root in
   let window = Dom.window document in
   let scratch = lazy (Geometry.scratch document) in
@@ -174,7 +178,6 @@ let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
         let white_space = property css "white-space" in
         let padding_top = padding "padding-top" and padding_bottom = padding "padding-bottom" in
         let scroll_offset = Dom.scroll_top scroller in
-        let editor_box = view_rect (Geometry.element_box editor) in
         let max_scroll_y = scroll_height scroller -. client_height scroller in
         Some ({
           viewport;
@@ -183,8 +186,7 @@ let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
           scale = { x = sx; y = sy };
           content_width = max 0. (client_width content -. padding "padding-left" -. padding "padding-right");
           content_height = max 0. (client_height content -. padding_top -. padding_bottom);
-          editor_size = { x = editor_box.right -. editor_box.left;
-                          y = editor_box.bottom -. editor_box.top };
+          editor_size = { x = client_width scroller; y = client_height scroller };
           padding_top; padding_bottom; scroll_offset;
           scrolled_to_bottom = max_scroll_y > 1. && scroll_offset >= max_scroll_y -. 1.;
           line_height;
@@ -218,8 +220,9 @@ let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
         Some (view_rect (Geometry.text_box (Lazy.force scratch) text ~from ~to_))
     | None -> None
   in
-  let caret_rect ~assoc offset =
-    Option.bind (position ~assoc offset) (fun point -> text_box point point.offset point.offset)
+  let caret_rect =
+    Option.value caret_rect ~default:(fun ~assoc offset ->
+        Option.bind (position ~assoc offset) (fun point -> text_box point point.offset point.offset))
   in
   let line_top pos =
     Option.bind !view (fun view ->
@@ -230,7 +233,7 @@ let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
   in
   let scroll_into_view =
     Option.value scroll_into_view
-      ~default:(fun target -> Editor_scroll.apply ~scroller
+      ~default:(fun target -> Editor_scroll.apply ?covered ~scroller
         ~coords_at:(fun side pos ->
             Option.map (fun (box : Core.rect) ->
                 Geometry.rect ~x:box.left ~y:box.top
@@ -249,8 +252,7 @@ let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
   in
   let host =
     {
-      Core.inert with
-      request_frame = (fun callback ->
+      Core.request_frame = (fun callback ->
           match window with
           | None -> fun () -> ()
           | Some window ->
@@ -272,6 +274,8 @@ let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
       focus = (fun () -> Dom.focus ~prevent_scroll:true content);
       hit_test;
       caret_rect;
+      grapheme_rect;
+      line_direction;
       scroll_into_view;
       adjust_scroll;
       destroy = (fun () ->
@@ -289,3 +293,108 @@ let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
       set_event_names !names)
   in
   (host, bind_view)
+
+(* The content and scroller rules are adapted from upstream view/src/theme.ts
+   6.44.2, MIT, Marijn Haverbeke and contributors. *)
+let base_style =
+  let rule selector declarations =
+    (selector, Some (List.map (fun (property, value) -> (property, Style_mod.Value value)) declarations))
+  in
+  lazy (Result.get_ok (Style_mod.create
+    [ rule ".cm-editor" [ "position", "relative !important"; "box-sizing", "border-box";
+                           "display", "flex !important"; "flex-direction", "column" ];
+      rule ".cm-editor.cm-focused" [ "outline", "1px dotted #212121" ];
+      rule ".cm-editor > .cm-scroller"
+        [ "display", "flex !important"; "align-items", "flex-start !important";
+          "font-family", "monospace"; "line-height", "1.4"; "height", "100%";
+          "overflow-x", "auto"; "position", "relative"; "z-index", "0"; "overflow-anchor", "none" ];
+      rule ".cm-scroller > .cm-content"
+        [ "margin", "0"; "flex-grow", "2"; "flex-shrink", "0"; "display", "block";
+          "white-space", "pre"; "word-wrap", "normal"; "box-sizing", "border-box";
+          "min-height", "100%"; "padding", "4px 0"; "outline", "none" ];
+      rule ".cm-scroller > .cm-lineWrapping"
+        [ "white-space", "break-spaces"; "word-break", "break-word";
+          "overflow-wrap", "anywhere"; "flex-shrink", "1" ];
+      rule ".cm-content .cm-line" [ "display", "block"; "padding", "0 2px 0 6px" ];
+      rule ".cm-content .cm-widgetBuffer"
+        [ "vertical-align", "text-top"; "height", "1em"; "width", "0"; "display", "inline" ] ]))
+
+type caret_position
+external caret_node : caret_position -> Dom.node = "offsetNode" [@@mel.get]
+external caret_offset : caret_position -> int = "offset" [@@mel.get]
+external caret_range_start : Geometry.scratch -> Dom.node = "startContainer" [@@mel.get]
+external caret_range_offset : Geometry.scratch -> int = "startOffset" [@@mel.get]
+external caret_position_at : Dom.document -> float -> float -> caret_position option =
+  "caretPositionFromPoint" [@@mel.send] [@@mel.return null_to_opt]
+external caret_range_at : Dom.document -> float -> float -> Geometry.scratch option =
+  "caretRangeFromPoint" [@@mel.send] [@@mel.return null_to_opt]
+let has_caret_position : Dom.document -> bool =
+  [%mel.raw {| document => typeof document.caretPositionFromPoint == "function" |}]
+let has_caret_range : Dom.document -> bool =
+  [%mel.raw {| document => typeof document.caretRangeFromPoint == "function" |}]
+
+let caret_at document x y =
+  if has_caret_position document then
+    Option.map (fun position -> { Dom.node = caret_node position; offset = caret_offset position })
+      (caret_position_at document x y)
+  else if has_caret_range document then
+    Option.map (fun range -> { Dom.node = caret_range_start range; offset = caret_range_offset range })
+      (caret_range_at document x y)
+  else None
+
+type retained = {
+  host : Core.t;
+  attach : E.t -> unit;
+  dom_at_pos : pos:int -> side:int -> Dom.point option;
+  pos_from_dom : Dom.point -> int option;
+}
+
+let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce () =
+  Style_mod_dom.mount root ?nonce [Lazy.force base_style];
+  add_class (class_list scroller) "cm-scroller";
+  let document = Dom.document_of_root root in
+  let window = Dom.window document in
+  let make_renderer () = Editor_render.create ?widgets ~root:content () in
+  let renderer = ref (make_renderer ()) in
+  let destroy () = Editor_render.destroy !renderer in
+  let render (request : Core.render) =
+    if Option.is_none request.changes then (
+      destroy ();
+      renderer := make_renderer ());
+    let changes = Option.map Codemirror_ml_state.Change_set.desc request.changes in
+    let changed = Editor_render.update !renderer ?changes
+        ~block_wrappers:request.block_wrappers ?allow_block:request.allow_block
+        ~doc:(Codemirror_ml_state.Editor_state.doc request.state)
+        ~ranges:(Core.tile_ranges request) ~decorations:(Core.tile_decorations request) ()
+    in
+    Editor_render.set_gap_heights !renderer ~height:(fun ~from ~to_ ->
+        let gap = request.gap_rect ~from ~to_ in
+        gap.bottom -. gap.top);
+    changed
+  in
+  let dom_at_pos ~pos ~side = Editor_render.dom_at_pos !renderer ~pos ~side in
+  let pos_from_dom point = Editor_render.pos_from_dom !renderer point in
+  let position ~assoc pos = dom_at_pos ~pos ~side:assoc in
+  let hit_test ~precise:_ (p : Core.point) =
+    Option.bind (caret_at document p.x p.y) (fun point ->
+        Option.map (fun pos -> { Core.pos; assoc = if point.offset > 0 then -1 else 1 })
+          (pos_from_dom point))
+  in
+  let caret_rect ~assoc pos =
+    Option.map view_rect (Editor_render.coords_at_pos !renderer ~pos ~side:assoc ())
+  in
+  let grapheme_rect pos = Option.map view_rect (Editor_render.coords_for_char !renderer ~pos) in
+  let line_direction pos =
+    Option.bind window (fun window ->
+        Option.map (fun line ->
+            if property (computed_style window line) "direction" = "rtl"
+            then Core.Right_to_left else Left_to_right)
+          (Editor_render.line_element !renderer ~pos))
+  in
+  let measure_blocks (range : Core.range) =
+    Editor_render.measure_visible_line_heights !renderer ~from:range.from ~to_:range.to_
+  in
+  let host, attach = bind ~root ~editor ~scroller ~content
+      ~measure_blocks ~position ~hit_test ~caret_rect ~grapheme_rect ~line_direction
+      ?covered ~destroy ~render () in
+  { host; attach; dom_at_pos; pos_from_dom }

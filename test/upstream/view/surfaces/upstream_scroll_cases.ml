@@ -1,8 +1,8 @@
 (* Behavioral assertions from CodeMirror View 6.44.2's test/webtest-draw.ts.
    The test host provides uniform line rectangles and a clamped scroller. *)
 open Codemirror_ml_state
-module Target = Codemirror_ml_view__Scroll_target
-module Layout = Codemirror_ml_view__Scroll_layout
+module Target = Codemirror_ml_view.Scroll_target
+module Layout = Codemirror_ml_view.Scroll_layout
 
 let viewport : Layout.rect =
   { left = 0.; right = 100.; top = 0.; bottom = 150. }

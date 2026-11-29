@@ -1,8 +1,8 @@
 module State = Codemirror_ml_state
 module Decoration = Codemirror_ml_view.Decoration
-module Tile = Codemirror_ml_view__Tile
+module Tile = Codemirror_ml_view.Tile
 module Build_tile = Codemirror_ml_view__Build_tile
-module Doc_view = Codemirror_ml_view__Doc_view
+module Doc_view = Codemirror_ml_view.Doc_view
 module Utf16 = State.Utf16
 
 module Word =

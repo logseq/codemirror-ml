@@ -1,8 +1,8 @@
 (* Supplemental portable contracts, independent of upstream case counts. *)
 
 module State = Codemirror_ml_state
-module Bidi = Codemirror_ml_view__Bidi
-module Cursor = Codemirror_ml_view__Cursor
+module Bidi = Codemirror_ml_view.Bidi
+module Cursor = Codemirror_ml_view.Cursor
 module Range = State.Selection_range
 module Utf16 = State.Utf16
 
