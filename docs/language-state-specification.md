@@ -65,16 +65,19 @@ compiles for native OCaml and Melange.
 
 `Codemirror_ml_language` exposes `Language`, `Parse_context`,
 `Doc_input`, `Indent`, `Fold`, `Stream_parser`, and the integrated
-`Highlight` module. The native clock is selected by default. A Melange
+`Highlight` module. The [StreamLanguage driver](specs/stream-language.md)
+uses a typed tokenizer, Lezer tree checkpoints and the parse viewport.
+The native clock is selected by default. A Melange
 application includes `codemirror-ml.language_clock_melange` and
 `codemirror-ml.weak_identity_map_melange` in its `melange.emit` libraries.
 
 ## Verification
 
-Run native and Melange suites with the same cases. Keep the pinned indent
-unit and fold-state fixtures, and use controllable partial parsers, clocks
-and scheduling callbacks to exercise syntax snapshots, fragment reuse,
-viewport invalidation, typed metadata and scheduling before the LR and View
-integrations. The JavaScript grammar assertions and LR timing checks remain
-separate pinned cases. Record dependencies for each pending upstream case in
-the parity matrix.
+Run native and Melange suites with the same pinned StreamLanguage, indent
+unit and fold-state fixtures. Use controllable partial parsers, clocks and
+scheduling callbacks to exercise syntax snapshots, fragment reuse, viewport
+invalidation, typed metadata and scheduling. A generated two-top grammar
+exercises configuration through the real LR runtime. The pinned JavaScript
+syntax and LR timing cases need the generated JavaScript grammar and its
+external tokenizers. The parity matrix records the upstream case mappings
+and View host dependencies.

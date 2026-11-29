@@ -209,8 +209,13 @@
       "claims": [
         {
           "cases": "all",
-          "status": "blocked",
-          "reason": "StreamLanguage-to-Lezer integration, parser checkpoints, ranged parsing and viewport state are pending."
+          "status": "covered",
+          "targets": ["native", "melange-node"],
+          "registration": {
+            "file": "test/upstream/language/test_stream_language.ml",
+            "binding": "upstream_cases",
+            "key": "line"
+          }
         }
       ]
     },

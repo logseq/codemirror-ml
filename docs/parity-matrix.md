@@ -87,7 +87,7 @@ implementation slices and their recorded runs.
 | --- | ---: | ---: | ---: | ---: |
 | state | 172 | 0 | 0 | 0 |
 | view | 24 | 0 | 0 | 369 |
-| language | 4 | 2 | 7 | 0 |
+| language | 11 | 2 | 0 | 0 |
 | commands | 94 | 1 | 105 | 0 |
 | search | 33 | 0 | 0 | 16 |
 | autocomplete | 0 | 0 | 1 | 0 |
@@ -105,7 +105,7 @@ implementation slices and their recorded runs.
 | lang-liquid | 0 | 0 | 0 | 26 |
 | lang-less | 0 | 0 | 0 | 21 |
 | lang-jinja | 0 | 0 | 0 | 37 |
-| **Total** | 327 | 35 | 141 | 696 |
+| **Total** | 334 | 35 | 134 | 696 |
 
 <!-- END GENERATED OCAML CASE COVERAGE -->
 
@@ -225,7 +225,7 @@ The language package exposes its State and Lezer integration through
 | --- | --- | --- | --- |
 | `streamparser/src/stringstream.ts` | `codemirror-ml.streamparser` → `String_stream`. Its `Text` aliases the shared lossless `Utf16` type. Column counting stays here because the upstream stream counts UTF-16 units, including paired surrogates. | 8 supplemental cases pass | 8 supplemental cases pass |
 | `streamparser/src/index.ts` | The Dune package wrapper re-exports `String_stream` and `Stream_parser`. The latter holds the typed callback configuration extracted from the TypeScript entry point. | Built | Built |
-| `language/src/stream-parser.ts` | `codemirror-ml.language` → `Stream_parser` for the progress guard and `String_stream` re-export. | 1 supplemental case passes | 1 supplemental case passes |
+| `language/src/stream-parser.ts` | `Stream_parser` implements the generic StreamLanguage driver with packed token trees, typed tokenizer checkpoints, ranged input, viewport scheduling, and indentation replay. | 7 upstream cases and 1 supplemental case pass | Same |
 | `language/src/indent.ts` | `Indent` implements State services, Lezer strategies, range edits and input transactions. Input rules use typed UTF-16 match predicates. | 2 upstream cases and supplemental tests pass | Same |
 | `language/src/fold.ts` | `Fold` uses State effects and persistent `Range_set` values for headless fold storage and lookup. View will project these ranges to decorations. | 2 upstream cases pass | Same |
 | `language/src/language.ts` | `Language` provides State facets, immutable tree snapshots, nested language data, descriptions, and the host-facing worker. `Parse_context` holds resumable parsing and fragments. `Doc_input` adapts persistent editor text. | Supplemental tests pass, including 2 adapted ParseContext cases | Same |
@@ -234,7 +234,7 @@ The language package exposes its State and Lezer integration through
 | --- | --- | ---: | ---: |
 | `test-fold.ts` | `test_fold_state.ml` | 2/2 | 2/2 |
 | `test-syntax.ts` | `test_indent_state.ml`, `test_language_state.ml` | 2/4 direct, 2 adapted | 2/4 direct, 2 adapted |
-| `test-stream-parser.ts` | StreamLanguage driver fixtures | Pending | Pending |
+| `test-stream-parser.ts` | `test_stream_language.ml` | 7/7 | 7/7 |
 
 The two ParseContext cases use Common parsers and a controllable clock to
 verify document parsing, budgeted progress and fragment reuse. Their exact

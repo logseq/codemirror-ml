@@ -7,7 +7,6 @@ module Tokenizer = Codemirror_ml_streamparser.Stream_parser
 module State = Codemirror_ml_state
 module Text = State.Utf16
 module Highlight = Codemirror_ml_lezer_highlight.Highlight
-module Style_tags = Codemirror_ml_lezer_highlight.Style_tags
 open Lezer_common
 
 type token_error = Failed_to_advance
@@ -239,7 +238,7 @@ module Token_table = struct
     | tags ->
         let name = String.map (function ' ' -> '_' | c -> c) style in
         let props =
-          match Style_tags.style_tags [ (name, tags) ] with
+          match Highlight.style_tags [ (name, tags) ] with
           | Ok source -> [ Node_type.Source source ]
           | Error _ -> invalid_arg ("Invalid stream token type: " ^ name)
         in
