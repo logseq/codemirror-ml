@@ -9,8 +9,10 @@ type state = { mutable in_comment : bool; mutable in_string : bool }
 let ascii_lower unit = if unit >= 65 && unit <= 90 then unit + 32 else unit
 
 let ascii_word unit =
-  (unit >= 97 && unit <= 122) || (unit >= 65 && unit <= 90)
-  || (unit >= 48 && unit <= 57) || unit = 95
+  (unit >= 97 && unit <= 122)
+  || (unit >= 65 && unit <= 90)
+  || (unit >= 48 && unit <= 57)
+  || unit = 95
 
 let at line index = if index < Text.length line then Text.get line index else -1
 
@@ -22,8 +24,8 @@ let literal_matches line start literal =
   let length = String.length literal in
   let rec loop offset =
     offset = length
-    || (ascii_lower (Text.get line (start + offset)) = Char.code literal.[offset]
-       && loop (offset + 1))
+    || ascii_lower (Text.get line (start + offset)) = Char.code literal.[offset]
+       && loop (offset + 1)
   in
   length <= Text.length line - start && loop 0
 
@@ -38,8 +40,9 @@ let compile_literals ~boundary literals =
     | [] -> false
     | literal :: rest ->
         let stop = start + String.length literal in
-        if literal_matches line start literal
-           && (not boundary || not (ascii_word (at line stop)))
+        if
+          literal_matches line start literal
+          && ((not boundary) || not (ascii_word (at line stop)))
         then (
           Stream.set_pos stream stop;
           true)
@@ -47,27 +50,93 @@ let compile_literals ~boundary literals =
   in
   fun stream line start ->
     let unit = ascii_lower (at line start) in
-    unit >= 0 && unit < Array.length buckets
+    unit >= 0
+    && unit < Array.length buckets
     && take stream line start buckets.(unit)
 
 let arcs =
   compile_literals ~boundary:false
-    [ "|||"; "..."; "---"; "--"; "<->"; "=="; "<<=>>"; "<=>"; ".."; "<<>>";
-      "::"; "<:>"; "->"; "=>>"; "=>"; ">>"; ":>"; "<-"; "<<="; "<="; "<<";
-      "<:"; "x-"; "-x" ]
+    [
+      "|||";
+      "...";
+      "---";
+      "--";
+      "<->";
+      "==";
+      "<<=>>";
+      "<=>";
+      "..";
+      "<<>>";
+      "::";
+      "<:>";
+      "->";
+      "=>>";
+      "=>";
+      ">>";
+      ":>";
+      "<-";
+      "<<=";
+      "<=";
+      "<<";
+      "<:";
+      "x-";
+      "-x";
+    ]
 
 let common_keywords =
-  [ "hscale"; "width"; "arcgradient"; "wordwraparcs"; "note"; "abox"; "rbox"; "box" ]
+  [
+    "hscale";
+    "width";
+    "arcgradient";
+    "wordwraparcs";
+    "note";
+    "abox";
+    "rbox";
+    "box";
+  ]
 
 let extended_keywords =
-  [ "wordwrapentities"; "watermark"; "alt"; "else"; "opt"; "break"; "par"; "seq";
-    "strict"; "neg"; "critical"; "ignore"; "consider"; "assert"; "loop"; "ref"; "exc" ]
+  [
+    "wordwrapentities";
+    "watermark";
+    "alt";
+    "else";
+    "opt";
+    "break";
+    "par";
+    "seq";
+    "strict";
+    "neg";
+    "critical";
+    "ignore";
+    "consider";
+    "assert";
+    "loop";
+    "ref";
+    "exc";
+  ]
   @ common_keywords
 
 let common_attributes =
-  [ "label"; "idurl"; "id"; "url"; "linecolor"; "linecolour"; "textcolor";
-    "textcolour"; "textbgcolor"; "textbgcolour"; "arclinecolor"; "arclinecolour";
-    "arctextcolor"; "arctextcolour"; "arctextbgcolor"; "arctextbgcolour"; "arcskip" ]
+  [
+    "label";
+    "idurl";
+    "id";
+    "url";
+    "linecolor";
+    "linecolour";
+    "textcolor";
+    "textcolour";
+    "textbgcolor";
+    "textbgcolour";
+    "arclinecolor";
+    "arclinecolour";
+    "arctextcolor";
+    "arctextcolour";
+    "arctextbgcolor";
+    "arctextbgcolour";
+    "arcskip";
+  ]
 
 let common_constants = [ "true"; "false"; "on"; "off" ]
 
@@ -95,12 +164,14 @@ let make ~keywords ~constants ?attributes () =
     if first = 123 || first = 125 then (
       advance (start + 1);
       Some "bracket")
-    else if not state.in_comment && first = 47 && at line (start + 1) = 42
+    else if (not state.in_comment) && first = 47 && at line (start + 1) = 42
     then (
       advance (skip_comment_text line (start + 2));
       state.in_comment <- true;
       Some "comment")
-    else if not state.in_comment && (first = 35 || (first = 47 && at line (start + 1) = 47))
+    else if
+      (not state.in_comment)
+      && (first = 35 || (first = 47 && at line (start + 1) = 47))
     then (
       Stream.skip_to_end stream;
       Some "comment")
@@ -111,7 +182,7 @@ let make ~keywords ~constants ?attributes () =
         state.in_comment <- false)
       else Stream.skip_to_end stream;
       Some "comment")
-    else if not state.in_string && first = 34 then (
+    else if (not state.in_string) && first = 34 then (
       advance (skip_open_string line (start + 1));
       state.in_string <- true;
       Some "string")
@@ -122,14 +193,15 @@ let make ~keywords ~constants ?attributes () =
         state.in_string <- false)
       else Stream.skip_to_end stream;
       Some "string")
-    else if keywords stream line start || arcs stream line start then Some "keyword"
+    else if keywords stream line start || arcs stream line start then
+      Some "keyword"
     else if first = 61 then (
       advance (start + 1);
       Some "operator")
     else if constants stream line start then Some "variable"
     else
       match attributes with
-      | Some _ when not !in_attribute_list && first = 91 ->
+      | Some _ when (not !in_attribute_list) && first = 91 ->
           in_attribute_list := true;
           advance (start + 1);
           Some "bracket"
@@ -157,7 +229,9 @@ let msgenny =
   make ~keywords:extended_keywords ~constants:("auto" :: common_constants) ()
 
 let xu =
-  make ~keywords:("msc" :: "xu" :: extended_keywords)
+  make
+    ~keywords:("msc" :: "xu" :: extended_keywords)
     ~constants:("auto" :: common_constants)
-    ~attributes:(common_attributes @ [ "title"; "deactivate"; "activate"; "activation" ])
+    ~attributes:
+      (common_attributes @ [ "title"; "deactivate"; "activate"; "activation" ])
     ()
