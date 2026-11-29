@@ -1,0 +1,6 @@
+(test
+ (name merge_native)
+ (package codemirror-ml)
+ (modes native)
+ (libraries codemirror-ml.merge codemirror-ml.native codemirror-ml.state
+  codemirror-ml.view))

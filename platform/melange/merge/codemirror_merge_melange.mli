@@ -24,8 +24,8 @@ val bind_unified :
 (** Bind a browser host to an EditorView with [Merge.Unified] installed. Call
     the returned [attach] function after creating the editor. [render_action]
     may provide custom controls and should wire the supplied mousedown action.
-    It takes precedence over the extension's portable custom controls.
-    Existing caller-defined widget families can use [widgets]. *)
+    It takes precedence over the extension's portable custom controls. Existing
+    caller-defined widget families can use [widgets]. *)
 
 type split
 
@@ -46,8 +46,8 @@ val create_split :
   b:Merge.Mergeview.editor_config ->
   unit ->
   split
-(** Mount two editors in a shared vertical scroller. The returned element can
-    be styled to constrain its height. *)
+(** Mount two editors in a shared vertical scroller. The returned element can be
+    styled to constrain its height. *)
 
 val controller : split -> Merge.Mergeview.t
 val element : split -> Dom.element

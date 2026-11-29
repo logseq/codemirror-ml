@@ -37,10 +37,17 @@
             "file": "test/upstream/merge_browser/merge_browser.ml",
             "binding": "cases"
           }
+        },
+        {
+          "targets": ["native"],
+          "registration": {
+            "file": "test/upstream/merge_native/merge_native.ml",
+            "binding": "cases"
+          }
         }
       ],
       "scope": "Navigation, UTF-16 highlights and actions, fold lifecycle, split controller synchronization and measurement, bounded editor edit diff work, unified original changes, controls and deleted widgets. Browser cases exercise real layout, shared scrolling and DOM actions.",
-      "gap": "The pinned Merge package has no upstream UI suite. Browser verification is limited to headless Chromium. Native verification exercises the shared view and deterministic host contracts; toolkit-specific controls, gutters and scrolling require a concrete native host."
+      "gap": "The pinned Merge package has no upstream UI suite. Browser verification is limited to headless Chromium. Native verification includes the deterministic retained scene; toolkit-specific controls, gutters and scrolling require a concrete native host."
     },
     {
       "package": "language-data",

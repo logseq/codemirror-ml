@@ -143,10 +143,13 @@ let diff_reconfiguration_is_deferred () =
 let local_edit_limits_diff_work () =
   let lines = 8000 in
   let fixture changed =
-    List.init lines (fun line -> if changed && line = lines - 7 then "zyxwvutsrq" else "abcdefghij")
+    List.init lines (fun line ->
+        if changed && line = lines - 7 then "zyxwvutsrq" else "abcdefghij")
     |> String.concat "\n"
   in
-  let split = Mergeview.create ~a:(config (fixture true)) ~b:(config (fixture false)) () in
+  let split =
+    Mergeview.create ~a:(config (fixture true)) ~b:(config (fixture false)) ()
+  in
   let unchanged = List.hd (Mergeview.chunks split) in
   let input_units = ref 0 in
   let diff_config =
@@ -160,12 +163,17 @@ let local_edit_limits_diff_work () =
   let a = Mergeview.a split in
   let from = (State.Text.line_bounds (doc a) 4000).from in
   ok (Editor.dispatch a (transaction a from (from + 1) "X"));
-  check (!input_units > 0 && !input_units <= 4100) "the editor edit rediffs only a local window";
   check
-    (match Mergeview.chunks split with [ _; last ] -> last == unchanged | _ -> false)
+    (!input_units > 0 && !input_units <= 4100)
+    "the editor edit rediffs only a local window";
+  check
+    (match Mergeview.chunks split with
+    | [ _; last ] -> last == unchanged
+    | _ -> false)
     "the remote chunk record survives a local editor edit";
   Printf.printf "split edit: %d diff input units from %d units per document\n%!"
-    !input_units (State.Text.length (doc a));
+    !input_units
+    (State.Text.length (doc a));
   Mergeview.destroy split
 
 let viewport_and_frame_lifecycle () =
@@ -215,8 +223,7 @@ let viewport_and_frame_lifecycle () =
   in
   let last_layout = ref None in
   let split =
-    Mergeview.create ~revert:A_to_b ~host_a:(host scroll)
-      ~host_b:(host scroll)
+    Mergeview.create ~revert:A_to_b ~host_a:(host scroll) ~host_b:(host scroll)
       ~on_layout:(fun layout -> last_layout := Some layout)
       ~a:(config ("same\nA\n" ^ tail))
       ~b:(config ("same\nB\n" ^ tail))
@@ -234,7 +241,8 @@ let viewport_and_frame_lifecycle () =
   flush_frames ();
   check
     ((Editor.viewport b).from > 5)
-    (Printf.sprintf "B actually measured an offscreen viewport (got %d to %d, y %.1f)"
+    (Printf.sprintf
+       "B actually measured an offscreen viewport (got %d to %d, y %.1f)"
        (Editor.viewport b).from (Editor.viewport b).to_ (Editor.document_top b));
   check
     ((Mergeview.layout split).buttons = [])
@@ -255,10 +263,14 @@ let viewport_and_frame_lifecycle () =
 
 let cases =
   [
-    ("Split synchronizes batched edits and reverts logical sides", synchronizes_batches_and_reverts_logical_sides);
-    ("Split diff reconfiguration waits until the next edit", diff_reconfiguration_is_deferred);
-    ("Split local edits bound diff input and share remote chunks", local_edit_limits_diff_work);
-    ("Split viewport controls and frame cleanup follow host measurement", viewport_and_frame_lifecycle);
+    ( "Split synchronizes batched edits and reverts logical sides",
+      synchronizes_batches_and_reverts_logical_sides );
+    ( "Split diff reconfiguration waits until the next edit",
+      diff_reconfiguration_is_deferred );
+    ( "Split local edits bound diff input and share remote chunks",
+      local_edit_limits_diff_work );
+    ( "Split viewport controls and frame cleanup follow host measurement",
+      viewport_and_frame_lifecycle );
   ]
 
 let () = List.iter (fun (_, run) -> run ()) cases

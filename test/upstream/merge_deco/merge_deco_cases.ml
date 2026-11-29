@@ -311,9 +311,12 @@ let spacer_alignment () =
 let cases =
   [
     ("Decorations mark changed UTF-16 text and lines", character_decorations);
-    ("Decorations invalidate on viewport, chunk and config changes", plugin_invalidation);
-    ("Unchanged folds expand across siblings and map across edits", collapse_lifecycle);
-    ("Measured spacers align both panes and retain equal widgets", spacer_alignment);
+    ( "Decorations invalidate on viewport, chunk and config changes",
+      plugin_invalidation );
+    ( "Unchanged folds expand across siblings and map across edits",
+      collapse_lifecycle );
+    ( "Measured spacers align both panes and retain equal widgets",
+      spacer_alignment );
   ]
 
 let () = List.iter (fun (_, run) -> run ()) cases

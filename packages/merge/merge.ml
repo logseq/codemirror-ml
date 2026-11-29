@@ -3,7 +3,6 @@
 
 module State = Codemirror_ml_state
 module View = Codemirror_ml_view
-
 open State
 
 type side = A | B
@@ -36,7 +35,8 @@ let set_chunks = State_effect.define ()
 let compute_chunks = Facet.define_list ()
 
 let chunks_field =
-  State_field.define ~create:(fun _ -> [])
+  State_field.define
+    ~create:(fun _ -> [])
     ~update:(fun current tr ->
       let current =
         List.fold_left
@@ -53,7 +53,8 @@ let chunks_field =
 let get_chunks state =
   Option.map
     (fun chunks ->
-      (chunks, Option.map (fun conf -> conf.side) (Editor_state.facet state config)))
+      ( chunks,
+        Option.map (fun conf -> conf.side) (Editor_state.facet state config) ))
     (Editor_state.field_opt state chunks_field)
 
 let bounds side (chunk : Chunk.t) =
@@ -80,7 +81,8 @@ let copy_change ~source ~source_side ~destination chunk =
   let length = Text.length destination in
   let insert =
     Editor_state.slice_doc source ~from:src_from
-      ~to_:(max src_from (src_to - 1)) ()
+      ~to_:(max src_from (src_to - 1))
+      ()
   in
   let insert =
     if src_from <> src_to && to_ <= length then
@@ -109,7 +111,7 @@ let move_by_chunk ~forward ~state ~dispatch =
           last
       in
       if inside && rest = [] then false
-      else (
+      else
         let next =
           if forward then
             match remaining with chunk :: _ -> chunk | [] -> first
@@ -121,15 +123,19 @@ let move_by_chunk ~forward ~state ~dispatch =
         in
         let from, to_ = bounds side next in
         let effects =
-          [ View.Editor_view.scroll_into_view (Selection_range.range ~anchor:to_ from) ]
+          [
+            View.Editor_view.scroll_into_view
+              (Selection_range.range ~anchor:to_ from);
+          ]
         in
         dispatch
           (Editor_state.update state
              [
-                 Transaction.spec ~selection:(Editor_selection.single from)
+               Transaction.spec
+                 ~selection:(Editor_selection.single from)
                  ~effects ~user_event:"select.byChunk" ();
              ]);
-        true)
+        true
   | _ -> false
 
 let go_to_next_chunk = move_by_chunk ~forward:true

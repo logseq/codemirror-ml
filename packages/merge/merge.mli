@@ -35,8 +35,8 @@ val get_chunks : State.Editor_state.t -> (Chunk.t list * side option) option
 
 val go_to_next_chunk : State.Editor_state.command
 val go_to_previous_chunk : State.Editor_state.command
-
 val default_diff_config : Diff.config
+
 val bounds : side -> Chunk.t -> int * int
 (** Raw line bounds. The end may be one code unit beyond the document. *)
 
@@ -49,5 +49,5 @@ val copy_change :
   destination:State.Text.t ->
   Chunk.t ->
   State.Change_set.spec
-(** A split revert copies the selected side including a line separator when
-    the source is nonempty and the destination has a following line. *)
+(** A split revert copies the selected side including a line separator when the
+    source is nonempty and the destination has a following line. *)

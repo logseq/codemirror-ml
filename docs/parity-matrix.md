@@ -1099,9 +1099,11 @@ host editor and end-to-end client integration tests.
 
 The Merge [editor integration spec](research/codemirror-merge-ui.md) tracks
 15 supplemental UI cases on Native OCaml and Melange/Node: 1 navigation,
-4 decoration, 4 split, and 6 unified. Three additional Melange/Chromium
-cases exercise split geometry and revert, shared vertical scrolling, and
-unified deleted widgets and actions. The pinned Merge package registers
+4 decoration, 4 split, and 6 unified. Four additional Melange/Chromium
+cases exercise split geometry and revert, shared vertical scrolling, fold
+expansion and gutter toggling, and unified deleted widgets and actions.
+One native retained-host case exercises mounting and releasing the unified
+block and restoring the original text. The pinned Merge package registers
 31 executable computation cases and no browser cases. The case ledger maps
 all 31 to the Native OCaml and Melange/Node runs, with zero blocked or
 missing upstream cases. Other browser engines and toolkit-specific native

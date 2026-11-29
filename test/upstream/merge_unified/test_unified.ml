@@ -273,11 +273,15 @@ let relative_widget_reuse () =
 let ui_cases =
   [
     ("Unified combines original and editor updates", original_and_joint_updates);
-    ("Unified accepts and rejects at chunk selection boundaries", command_outcomes);
-    ("Unified chooses inline or block deletion presentation", inline_presentation);
-    ("Unified highlights deletions and configures custom controls", highlight_and_controls);
+    ( "Unified accepts and rejects at chunk selection boundaries",
+      command_outcomes );
+    ( "Unified chooses inline or block deletion presentation",
+      inline_presentation );
+    ( "Unified highlights deletions and configures custom controls",
+      highlight_and_controls );
     ("Unified reveals truncated deletion lines on demand", truncated_deletion);
-    ("Unified reuses a deletion widget across UTF-16 coordinate shifts", relative_widget_reuse);
+    ( "Unified reuses a deletion widget across UTF-16 coordinate shifts",
+      relative_widget_reuse );
   ]
 
 let () = List.iter (fun (_, run) -> run ()) ui_cases

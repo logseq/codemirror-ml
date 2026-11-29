@@ -205,20 +205,20 @@ let parse_fixture fixture =
 
 let presentable_fixtures =
   [
-      ("grows changes to word start", "one [two/twi] three");
-      ("grows changes to word end", "one [iwo/two] three");
-      ("grows changes from both sides", "[drop/drip]");
-      ("doesn't grow short insertions", "blo[/o]p");
-      ("doesn't grow short deletions", "blo[o/]p");
-      ("does grow long insertions", "[oaks/oaktrees]");
-      ("does grow long deletions", "[oaktrees/oaks]");
-      ("covers words that contain other changes", "[Threepwood/three]");
-      ("aligns to the end of words", "fromA[/ + offA]");
-      ("aligns to the start of words", "[offA + /]fromA");
-      ("removes small unchanged ranges", "[one->two/a->b]");
-      ("moves indentation after a change", "x\n[   foo/]\n   bar\n   baz");
-      ("aligns insertions to line boundaries", " x,\n[/ y,]\n z,\n");
-      ("aligns deletions to line boundaries", " x,\n[ y,/]\n z,\n");
+    ("grows changes to word start", "one [two/twi] three");
+    ("grows changes to word end", "one [iwo/two] three");
+    ("grows changes from both sides", "[drop/drip]");
+    ("doesn't grow short insertions", "blo[/o]p");
+    ("doesn't grow short deletions", "blo[o/]p");
+    ("does grow long insertions", "[oaks/oaktrees]");
+    ("does grow long deletions", "[oaktrees/oaks]");
+    ("covers words that contain other changes", "[Threepwood/three]");
+    ("aligns to the end of words", "fromA[/ + offA]");
+    ("aligns to the start of words", "[offA + /]fromA");
+    ("removes small unchanged ranges", "[one->two/a->b]");
+    ("moves indentation after a change", "x\n[   foo/]\n   bar\n   baz");
+    ("aligns insertions to line boundaries", " x,\n[/ y,]\n z,\n");
+    ("aligns deletions to line boundaries", " x,\n[ y,/]\n z,\n");
   ]
 
 let presentable_tests =
