@@ -212,7 +212,7 @@ let liquid ?(completion = default_completion) ?(base = default_base) () =
   let open Language in
   let close_brackets =
     Data.set Data.close_brackets
-      { brackets = [ "{" ]; before = None; string_prefixes = [] }
+      { brackets = Some (List.map Codemirror_ml_state.Utf16.of_utf8 [ "{" ]); before = None; string_prefixes = None }
       Data.empty
     |> Facet.of_ (data base_language)
   in
@@ -220,7 +220,7 @@ let liquid ?(completion = default_completion) ?(base = default_base) () =
     let source =
       { Completion_editor.run = (fun host -> Complete.source ~config:(completion.for_host host) ()) }
     in
-    Data.set Completion_editor.language_data source Data.empty
+    Data.set Codemirror_ml_autocomplete.Completion.language_data (Completion_editor.bind source) Data.empty
     |> Facet.of_ (data liquid_language)
   in
   let support =

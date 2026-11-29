@@ -425,9 +425,6 @@ let editor_api () =
 let reference_completion () =
   let open Codemirror_ml_autocomplete in
   let text value = Utf16.to_code_units (Utf16.of_utf8 value) in
-  let host : (unit, unit) Editor.host =
-    { apply_snippet = (fun _ _ _ ~from:_ ~to_:_ -> assert false) }
-  in
   let complete ?pos ?extension doc =
     let state = create_state ~doc ?extension () in
     let pos = Option.value pos ~default:(Text.length (Editor_state.doc state)) in
@@ -443,7 +440,7 @@ let reference_completion () =
     in
     match Editor.sources_at state ~pos with
     | [ source ] when source == less_completion_source ->
-        (match source.run host context with
+        (match Completion.run_source source context with
         | Immediate result -> result
         | Async _ -> failwith "expected synchronous Less completion")
     | _ -> failwith "expected one Less completion source"

@@ -238,7 +238,7 @@ let jinja ?(config = default_provider) ?(base = default_base) () =
   let source =
     { Autocomplete.run = (fun host -> jinja_completion_source ~config:(config.config host) ()) }
   in
-  let jinja_data = Data.set Autocomplete.language_data source Data.empty in
+  let jinja_data = Data.set Codemirror_ml_autocomplete.Completion.language_data (Autocomplete.bind source) Data.empty in
   Support.create lang
     ~support:
       (State.Extension.group

@@ -222,7 +222,7 @@ let sql ?dialect ?(config = default_config) () =
   let language = editor_language dialect in
   let source extension =
     Facet.of_ (Language.data language)
-      (Language.Data.set Editor.language_data extension Language.Data.empty)
+      (Language.Data.set Codemirror_ml_autocomplete.Completion.language_data (Editor.bind extension) Language.Data.empty)
   in
   let keywords =
     keyword_completion_source dialect ~upper_case:config.upper_case_keywords

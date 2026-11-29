@@ -261,7 +261,7 @@ let mixed_with_base () =
   assert (Syntax_node.name (Tree.resolve_inner tree 16) = "String");
   let close_brackets pos =
     Editor_state.language_data_at state Language.Data.close_brackets pos
-    |> List.map (fun data -> data.Language.Data.brackets)
+    |> List.map (fun data -> Option.value ~default:[] data.Language.Data.brackets |> List.map Utf16.to_utf8)
   in
   assert (close_brackets 16 = [ [ "{" ]; [ "["; "{"; "\"" ] ]);
   assert (close_brackets 42 = []);
@@ -328,7 +328,6 @@ let completions () =
   in
   let completion = { for_host = (fun _ -> config ()) } in
   let extension = Language.Support.extension (liquid ~completion ()) in
-  let host = { Completion_editor.apply_snippet = (fun _ _ _ ~from:_ ~to_:_ -> assert false) } in
   let check (doc, pos, activation, from, labels) =
     let state = state_for ~extension doc in
     let context =
@@ -337,7 +336,7 @@ let completions () =
     in
     let source =
       match Completion_editor.sources_at state ~pos with
-      | [ source ] -> source.run host
+      | [ source ] -> Completion.run_source source
       | _ -> failwith ("Unexpected completion sources for " ^ doc)
     in
     match source context with

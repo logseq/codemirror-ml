@@ -415,12 +415,9 @@ let custom_html_base () =
       on_abort = (fun ~on_doc_change:_ _ -> ());
     }
   in
-  let host : (unit, unit) Autocomplete.Editor.host =
-    { apply_snippet = (fun _ _ _ ~from:_ ~to_:_ -> assert false) }
-  in
   match Autocomplete.Editor.sources_at state ~pos with
   | [ source ] -> (
-      match source.run host context with
+      match Completion.run_source source context with
       | Immediate (Some result) ->
           assert (result.from = 38);
           let label = Utf16.to_code_units (utf16 "custom-widget") in

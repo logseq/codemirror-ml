@@ -67,7 +67,7 @@ let less_completion_source =
 let less () =
   let language = Language.Lr_language.language less_language in
   let data =
-    Language.Data.set Editor.language_data less_completion_source
+    Language.Data.set Codemirror_ml_autocomplete.Completion.language_data (Editor.bind less_completion_source)
       Language.Data.empty
   in
   let support = Facet.of_ (Language.data language) data in

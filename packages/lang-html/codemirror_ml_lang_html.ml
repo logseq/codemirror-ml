@@ -61,7 +61,7 @@ let configure_html ?match_closing_tags ?self_closing_tags ?nested_languages
     html_completion_source_with ?extra_tags ?extra_global_attributes ()
   in
   let data =
-    Language.Data.set Codemirror_ml_autocomplete.Editor.language_data completion
+    Language.Data.set Codemirror_ml_autocomplete.Completion.language_data (Codemirror_ml_autocomplete.Editor.bind completion)
       Language.Data.empty
   in
   let auto_close =

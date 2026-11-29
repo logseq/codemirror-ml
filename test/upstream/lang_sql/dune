@@ -3,6 +3,7 @@
  (package codemirror-ml)
  (modes native)
  (libraries
+  codemirror-ml.regexp.native
   codemirror-ml.autocomplete
   codemirror-ml.lang-sql
   codemirror-ml.language
@@ -21,6 +22,7 @@
  (alias melange-compile)
  (module_systems commonjs)
  (libraries
+  codemirror-ml.regexp.melange
   codemirror-ml.autocomplete
   codemirror-ml.lang-sql
   codemirror-ml.language

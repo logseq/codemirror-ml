@@ -170,14 +170,11 @@ let completion_integration () =
       on_abort = (fun ~on_doc_change:_ _ -> ());
     }
   in
-  let host =
-    { Editor.apply_snippet = (fun _ () _ ~from:_ ~to_:_ -> assert false) }
-  in
   let label option =
     Utf16.of_code_units option.Completion.label |> Utf16.to_utf8
   in
   let query source =
-    match source.Editor.run host context with
+    match Completion.run_source source context with
     | Completion.Immediate (Some result) ->
         (result.from, List.map label result.options)
     | _ -> failwith "Expected a synchronous SQL completion result"

@@ -47,9 +47,9 @@ let language_data () =
     (data Language.Data.close_brackets
     = [
         {
-          brackets = [ "("; "["; "{"; "'"; "\"" ];
+          brackets = Some (List.map Codemirror_ml_state.Utf16.of_utf8 [ "("; "["; "{"; "'"; "\"" ]);
           before = None;
-          string_prefixes = [ "b"; "B" ];
+          string_prefixes = Some (List.map Codemirror_ml_state.Utf16.of_utf8 [ "b"; "B" ]);
         };
       ])
     "Unexpected PHP close bracket data";

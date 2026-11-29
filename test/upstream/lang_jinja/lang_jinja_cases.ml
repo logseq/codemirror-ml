@@ -76,10 +76,7 @@ let completion ~config marked =
           on_abort = (fun ~on_doc_change:_ _ -> ());
         }
       in
-      let host =
-        { Autocomplete.apply_snippet = (fun _ _ _ ~from:_ ~to_:_ -> failwith "Unexpected snippet") }
-      in
-      (match source.run host context with
+      (match Completion.run_source source context with
       | Completion.Immediate answer -> answer
       | Completion.Async _ -> failwith "Expected synchronous Jinja completion")
   | [] -> failwith "Expected Jinja completion source in editor language data"

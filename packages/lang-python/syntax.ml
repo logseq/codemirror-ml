@@ -200,9 +200,9 @@ let language_data =
   |> Data.set Data.comment_tokens { line = Some (Utf16.of_utf8 "#"); block = None }
   |> Data.set Data.close_brackets
        {
-         brackets = [ "("; "["; "{"; "'"; "\""; "'''"; "\"\"\"" ];
+         brackets = Some (List.map Codemirror_ml_state.Utf16.of_utf8 [ "("; "["; "{"; "'"; "\""; "'''"; "\"\"\"" ]);
          before = None;
          string_prefixes =
-           [ "f"; "fr"; "rf"; "r"; "u"; "b"; "br"; "rb"; "F"; "FR"; "RF"; "R"; "U"; "B"; "BR"; "RB" ];
+           Some (List.map Codemirror_ml_state.Utf16.of_utf8 [ "f"; "fr"; "rf"; "r"; "u"; "b"; "br"; "rb"; "F"; "FR"; "RF"; "R"; "U"; "B"; "BR"; "RB" ]);
        }
   |> Data.set Indent.indent_on_input_rule indent_on_input

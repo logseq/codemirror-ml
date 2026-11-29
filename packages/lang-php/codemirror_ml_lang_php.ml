@@ -145,9 +145,9 @@ let php_language =
     |> Data.set Data.word_chars (utf16 "$")
     |> Data.set Data.close_brackets
          {
-           brackets = [ "("; "["; "{"; "'"; "\"" ];
+           brackets = Some (List.map Codemirror_ml_state.Utf16.of_utf8 [ "("; "["; "{"; "'"; "\"" ]);
            before = None;
-           string_prefixes = [ "b"; "B" ];
+           string_prefixes = Some (List.map Codemirror_ml_state.Utf16.of_utf8 [ "b"; "B" ]);
          }
   in
   Lezer_php.parser

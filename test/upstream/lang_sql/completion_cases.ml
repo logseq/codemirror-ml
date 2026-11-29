@@ -34,7 +34,7 @@ let get ?(explicit = false) ?(keywords = false) config marked =
       [
         extension dialect;
         Facet.of_ (Language.data language)
-          (Language.Data.set Editor.language_data source Language.Data.empty);
+          (Language.Data.set Completion.language_data (Editor.bind source) Language.Data.empty);
         Facet.of_ Language.parse_clock (fun () -> 0.);
       ]
   in
@@ -54,7 +54,7 @@ let get ?(explicit = false) ?(keywords = false) config marked =
       on_abort = (fun ~on_doc_change:_ _ -> ());
     }
   in
-  match source.run host context with
+  match Completion.run_source source context with
   | Completion.Immediate result -> result
   | Async _ -> failwith "Unexpected asynchronous SQL source"
 

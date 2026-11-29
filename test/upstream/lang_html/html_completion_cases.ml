@@ -19,7 +19,7 @@ let create_state ?(support = html ()) ?source doc pos =
     | None -> Extension.empty
     | Some source ->
         let data =
-          Language.Data.set Editor.language_data source Language.Data.empty
+          Language.Data.set Completion.language_data (Editor.bind source) Language.Data.empty
         in
         Facet.of_ (Language.data (Language.Support.language support)) data
   in
@@ -44,14 +44,8 @@ let mark input =
 
 let query ?(explicit = false) state pos =
   let source = List.hd (Editor.sources_at state ~pos) in
-  let host : (unit, unit) Editor.host =
-    {
-      apply_snippet =
-        (fun _ _ _ ~from:_ ~to_:_ -> failwith "unexpected snippet");
-    }
-  in
   match
-    source.run host
+    Completion.run_source source
       {
         state;
         pos;
