@@ -1,4 +1,4 @@
-(** SQL and its bundled dialects in @codemirror/legacy-modes 6.5.5. *)
+(** SQL and its bundled dialects in [@codemirror/legacy-modes] 6.5.5. *)
 
 type state
 
@@ -16,8 +16,11 @@ type support =
   | Comment_hash
   | Comment_space_required
 
-type hook_result = Decline | Style of string option
-(** [Decline] resumes ordinary classification at the hook's resulting cursor. *)
+type hook_result =
+  | Decline
+  | Style of string option
+      (** [Decline] resumes ordinary classification at the hook's resulting
+          cursor. *)
 
 val sql :
   ?client:string list ->
