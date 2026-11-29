@@ -188,26 +188,40 @@ let oracle_cases () =
     (mode.indent (mode.start_state 3) Text.empty ~unit_width:8 = Some 5)
 
 let checkpoints () =
-  let state = mode.start_state 2 in
-  let read state line = tokenize state (stream (text line)) in
-  ignore (read state "x = \"${ { nested");
-  let copy = mode.copy_state state in
-  check_tokens "Original interpolation branch" "1- 2- 7s"
-    (read state "} }old\"");
-  (* The continuation uses the result of a fresh upstream replay of the prefix.
-     The upstream Language default shallow copy aliases the interpolation depth. *)
-  check_tokens "Copied interpolation branch" "1- 2- 7s" (read copy "} }new\"");
-  let state = mode.start_state 2 in
-  ignore (read state "foo(");
-  let copy = mode.copy_state state in
+  let read ?(from = 0) state line =
+    let input = stream (text line) in
+    Stream.set_pos input from;
+    tokenize state input
+  in
+  let fork prefix =
+    let state = mode.start_state 2 in
+    ignore (read state prefix);
+    (state, mode.copy_state state)
+  in
+  (* Forks use StreamLanguage 6.13.1's default copyState with the pinned mode. *)
+  let state, copy = fork "x = \"${ { nested" in
+  check_tokens "Original exits interpolation" "1- 2- 7s" (read state "} }old\"");
+  check_tokens "Copy still has the interpolation scanner with decremented depth"
+    "1- 2- 3- 6k 7s" (read copy "} }new\"");
+  let state, copy = fork "x = \"${value" in
+  check_tokens "Original opens a nested brace" "1-" (read state "{");
+  check_tokens "Copy sees the incremented depth" "1- 2- 8k 9s"
+    (read copy "} return\"");
+  let indent state = mode.indent state (text "arg") ~unit_width:2 in
+  let state, copy = fork "foo(" in
+  check "Pending alignment before either branch advances" (indent copy = Some 2);
+  ignore (read ~from:4 state "foo(x");
+  check "Original resolves alignment inline" (indent state = Some 4);
+  check "Copy observes the inline alignment" (indent copy = Some 4);
+  let state, copy = fork "foo(" in
   ignore (read state "x");
-  let inline = stream (text "foo(x") in
-  Stream.set_pos inline 4;
-  ignore (tokenize copy inline);
-  check "Copy resolves alignment independently at the same-line token"
-    (mode.indent copy (text "arg") ~unit_width:2 = Some 4);
-  check "Original resolves alignment at the following line"
-    (mode.indent state (text "arg") ~unit_width:2 = Some 2)
+  ignore (read ~from:4 copy "foo(x");
+  check "Following-line alignment prevents inline alignment in the copy"
+    (indent copy = Some 2);
+  let state, copy = fork "def f = {x" in
+  check "Opening brace is aligned before the arrow" (indent copy = Some 9);
+  ignore (read ~from:10 state "def f = {x ->");
+  check "Closure arrow resets alignment in the copy" (indent copy = Some 2)
 
 let metadata () =
   check "Mode name" (mode.name = "groovy");
