@@ -3,7 +3,7 @@
     Indices are zero-based code-unit offsets. Unpaired surrogates are ordinary
     code units and can occur in input, slices and intermediate editor states. *)
 
-type t
+type t = Packed_utf16.t
 type code_unit_error = Invalid_code_unit of { index : int; value : int }
 type utf8_error = Malformed_utf8 of { byte_offset : int }
 type utf16_error = Unpaired_surrogate of { index : int; code_unit : int }
@@ -23,6 +23,11 @@ val sub : t -> int -> int -> t
 
 val append : t -> t -> t
 val concat : t list -> t
+
+val compact : t -> t
+(** Copies a partial view's code units into independently owned storage in time
+    proportional to its length. Returns a sequence covering its entire backing
+    allocation unchanged. *)
 
 val init : int -> (int -> int) -> (t, code_unit_error) result
 (** Calls the initializer in ascending index order. Each result must be in

@@ -1,0 +1,4 @@
+(executable
+ (name probe)
+ (modes native)
+ (libraries codemirror-ml.unicode))

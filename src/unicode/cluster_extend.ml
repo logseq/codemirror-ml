@@ -671,14 +671,14 @@ let endpoints =
     0x1f400;
   |]
 
+let rec search code low high =
+  if low = high then false
+  else
+    let mid = low + ((high - low) / 2) in
+    let index = mid * 2 in
+    if code < endpoints.(index) then search code low mid
+    else if code >= endpoints.(index + 1) then search code (mid + 1) high
+    else true
+
 let mem code =
-  let rec search low high =
-    if low = high then false
-    else
-      let mid = low + ((high - low) / 2) in
-      let index = mid * 2 in
-      if code < endpoints.(index) then search low mid
-      else if code >= endpoints.(index + 1) then search (mid + 1) high
-      else true
-  in
-  code >= endpoints.(0) && search 0 (Array.length endpoints / 2)
+  code >= endpoints.(0) && search code 0 (Array.length endpoints / 2)

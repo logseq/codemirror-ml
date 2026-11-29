@@ -30,6 +30,8 @@ let packed_sequence () =
     (Utf16.equal sequence (Utf16.concat [ left; Utf16.empty; right ]));
   check "equal nested views" true
     (Utf16.equal (Utf16.sub right 1 1) (units [ 0xdc01 ]));
+  check "compact preserves even an isolated surrogate" [| 0xdc01 |]
+    (Utf16.to_code_units (Utf16.compact (Utf16.sub right 1 1)));
   check "unequal views" false
     (Utf16.equal (Utf16.sub right 1 1) (Utf16.sub right 2 1));
   check "empty view at end" true
@@ -260,6 +262,46 @@ let columns () =
   expect_invalid "count would overflow" (fun () ->
       Column.count_column ~tab_size:max_int (utf8 "\ta"))
 
+let normalization () =
+  List.iter
+    (fun (source, expected) ->
+      check "Unicode 17 NFKD" true
+        (Utf16.equal expected (Normalize.nfkd source)))
+    [
+      (utf8 "ÅÅﬀ①", utf8 "A\u{030a}A\u{030a}ff1");
+      (utf8 "각가", utf8 "\u{1100}\u{1161}\u{11a8}\u{1100}\u{1161}");
+      ( utf8 "A\u{0315}\u{0300}\u{0301}\u{0327}",
+        utf8 "A\u{0327}\u{0300}\u{0301}\u{0315}" );
+      ( units [ 0x0315; 0xd800; 0x0301; 0x0327; 0xdc00; 0xfb00 ],
+        units [ 0x0315; 0xd800; 0x0327; 0x0301; 0xdc00; 0x66; 0x66 ] );
+    ]
+
+let casing () =
+  List.iter
+    (fun (source, expected) ->
+      check "ECMAScript lowercase" true
+        (Utf16.equal expected (Case.to_lowercase source)))
+    [
+      (utf8 "ABÇİKẞ𐐀", utf8 "abçi\u{0307}kß𐐨");
+      (utf8 "Σ ΣA AΣ AΣ' AΣ'B", utf8 "σ σa aς aς' aσ'b");
+      (utf8 "\u{0345}Σ AΣ\u{0345}", utf8 "\u{0345}σ aς\u{0345}");
+      ( units [ 0x41; 0xd800; 0x03a3; 0x41; 0x03a3; 0xdc00; 0x42 ],
+        units [ 0x61; 0xd800; 0x03c3; 0x61; 0x03c2; 0xdc00; 0x62 ] );
+    ];
+  List.iter
+    (fun (code, expected) ->
+      check "Unicode simple case fold" expected (Case.simple_case_fold code))
+    [
+      (0x0041, 0x0061);
+      (0x017f, 0x0073);
+      (0x03c2, 0x03c3);
+      (0x1e9e, 0x00df);
+      (0x00df, 0x00df);
+      (0x0130, 0x0130);
+      (0x10400, 0x10428);
+      (0xd800, 0xd800);
+    ]
+
 let () =
   run "UTF-16 packed sequence" packed_sequence;
   run "UTF-8 round-trip" utf8_round_trip;
@@ -277,4 +319,6 @@ let () =
     ];
   run "cluster traversal at every offset" cluster_conformance;
   run "extender table" extender_table;
-  run "columns" columns
+  run "columns" columns;
+  run "Unicode 17 normalization" normalization;
+  run "ECMAScript lowercase and Unicode simple folding" casing

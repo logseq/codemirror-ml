@@ -5,57 +5,88 @@ let is_extending_char = Cluster_extend.mem
 let is_regional_indicator code = code >= 0x1f1e6 && code <= 0x1f1ff
 let zwj = 0x200d
 
-let point_at text index =
-  match Utf16.code_point_at text index with
-  | Some code -> code
-  (* An out-of-bounds JavaScript charCodeAt gives NaN, classified as neither an
-     extender nor a joiner nor an indicator, and taking the two-unit branch. *)
-  | None -> 0x110000
+let point_start text index =
+  if
+    index > 0
+    && Packed_utf16.is_low (Packed_utf16.unit_at text index)
+    && Packed_utf16.is_high (Packed_utf16.unit_at text (index - 1))
+  then index - 1
+  else index
+
+let rec first_indicator text (cached : Packed_utf16.indicator_run option) index
+    =
+  if index < 0 then index + 2
+  else
+    match cached with
+    | Some run
+      when index >= run.first && index <= run.last
+           && (index - run.first) mod 2 = 0 ->
+        run.first
+    | _ ->
+        if is_regional_indicator (Packed_utf16.point_at text index) then
+          first_indicator text cached (index - 2)
+        else index + 2
+
+let odd_preceding_indicators (text : Packed_utf16.t) pos =
+  (* One contiguous, aligned RI range per view. A new slice starts with an
+     empty cache because its left boundary can change the pairing parity. *)
+  let cached = Atomic.get text.indicator_run in
+  let start = first_indicator text cached (pos - 2) in
+  (match cached with
+  | Some run when run.first = start && run.last >= pos -> ()
+  | _ -> Atomic.set text.indicator_run (Some { first = start; last = pos }));
+  (pos - start) mod 4 = 2
+
+let joins text ~include_extending prev next pos =
+  prev = zwj || next = zwj
+  || (include_extending && is_extending_char next)
+  || (is_regional_indicator next && odd_preceding_indicators text pos)
+
+let rec advance text ~include_extending length prev pos =
+  if pos >= length then pos
+  else
+    let next = Packed_utf16.point_at text pos in
+    if joins text ~include_extending prev next pos then
+      advance text ~include_extending length next
+        (pos + Utf16.code_point_size next)
+    else pos
 
 let next_cluster_break text ~include_extending pos =
   let length = Utf16.length text in
-  let rec preceding_indicators index count =
-    if index >= 0 && is_regional_indicator (point_at text index) then
-      preceding_indicators (index - 2) (count + 1)
-    else count
-  in
-  let rec advance prev pos =
-    if pos >= length then pos
-    else
-      let next = point_at text pos in
-      if
-        prev = zwj || next = zwj || (include_extending && is_extending_char next)
-      then advance next (pos + Utf16.code_point_size next)
-      else if
-        is_regional_indicator next && preceding_indicators (pos - 2) 0 mod 2 = 1
-      then advance prev (pos + 2)
-      else pos
-  in
   if pos = length then pos
-  else
-    (* Beginning at a pair's low half still traverses the whole code point. *)
-    let start =
-      if pos > 0 && pos < length then
-        let unit = Utf16.get text pos in
-        if unit >= 0xdc00 && unit < 0xe000 then
-          let preceding = Utf16.get text (pos - 1) in
-          if preceding >= 0xd800 && preceding < 0xdc00 then pos - 1 else pos
-        else pos
-      else pos
-    in
-    let first = point_at text start in
-    if start > max_int - Utf16.code_point_size first then
+  else if pos < 0 && include_extending then
+    (* Upstream's extender comparison treats an out-of-bounds charCodeAt
+       (NaN) as extending. Skip the entire run of those two-unit reads. *)
+    advance text ~include_extending length (-1) (pos land 1)
+  else if pos < -2 then pos + 2
+  else if pos < 0 then advance text ~include_extending length (-1) (pos + 2)
+  else if pos > length then (
+    if pos > max_int - 2 then
       invalid_arg "Grapheme.find_cluster_break: overflow";
-    advance first (start + Utf16.code_point_size first)
+    pos + 2)
+  else
+    let start = point_start text pos in
+    let first = Packed_utf16.point_at text start in
+    advance text ~include_extending length first
+      (start + Utf16.code_point_size first)
+
+let rec previous text ~include_extending boundary =
+  if boundary = 0 then 0
+  else
+    let before = point_start text (boundary - 1) in
+    let prev = Packed_utf16.point_at text before in
+    let next = Packed_utf16.point_at text boundary in
+    if joins text ~include_extending prev next boundary then
+      previous text ~include_extending before
+    else boundary
 
 let find_cluster_break ?(forward = true) ?(include_extending = true) text pos =
   if forward then next_cluster_break text ~include_extending pos
   else
     let length = Utf16.length text in
-    let rec previous pos =
-      if pos <= 1 then 0
-      else
-        let found = next_cluster_break text ~include_extending (pos - 2) in
-        if found < pos then found else previous (pos - 1)
-    in
-    if pos > length then length else previous pos
+    (* The upstream backward probe at [pos - 2] can only return [pos - 1]
+       or a value >= [pos]. A candidate [pos - 1] succeeds precisely when
+       it is a code-point boundary with no joining rule across it. *)
+    if pos > length then length
+    else if pos <= 1 then 0
+    else previous text ~include_extending (point_start text (pos - 1))

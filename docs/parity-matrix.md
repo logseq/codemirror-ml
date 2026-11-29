@@ -140,8 +140,21 @@ the pattern length and single-unit searches use constant extra space.
 | --- | --- | --- | --- |
 | `@marijn/find-cluster-break` `1.0.4` ([`098961685c964055851434a40cbffb815057cc06`](https://code.haverbeke.berlin/marijn/find-cluster-break/commit/098961685c964055851434a40cbffb815057cc06)) | `test/test-cluster.js` → `test/unicode/test_unicode.ml`, 5/5 cases. Additional cases cover backward and interior offsets, optional extenders, isolated surrogates and table boundaries. | Pass | Pass |
 | `@codemirror/state` `6.7.6` | `src/char.ts` code-point helpers and `src/column.ts`. The release has no direct tests for these helpers. Supplemental cases cover surrogate halves and pairing, whole clusters, tab overshoot, strict misses and the difference in tab advancement between counting and finding. | Pass | Pass |
+| Unicode `17.0.0` and ECMAScript | NFKD including Hangul and canonical combining order. Locale-independent lowercase including expanding mappings and contextual final sigma. Unicode Default Simple Case Folding uses the `C` and `S` rows of `CaseFolding.txt`. Each operation preserves isolated surrogate code units. | Pass | Pass |
 
 The portable UTF-16 API uses `None` for an absent code point or a strict
 column miss (upstream `NaN` and `-1`, respectively). Columns take positive
 integer tab sizes and integer coordinates. UTF-8 conversion reports malformed
 data and preserves arbitrary UTF-16 via the separate code-unit codec.
+
+The optional Unicode differential runner uses Node 24.21.0 (Unicode 17.0),
+`@codemirror/state@6.7.6` and `@marijn/find-cluster-break@1.0.4`. It matches
+both emitted JavaScript and the native executable against 20,034 official
+normalization rows (five inputs each), all 1,114,112 individual code points
+for NFKD, lowercase and simple fold, and 4,103 mixed strings for normalization,
+casing, grapheme navigation and columns. The navigation corpus checks both
+directions, both extender settings, neighboring out-of-range offsets, tab sizes
+1, 2, 4 and 8, and strict and non-strict column lookup.
+
+See [Unicode verification and benchmarks](research/unicode-verification.md)
+for the reproducible commands and performance measurements.
