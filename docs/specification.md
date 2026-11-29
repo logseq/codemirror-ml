@@ -424,10 +424,13 @@ Implementation is parallelized with child Devin sessions. Work is split only alo
   extensions, filename predicates, and loader selection. Use the language
   core's description types and matching algorithms on lossless UTF-16.
 - Construct the catalog with a host-selected asynchronous type and an optional
-  loader from a typed language request to language support. The catalog is
-  usable for discovery without a resolver. A missing provider returns a typed
-  error naming its request. Loads remain lazy, share a pending operation, cache
-  success per description, and can retry a recoverable failure.
+  loader from a typed language request to language support. The default
+  loader wraps each legacy mode's pinned export and configuration with the
+  production StreamLanguage driver, preserving typed metadata. Hosts can
+  resolve other requests and delegate the remaining requests to this loader.
+  A missing provider returns a typed error naming its request. Loads remain
+  lazy, share a pending operation, cache success per description, and can
+  retry a recoverable failure.
 - Port or generate OCaml implementations of upstream language package integrations.
 - Implement or port required Lezer grammars.
 - Port language tests and parser golden tests.
