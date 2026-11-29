@@ -57,6 +57,78 @@ let tile_decorations request =
     | sets -> [ Decoration.join sets ])
   @ [ request.line_gaps ]
 
+module Tooltip_surface = struct
+  module Key = Codemirror_ml_state.Typed_key
+
+  type payload = Payload : 'a Key.t * 'a -> payload
+  type 'a key = 'a Key.t
+
+  let key = Key.create
+  let pack key value = Payload (key, value)
+
+  let unpack (type a) (key : a key) (Payload (other, value)) : a option =
+    match Key.equal key other with Some Key.Refl -> Some value | None -> None
+
+  type content =
+    | Empty
+    | Text of Codemirror_ml_state.Utf16.t
+    | Custom of payload
+
+  type node = payload
+  type position = Fixed | Absolute
+  type role = Tooltip | Hover | Section | Arrow
+
+  type placement = {
+    left : float;
+    top : float;
+    height : float option;
+    above : bool;
+    arrow_left : float;
+    width : float;
+    visible_height : float;
+  }
+
+  type geometry = {
+    visible : rect;
+    space : rect;
+    parent : rect;
+    scale : point;
+    fixed_left : float;
+    fixed_supported : bool;
+  }
+
+  type pointer =
+    | Move of { at : point; in_content : bool; widget_pos : int option }
+    | Leave of {
+        target : node option;
+        related : node option;
+        toward_editor : bool;
+      }
+
+  let move_name = "tooltip.pointermove"
+  let leave_name = "tooltip.pointerleave"
+  let move : pointer View_event.key = View_event.define move_name
+  let leave : pointer View_event.key = View_event.define leave_name
+
+  type t = {
+    container : payload option -> node;
+    release_container : node -> unit;
+    create : role -> content -> node;
+    remove : node -> unit;
+    sync : parent:node -> node list -> unit;
+    contains : node -> node -> bool;
+    position : node -> position -> unit;
+    arrow : node -> bool -> unit;
+    rect : node -> rect option;
+    pointer_rect : node -> rect option;
+    geometry :
+      parent:node -> position:position -> first:node -> geometry option;
+    place : node -> placement option -> unit;
+    watch :
+      node -> resize:(unit -> unit) -> leave:(bool -> unit) -> unit -> unit;
+  }
+end
+
 type t = {
   request_frame : (unit -> unit) -> unit -> unit;
   set_timeout : delay_ms:float -> (unit -> unit) -> unit -> unit;
@@ -68,6 +140,7 @@ type t = {
   focus_panel : string -> Panel_ui.focus -> unit;
   announce : Codemirror_ml_state.Utf16.t list -> unit;
   mount_styles : Style_mod.t list -> unit;
+  tooltip_surface : Tooltip_surface.t option;
   read_layout : unit -> layout option;
   motion_geometry : unit -> motion_geometry option;
   word_boundaries : Codemirror_ml_state.Utf16.t -> int list option;
@@ -105,6 +178,7 @@ let inert =
     focus_panel = (fun _ _ -> ());
     announce = (fun _ -> ());
     mount_styles = (fun _ -> ());
+    tooltip_surface = None;
     read_layout = (fun () -> None);
     motion_geometry = (fun () -> None);
     word_boundaries = (fun _ -> None);

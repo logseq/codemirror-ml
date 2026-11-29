@@ -110,8 +110,7 @@ let create ~root ~editor ~scroller ~keys ~view =
   let status = Dom.create_element document "div" in
   set status "class" "cm-announced";
   set status "aria-live" "polite";
-  let children = node editor in
-  Dom.insert_before children (node status) ~before:(Dom.first_child children);
+  Dom.append_child (node editor) (node status);
   { root; editor; scroller; document; keys; view; panels = []; top = None;
     bottom = None; status; clear_announcement = None }
 

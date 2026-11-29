@@ -114,7 +114,6 @@ let measure t ~sample ~line_heights =
   flags changes
 
 let line_block_at t pos = View_state.line_block_at t.state pos
-let element_at_height t height = View_state.element_at_height t.state height
 let document_height t = View_state.document_height t.state
 let metrics t = View_state.metrics t.state
 let sample t = t.sample
@@ -122,8 +121,15 @@ let sample t = t.sample
 let line_block_at_height t height =
   View_state.line_block_at_height t.state height
 
+let element_at_height t height = View_state.element_at_height t.state height
+
+let document_top t =
+  match t.sample with Some sample -> sample.document_origin.y | None -> 0.
+
 let viewport_line_blocks t = View_state.viewport_line_blocks t.state
 let content_height t = View_state.content_height t.state
+let document_padding_top t = (View_state.geometry t.state).padding_top
+let scale_y t = (View_state.geometry t.state).scale_y
 let line_gap_decorations t = View_state.line_gap_decorations t.state
 let clear_scroll_target t = t.state <- View_state.clear_scroll_target t.state
 let clear_scroll_anchor t = t.state <- View_state.clear_scroll_anchor t.state
@@ -138,6 +144,10 @@ let direction t =
   match (View_state.geometry t.state).direction with
   | Ltr -> Bidi.Ltr
   | Rtl -> Rtl
+
+let scale t : View_host.point =
+  let geometry = View_state.geometry t.state in
+  { x = geometry.scale_x; y = geometry.scale_y }
 
 let gap_rect t doc ~from ~to_ : View_host.rect =
   let edge pos =

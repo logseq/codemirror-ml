@@ -40,9 +40,6 @@ val style_modules : (Style_mod.t, Style_mod.t list) State.Facet.t
 val current_panels : t -> Panel_ui.t list
 val panel_has_focus : ?field:string -> t -> string -> bool
 val focus_panel : t -> string -> Panel_ui.focus -> unit
-val defer : t -> (unit -> unit) -> unit
-(** Run after the current host callback while the view is alive. *)
-
 val keymap : (key_binding list, Keymap.state_keymaps) State.Facet.t
 
 val key_binding :
@@ -94,6 +91,23 @@ val editable : (bool, bool) State.Facet.t
 val cursor_scroll_margin : (View_host.point, View_host.point) State.Facet.t
 val line_wrapping : State.Extension.t
 
+val style_module : (Style_mod.t, Style_mod.t list) State.Facet.t
+(** Style modules to mount at the editor root, in extension precedence order. *)
+
+val dark_theme : (bool, bool) State.Facet.t
+val theme_classes : t -> string
+
+val theme :
+  ?dark:bool ->
+  Style_mod.spec ->
+  (State.Extension.t, Theme.compile_error) result
+(** Compile and scope a stylesheet to editors using the returned extension. *)
+
+val base_theme :
+  Style_mod.spec -> (State.Extension.t, Theme.compile_error) result
+(** Compile a stylesheet with lowest extension precedence and support for
+    [&light] and [&dark] selectors. *)
+
 module Plugin : sig
   type ('arg, 'value) t
 
@@ -109,6 +123,17 @@ module Plugin : sig
 end
 
 val plugin : t -> ('arg, 'value) Plugin.t -> 'value option
+
+val attach_host_plugin :
+  t -> (t, 'arg, 'value) View_plugin.t -> 'arg -> (unit, update_error) result
+(** Register a typed instance owned by the host. This attaches immediately and
+    participates in subsequent updates. State replacement disposes and recreates
+    the instance, retaining its host argument. Repeated attachment of the same
+    plugin identity retains the first registration. *)
+
+val report_exception : t -> string -> exn -> unit
+(** Deliver a failure from an isolated host callback to the view's exception
+    sink. *)
 
 val event_handlers :
   (string * (t -> View_event.t -> bool)) list -> State.Extension.t
@@ -161,8 +186,24 @@ val render_ranges : t -> View_host.range list
 val in_view : t -> bool
 val line_block_at : t -> int -> View_state.block_info
 val line_block_at_height : t -> float -> View_state.block_info
+
+val element_at_height : t -> float -> View_state.block_info
+(** Find a text or widget block at the given Y offset from [document_top].
+    Wrapper padding may appear as a zero-length widget block. *)
+
+val document_top : t -> float
+(** The viewport-relative Y coordinate of the document origin. *)
+
 val viewport_line_blocks : t -> View_state.block_info list
 val content_height : t -> float
+
+val document_padding_top : t -> float
+(** The top padding in scaled viewport pixels, matching the units of block
+    heights. *)
+
+val scale_y : t -> float
+(** The number of scaled viewport pixels per vertical layout unit. *)
+
 val has_focus : t -> bool
 val last_focus_time : t -> float option
 val focus : t -> unit
@@ -251,7 +292,18 @@ val pos_and_side_at_coords :
 
 val pos_at_coords : ?precise:bool -> t -> View_host.point -> int option
 val text_direction : t -> Bidi.direction
+
+val layout_scale : t -> View_host.point
+(** The scale reported by the most recent successful host layout sample. *)
+
 val text_direction_at : t -> int -> Bidi.direction
+
+val measured_bidi_order :
+  t -> int -> State.Text.line_bounds * Bidi.direction * Bidi.span array
+(** The base direction and visual spans for a host geometry read. Uses the
+    current layout and reads per-line direction without flushing a frame. Lines
+    over the bidi length limit do not need to be materialized. *)
+
 val bidi_spans : t -> State.Text.line -> Bidi.span array
 
 val move_by_char :
@@ -287,7 +339,6 @@ val skip_atomic_for_deletion : t -> forward:bool -> int -> int
 
 val default_line_height : t -> float
 val wrapping : t -> bool
-val document_top : t -> float
 val motion_geometry : t -> View_host.motion_geometry
 val word_boundaries : t -> State.Utf16.t -> int list option
 
@@ -295,3 +346,37 @@ type scroll_margins = { top : float; bottom : float }
 
 val scroll_margins :
   (t -> scroll_margins option, (t -> scroll_margins option) list) State.Facet.t
+type tooltip = t Tooltip.t
+(** Tooltip extensions. The host owns the nodes, timers, and client geometry. *)
+
+type hover
+
+val show_tooltip : (tooltip option, tooltip option list) State.Facet.t
+val tooltips : t Tooltip.config -> State.Extension.t
+
+val hover_tooltip :
+  ?hover_time:float ->
+  ?hide_on_change:Tooltip.hide_on_change ->
+  ?hide_on:(State.Transaction.t -> tooltip -> bool) ->
+  (t -> int -> Tooltip.side -> t Tooltip.hover_result) ->
+  hover
+
+val hover_extension : hover -> State.Extension.t
+val hover_active : hover -> State.Editor_state.t -> tooltip list
+val has_hover_tooltips : State.Editor_state.t -> bool
+val close_hover_tooltips : State.State_effect.t
+val close_hover_tooltip : hover -> State.State_effect.t
+
+val activate_hover :
+  t ->
+  ?tooltip:hover ->
+  ?until:(State.Transaction.t -> bool) ->
+  pos:int ->
+  side:Tooltip.side ->
+  unit ->
+  unit
+(** Activate one or all sources at a UTF-16 position. These tooltips remain open
+    during pointer movement, until explicitly closed or [until] is true. *)
+
+val get_tooltip : t -> tooltip -> t Tooltip.contents option
+val reposition_tooltips : t -> unit

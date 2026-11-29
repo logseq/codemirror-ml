@@ -87,3 +87,30 @@ Track partial assertions, supplemental regressions and browser coverage
 separately in the parity matrix. Prove retained identity, lifecycle order,
 measure phase isolation and work bounded by rendered content with
 deterministic host observations.
+
+## Browser and rendering follow-up
+
+- Tooltip sources contribute EditorView state or delayed hover results at a
+  UTF-16 range. Preserve source order, range mapping, cancellation on leave or
+  disposal, and identity of unchanged tooltip views. Measure anchor and
+  tooltip bounds before writing placement. Scope DOM handlers, timers and
+  positioning to the owning editor and use equivalent typed Native events
+  and measurements.
+- Validate browser coordinate and direction queries against actual text,
+  wrapping, widget boundaries, and CSS direction. Browser attachment,
+  shadow-root styling, and selection geometry use the existing DOM host.
+  Composition, clipboard and command or search panels are separate slices.
+- Compile editor themes once when creating their extensions. Scope each
+  theme to its own class and base theme rules to the editor's default or
+  light/dark classes. Apply styles in extension precedence order within
+  the editor's DOM root. Reconfiguration changes the wrapper classes and
+  mounts newly applicable styles without touching other editors' wrappers.
+  An external tooltip container receives the owning editor's theme classes
+  at creation and when the theme changes.
+- Reuse unaffected retained render intervals across document and decoration
+  changes. Rebuilding one interval must preserve the positions, mappings and
+  widget lifetimes of the others. Reuse requires equivalent rendering inputs,
+  including precedence, crossing marks and wrappers, and line boundaries.
+- Track every newly executable upstream registration by its pinned ID,
+  actual target, and assertion scope. Compare retained rendering with a full
+  rebuild and measure allocations on the same edit workload.

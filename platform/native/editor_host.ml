@@ -4,7 +4,13 @@ module Event = View.View_event
 module Range = Codemirror_ml_state.Selection_range
 module Overlay = View.Overlay
 module Keymap = View.Keymap
+module Tooltip = Core.Tooltip_surface
 
+type ('custom, 'node) tooltip_keys = ('custom, 'node) Tooltip_host.keys
+
+let tooltip_keys = Tooltip_host.keys
+let tooltip_content = Tooltip_host.content
+let tooltip_parent = Tooltip_host.parent
 let event_keys = Hashtbl.create 24
 
 let event_key name =
@@ -142,8 +148,17 @@ let overlays (surface : (_, _) Surface.t) (geometry : _ Geometry.t) input =
       match Option.bind (surface.parent node) surface.rect with
       | None -> box
       | Some parent ->
-          { Geometry.left = box.left -. parent.left; right = box.right -. parent.left;
-            top = box.top -. parent.top; bottom = box.bottom -. parent.top }
+          let scale =
+            Option.fold ~none:({ Geometry.x = 1.; y = 1. } : Geometry.point)
+              ~some:(fun (viewport : Geometry.viewport) -> viewport.scale)
+              (geometry.viewport ())
+          in
+          {
+            Geometry.left = (box.left -. parent.left) /. scale.x;
+            right = (box.right -. parent.left) /. scale.x;
+            top = (box.top -. parent.top) /. scale.y;
+            bottom = (box.bottom -. parent.top) /. scale.y;
+          }
     in
     surface.place node (Some box)
   in
@@ -180,6 +195,14 @@ let overlays (surface : (_, _) Surface.t) (geometry : _ Geometry.t) input =
             | _ -> ())
   in
   let mounts = Overlay.Mounts.create ops ~mount ~layout in
+  let roots =
+    List.map surface.root
+      [ Surface.Tooltip; Panel `Top; Panel `Bottom; Gutter `Before; Gutter `After ]
+  in
+  let rec inside_overlay node =
+    List.exists (surface.same node) roots
+    || Option.exists inside_overlay (surface.parent node)
+  in
   let dispatch (delivery : _ Input.delivery) =
     let rec visit event node =
       let handled =
@@ -203,6 +226,10 @@ let overlays (surface : (_, _) Surface.t) (geometry : _ Geometry.t) input =
     (match delivery.event with
     | Focus_changed { content_focused = true; _ }
     | Focus_changed { window_focused = false; _ } -> focused := None
+    | Focus_changed _ ->
+        focused :=
+          Option.bind delivery.target (fun node ->
+              if inside_overlay node then Some node else None)
     | _ -> ());
     not delivery.default_prevented &&
     Option.fold ~none:false ~some:(visit delivery.event) delivery.target
@@ -211,14 +238,20 @@ let overlays (surface : (_, _) Surface.t) (geometry : _ Geometry.t) input =
   (Overlay.Mounts.update mounts, dispatch, (fun () -> Option.is_some !focused), bounds,
    fun () -> Overlay.Mounts.clear mounts)
 
-let bind_with_input ?on_unhandled ?editor_node ?(keyboard_platform = Keymap.Other) ?compare_text
-    ?(measure_blocks = fun _ -> []) ?scroll_into_view
+let bind_with_input ?on_unhandled ?editor_node ?tooltip_keys:keys ?(keyboard_platform = Keymap.Other) ?compare_text
+    ?(measure_blocks = fun _ -> []) ?covered ?scroll_into_view
     ?(destroy = fun () -> ()) (native : (_, _) Host.t) ~render =
   let { Host.clock; geometry; input; surface } = native in
   let content = surface.root Surface.Content in
   let render_overlays, overlay_event, has_overlay_focus, overlay_rect, destroy_overlays =
     overlays surface geometry input
   in
+  let tooltip_surface, tooltip_target =
+    Tooltip_host.make
+      (match keys with Some keys -> keys | None -> tooltip_keys ())
+      native
+  in
+  let listens_for_hover = ref false in
   let subscription = ref None in
   let disposed = ref false in
   let view_ref = ref None in
@@ -279,14 +312,55 @@ let bind_with_input ?on_unhandled ?editor_node ?(keyboard_platform = Keymap.Othe
           (input.listen (fun delivery ->
                let payload = delivery.Input.event in
                (match payload with
+               | Input.Pointer (Move, pointer)
+                 when !listens_for_hover && pointer.device = Mouse ->
+                   let in_content =
+                     match delivery.target with
+                     | None -> true
+                     | Some target ->
+                         Tooltip_host.contains surface content target
+                   in
+                   ignore
+                     (View.Editor_view.handle_event view
+                        (Event.create Tooltip.move
+                           (Tooltip.Move
+                              {
+                                at = point pointer.at;
+                                in_content;
+                                widget_pos = None;
+                              })))
+               | Input.Pointer ((Leave | Cancel), pointer)
+                 when !listens_for_hover && pointer.device = Mouse ->
+                   let toward_editor =
+                     Option.exists
+                       (Tooltip_host.contains surface
+                          (Option.value editor_node ~default:content))
+                       delivery.related_target
+                   in
+                   ignore
+                     (View.Editor_view.handle_event view
+                        (Event.create Tooltip.leave
+                           (Tooltip.Leave
+                              {
+                                target =
+                                  Option.map tooltip_target delivery.target;
+                                related =
+                                  Option.map tooltip_target
+                                    delivery.related_target;
+                                toward_editor;
+                              })))
+               | _ -> ());
+               (match payload with
                | Input.Composition { phase = Start | Update; _ }
                  when Option.is_none on_unhandled ->
                    View.Editor_view.set_composing view true
                | Composition { phase = End | Cancel_composition; _ }
                  when Option.is_none on_unhandled ->
                    View.Editor_view.set_composing view false
-               | Invalidated _ | Scrolled ->
-                   View.Editor_view.request_measure view
+               | Invalidated _ ->
+                   View.Editor_view.request_measure view;
+                   View.Editor_view.reposition_tooltips view
+               | Scrolled -> View.Editor_view.request_measure view
                | _ -> ());
                let event =
                  Event.create ~default_prevented:delivery.default_prevented
@@ -317,7 +391,8 @@ let bind_with_input ?on_unhandled ?editor_node ?(keyboard_platform = Keymap.Othe
   let scroll_into_view =
     Option.value scroll_into_view
       ~default:
-        (Editor_scroll.apply native ~coords_at:geometry.caret_rect ~line_top)
+        (Editor_scroll.apply ?covered native ~coords_at:geometry.caret_rect
+           ~line_top)
   in
   let adjust_scroll adjustment =
     match scroller () with
@@ -341,6 +416,9 @@ let bind_with_input ?on_unhandled ?editor_node ?(keyboard_platform = Keymap.Othe
           let (_ : Clock.cancel) = clock.set_timeout ~delay_ms:0. callback in
           ());
       now_ms = clock.now_ms;
+      tooltip_surface = Some tooltip_surface;
+      set_event_names =
+        (fun names -> listens_for_hover := List.mem Tooltip.move_name names);
       read_layout;
       measure_blocks;
       scroll_into_view;
@@ -395,11 +473,11 @@ let bind_with_input ?on_unhandled ?editor_node ?(keyboard_platform = Keymap.Othe
   in
   (host, bind_input)
 
-let bind ?editor_node ?keyboard_platform ?compare_text ?measure_blocks ?scroll_into_view ?destroy native ~render =
-  bind_with_input ?editor_node ?keyboard_platform ?compare_text ?measure_blocks ?scroll_into_view ?destroy native
+let bind ?editor_node ?tooltip_keys ?keyboard_platform ?compare_text ?measure_blocks ?covered ?scroll_into_view ?destroy native ~render =
+  bind_with_input ?editor_node ?tooltip_keys ?keyboard_platform ?compare_text ?measure_blocks ?covered ?scroll_into_view ?destroy native
     ~render
 
-let bind_retained ?editor_node ?widgets ?keyboard_platform ?compare_text ?(native_text_input = false)
+let bind_retained ?editor_node ?tooltip_keys ?widgets ?covered ?keyboard_platform ?compare_text ?(native_text_input = false)
     ?(after_render = fun _ _ -> ()) native =
   let text_input =
     if native_text_input then Some (Editor_text_input.create ()) else None
@@ -472,6 +550,6 @@ let bind_retained ?editor_node ?widgets ?keyboard_platform ?compare_text ?(nativ
     Option.map (fun text -> Editor_text_input.handle text native.Host.input)
       text_input
   in
-  bind_with_input ?on_unhandled ?editor_node ?keyboard_platform ?compare_text
+  bind_with_input ?on_unhandled ?editor_node ?tooltip_keys ?covered ?keyboard_platform ?compare_text
     ~measure_blocks ~destroy native
     ~render

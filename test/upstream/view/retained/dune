@@ -1,0 +1,9 @@
+(test
+ (name retained_cases)
+ (modes native)
+ (libraries codemirror-ml.view codemirror-ml.state))
+
+(alias
+ (name native-tests)
+ (deps
+  (alias runtest)))

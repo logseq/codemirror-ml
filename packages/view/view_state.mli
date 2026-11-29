@@ -63,7 +63,7 @@ type flags = {
   viewport_moved : bool;
 }
 
-type block_info = private {
+type block_info = Heightmap.block_info = private {
   from : int;
   length : int;
   top : float;
@@ -71,7 +71,7 @@ type block_info = private {
   content : block_content;
 }
 
-and block_content =
+and block_content = Heightmap.block_content =
   | Text of int
   | Widget_before of Decoration.Widget.t option
   | Widget_after of Decoration.Widget.t option

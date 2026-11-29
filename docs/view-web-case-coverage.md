@@ -2,74 +2,77 @@
 
 Pinned upstream commit `139478818ccfd18b2625d3b6a7e5449087065225`. The 24 Node HeightMap cases are tracked separately in the [parity matrix](parity-matrix.md).
 
-The 227 adaptations run in native OCaml and Melange with Node. They substitute deterministic inputs for browser-dependent observations. Where the same upstream case has more than one port, the count includes it once. One case runs through the retained EditorView host in Chromium.
+The 260 adaptations run through deterministic native and Melange/Node models or through synthetic input and DOM mutations in Chromium. The 98 direct cases run in Chromium. The table uses the same classifications as the machine-readable ledger.
 
-| Upstream file | Adapted | Chromium | Browser | Browser input adapter | Host feature | Total |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `webtest-bidi.ts` | 96 | 0 | 40 | 0 | 0 | 136 |
-| `webtest-composition.ts` | 0 | 0 | 0 | 30 | 0 | 30 |
-| `webtest-coords.ts` | 0 | 1 | 30 | 0 | 0 | 31 |
-| `webtest-direction.ts` | 0 | 0 | 2 | 0 | 0 | 2 |
-| `webtest-domchange.ts` | 0 | 0 | 0 | 27 | 0 | 27 |
-| `webtest-draw-decoration.ts` | 93 | 0 | 4 | 0 | 0 | 97 |
-| `webtest-draw.ts` | 25 | 0 | 2 | 0 | 0 | 27 |
-| `webtest-events.ts` | 7 | 0 | 0 | 0 | 0 | 7 |
-| `webtest-extension.ts` | 6 | 0 | 0 | 0 | 0 | 6 |
-| `webtest-hover.ts` | 0 | 0 | 0 | 0 | 4 | 4 |
-| `webtest-motion.ts` | 0 | 0 | 2 | 0 | 0 | 2 |
-| **Total** | 227 | 1 | 80 | 57 | 4 | 369 |
+| Upstream file | Adapted | Chromium | Blocked | Total |
+| --- | ---: | ---: | ---: | ---: |
+| `webtest-bidi.ts` | 96 | 40 | 0 | 136 |
+| `webtest-composition.ts` | 19 | 0 | 11 | 30 |
+| `webtest-coords.ts` | 0 | 31 | 0 | 31 |
+| `webtest-direction.ts` | 0 | 2 | 0 | 2 |
+| `webtest-domchange.ts` | 27 | 0 | 0 | 27 |
+| `webtest-draw-decoration.ts` | 91 | 6 | 0 | 97 |
+| `webtest-draw.ts` | 14 | 13 | 0 | 27 |
+| `webtest-events.ts` | 7 | 0 | 0 | 7 |
+| `webtest-extension.ts` | 6 | 0 | 0 | 6 |
+| `webtest-hover.ts` | 0 | 4 | 0 | 4 |
+| `webtest-motion.ts` | 0 | 2 | 0 | 2 |
+| **Total** | 260 | 98 | 11 | 369 |
 
 Line numbers and titles follow the pinned upstream manifest.
+The [machine-readable ledger](../test/oracle/codemirror-ocaml-coverage.json)
+records these same outcomes by upstream case ID and includes the separate
+HeightMap suite.
 
 ## webtest-bidi.ts
 
 [Pinned source](https://code.haverbeke.berlin/codemirror/view/src/commit/139478818ccfd18b2625d3b6a7e5449087065225/test/webtest-bidi.ts)
  · [`bidi_cursor/bidi_upstream_cases.ml`](../test/upstream/view/bidi_cursor/bidi_upstream_cases.ml)
 
-The remaining cases use live browser offsetLeft values as the bidi reference.
+The 40 context cases use live browser `offsetLeft` values in [the Chromium suite](../test/upstream/view/bidi_browser/browser_bidi.ml). On macOS Chromium 154, upstream's Al Bayan font gives some adjacent Arabic glyphs the same coordinate. The suite uses Tahoma at 16px and requires distinct offsets before comparing the order.
 
 | Line | Status | Upstream title |
 | ---: | --- | --- |
-| 72 | Browser | bidi LTR context&#160;&#160;&#160;foo&#160;&#160; |
-| 72 | Browser | bidi LTR context&#160;&#160;&#160;مرآة&#160;&#160; |
-| 72 | Browser | bidi LTR context (([^ء-ي]&#124;^)و) |
-| 72 | Browser | bidi LTR context (ء)و) |
-| 72 | Browser | bidi LTR context [foo(barء)] |
-| 72 | Browser | bidi LTR context ab مرآة10 cde 20مرآة! |
-| 72 | Browser | bidi LTR context ab12-34%م |
-| 72 | Browser | bidi LTR context code123مرآة157abc |
-| 72 | Browser | bidi LTR context codemirror |
-| 72 | Browser | bidi LTR context codeمرآة |
-| 72 | Browser | bidi LTR context codeمرآةabc |
-| 72 | Browser | bidi LTR context xyאהxyאהxyאהxyאהxyאהxyאהxyאה |
-| 72 | Browser | bidi LTR context ء(و) |
-| 72 | Browser | bidi LTR context الشفرةmirror |
-| 72 | Browser | bidi LTR context ر12:34ر |
-| 72 | Browser | bidi LTR context كو, |
-| 72 | Browser | bidi LTR context كود1234المرآة |
-| 72 | Browser | bidi LTR context كودabcالمرآة |
-| 72 | Browser | bidi LTR context كودالمرآة |
-| 72 | Browser | bidi LTR context م1234%bc |
-| 72 | Browser | bidi RTL context&#160;&#160;&#160;foo&#160;&#160; |
-| 72 | Browser | bidi RTL context&#160;&#160;&#160;مرآة&#160;&#160; |
-| 72 | Browser | bidi RTL context (([^ء-ي]&#124;^)و) |
-| 72 | Browser | bidi RTL context (ء)و) |
-| 72 | Browser | bidi RTL context [foo(barء)] |
-| 72 | Browser | bidi RTL context ab مرآة10 cde 20مرآة! |
-| 72 | Browser | bidi RTL context ab12-34%م |
-| 72 | Browser | bidi RTL context code123مرآة157abc |
-| 72 | Browser | bidi RTL context codemirror |
-| 72 | Browser | bidi RTL context codeمرآة |
-| 72 | Browser | bidi RTL context codeمرآةabc |
-| 72 | Browser | bidi RTL context xyאהxyאהxyאהxyאהxyאהxyאהxyאה |
-| 72 | Browser | bidi RTL context ء(و) |
-| 72 | Browser | bidi RTL context الشفرةmirror |
-| 72 | Browser | bidi RTL context ر12:34ر |
-| 72 | Browser | bidi RTL context كو, |
-| 72 | Browser | bidi RTL context كود1234المرآة |
-| 72 | Browser | bidi RTL context كودabcالمرآة |
-| 72 | Browser | bidi RTL context كودالمرآة |
-| 72 | Browser | bidi RTL context م1234%bc |
+| 72 | Chromium | bidi LTR context&#160;&#160;&#160;foo&#160;&#160; |
+| 72 | Chromium | bidi LTR context&#160;&#160;&#160;مرآة&#160;&#160; |
+| 72 | Chromium | bidi LTR context (([^ء-ي]&#124;^)و) |
+| 72 | Chromium | bidi LTR context (ء)و) |
+| 72 | Chromium | bidi LTR context [foo(barء)] |
+| 72 | Chromium | bidi LTR context ab مرآة10 cde 20مرآة! |
+| 72 | Chromium | bidi LTR context ab12-34%م |
+| 72 | Chromium | bidi LTR context code123مرآة157abc |
+| 72 | Chromium | bidi LTR context codemirror |
+| 72 | Chromium | bidi LTR context codeمرآة |
+| 72 | Chromium | bidi LTR context codeمرآةabc |
+| 72 | Chromium | bidi LTR context xyאהxyאהxyאהxyאהxyאהxyאהxyאה |
+| 72 | Chromium | bidi LTR context ء(و) |
+| 72 | Chromium | bidi LTR context الشفرةmirror |
+| 72 | Chromium | bidi LTR context ر12:34ر |
+| 72 | Chromium | bidi LTR context كو, |
+| 72 | Chromium | bidi LTR context كود1234المرآة |
+| 72 | Chromium | bidi LTR context كودabcالمرآة |
+| 72 | Chromium | bidi LTR context كودالمرآة |
+| 72 | Chromium | bidi LTR context م1234%bc |
+| 72 | Chromium | bidi RTL context&#160;&#160;&#160;foo&#160;&#160; |
+| 72 | Chromium | bidi RTL context&#160;&#160;&#160;مرآة&#160;&#160; |
+| 72 | Chromium | bidi RTL context (([^ء-ي]&#124;^)و) |
+| 72 | Chromium | bidi RTL context (ء)و) |
+| 72 | Chromium | bidi RTL context [foo(barء)] |
+| 72 | Chromium | bidi RTL context ab مرآة10 cde 20مرآة! |
+| 72 | Chromium | bidi RTL context ab12-34%م |
+| 72 | Chromium | bidi RTL context code123مرآة157abc |
+| 72 | Chromium | bidi RTL context codemirror |
+| 72 | Chromium | bidi RTL context codeمرآة |
+| 72 | Chromium | bidi RTL context codeمرآةabc |
+| 72 | Chromium | bidi RTL context xyאהxyאהxyאהxyאהxyאהxyאהxyאה |
+| 72 | Chromium | bidi RTL context ء(و) |
+| 72 | Chromium | bidi RTL context الشفرةmirror |
+| 72 | Chromium | bidi RTL context ر12:34ر |
+| 72 | Chromium | bidi RTL context كو, |
+| 72 | Chromium | bidi RTL context كود1234المرآة |
+| 72 | Chromium | bidi RTL context كودabcالمرآة |
+| 72 | Chromium | bidi RTL context كودالمرآة |
+| 72 | Chromium | bidi RTL context م1234%bc |
 | 80 | Adapted | bidi LTR motion&#160;&#160;&#160;foo&#160;&#160;&#160;backward |
 | 80 | Adapted | bidi LTR motion&#160;&#160;&#160;foo&#160;&#160;&#160;forward |
 | 80 | Adapted | bidi LTR motion&#160;&#160;&#160;مرآة&#160;&#160;&#160;backward |
@@ -216,54 +219,56 @@ decoration, widget or browser-created wrapper changes.
 ## webtest-coords.ts
 
 [Pinned source](https://code.haverbeke.berlin/codemirror/view/src/commit/139478818ccfd18b2625d3b6a7e5449087065225/test/webtest-coords.ts)
+ · [`browser_coordinates.ml`](../test/upstream/view/browser_coordinates/browser_coordinates.ml)
  · [`melange/browser_editor_render.ml`](../test/melange/browser_editor_render.ml)
 
-Requires glyph boxes, browser hit testing, wrapping, bidi layout, or inline widget measurements. The hidden-panel fixture also needs browser panel mounting.
+Uses real glyph boxes, browser hit testing, wrapping, bidi layout and inline widget measurements. The non-rendered content case mounts a hidden browser container.
 
 | Line | Status | Upstream title |
 | ---: | --- | --- |
-| 30 | Browser | EditorView coords can find coordinates for simple text |
-| 40 | Browser | EditorView coords can find coordinates in text scrolled into view horizontally |
-| 49 | Browser | EditorView coords can find coordinates in decorated text |
-| 60 | Browser | EditorView coords can find coordinates in line-wrapped text |
-| 68 | Browser | EditorView coords returns the proper position for coordinates past the end of a wrapped line |
-| 74 | Browser | EditorView coords can find coordinates in decorated line-wrapped text |
-| 88 | Browser | EditorView coords can find coordinates in RTL text |
-| 104 | Browser | EditorView coords can find coordinates in bidi text |
-| 117 | Browser | EditorView coords can find coordinates in wrapped bidi text |
-| 138 | Browser | EditorView coords takes coordinates before side=1 widgets |
-| 150 | Browser | EditorView coords takes coordinates after side=-1 widgets |
-| 162 | Browser | EditorView coords respects sides for widgets wrapped in marks |
-| 177 | Browser | EditorView coords takes coordinates between widgets |
-| 190 | Browser | EditorView coords takes coordinates before side=1 block widgets |
-| 204 | Browser | EditorView coords takes coordinates after side=-1 block widgets |
-| 218 | Browser | EditorView coords takes coordinates around non-inclusive block widgets |
-| 226 | Browser | EditorView coords takes proper coordinates for elements on decoration boundaries |
-| 232 | Browser | EditorView coords can find coordinates around a side=1 block widget |
-| 240 | Browser | EditorView coords can find coordinates around a side=-1 block widget |
-| 248 | Browser | EditorView coords can handle positions between non-uniform lines |
-| 255 | Browser | EditorView coords can handle coordinates above small text in a non-uniform line |
-| 267 | Browser | coordsForChar returns reasonable coords |
+| 30 | Chromium | EditorView coords can find coordinates for simple text |
+| 40 | Chromium | EditorView coords can find coordinates in text scrolled into view horizontally |
+| 49 | Chromium | EditorView coords can find coordinates in decorated text |
+| 60 | Chromium | EditorView coords can find coordinates in line-wrapped text |
+| 68 | Chromium | EditorView coords returns the proper position for coordinates past the end of a wrapped line |
+| 74 | Chromium | EditorView coords can find coordinates in decorated line-wrapped text |
+| 88 | Chromium | EditorView coords can find coordinates in RTL text |
+| 104 | Chromium | EditorView coords can find coordinates in bidi text |
+| 117 | Chromium | EditorView coords can find coordinates in wrapped bidi text |
+| 138 | Chromium | EditorView coords takes coordinates before side=1 widgets |
+| 150 | Chromium | EditorView coords takes coordinates after side=-1 widgets |
+| 162 | Chromium | EditorView coords respects sides for widgets wrapped in marks |
+| 177 | Chromium | EditorView coords takes coordinates between widgets |
+| 190 | Chromium | EditorView coords takes coordinates before side=1 block widgets |
+| 204 | Chromium | EditorView coords takes coordinates after side=-1 block widgets |
+| 218 | Chromium | EditorView coords takes coordinates around non-inclusive block widgets |
+| 226 | Chromium | EditorView coords takes proper coordinates for elements on decoration boundaries |
+| 232 | Chromium | EditorView coords can find coordinates around a side=1 block widget |
+| 240 | Chromium | EditorView coords can find coordinates around a side=-1 block widget |
+| 248 | Chromium | EditorView coords can handle positions between non-uniform lines |
+| 255 | Chromium | EditorView coords can handle coordinates above small text in a non-uniform line |
+| 267 | Chromium | coordsForChar returns reasonable coords |
 | 280 | Chromium | coordsForChar returns null for non-rendered characters |
-| 287 | Browser | coordsForChar returns proper rectangles in right-to-left text |
-| 295 | Browser | coordsForChar doesn't include space taken up by widgets |
-| 308 | Browser | coordsForChar returns positions for wrap points |
-| 323 | Browser | coordsForChar works in right-to-left text |
-| 337 | Browser | coordsForChar returns the outside of the line points out of a non-dominant span at line end/start (LTR) |
-| 345 | Browser | coordsForChar returns the outside of the line points out of a non-dominant span at line end/start (RTL) |
-| 353 | Browser | coordsForChar can handle nested elements with direction breaks |
-| 359 | Browser | coordsForChar doesn't crash on non-rendered content |
+| 287 | Chromium | coordsForChar returns proper rectangles in right-to-left text |
+| 295 | Chromium | coordsForChar doesn't include space taken up by widgets |
+| 308 | Chromium | coordsForChar returns positions for wrap points |
+| 323 | Chromium | coordsForChar works in right-to-left text |
+| 337 | Chromium | coordsForChar returns the outside of the line points out of a non-dominant span at line end/start (LTR) |
+| 345 | Chromium | coordsForChar returns the outside of the line points out of a non-dominant span at line end/start (RTL) |
+| 353 | Chromium | coordsForChar can handle nested elements with direction breaks |
+| 359 | Chromium | coordsForChar doesn't crash on non-rendered content |
 
 ## webtest-direction.ts
 
 [Pinned source](https://code.haverbeke.berlin/codemirror/view/src/commit/139478818ccfd18b2625d3b6a7e5449087065225/test/webtest-direction.ts)
+ · [`browser_coordinates.ml`](../test/upstream/view/browser_coordinates/browser_coordinates.ml)
 
 Requires computed editor and per-line CSS direction.
 
 | Line | Status | Upstream title |
 | ---: | --- | --- |
-| 7 | Browser | EditorView text direction notices the text direction |
-| 13 | Browser | EditorView text direction can compute direction per-line |
+| 7 | Chromium | EditorView text direction notices the text direction |
+| 13 | Chromium | EditorView text direction can compute direction per-line |
 
 ## webtest-domchange.ts
 
@@ -313,7 +318,9 @@ State and selection assertions at lines 11, 18, 26, 33, 42, 52, 59, 67, 75,
  · [`doc_view/test_draw_decoration.ml`](../test/upstream/view/doc_view/test_draw_decoration.ml)
  · [`viewport_state/upstream_cases.ml`](../test/upstream/view/viewport_state/upstream_cases.ml)
 
-The remaining cases use live browser selection points or measure CSS wrapper padding.
+[`browser_editor_lifecycle.ml`](../test/melange/browser_editor_lifecycle.ml) exercises live browser selection points and CSS wrapper padding.
+
+DOM identity cases run against the mounted EditorView in [the retained Chromium suite](../test/upstream/view/retained/browser/retained_browser.ml).
 
 | Line | Status | Upstream title |
 | ---: | --- | --- |
@@ -344,7 +351,7 @@ The remaining cases use live browser selection points or measure CSS wrapper pad
 | 325 | Adapted | EditorView decoration widget allows replacements to shadow inner replacements |
 | 333 | Adapted | EditorView decoration widget doesn't consider different widgets types equivalent |
 | 343 | Adapted | EditorView decoration widget orders widgets by side |
-| 354 | Browser | EditorView decoration widget places the cursor based on side |
+| 354 | Chromium | EditorView decoration widget places the cursor based on side |
 | 367 | Adapted | EditorView decoration widget preserves widgets alongside edits regardless of side |
 | 376 | Adapted | EditorView decoration widget reuses widgets on empty lines |
 | 383 | Adapted | EditorView decoration widget can update widgets in an empty document |
@@ -373,7 +380,7 @@ The remaining cases use live browser selection points or measure CSS wrapper pad
 | 588 | Adapted | EditorView decoration replaced allows splitting a replaced range |
 | 597 | Adapted | EditorView decoration replaced allows replacing a single replaced range with two adjacent ones |
 | 607 | Adapted | EditorView decoration replaced can handle changes inside replaced content |
-| 613 | Browser | EditorView decoration replaced preserves selection endpoints inside replaced ranges |
+| 613 | Chromium | EditorView decoration replaced preserves selection endpoints inside replaced ranges |
 | 627 | Adapted | EditorView decoration replaced draws buffers around replacements |
 | 634 | Adapted | EditorView decoration replaced properly handles marks growing to include replaced ranges |
 | 644 | Adapted | EditorView decoration replaced covers block ranges at the end of a replaced range |
@@ -394,8 +401,8 @@ The remaining cases use live browser selection points or measure CSS wrapper pad
 | 791 | Adapted | EditorView decoration block widgets can replace an empty line with a range |
 | 796 | Adapted | EditorView decoration block widgets can put a block range in the middle of a line |
 | 805 | Adapted | EditorView decoration block widgets can draw a block range that partially overlaps with a collapsed range |
-| 812 | Adapted | EditorView decoration block widgets doesn't redraw unchanged widgets |
-| 825 | Adapted | EditorView decoration block widgets does redraw changed widgets |
+| 812 | Chromium | EditorView decoration block widgets doesn't redraw unchanged widgets |
+| 825 | Chromium | EditorView decoration block widgets does redraw changed widgets |
 | 834 | Adapted | EditorView decoration block widgets allows splitting a block widget |
 | 843 | Adapted | EditorView decoration block widgets block replacements cover inline widgets but not block widgets on their sides |
 | 853 | Adapted | EditorView decoration block widgets block replacements cover inline replacements at their sides |
@@ -412,8 +419,8 @@ The remaining cases use live browser selection points or measure CSS wrapper pad
 | 961 | Adapted | EditorView decoration block wrappers can handle changes in wrappers |
 | 967 | Adapted | EditorView decoration block wrappers can handle replacements at end of wrappers |
 | 973 | Adapted | EditorView decoration block wrappers can skip large distances correctly |
-| 981 | Browser | EditorView decoration block wrappers represents wrapper padding and borders as ghost widgets |
-| 1003 | Browser | EditorView decoration block wrappers properly measures nested wrapper padding |
+| 981 | Chromium | EditorView decoration block wrappers represents wrapper padding and borders as ghost widgets |
+| 1003 | Chromium | EditorView decoration block wrappers properly measures nested wrapper padding |
 
 ## webtest-draw.ts
 
@@ -423,35 +430,37 @@ The remaining cases use live browser selection points or measure CSS wrapper pad
  · [`surfaces/upstream_scroll_cases.ml`](../test/upstream/view/surfaces/upstream_scroll_cases.ml)
  · [`editor_core/editor_core_cases.ml`](../test/upstream/view/editor_core/editor_core_cases.ml)
 
-The two open drawing cases require late DOM attachment observation and shadow-root theme realization. The widget-height adaptation supplies measured heights directly. Browser delivery of widget size changes remains open.
+[`browser_editor_lifecycle.ml`](../test/melange/browser_editor_lifecycle.ml) drives late DOM attachment, shadow-root themes, asynchronous widget growth, range scrolling, selection render windows, scroll anchoring, and viewport gaps for hidden text. The widget-height adaptation also runs in the deterministic viewport suite.
+
+DOM identity cases run against the mounted EditorView in [the retained Chromium suite](../test/upstream/view/retained/browser/retained_browser.ml).
 
 | Line | Status | Upstream title |
 | ---: | --- | --- |
 | 35 | Adapted | EditorView drawing follows updates to the document |
 | 46 | Adapted | EditorView drawing works in multiple lines |
 | 62 | Adapted | EditorView drawing can split a line |
-| 68 | Adapted | EditorView drawing redraws lazily |
+| 68 | Chromium | EditorView drawing redraws lazily |
 | 80 | Adapted | EditorView drawing notices the doc needs to be redrawn when only inserting empty lines |
 | 86 | Adapted | EditorView drawing draws BR nodes on empty lines |
-| 95 | Adapted | EditorView drawing only draws visible content |
-| 110 | Adapted | EditorView drawing scrolls the selection into view when asked |
-| 120 | Adapted | EditorView drawing can scroll ranges into view |
-| 142 | Adapted | EditorView drawing keeps a drawn area around selection ends |
+| 95 | Chromium | EditorView drawing only draws visible content |
+| 110 | Chromium | EditorView drawing scrolls the selection into view when asked |
+| 120 | Chromium | EditorView drawing can scroll ranges into view |
+| 142 | Chromium | EditorView drawing keeps a drawn area around selection ends |
 | 152 | Adapted | EditorView drawing can handle replace-all like events |
 | 164 | Adapted | EditorView drawing can replace across line boundaries |
 | 170 | Adapted | EditorView drawing can handle deleting a line's content |
 | 176 | Adapted | EditorView drawing can insert blank lines at the end of the document |
 | 182 | Adapted | EditorView drawing can handle deleting the end of a line |
 | 189 | Adapted | EditorView drawing correctly handles very complicated transactions |
-| 218 | Browser | EditorView drawing notices it is added to the DOM even if initially detached |
-| 229 | Adapted | EditorView drawing hides parts of long lines that are horizontally out of view |
-| 245 | Adapted | EditorView drawing stabilizes the scroll position in the middle |
-| 253 | Adapted | EditorView drawing stabilizes the scroll position at the end |
-| 261 | Adapted | EditorView drawing doesn't overcompensate scroll position for poorly estimated height |
-| 287 | Adapted | EditorView drawing hides parts of long lines that are vertically out of view |
-| 308 | Browser | EditorView drawing properly attaches styles in shadow roots |
+| 218 | Chromium | EditorView drawing notices it is added to the DOM even if initially detached |
+| 229 | Chromium | EditorView drawing hides parts of long lines that are horizontally out of view |
+| 245 | Chromium | EditorView drawing stabilizes the scroll position in the middle |
+| 253 | Chromium | EditorView drawing stabilizes the scroll position at the end |
+| 261 | Chromium | EditorView drawing doesn't overcompensate scroll position for poorly estimated height |
+| 287 | Chromium | EditorView drawing hides parts of long lines that are vertically out of view |
+| 308 | Chromium | EditorView drawing properly attaches styles in shadow roots |
 | 320 | Adapted | EditorView drawing allows editor attributes to override each other |
-| 329 | Adapted | EditorView drawing updates height info when a widget changes size |
+| 329 | Chromium | EditorView drawing updates height info when a widget changes size |
 | 347 | Adapted | EditorView drawing reuses line nodes |
 | 359 | Adapted | EditorView drawing splits long stretches of text into chunks |
 
@@ -493,22 +502,22 @@ All seven cases execute with a
 
 [Pinned source](https://code.haverbeke.berlin/codemirror/view/src/commit/139478818ccfd18b2625d3b6a7e5449087065225/test/webtest-hover.ts)
 
-Requires the hover tooltip extension and tooltip host mounting.
+[The four shared hover cases](../test/upstream/view/tooltip/tooltip_cases.ml) run through native retained and Melange Node deterministic hosts and a mounted Chromium editor. Their registry entries list all three targets.
 
 | Line | Status | Upstream title |
 | ---: | --- | --- |
-| 57 | Host feature | hoverTooltip renders one tooltip view in container |
-| 64 | Host feature | hoverTooltip renders two tooltip views in container |
-| 72 | Host feature | hoverTooltip adds tooltip view if mouse moves into the range |
-| 85 | Host feature | hoverTooltip removes tooltip view if mouse moves outside of the range |
+| 57 | Chromium | hoverTooltip renders one tooltip view in container |
+| 64 | Chromium | hoverTooltip renders two tooltip views in container |
+| 72 | Chromium | hoverTooltip adds tooltip view if mouse moves into the range |
+| 85 | Chromium | hoverTooltip removes tooltip view if mouse moves outside of the range |
 
 ## webtest-motion.ts
 
 [Pinned source](https://code.haverbeke.berlin/codemirror/view/src/commit/139478818ccfd18b2625d3b6a7e5449087065225/test/webtest-motion.ts)
 
-Requires reading and writing a live DOM Range through the input adapter.
+[`browser_editor_lifecycle.ml`](../test/melange/browser_editor_lifecycle.ml) reads and writes live DOM selections through the retained host.
 
 | Line | Status | Upstream title |
 | ---: | --- | --- |
-| 33 | Browser | EditorView selection can read the DOM selection |
-| 56 | Browser | EditorView selection syncs the DOM selection with the editor selection |
+| 33 | Chromium | EditorView selection can read the DOM selection |
+| 56 | Chromium | EditorView selection syncs the DOM selection with the editor selection |

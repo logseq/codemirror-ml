@@ -395,6 +395,20 @@ let update t ?changes ?block_wrappers ?allow_block ?composition ~doc ~ranges
       raise exn
 
 let contains t node = Dom.contains t.root.dom node
+
+let widget_at t node =
+  let rec nearest node =
+    if Dom.same_node node t.root.dom then None
+    else
+      match lookup t node with
+      | Some tile -> (
+          match Tile.content tile with
+          | Tile.Widget _ -> Some (Tile.from tile)
+          | _ -> None)
+      | None -> Option.bind (Dom.parent node) nearest
+  in
+  if contains t node then nearest node else None
+
 let point node offset : Dom.point = { node; offset }
 let clip ~limit offset = max 0 (min limit offset)
 
@@ -532,6 +546,11 @@ let line_element t ~pos =
       match Tile.content tile with
       | Tile.Line _ when contains t node -> Dom.as_element node
       | _ -> None)
+
+let block_element t ~pos =
+  Option.bind (Doc_view.resolve_block t.view ~pos ~side:1) (fun { tile; _ } ->
+      let node = tile_dom tile in
+      if contains t node then Dom.as_element node else None)
 
 let child_index node =
   let rec count i child =
@@ -730,34 +749,149 @@ let line_fallback_rect t node element =
           edge_rect (Geometry.element_rects element) ~first:false
       | _ -> None)
 
-let coords_at_pos t ?rtl ~pos ~side () =
-  match Doc_view.resolve t.view ~pos ~side with
-  | None -> None
-  | Some { tile; offset } -> (
-      let node = tile_dom tile in
-      if not (contains t node) then None
+let block_box tile =
+  Option.map Geometry.element_box (Dom.as_element (tile_dom tile))
+
+let hit ~after from to_ : View.View_host.hit =
+  if after then { pos = to_; assoc = -1 } else { pos = from; assoc = 1 }
+
+let hit_test t ~(viewport : View.View_host.range) ~precise ~line_order
+    (point : View.View_host.point) =
+  let get_rects tile =
+    match (Dom.as_text (tile_dom tile), Dom.as_element (tile_dom tile)) with
+    | Some text, _ ->
+        Some (text_rects t text ~from:0 ~to_:(Dom.max_offset (tile_dom tile)))
+    | _, Some element -> Some (Geometry.element_rects element)
+    | _ -> None
+  in
+  let scan_text scan tile value =
+    match Dom.as_text (tile_dom tile) with
+    | None -> hit ~after:false (Tile.from tile) (Tile.to_ tile)
+    | Some text ->
+        let from = Tile.from tile and to_ = Tile.to_ tile in
+        let limit = min (to_ - from) (Dom.max_offset (tile_dom tile)) in
+        if limit = 0 then hit ~after:false from to_
+        else
+          let rec boundaries rev offset =
+            let rev = (from + offset) :: rev in
+            if offset = limit then Array.of_list (List.rev rev)
+            else
+              let next = State.Grapheme.find_cluster_break value offset in
+              boundaries rev (min limit next)
+          in
+          let positions = boundaries [] 0 in
+          let index, after =
+            Editor_coordinates.nearest scan positions (fun i ->
+                Some
+                  (text_rects t text
+                     ~from:(positions.(i) - from)
+                     ~to_:(positions.(i + 1) - from)))
+          in
+          hit ~after positions.(index) positions.(index + 1)
+  in
+  let rec scan_tile scan tile =
+    let from = Tile.from tile and to_ = Tile.to_ tile in
+    match Tile.content tile with
+    | Tile.Text value -> scan_text scan tile value
+    | Tile.Line _ | Tile.Mark _ -> (
+        match Tile.children tile with
+        | [] -> hit ~after:false from to_
+        | _ when from = to_ -> hit ~after:false from to_
+        | [ child ] -> scan_tile scan child
+        | children -> (
+            let children = Array.of_list children in
+            let count = Array.length children in
+            let positions =
+              Array.init (count + 1) (fun i ->
+                  if i < count then Tile.from children.(i) else to_)
+            in
+            let i, after =
+              Editor_coordinates.nearest scan positions (fun i ->
+                  match Tile.content children.(i) with
+                  | Tile.Widget { placement = Point _; _ }
+                  | Tile.Buffer _ | Tile.Break ->
+                      None
+                  | _ -> get_rects children.(i))
+            in
+            let child = children.(i) in
+            match Tile.content child with
+            | Tile.Text _ | Tile.Mark _ -> scan_tile scan child
+            | _ -> hit ~after positions.(i) positions.(i + 1)))
+    | _ -> hit ~after:false from to_
+  in
+  Option.bind t.length (fun length ->
+      let first = Doc_view.first_block t.view ~skip:(fun _ -> false) in
+      if
+        Option.fold ~none:false
+          ~some:(fun rect -> point.y < Geometry.top rect)
+          (Option.bind first block_box)
+      then Some (hit ~after:false 0 0)
       else
-        match Tile.content tile with
-        | Tile.Text _ ->
-            Option.bind (Dom.as_text node) (fun text ->
-                rect_in_text t text ~offset ~side rtl)
-        | content ->
-            Option.bind (Dom.as_element node) (fun element ->
-                match content with
-                | Tile.Widget widget ->
-                    rect_in_widget t tile element widget ~offset ~side
-                | Tile.Buffer _ ->
-                    let rect = Geometry.element_box element in
-                    Some
-                      (match rtl with
-                      | None -> rect
-                      | Some rtl -> flatten rect ~left:(side > 0 = rtl))
-                | Tile.Break ->
-                    Option.map
-                      (fun rect -> flatten rect ~left:false)
-                      (edge_rect (Geometry.element_rects element) ~first:true)
-                | Tile.Line _ -> line_fallback_rect t node element
-                | _ -> None))
+        match
+          Doc_view.first_block t.view ~skip:(fun tile ->
+              Option.fold ~none:true
+                ~some:(fun rect -> Geometry.bottom rect < point.y)
+                (block_box tile))
+        with
+        | None -> Some (hit ~after:true length length)
+        | Some tile -> (
+            let from = Tile.from tile and to_ = Tile.to_ tile in
+            let outside = viewport.from >= to_ || viewport.to_ <= from in
+            match Tile.content tile with
+            | Tile.Gap _ -> None
+            | _ when precise && outside -> None
+            | Tile.Widget _ ->
+                Option.map
+                  (fun rect ->
+                    let middle =
+                      (Geometry.top rect +. Geometry.bottom rect) /. 2.
+                    in
+                    hit ~after:(point.y >= middle) from to_)
+                  (block_box tile)
+            | Tile.Line _ when not outside ->
+                let scan =
+                  Editor_coordinates.scan point ~line_order ~pos:from
+                in
+                Some (scan_tile scan tile)
+            | _ -> None))
+
+let rect_in_tile t tile ~offset ~side rtl =
+  let node = tile_dom tile in
+  if not (contains t node) then None
+  else
+    match Tile.content tile with
+    | Tile.Text _ ->
+        Option.bind (Dom.as_text node) (fun text ->
+            rect_in_text t text ~offset ~side rtl)
+    | content ->
+        Option.bind (Dom.as_element node) (fun element ->
+            match content with
+            | Tile.Widget widget ->
+                rect_in_widget t tile element widget ~offset ~side
+            | Tile.Buffer _ ->
+                let rect = Geometry.element_box element in
+                Some
+                  (match rtl with
+                  | None -> rect
+                  | Some rtl -> flatten rect ~left:(side > 0 = rtl))
+            | Tile.Break ->
+                Option.map
+                  (fun rect -> flatten rect ~left:false)
+                  (edge_rect (Geometry.element_rects element) ~first:true)
+            | Tile.Line _ -> line_fallback_rect t node element
+            | _ -> None)
+
+let coords_at_pos t ?rtl ~pos ~side () =
+  let on_same_line first second =
+    match
+      ( rect_in_tile t first ~offset:0 ~side:1 None,
+        rect_in_tile t second ~offset:0 ~side:1 None )
+    with
+    | Some first, Some second -> Geometry.top second < Geometry.bottom first
+    | _ -> false
+  in
+  Option.bind (Doc_view.resolve_coordinates t.view ~on_same_line ~pos ~side)
+    (fun { tile; offset } -> rect_in_tile t tile ~offset ~side rtl)
 
 let coords_for_char t ~pos =
   let rec scan = function

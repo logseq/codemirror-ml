@@ -19,7 +19,9 @@ val remove : subscription -> unit
 val keydown : [ `Keyboard ] name
 val keyup : [ `Keyboard ] name
 val mousedown : [ `Mouse ] name
+val click : [ `Mouse ] name
 val mousemove : [ `Mouse ] name
+val mouseleave : [ `Mouse ] name
 val mouseup : [ `Mouse ] name
 val pointerdown : [ `Mouse ] name
 val pointermove : [ `Mouse ] name

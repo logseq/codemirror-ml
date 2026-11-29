@@ -11,6 +11,10 @@ module Range = State.Selection_range
 module Pointer = View.Pointer
 module U = State.Utf16
 module Overlay = View.Overlay
+module Tooltip = Core.Tooltip_surface
+
+let tooltip_content = Tooltip_host.content
+let tooltip_parent = Tooltip_host.parent
 
 type event =
   | Plain of [ `Plain ] Input.event
@@ -75,6 +79,11 @@ external client_height : Dom.element -> float = "clientHeight" [@@mel.get]
 external client_left : Dom.element -> float = "clientLeft" [@@mel.get]
 external client_top : Dom.element -> float = "clientTop" [@@mel.get]
 external scroll_height : Dom.element -> float = "scrollHeight" [@@mel.get]
+external scroll_width : Dom.element -> float = "scrollWidth" [@@mel.get]
+
+external offset_parent : Dom.element -> Dom.element option = "offsetParent"
+[@@mel.get] [@@mel.return null_to_opt]
+
 external is_connected : Dom.node -> bool = "isConnected" [@@mel.get]
 
 let create_word_segmenter : unit -> (Js.String.t -> int array) option =
@@ -125,6 +134,68 @@ let view_rect box : Core.rect =
     bottom = Geometry.bottom box;
   }
 
+let ratio measured offset =
+  if measured > 0. && offset > 0. then measured /. offset else 1.
+
+let client_box element : Core.rect =
+  let box = view_rect (Geometry.element_box element) in
+  let sx = ratio (box.right -. box.left) (offset_width element)
+  and sy = ratio (box.bottom -. box.top) (offset_height element) in
+  let left = box.left +. (client_left element *. sx)
+  and top = box.top +. (client_top element *. sy) in
+  {
+    left;
+    top;
+    right = left +. (client_width element *. sx);
+    bottom = top +. (client_height element *. sy);
+  }
+
+(* Adapted from visiblePixelRange in @codemirror/view src/viewstate.ts.
+   MIT, Marijn Haverbeke and contributors. *)
+let visible_box window document scroller =
+  let scroll = client_box scroller in
+  let viewport : Core.rect =
+    {
+      left = max 0. scroll.left;
+      right = min (inner_width window) scroll.right;
+      top = max 0. scroll.top;
+      bottom = min (inner_height window) scroll.bottom;
+    }
+  in
+  let body = Option.map Dom.node_of_element (Dom.body document) in
+  let rec clip (bounds : Core.rect) = function
+    | None -> bounds
+    | Some node when Option.exists (Dom.same_node node) body -> bounds
+    | Some node -> (
+        match Dom.as_element node with
+        | None -> clip bounds (Dom.composed_parent node)
+        | Some element ->
+            let style = computed_style window element in
+            let bounds : Core.rect =
+              if
+                property style "overflow" <> "visible"
+                && (scroll_height element > client_height element
+                   || scroll_width element > client_width element)
+              then
+                let ancestor = client_box element in
+                {
+                  left = max bounds.left ancestor.left;
+                  right = min bounds.right ancestor.right;
+                  top = max bounds.top ancestor.top;
+                  bottom = min bounds.bottom ancestor.bottom;
+                }
+              else bounds
+            in
+            let parent =
+              match property style "position" with
+              | "absolute" | "fixed" ->
+                  Option.map Dom.node_of_element (offset_parent element)
+              | _ -> Dom.composed_parent node
+            in
+            clip bounds parent)
+  in
+  clip viewport (Dom.composed_parent (Dom.node_of_element scroller))
+
 let sync_attributes element previous next =
   List.iter
     (fun (name, _) ->
@@ -133,8 +204,11 @@ let sync_attributes element previous next =
   List.iter
     (fun (name, value) ->
       if List.assoc_opt name previous <> Some value then
-        Dom.set_attribute element name value)
+        Dom.set_attribute element name (Utf16.decode_utf8 value))
     next
+
+let same_point (a : Dom.point) (b : Dom.point) =
+  a.offset = b.offset && Dom.same_node a.node b.node
 
 let to_dom text =
   match Utf16.of_code_units (U.to_code_units text) with
@@ -187,7 +261,7 @@ let compare_text () =
 
 let pixel value = Printf.sprintf "%.3fpx" value
 
-let bind_overlays ~root ~editor ~scroller ~content ~caret_rect ~on_blur =
+let bind_overlays ~root ~editor ~scroller ~content ~caret_rect ~keys ~on_blur =
   let document = Dom.document_of_root root in
   let window = Dom.window document in
   let editor_node = Dom.node_of_element editor
@@ -208,7 +282,8 @@ let bind_overlays ~root ~editor ~scroller ~content ~caret_rect ~on_blur =
         Input.listen target (Input.plain name) (fun _ -> run ())) in
     let keydown = Option.map (fun run ->
         Input.listen target Input.keydown (fun raw ->
-            if not (Input.default_prevented raw) then handled raw (run (keyboard raw))))
+            if not (Input.default_prevented raw) then
+              handled raw (run (Key_event.normalize keys raw))))
         h.keydown
     in
     let subscriptions =
@@ -365,16 +440,26 @@ type input_events = {
 }
 
 let bind_host ~root ~editor ~scroller ~content ?input_events ?nonce
+    ?(last_written_selection = ref None)
     ?(measure_blocks = fun _ -> []) ?(position = fun ~assoc:_ _ -> None)
-    ?(hit_test = fun ~precise:_ _ -> None) ?caret_rect
-    ?(grapheme_rect = fun _ -> None) ?(line_direction = fun _ -> None) ?covered
-    ?scroll_into_view ?(destroy = fun () -> ()) ~render () =
+    ?pos_from_dom ?(hit_test = fun ~precise:_ _ -> None) ?caret_rect
+    ?(grapheme_rect = fun _ -> None) ?(line_direction = fun _ -> None) ?line_at
+    ?(hover_widget_at = fun _ -> None) ?covered ?scroll_into_view
+    ?(destroy = fun () -> ()) ~render () =
   let document = Dom.document_of_root root in
   let window = Dom.window document in
   let keys = Key_event.detect window in
   let scratch = lazy (Geometry.scratch document) in
   let node = Dom.node_of_element content in
   let content_target = Dom.target_of_node node in
+  let editor_target = Dom.target_of_node (Dom.node_of_element editor) in
+  let view = ref None in
+  let tooltip_surface, tooltip_target, sync_tooltip_theme =
+    Tooltip_host.make ~root ~editor ~scroller
+      ~covered:(Option.value covered ~default:(fun () -> []))
+      ~theme_classes:(fun () ->
+        Option.fold ~none:"" ~some:E.theme_classes !view)
+  in
   let event_target name =
     if name = "scroll" then Dom.target_of_node (Dom.node_of_element scroller)
     else if
@@ -387,7 +472,6 @@ let bind_host ~root ~editor ~scroller ~content ?input_events ?nonce
   let editor_attrs = ref [] and content_attrs = ref [] in
   let subscriptions = Hashtbl.create 12 in
   let disposed = ref false in
-  let view = ref None in
   let panels = Panel_dom.create ~root ~editor ~scroller ~keys ~view:(fun () -> !view) in
   let names = ref [] in
   let has_focus () =
@@ -457,6 +541,40 @@ let bind_host ~root ~editor ~scroller ~content ?input_events ?nonce
     let target = event_target name in
     let on event wrap = Input.listen target event (deliver name wrap) in
     match name with
+    | name when name = Tooltip.move_name ->
+        Input.listen editor_target Input.mousemove (fun event ->
+            let mouse = Input.mouse event in
+            let target = Option.bind (Input.target event) Dom.node_of_target in
+            Option.iter
+              (fun view ->
+                ignore
+                  (E.handle_event view
+                     (Event.create Tooltip.move
+                        (Tooltip.Move
+                           {
+                             at = { x = mouse.x; y = mouse.y };
+                             in_content =
+                               Option.exists (Dom.contains node) target;
+                             widget_pos = Option.bind target hover_widget_at;
+                           }))))
+              !view)
+    | name when name = Tooltip.leave_name ->
+        Input.listen editor_target Input.mouseleave (fun event ->
+            let related =
+              Option.bind (Input.related_target event) Dom.node_of_target
+            in
+            Option.iter
+              (fun view ->
+                ignore
+                  (E.handle_event view
+                     (Event.create Tooltip.leave
+                        (Tooltip.Leave
+                           {
+                             target = None;
+                             related = Option.map tooltip_target related;
+                             toward_editor = false;
+                           }))))
+              !view)
     | "keydown" -> on Input.keydown (fun event -> Keyboard event)
     | "keyup" -> on Input.keyup (fun event -> Keyboard event)
     | "mousedown" -> on Input.mousedown (fun event -> Mouse event)
@@ -515,6 +633,17 @@ let bind_host ~root ~editor ~scroller ~content ?input_events ?nonce
     Option.map
       (fun window ->
         Input.listen (Dom.target_of_window window) Input.resize (fun _ ->
+            Option.iter
+              (fun view ->
+                E.request_measure view;
+                E.reposition_tooltips view)
+              !view))
+      window
+  in
+  let disconnect_layout =
+    Option.map
+      (fun window ->
+        Layout_observer.observe ~window ~scroller ~content (fun () ->
             Option.iter E.request_measure !view))
       window
   in
@@ -522,38 +651,13 @@ let bind_host ~root ~editor ~scroller ~content ?input_events ?nonce
     match (window, Dom.parent node) with
     | Some window, Some _ when is_connected node ->
         let content_box = view_rect (Geometry.element_box content) in
-        let scroll_box = view_rect (Geometry.element_box scroller) in
-        let ratio measured offset =
-          if measured > 0. && offset > 0. then measured /. offset else 1.
-        in
         let sx =
           ratio (content_box.right -. content_box.left) (offset_width content)
         in
         let sy =
           ratio (content_box.bottom -. content_box.top) (offset_height content)
         in
-        let scroll_sx =
-          ratio (scroll_box.right -. scroll_box.left) (offset_width scroller)
-        in
-        let scroll_sy =
-          ratio (scroll_box.bottom -. scroll_box.top) (offset_height scroller)
-        in
-        let scroll_left =
-          scroll_box.left +. (client_left scroller *. scroll_sx)
-        in
-        let scroll_top = scroll_box.top +. (client_top scroller *. scroll_sy) in
-        let viewport : Core.rect =
-          {
-            left = max 0. scroll_left;
-            top = max 0. scroll_top;
-            right =
-              min (inner_width window)
-                (scroll_left +. (client_width scroller *. scroll_sx));
-            bottom =
-              min (inner_height window)
-                (scroll_top +. (client_height scroller *. scroll_sy));
-          }
-        in
+        let viewport = visible_box window document scroller in
         let css = computed_style window content in
         let padding name = px (property css name) 0. in
         let font_size = px (property css "font-size") 14. in
@@ -611,9 +715,6 @@ let bind_host ~root ~editor ~scroller ~content ?input_events ?nonce
                    (Selection.read selection)) -> (
         let head = Range.head range and anchor = Range.anchor range in
         let assoc = Range.assoc range in
-        let same_point (a : Dom.point) (b : Dom.point) =
-          a.offset = b.offset && Dom.same_node a.node b.node
-        in
         let already_at ~anchor ~focus =
           Option.fold ~none:false
             ~some:(fun (actual : Selection.snapshot) ->
@@ -632,7 +733,7 @@ let bind_host ~root ~editor ~scroller ~content ?input_events ?nonce
                    (Selection.read selection)))
             input_events
         in
-        match position ~assoc head with
+        (match position ~assoc head with
         | Some focus when head = anchor ->
             if not (already_at ~anchor:focus ~focus) then (
               before_write ();
@@ -645,8 +746,61 @@ let bind_host ~root ~editor ~scroller ~content ?input_events ?nonce
                   Selection.set selection ~anchor:anchor_point ~focus
                     ~direction:(if anchor <= head then Forward else Backward))
             | None -> ())
-        | None -> ())
+        | None -> ());
+        last_written_selection :=
+          Option.map (fun points -> (range, points)) (Selection.read selection))
     | _ -> ()
+  in
+  let selection_changes =
+    let pos_from_dom = if Option.is_some input_events then None else pos_from_dom in
+    Option.map
+      (fun pos_from_dom ->
+        let read view =
+          let state = E.state view in
+          let main =
+            State.Editor_selection.main (State.Editor_state.selection state)
+          in
+          let owned selection =
+            Selection.is_inside content selection
+            && ((not (State.Editor_state.facet state E.editable))
+               || has_focus ())
+          in
+          match Option.bind (Selection.get root) Selection.read with
+          | Some selection when (not (E.composing view)) && owned selection -> (
+              let endpoint point field previous =
+                (* Several document positions can share a DOM endpoint at a
+                   replacement. Keep the logical endpoint if it did not move. *)
+                match !last_written_selection with
+                | Some (range, points)
+                  when Range.equal main range ()
+                       && same_point (field points) point ->
+                    Some (previous range)
+                | _ -> pos_from_dom point
+              in
+              let anchor =
+                endpoint selection.anchor
+                  (fun s -> s.Selection.anchor)
+                  Range.anchor
+              and focus =
+                endpoint selection.focus (fun s -> s.Selection.focus) Range.head
+              in
+              match (anchor, focus) with
+              | Some anchor, Some head
+                when anchor <> Range.anchor main || head <> Range.head main ->
+                  let selection = State.Editor_selection.single ~head anchor in
+                  ignore
+                    (E.dispatch_specs view
+                       [
+                         State.Transaction.spec ~selection ~user_event:"select"
+                           ();
+                       ])
+              | _ -> ())
+          | _ -> ()
+        in
+        let target = Dom.target_of_node (Dom.node_of_document document) in
+        Input.listen target (Input.plain "selectionchange") (fun _ ->
+            Option.iter read !view))
+      pos_from_dom
   in
   let text_box point from to_ =
     match Dom.as_text point.Dom.node with
@@ -670,7 +824,7 @@ let bind_host ~root ~editor ~scroller ~content ?input_events ?nonce
   in
   let scroll_into_view =
     Option.value scroll_into_view ~default:(fun target ->
-        Editor_scroll.apply ?covered ~scroller
+        Editor_scroll.apply ?covered ?line_at ~scroller
           ~coords_at:(fun side pos ->
             Option.map
               (fun (box : Core.rect) ->
@@ -692,7 +846,7 @@ let bind_host ~root ~editor ~scroller ~content ?input_events ?nonce
     Dom.scroll_top scroller <> before
   in
   let render_overlays, has_overlay_focus, overlay_rect, destroy_overlays =
-    bind_overlays ~root ~editor ~scroller ~content ~caret_rect
+    bind_overlays ~root ~editor ~scroller ~content ~caret_rect ~keys
       ~on_blur:(fun () ->
         Option.iter (fun view -> ignore (E.handle_event view (Event.plain "blur"))) !view)
   in
@@ -720,6 +874,7 @@ let bind_host ~root ~editor ~scroller ~content ?input_events ?nonce
       focus_panel = Panel_dom.focus panels;
       announce = Panel_dom.announce panels;
       mount_styles = (fun styles -> Style_mod_dom.mount root ?nonce styles);
+      tooltip_surface = Some tooltip_surface;
       read_layout;
       motion_geometry =
         (fun () ->
@@ -742,6 +897,7 @@ let bind_host ~root ~editor ~scroller ~content ?input_events ?nonce
         (fun ~editor:outer ~content:inner ->
           sync_attributes editor !editor_attrs outer;
           sync_attributes content !content_attrs inner;
+          sync_tooltip_theme ();
           editor_attrs := outer;
           content_attrs := inner);
       set_selection;
@@ -768,7 +924,10 @@ let bind_host ~root ~editor ~scroller ~content ?input_events ?nonce
         (fun () ->
           disposed := true;
           view := None;
+          last_written_selection := None;
           Option.iter Input.remove resize;
+          Option.iter Input.remove selection_changes;
+          Option.iter (fun disconnect -> disconnect ()) disconnect_layout;
           Hashtbl.iter
             (fun _ subscription -> Input.remove subscription)
             subscriptions;
@@ -781,17 +940,18 @@ let bind_host ~root ~editor ~scroller ~content ?input_events ?nonce
   let bind_view editor =
     if (not !disposed) && Option.is_none !view then (
       view := Some editor;
+      sync_tooltip_theme ();
       set_event_names !names)
   in
   (host, bind_view, set_selection)
 
-let bind ~root ~editor ~scroller ~content ?nonce ?measure_blocks ?position ?hit_test
-    ?caret_rect ?grapheme_rect ?line_direction ?covered ?scroll_into_view
-    ?destroy ~render () =
+let bind ~root ~editor ~scroller ~content ?nonce ?measure_blocks ?position
+    ?pos_from_dom ?hit_test ?caret_rect ?grapheme_rect ?line_direction ?line_at
+    ?hover_widget_at ?covered ?scroll_into_view ?destroy ~render () =
   let host, attach, _ =
     bind_host ~root ~editor ~scroller ~content ?nonce ?measure_blocks ?position
-      ?hit_test ?caret_rect ?grapheme_rect ?line_direction ?covered
-      ?scroll_into_view ?destroy ~render ()
+      ?pos_from_dom ?hit_test ?caret_rect ?grapheme_rect ?line_direction ?line_at
+      ?hover_widget_at ?covered ?scroll_into_view ?destroy ~render ()
   in
   (host, attach)
 
@@ -895,6 +1055,16 @@ let base_style =
               ];
             rule ".cm-content .cm-line"
               [ ("display", "block"); ("padding", "0 2px 0 6px") ];
+            rule ".cm-panels"
+              [
+                ("box-sizing", "border-box");
+                ("position", "sticky");
+                ("left", "0");
+                ("right", "0");
+                ("z-index", "300");
+              ];
+            rule ".cm-panels-top" [ ("top", "0") ];
+            rule ".cm-panels-bottom" [ ("bottom", "0") ];
             rule ".cm-content .cm-widgetBuffer"
               [
                 ("vertical-align", "text-top");
@@ -902,51 +1072,43 @@ let base_style =
                 ("width", "0");
                 ("display", "inline");
               ];
+            rule ".cm-tooltip"
+              [
+                ("z-index", "500");
+                ("box-sizing", "border-box");
+                ("border", "1px solid #bbb");
+                ("background-color", "#f5f5f5");
+              ];
+            rule ".cm-tooltip-section:not(:first-child)"
+              [ ("border-top", "1px solid #bbb") ];
+            rule ".cm-tooltip-arrow"
+              [
+                ("position", "absolute");
+                ("width", "14px");
+                ("height", "7px");
+                ("overflow", "hidden");
+                ("z-index", "-1");
+              ];
+            rule ".cm-tooltip-arrow::before,.cm-tooltip-arrow::after"
+              [
+                ("content", "''");
+                ("position", "absolute");
+                ("width", "0");
+                ("height", "0");
+                ("border-left", "7px solid transparent");
+                ("border-right", "7px solid transparent");
+              ];
+            rule ".cm-tooltip-above .cm-tooltip-arrow" [ ("bottom", "-7px") ];
+            rule ".cm-tooltip-below .cm-tooltip-arrow" [ ("top", "-7px") ];
+            rule ".cm-tooltip-above .cm-tooltip-arrow::before"
+              [ ("border-top", "7px solid #bbb") ];
+            rule ".cm-tooltip-above .cm-tooltip-arrow::after"
+              [ ("border-top", "7px solid #f5f5f5"); ("bottom", "1px") ];
+            rule ".cm-tooltip-below .cm-tooltip-arrow::before"
+              [ ("border-bottom", "7px solid #bbb") ];
+            rule ".cm-tooltip-below .cm-tooltip-arrow::after"
+              [ ("border-bottom", "7px solid #f5f5f5"); ("top", "1px") ];
           ]))
-
-type caret_position
-
-external caret_node : caret_position -> Dom.node = "offsetNode" [@@mel.get]
-external caret_offset : caret_position -> int = "offset" [@@mel.get]
-
-external caret_range_start : Geometry.scratch -> Dom.node = "startContainer"
-[@@mel.get]
-
-external caret_range_offset : Geometry.scratch -> int = "startOffset"
-[@@mel.get]
-
-external caret_position_at :
-  Dom.document -> float -> float -> caret_position option
-  = "caretPositionFromPoint"
-[@@mel.send] [@@mel.return null_to_opt]
-
-external caret_range_at :
-  Dom.document -> float -> float -> Geometry.scratch option
-  = "caretRangeFromPoint"
-[@@mel.send] [@@mel.return null_to_opt]
-
-let has_caret_position : Dom.document -> bool =
-  [%mel.raw
-    {| document => typeof document.caretPositionFromPoint == "function" |}]
-
-let has_caret_range : Dom.document -> bool =
-  [%mel.raw {| document => typeof document.caretRangeFromPoint == "function" |}]
-
-let caret_at document x y =
-  if has_caret_position document then
-    Option.map
-      (fun position ->
-        { Dom.node = caret_node position; offset = caret_offset position })
-      (caret_position_at document x y)
-  else if has_caret_range document then
-    Option.map
-      (fun range ->
-        {
-          Dom.node = caret_range_start range;
-          offset = caret_range_offset range;
-        })
-      (caret_range_at document x y)
-  else None
 
 external attribute : Dom.element -> string -> string option = "getAttribute"
 [@@mel.send] [@@mel.return null_to_opt]
@@ -1006,8 +1168,13 @@ type retained = {
    keep browser payload interpretation outside the shared EditorView. *)
 let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce
     ?edit_context () =
-  Style_mod_dom.mount root ?nonce [ Lazy.force base_style ];
+  Style_mod_dom.mount root ?nonce [ Lazy.force base_style; Editor_layer.styles () ];
   add_class (class_list scroller) "cm-scroller";
+  let gutter = Editor_gutter.host ~root ~scroller ~content ?nonce () in
+  let covered () =
+    Editor_gutter.covered gutter
+    @ Option.fold ~none:[] ~some:(fun extra -> extra ()) covered
+  in
   let document = Dom.document_of_root root in
   let window = Dom.window document in
   let keys = Key_event.detect window in
@@ -1064,6 +1231,7 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce
     Option.iter Editor_edit_context.detach !ec;
     Option.iter Editor_mobile.destroy !mobile;
     attached := None;
+    Editor_gutter.release gutter;
     Editor_render.destroy !renderer
   in
   let render (request : Core.render) =
@@ -1100,22 +1268,25 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce
   let dom_at_pos ~pos ~side = Editor_render.dom_at_pos !renderer ~pos ~side in
   let pos_from_dom point = Editor_render.pos_from_dom !renderer point in
   let position ~assoc pos = dom_at_pos ~pos ~side:assoc in
-  let caret_rect ~assoc pos =
-    Option.map view_rect
-      (Editor_render.coords_at_pos !renderer ~pos ~side:assoc ())
+  let hit_test ~precise p =
+    Option.bind !attached (fun view ->
+        Editor_render.hit_test !renderer ~viewport:(E.viewport view) ~precise
+          ~line_order:(E.measured_bidi_order view)
+          p)
   in
-  let hit_test ~precise:_ (p : Core.point) =
-    Option.bind (caret_at document p.x p.y) (fun point ->
-        Option.map
-          (fun pos ->
-            let assoc =
-              match (caret_rect ~assoc:(-1) pos, caret_rect ~assoc:1 pos) with
-              | Some before, Some after when before.bottom <= after.top ->
-                  if p.y >= (before.bottom +. after.top) /. 2. then 1 else -1
-              | _ -> if point.offset > 0 then -1 else 1
-            in
-            { Core.pos; assoc })
-          (pos_from_dom point))
+  let caret_rect ~assoc pos =
+    let rect =
+      match !attached with
+      | None -> Editor_render.coords_at_pos !renderer ~pos ~side:assoc ()
+      | Some view ->
+          let pos, side, rtl =
+            Editor_coordinates.caret
+              (E.measured_bidi_order view pos)
+              ~pos ~side:assoc
+          in
+          Editor_render.coords_at_pos !renderer ~rtl ~pos ~side ()
+    in
+    Option.map view_rect rect
   in
   let grapheme_rect pos =
     Option.map view_rect (Editor_render.coords_for_char !renderer ~pos)
@@ -1127,13 +1298,14 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce
             if property (computed_style window line) "direction" = "rtl" then
               Core.Right_to_left
             else Left_to_right)
-          (Editor_render.line_element !renderer ~pos))
+          (Editor_render.block_element !renderer ~pos))
   in
   let measure_blocks (range : Core.range) =
     Editor_render.measure_visible_line_heights !renderer ~from:range.from
       ~to_:range.to_
   in
   let editable state = State.Editor_state.facet state E.editable in
+  let last_written_selection = ref None in
   let selection state =
     State.Editor_selection.main (State.Editor_state.selection state)
   in
@@ -1250,8 +1422,30 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce
             !set_selection current;
             false
         | Some positions ->
-            E.observe_input_selection view (range_of_positions positions)
-            = E.Applied
+            (* A replacement can map multiple logical positions to one DOM
+               point. Keep the logical endpoint when that point did not move. *)
+            let positions =
+              match !last_written_selection with
+              | Some (range, (written : Selection.snapshot))
+                when Range.equal current range () ->
+                  let anchor =
+                    if same_point written.anchor snapshot.anchor then
+                      Range.anchor range
+                    else positions.anchor
+                  in
+                  let head =
+                    if same_point written.focus snapshot.focus then Range.head range
+                    else positions.head
+                  in
+                  { Dom_reader.anchor; head }
+              | _ -> positions
+            in
+            let applied =
+              E.observe_input_selection view (range_of_positions positions)
+              = E.Applied
+            in
+            if applied then last_focus := neg_infinity;
+            applied
         | None -> false)
   in
   let flush view =
@@ -1675,9 +1869,12 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce
             !mobile);
     }
   in
+  let line_at pos = Editor_render.line_element !renderer ~pos in
+  let hover_widget_at node = Editor_render.widget_at !renderer node in
   let host, attach, write_selection =
-    bind_host ~root ~editor ~scroller ~content ~input_events ?nonce ~measure_blocks
-      ~position ~hit_test ~caret_rect ~grapheme_rect ~line_direction ?covered
+    bind_host ~root ~editor ~scroller ~content ~input_events ?nonce
+      ~last_written_selection ~measure_blocks
+      ~position ~hit_test ~caret_rect ~grapheme_rect ~line_direction ~line_at ~hover_widget_at ~covered
       ~destroy ~render ()
   in
   set_selection := write_selection;
@@ -1813,6 +2010,8 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce
               !ec;
             request_context_measure ());
       attach view;
+      Editor_gutter.attach gutter view;
+      Editor_layer.attach ~editor ~scroller ~content view;
       request_context_measure ())
   in
   { host; attach; dom_at_pos; pos_from_dom }

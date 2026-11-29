@@ -86,7 +86,7 @@ implementation slices and their recorded runs.
 | Upstream workspace | Covered | Adapted | Blocked | Missing |
 | --- | ---: | ---: | ---: | ---: |
 | state | 172 | 0 | 0 | 0 |
-| view | 25 | 77 | 95 | 196 |
+| view | 122 | 260 | 11 | 0 |
 | language | 11 | 2 | 0 | 0 |
 | commands | 152 | 48 | 0 | 0 |
 | search | 49 | 0 | 0 | 0 |
@@ -105,7 +105,7 @@ implementation slices and their recorded runs.
 | lang-liquid | 0 | 0 | 0 | 26 |
 | lang-less | 0 | 0 | 0 | 21 |
 | lang-jinja | 0 | 0 | 0 | 37 |
-| **Total** | 409 | 160 | 123 | 507 |
+| **Total** | 506 | 343 | 39 | 311 |
 
 <!-- END GENERATED OCAML CASE COVERAGE -->
 
@@ -1140,7 +1140,10 @@ UTF-16 line geometry without materializing long lines.
 | `src/viewstate.ts` | `View_state`, `View_layout` | Viewports, visible ranges, selection windows, sparse heights, virtual line gaps, and scroll anchoring. |
 | `src/docview.ts`, `src/buildtile.ts`, `src/tile.ts` | `Doc_view`, `Build_tile`, `Tile`, `Doc_view_index` | Retained rendering windows and UTF-16 tile resolution. Native and Melange each provide an `Editor_render` and an `Editor_host`. |
 | `src/bidi.ts`, `src/cursor.ts`, `src/dom.ts` | `Bidi`, `Cursor`, `Scroll_target`, `Scroll_layout` | Bidirectional runs, grapheme and atomic-range motion, scroll alignment and snapshots. |
-| `src/panel.ts`, `src/gutter.ts`, `src/layer.ts`, `src/draw-selection.ts` | `Panel`, `Gutter`, `Layer`, `Draw_selection` | Shared semantic ordering, identity and selection geometry. Platform mounting and interaction are pending. |
+| `src/panel.ts` | `Panel`, `Editor_panel` | Panel ordering, reuse, lifecycle and mounting in the Native and Melange editor hosts. |
+| `src/gutter.ts` | `Gutter`, Melange `Editor_gutter` | Shared marker semantics and browser gutter mounting with measured rows, fixed columns and pointer events. Native toolkit gutter mounting remains open. |
+| `src/layer.ts`, `src/draw-selection.ts` | `Layer`, `Draw_selection`, Melange `Editor_layer` | Shared ordering, marker identity and selection geometry with browser mounting and custom cursor and selection layers. Native clients supply the drawing surface. |
+| `src/tooltip.ts` | `Tooltip`, `Tooltip_manager` | Tooltip positioning, hover sources, and mounted surfaces in the Native and Melange editor hosts. |
 
 All 24 display-free cases in [`test/test-heightmap.ts`](https://code.haverbeke.berlin/codemirror/view/src/commit/139478818ccfd18b2625d3b6a7e5449087065225/test/test-heightmap.ts)
 have counterparts in [`test_height_map.ml`](../test/upstream/view/test_height_map.ml).
@@ -1148,24 +1151,60 @@ All 24 cases (118 assertions) passed on native OCaml and on Melange with Node,
 along with nine supplemental invariants, via `dune runtest` and
 `dune build @melange-tests`.
 
-Of the 369 pinned View web cases, 227 have deterministic adaptations on both
-backends and one runs through the retained EditorView and its Chromium host.
-141 remain open, comprising 80 browser behavior cases, 57 browser-input
-adapter cases and four hover-tooltip cases. The [exact case inventory](view-web-case-coverage.md)
+Of the 369 pinned View web cases, 214 have deterministic adaptations on both
+backends and 98 run in Chromium. The 57 remaining cases require the
+browser-input adapter. The [exact case inventory](view-web-case-coverage.md)
 records each upstream title, source line, status and corresponding suite.
-The generated OCaml coverage table above recognizes literal test registrations.
-The case inventory also credits verified imperative and parameterized suites.
+The generated OCaml coverage table counts the 98 Chromium cases and 24
+HeightMap cases together as 122 covered View cases. It records the 214
+adaptations and 57 browser-input blockers by upstream case ID.
 
-The Melange adapter uses the existing DOM and Style_mod host. Trusted IME
-transactions, DOM mutation readback and repair, browser selection readback,
-mobile VisualViewport scroll fallback, and Firefox and Safari behavior remain
-open. Native geometry depends on the toolkit host. Per-line native text
-direction and inline virtual gap sizing need toolkit support.
+The Melange adapter uses the existing DOM and Style_mod host, including
+scoped editor and base themes. The tooltip suites exercise hover ordering and
+cancellation, placement, portal relocation, theme updates, and disposal. Native tooltip size
+changes use toolkit invalidation. Trusted IME transactions, DOM mutation
+readback and repair, and Firefox and Safari behavior remain open. A Chromium
+adapter contract verifies the fallback for a reduced VisualViewport. Real
+mobile pinch and on-screen keyboard scenarios remain unverified. Native
+per-line text direction and inline virtual gap sizing need toolkit support.
+The pinned View test tree has no gutter case. A supplemental Chromium test
+checks gutter row virtualization, fixed columns, scaled geometry, pointer
+targeting and marker reuse and cleanup.
+A supplemental Chromium layer and selection test checks scaled geometry,
+marker identity, cursor blink, extension reconfiguration, and canceling
+pending measurement when the editor state is replaced.
 
-An edit within one undecorated render window reuses unaffected line subtrees
-where UTF-16 offsets stay stable. Shifted tiles can retain host handles. Other
-window shapes and decorated updates still build the visible plan, and
-reconciliation still rebuilds the position and handle indexes.
+The bidi port detects a stalled reverse recursion with nested isolates and
+retries that line with logical isolate order. The pinned upstream algorithm
+failed to terminate on one of 20,000 differential samples. The port matched
+all 19,999 returning samples and has a regression for the stalled input.
+
+Document edits, decoration differences, and changed wrapper scopes narrow
+reconstruction to impacted render intervals. Decorated lines and separate
+render windows retain their unaffected subtrees at stable UTF-16 positions.
+Retained subtrees keep their block, leaf and handle entries. The top-level
+index still composes entries for the visible plan, and a shifted tile can
+reuse its host handle after reconstruction. Unsafe crossing boundaries fall
+back to rebuilding their containing scope.
+
+The retained benchmark (`dune build @view-retained-perf-native` and
+`@view-retained-perf-melange`) alternates one-code-unit edits and selection
+marks on a 20,000-line document with 40,000 syntax marks, two 300-line
+windows and one block wrapper. In 120 updates on macOS arm64, native took
+3.87 ms and allocated 16.66 MB incrementally, and took 603.99 ms and
+allocated 971.76 MB when rebuilding the visible plan. Melange on Node 24
+took 21.01 ms and sampled 54.20 MB incrementally, and took 1,036.57 ms
+and sampled 3.97 GB for rebuilding. The last update shares 593 top-level
+tiles incrementally and zero in the rebuild on both runtimes. These
+measurements use the same integer host. Chromium DOM identity is tested
+separately.
+
+A standalone Chromium 154 coordinate probe used the first 64 positions and
+ran 12,000 hit-test and caret-rectangle pairs per batch after a 5,000-pair
+warm-up. Three batches yielded medians of 243.2 ms on 120 short lines,
+1,123.5 ms on a 16K-unit line, and 1,120.3 ms on a 1M-unit line. Post-GC
+heap deltas were +75,504, +45,148 and +2,396 bytes respectively. The probe
+measured the rendered window and did not collect an upstream baseline.
 
 The [View performance suite](../test/perf/view/README.md) separates
 throughput from allocation reporting and shares its workloads between native

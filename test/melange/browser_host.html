@@ -46,6 +46,12 @@
     const { history, search } = await import("./output/test/melange/browser_commands_search.mjs")
     search()
     history()
+    const { run: runEditorLifecycle } = await import("./output/test/melange/browser_editor_lifecycle.mjs")
+    await runEditorLifecycle()
+    const { run: runEditorGutter } = await import("./output/test/melange/browser_editor_gutter.mjs")
+    await runEditorGutter()
+    const { run: runEditorLayer } = await import("./output/test/melange/browser_editor_layer.mjs")
+    runEditorLayer()
     result.dataset.status = "passed"
     result.textContent = "codemirror-ml Melange browser host contract passed"
   } catch (error) {

@@ -213,12 +213,36 @@ let input_and_ime () =
   destroy t;
   check (Host.surrounding_text t = None) "teardown clears surrounding text"
 
+let overlay_focus () =
+  let module Overlay = View.Overlay in
+  let overlay =
+    Overlay.make ~key:"focus-test" (Panel `Top)
+      (Overlay.element ~focus:true "button" [ Overlay.text "Accept" ])
+  in
+  let t =
+    Host.create ~bounds:(bounds 0. 0. 70. 40.) ~doc:(doc "abc")
+      ~extensions:(State.Facet.of_ View.Editor_view.overlays (fun _ -> [overlay])) ()
+  in
+  let view = editor t in
+  run t;
+  check (View.Editor_view.has_overlay_focus view) "overlay owns native focus";
+  let s = surface t in
+  let external_node = s.create Native.Surface.Element in
+  ignore
+    (Host.emit t ~target:external_node
+       (Input.Focus_changed { content_focused = false; window_focused = true }));
+  check (not (View.Editor_view.has_overlay_focus view))
+    "same-window focus outside the editor clears overlay focus";
+  s.release external_node;
+  destroy t
+
 let main () =
   layout_and_retention ();
   scrolling ();
   horizontal_line_gap ();
   scaled_scroll_anchor ();
   auxiliary_surfaces ();
-  input_and_ime ()
+  input_and_ime ();
+  overlay_focus ()
 
 let () = main ()
