@@ -22,9 +22,14 @@ external create_stylesheet : sheet_constructor -> unit array -> stylesheet = "co
 [@@mel.scope "Reflect"]
 external insert_rule : stylesheet -> Js.String.t -> int -> unit = "insertRule" [@@mel.send]
 
-external text_content : Dom.element -> Js.String.t -> unit = "textContent" [@@mel.set]
-external get_attribute : Dom.element -> string -> Js.String.t option =
-  "getAttribute"
+external insert_rule : stylesheet -> Js.String.t -> int -> unit = "insertRule"
+[@@mel.send]
+
+external text_content : Dom.element -> Js.String.t -> unit = "textContent"
+[@@mel.set]
+
+external get_attribute : Dom.element -> string -> Js.String.t option
+  = "getAttribute"
 [@@mel.send] [@@mel.return null_to_opt]
 
 type sink = Tag of Dom.element | Sheet of stylesheet
@@ -95,14 +100,17 @@ let mount root ?nonce modules =
           Dom.set_attribute element "nonce" value
       | _ -> ());
       let update = Style_mod.Registry.mount style_set.registry modules in
-      Option.iter (fun css -> text_content element (Utf16.decode_utf8 css)) update.css_text;
+      Option.iter
+        (fun css -> text_content element (Utf16.decode_utf8 css))
+        update.css_text;
       let node = Dom.node_of_element element in
       let target = tag_target root root_node in
       if not (Option.fold ~none:false ~some:(Dom.same_node target) (Dom.parent node)) then
         Dom.insert_before target node ~before:(Dom.first_child target)
   | Sheet sheet ->
       Style_mod.Registry.insert_rules style_set.registry modules
-        ~insert_rule:(fun ~index rule -> insert_rule sheet (Utf16.decode_utf8 rule) index);
+        ~insert_rule:(fun ~index rule ->
+          insert_rule sheet (Utf16.decode_utf8 rule) index);
       let sheets =
         match current_sheets root_node with
         | Some sheets -> sheets

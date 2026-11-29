@@ -69,7 +69,9 @@ let compile ~main ~scopes spec =
             let replacement =
               if next = start + 1 then main
               else
-                let scope = String.sub selector (start + 1) (next - start - 1) in
+                let scope =
+                  String.sub selector (start + 1) (next - start - 1)
+                in
                 match List.assoc_opt scope scopes with
                 | Some replacement -> replacement
                 | None -> raise (Unknown_scope ("&" ^ scope))

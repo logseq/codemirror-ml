@@ -54,10 +54,9 @@ val dark_class : string
 
 val compile_theme :
   class_name:string -> Style_mod.spec -> (Style_mod.t, compile_error) result
-(** Prefix descendant selectors with [class_name]. A bare [&] selects the
-    editor wrapper. *)
+(** Prefix descendant selectors with [class_name]. A bare [&] selects the editor
+    wrapper. *)
 
-val compile_base_theme :
-  Style_mod.spec -> (Style_mod.t, compile_error) result
+val compile_base_theme : Style_mod.spec -> (Style_mod.t, compile_error) result
 (** Scope selectors to the editor. [&light] and [&dark] select the editor
     wrapper only in the corresponding mode. *)

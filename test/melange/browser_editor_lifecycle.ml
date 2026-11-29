@@ -495,7 +495,8 @@ let scoped_theme =
           let set extension =
             dispatch view
               (State.Transaction.spec
-                 ~effects:[ State.Compartment.reconfigure compartment extension ]
+                 ~effects:
+                   [ State.Compartment.reconfigure compartment extension ]
                  ())
           in
           check "light base theme applies on mount"

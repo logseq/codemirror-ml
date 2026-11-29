@@ -67,8 +67,8 @@ let direction = function
   | Right_to_left -> Right_to_left
 
 let bind ?editor_node ?tooltip_keys:keys ?(measure_blocks = fun _ -> [])
-    ?covered ?scroll_into_view ?(destroy = fun () -> ()) (native : (_, _) Host.t)
-    ~render =
+    ?covered ?scroll_into_view ?(destroy = fun () -> ())
+    (native : (_, _) Host.t) ~render =
   let { Host.clock; geometry; input; surface } = native in
   let content = surface.root Surface.Content in
   let tooltip_surface, tooltip_target =
@@ -335,4 +335,5 @@ let bind_retained ?editor_node ?tooltip_keys ?widgets ?covered native =
     | block :: _ when block.range.from = range.from -> collect None blocks
     | _ -> []
   in
-  bind ?editor_node ?tooltip_keys ~measure_blocks ?covered ~destroy native ~render
+  bind ?editor_node ?tooltip_keys ~measure_blocks ?covered ~destroy native
+    ~render

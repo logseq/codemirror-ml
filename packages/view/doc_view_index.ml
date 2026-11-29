@@ -28,7 +28,8 @@ let tile entry = entry.top
 let build entries =
   let empty entry = Array.length entry.blocks = 0 in
   let entries =
-    if List.exists empty entries then List.filter (fun e -> not (empty e)) entries
+    if List.exists empty entries then
+      List.filter (fun e -> not (empty e)) entries
     else entries
   in
   Array.of_list entries

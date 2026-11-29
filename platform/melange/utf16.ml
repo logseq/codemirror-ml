@@ -47,10 +47,13 @@ type decoder_options
 module Bytes_array = Js.Typed_array.Uint8Array
 
 external decoder_options : ignoreBOM:bool -> decoder_options = "" [@@mel.obj]
+
 external text_decoder : string -> decoder_options -> decoder = "TextDecoder"
 [@@mel.new]
 
-external decode : decoder -> Bytes_array.t -> Js.String.t = "decode" [@@mel.send]
+external decode : decoder -> Bytes_array.t -> Js.String.t = "decode"
+[@@mel.send]
+
 external allocate_bytes : int -> Bytes_array.t = "Uint8Array" [@@mel.new]
 
 let decoder = lazy (text_decoder "utf-8" (decoder_options ~ignoreBOM:true))
@@ -62,9 +65,9 @@ let decode_utf8 input =
     index = length || (Char.code input.[index] < 128 && ascii (index + 1))
   in
   if ascii 0 then input
-  else (
+  else
     let bytes = allocate_bytes length in
     for index = 0 to length - 1 do
       Bytes_array.unsafe_set bytes index (Char.code input.[index])
     done;
-    decode (Lazy.force decoder) bytes)
+    decode (Lazy.force decoder) bytes

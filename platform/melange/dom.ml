@@ -82,9 +82,7 @@ let composed_parent node =
   if node_type node = 11 then
     Option.map node_of_element (shadow_host (shadow_of_node node))
   else
-    match assigned_slot node with
-    | Some _ as slot -> slot
-    | None -> parent node
+    match assigned_slot node with Some _ as slot -> slot | None -> parent node
 
 let rec root node =
   match node_type node with
