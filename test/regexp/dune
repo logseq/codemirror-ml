@@ -2,7 +2,6 @@
  (name regexp_differential)
  (package codemirror-ml)
  (modes native)
- (action (run %{test} --native))
  (libraries codemirror-ml.regexp.native))
 
 (melange.emit

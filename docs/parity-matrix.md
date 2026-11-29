@@ -211,10 +211,10 @@ and remain part of the View port.
 | ECMAScript `RegExp`, used by `search/src/regexp.ts`, language modules and legacy modes | [`Codemirror_regexp`](../src/regex/README.md) | A shared typed interface for the JavaScript runtime primitive, with separate native and Melange engines. The search cursor in `search/src/regexp.ts` and the search query and replacement policy in `search/src/search.ts` retain their own upstream module boundaries. |
 
 The [differential regexp tests](../test/regexp/README.md) cover the runtime
-primitive with 116 cases and 599 checks per backend. Melange matches Node 24.21.0
-on all checks. Native matches 593 checks and verifies exact alternate results
-for six checks across two cases. The CodeMirror package counts above track
-direct upstream tests.
+primitive with 126 cases and 641 checks per backend. Native and Melange match
+Node 24.21.0 on all checks, including zero-width matches inside surrogate
+pairs and case-insensitive Unicode set intersection with ASCII. The CodeMirror
+package counts above track direct upstream tests.
 
 ### Streamparser and language slices
 
@@ -401,12 +401,10 @@ full undo/redo in a one-million-unit document.
 
 Search uses the shared regexp interface backed by QuickJS in native builds and
 the host RegExp in Melange. It compiles with `gmu` and adds `i` for
-case-insensitive queries. The native engine has capture-count, group-name, and
-nesting limits. For example, Node 24 accepts 255 capture groups and 123-character
-ASCII group names, and native rejects those patterns. The
-[regexp compatibility notes](../src/regex/README.md) also record a difference
-for `\B` with `gu` on `1😀` (Node offset 2, native offset 3) and for
-`[\p{ASCII}&&\p{Letter}]` with `vi` on `K` (Node no match, native `[0, 1)`).
+case-insensitive queries. Native and Node 24.21.0 accept up to 32,767 explicit
+captures. The native parser grows group-name buffers and nesting stacks with
+the pattern. The [regexp compatibility notes](../src/regex/README.md) document
+engine resource ceilings and the remaining parser differences.
 Both targets run four
 [production search integration cases](../test/upstream/search/test_search_state.ml),
 five source-derived regexp cursor policy groups, and a regexp navigation trace.

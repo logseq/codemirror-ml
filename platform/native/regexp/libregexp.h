@@ -41,7 +41,7 @@
 #define LRE_RET_TIMEOUT      (-2)
 
 /* trailer length after the group name including the trailing '\0' */
-#define LRE_GROUP_NAME_TRAILER_LEN 2 
+#define LRE_GROUP_NAME_TRAILER_LEN 1
 
 uint8_t *lre_compile(int *plen, char *error_msg, int error_msg_size,
                      const char *buf, size_t buf_len, int re_flags,
@@ -56,8 +56,6 @@ int lre_exec(uint8_t **capture,
 
 int lre_parse_escape(const uint8_t **pp, int allow_utf16);
 
-/* must be provided by the user, return non zero if overflow */
-int lre_check_stack_overflow(void *opaque, size_t alloca_size);
 /* must be provided by the user, return non zero if time out */
 int lre_check_timeout(void *opaque);
 void *lre_realloc(void *opaque, void *ptr, size_t size);

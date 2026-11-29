@@ -29,21 +29,35 @@ also depend on the engine's backtracking for the supplied pattern.
 The Melange engine uses the host's `RegExp`, with the `d` flag for capture
 ranges. The native engine uses the standalone regexp component described in
 the [native backend](../../platform/native/regexp/README.md). The native
-engine has its own limits on capture count, group-name length and nesting.
-For example, Node 24 accepts 255 capturing groups or a 123-character ASCII
-group name, and the native engine rejects both. JavaScript object coercions
-and RegExp subclass hooks are outside the OCaml interface.
+engine accepts up to 32,767 explicit captures, matching
+[V8's constructor limit](https://github.com/nodejs/node/blob/v24.21.0/deps/v8/src/regexp/regexp-macro-assembler.h#L29-L34).
+Group names and parser stacks grow with the input. JavaScript object
+coercions and RegExp subclass hooks are outside the OCaml interface.
 
 The [differential suite](../../test/regexp/README.md) uses Node as the oracle
 for both implementations. The [benchmark](../../test/perf/regexp/README.md)
 measures cached scans and preparation of bounded views.
 Node and web hosts can use different Unicode data or RegExp implementations.
-Two observed differences against Node 24.21.0 are:
+In particular, the native `vi` implementation follows Node 24.21.0's
+observed behavior for ASCII properties and class strings. That V8 behavior
+for ASCII properties differs from the folding in
+[ECMAScript's CompileToCharSet](https://tc39.es/ecma262/#sec-compiletocharset).
 
-| Pattern, flags and subject | Node | Native |
-| --- | --- | --- |
-| `[\p{ASCII}&&\p{Letter}]`, `vi`, `K` | No match | Range `[0, 1)` |
-| `\B`, `gu`, `1😀` | First match at offset 2 | First match at offset 3 |
+Engine resource ceilings can differ on extreme inputs. On the reference
+host, a pattern made from 10,000 sequential `()` groups constructs in both
+engines, and Node 24.21.0 reports a stack overflow on first execution.
+Native executes the pattern and exposes all its captures. A `v` pattern
+consisting of 10,000 nested brackets around `x` hits V8's recursive parser
+[stack check](https://github.com/nodejs/node/blob/v24.21.0/deps/v8/src/regexp/regexp-parser.cc#L724-L735).
+Native compiles and matches it. Native still bounds source and bytecode
+size to fit the C engine's signed offsets and requires memory for its
+parser and backtracking stacks.
+
+The native parser also inherits two known syntax differences from QuickJS.
+It accepts duplicate names across some alternatives that can both match,
+such as `(?:(?<x>a)|b)(?<x>c)` with `u`. It accepts some negated Unicode
+sets whose string operands cancel, such as `[^\q{ab}--\q{ab}]` with `v`.
+Node 24.21.0 rejects both patterns at construction.
 
 Exhaustive language and legacy-mode corpus testing and editor-level
 integration remain follow-up work.

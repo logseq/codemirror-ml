@@ -6,6 +6,14 @@ assert.equal(process.versions.node.split(".")[0], "24", "Use Node.js 24");
 const raw = String.raw;
 const cases = [];
 
+const repeat = (fragment, count) => ({ fragment, count });
+
+function patternString(pattern) {
+  if (typeof pattern === "string") return pattern;
+  return pattern.map((part) =>
+    typeof part === "string" ? part : part.fragment.repeat(part.count)).join("");
+}
+
 function add(name, pattern, flags, input, options = {}) {
   cases.push({ name, pattern, flags, input, options });
 }
@@ -36,8 +44,14 @@ for (const flags of ["y", "gy"]) {
 }
 add("empty match at end", "$", "g", "a", { exec: [0, 1, 2], from: [1, 2] });
 add("non-word boundary from trailing surrogate", raw`\B`, "gu", "1" + astral, {
-  exec: [1, 2, 3],
-  from: [1, 2, 3],
+  exec: [undefined, 1, 2, 3],
+  from: [undefined, 1, 2, 3],
+  replace: ["|"],
+});
+add("sticky non-word boundary inside a surrogate pair", raw`\B`, "yvi",
+  "1" + astral + split, {
+    exec: [1, 2, 3, 4, 5],
+    from: [1, 2, 3],
 });
 add("empty document", ".*", "gmu", "");
 add("single vs multiline anchors", "^.*$", "g", "a\r\nb\u2028c\u2029");
@@ -82,6 +96,8 @@ add("complement case-folding u", raw`\P{Lowercase_Letter}+`, "giu", "AaKſ-1")
 add("complement case-folding v", raw`\P{Lowercase_Letter}+`, "giv", "AaKſ-1");
 add("Unicode set intersection", raw`[\p{ASCII}&&\p{Letter}]+`, "gv", "aΩz 9b");
 add("Unicode set intersection with Kelvin-sign folding", raw`[\p{ASCII}&&\p{Letter}]`, "vi", "K");
+add("Unicode ASCII properties partition unpaired surrogates and folded letters",
+  raw`(?<ascii>\p{ASCII})|(?<other>\P{ASCII})`, "gvi", "KkSs9KſΩ" + astral + "\ud800");
 add("Unicode set subtraction", raw`[\p{Script=Greek}--[αβ]]+`, "gv", "αβγδεζ");
 add("Unicode set string alternatives", raw`[\q{ab|abc|a}]+`, "gv", "zabcabab");
 add("Unicode property of strings", raw`\p{RGI_Emoji}`, "gv", "x👨‍👩‍👧‍👦👩🏻‍💻🇺🇳y");
@@ -174,26 +190,79 @@ invalid("invalid group name", "(?<1>a)", "u");
 invalid("unknown named backreference", raw`(?<a>x)\k<b>`, "u");
 invalid("missing backreference", raw`(a)\2`, "u");
 invalid("trailing backslash", "x\\", "");
+invalid("empty value for Unicode ASCII property", raw`\p{ASCII=}`, "vi");
+
+add("wide capture index survives backreference and reset", [
+  repeat("()", 255), raw`(?:(a)|b)+\256`,
+], "gu", "aba aa");
+add("maximum explicit captures", [repeat("()|", 32766), "()"], "u", "", {
+  from: [],
+});
+invalid("one over maximum explicit captures", [repeat("()", 32768)], "u");
+const longName = repeat("𐐀", 2048);
+add("long supplementary group name and forward and backward references", [
+  raw`\k<`, longName, ">(?<", longName, raw`>x)\k<`, longName, ">",
+], "u", "xx");
+add("deeply nested groups inside lookbehind", [
+  "(?<=a", repeat("(?:", 10000), "x", repeat(")", 10000), ")b",
+], "u", "axb");
+add("deeply nested counted repetitions", [
+  repeat("(?:", 512), "x", repeat("){1,2}?", 512),
+], "u", "x");
+add("deeply nested Unicode set intersection and subtraction", [
+  raw`[[\p{Letter}&&`, repeat("[", 1024), raw`\p{ASCII}`, repeat("]", 1024),
+  raw`]--[s\q{Q}]]`,
+], "gvi", "KkKſsSqQ");
 
 const list = (items, show) => "[" + items.map(show).join("; ") + "]";
 const option = (value, show) => value == null ? "None" : "Some (" + show(value) + ")";
-const units = (string) => {
+const literalUnits = (string) => {
   const values = [];
   for (let i = 0; i < string.length; i++) {
     values.push("0x" + string.charCodeAt(i).toString(16).padStart(4, "0"));
   }
   return "[|" + values.join("; ") + "|]";
 };
+const repeatedUnits = (fragment, count) =>
+  "(let part = " + literalUnits(fragment) + " in " +
+  "Array.concat (List.init " + count + " (fun _ -> part)))";
+const units = (string) => {
+  if (string.length >= 64) {
+    for (let width = 1; width <= 4; width++) {
+      if (string.length % width === 0) {
+        const fragment = string.slice(0, width);
+        const count = string.length / width;
+        if (fragment.repeat(count) === string) return repeatedUnits(fragment, count);
+      }
+    }
+  }
+  return literalUnits(string);
+};
 const span = ([start, stop]) => "(" + start + ", " + stop + ")";
 
+function patternUnits(pattern) {
+  if (typeof pattern === "string") return units(pattern);
+  return "(Array.concat " + list(pattern, (part) => {
+    if (typeof part === "string") return units(part);
+    return repeatedUnits(part.fragment, part.count);
+  }) + ")";
+}
+
 function matched({ indices }) {
-  const captures = list(indices, (index) => option(index, span));
+  const shown = indices.map((index) => option(index, span));
+  let suffix = shown.length - 1;
+  while (suffix > 0 && shown[suffix - 1] === shown[shown.length - 1]) suffix--;
+  const count = shown.length - suffix;
+  const captures = count < 32 ? list(shown, (index) => index) :
+    "(" + list(shown.slice(0, suffix), (index) => index) + " @ List.init " +
+    count + " (fun _ -> " + shown[shown.length - 1] + "))";
   const named = option(indices.groups, (groups) =>
     list(Object.entries(groups), ([key, index]) => "(" + units(key) + ", " + option(index, span) + ")"));
   return "{ span = " + span(indices[0]) + "; captures = " + captures + "; named_captures = " + named + " }";
 }
 
 function expectation({ name, pattern, flags, input, options, invalid }) {
+  pattern = patternString(pattern);
   if (invalid) {
     assert.throws(() => new RegExp(pattern, flags), SyntaxError, name);
     return "Invalid";
@@ -221,12 +290,13 @@ function expectation({ name, pattern, flags, input, options, invalid }) {
     checks.push("Replace (" + units(replacement) + ", " +
       units(input.replace(new RegExp(regexp), replacement)) + ")");
   }
-  return "Valid (" + units(input) + ", [\n      " + checks.join(";\n      ") + "\n    ])";
+  const operations = checks.length ? "[\n      " + checks.join(";\n      ") + "\n    ]" : "[]";
+  return "Valid (" + units(input) + ", " + operations + ")";
 }
 
 assert.equal(new Set(cases.map(({ name }) => name)).size, cases.length);
 const source = cases.map((entry) => "  { name = " + JSON.stringify(entry.name) +
-  "; pattern = " + units(entry.pattern) + "; flags = " + option(entry.flags, JSON.stringify) +
+  "; pattern = " + patternUnits(entry.pattern) + "; flags = " + option(entry.flags, JSON.stringify) +
   ";\n    expected = " + expectation(entry) + ";\n  };").join("\n");
 console.log("(* Generated by generate_fixtures.mjs with Node.js 24. *)\n" +
   "open Regexp_fixture\n\nlet cases : case list = [\n" + source + "\n]");
