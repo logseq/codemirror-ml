@@ -1,4 +1,4 @@
-(** Language discovery catalog from @codemirror/language-data 6.5.2. *)
+(** Modern language discovery catalog from @codemirror/language-data 6.5.2. *)
 
 module Text : Codemirror_ml_language.Language_description.Text
   with type t = Codemirror_unicode.Utf16.t
@@ -15,13 +15,6 @@ type sql_dialect =
   | Postgre_sql
   | Standard_sql
   | Sqlite
-
-type legacy_mode = private {
-  module_name : string;
-  export : string;
-}
-(** The submodule of [@codemirror/legacy-modes/mode/] and its named
-    stream parser export. *)
 
 type request =
   | Angular
@@ -45,9 +38,6 @@ type request =
   | Wast
   | Xml
   | Yaml
-  | Legacy of legacy_mode
-  | Legacy_asn1
-      (** Invoke the ASN.1 legacy stream parser factory with its defaults. *)
 
 type 'error load_error =
   | Unavailable of request
@@ -67,14 +57,13 @@ module Make (Async : Codemirror_ml_language.Language_description.Async) : sig
   type 'error loader =
     request ->
     (Codemirror_ml_language.Language.Support.t, 'error load_error) result Async.t
-  (** Resolve the requested factory or stream mode using host-selected async
+  (** Resolve the requested language factory using host-selected async
       operations. Serialize access and completion callbacks per description as
       specified by [Description.load]. *)
 
   val default_loader : 'error loader
-  (** Build production StreamLanguage support for legacy requests. Modern
-      requests return [Error (Unavailable request)]. A custom resolver can
-      delegate requests it does not provide to this function. *)
+  (** Return [Error (Unavailable request)]. A custom resolver can delegate
+      requests it does not provide to this function. *)
 
   val languages : ?load:'error loader -> unit -> 'error description list
   (** Create an independent ordered catalog with empty support caches. The

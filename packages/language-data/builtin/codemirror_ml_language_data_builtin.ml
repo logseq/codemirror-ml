@@ -7,8 +7,7 @@ let support : Data.request -> _ = function
   | Rust -> Some (Codemirror_ml_lang_rust.rust ())
   | Wast -> Some (Codemirror_ml_lang_wast.wast ())
   | Angular | Cpp | Go | Html | Javascript _ | Jinja | Less | Liquid
-  | Markdown | Php | Python | Sass _ | Sql _ | Vue | Xml | Yaml
-  | Legacy _ | Legacy_asn1 -> None
+  | Markdown | Php | Python | Sass _ | Sql _ | Vue | Xml | Yaml -> None
 
 module Make (Async : Codemirror_ml_language.Language_description.Async) = struct
   module Catalog = Data.Make (Async)
