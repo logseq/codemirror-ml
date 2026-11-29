@@ -29,10 +29,16 @@ let normalized_key raw : Keymap.event =
   let name = Keymap.key_of_utf16 text in
   let { Input.alt; ctrl; meta; shift } = Input.modifiers raw in
   let code = Input.key_code raw in
+  let base_key, shifted_key =
+    if code >= 65 && code <= 90 then
+      let name c = Some (Keymap.key_of_name (String.make 1 c)) in
+      (name (Char.chr (code + 32)), name (Char.chr code))
+    else (None, None)
+  in
   {
     key = name;
-    base_key = None;
-    shifted_key = None;
+    base_key;
+    shifted_key;
     modifiers = { alt; ctrl; meta; shift };
     is_modifier = (code >= 16 && code <= 20) || (code >= 91 && code <= 93);
   }

@@ -34,21 +34,11 @@ let read_field key = function
 
 let sizes = [ (4096, 1); (1_048_576, 1); (1_048_576, 1024) ]
 let iterations = 20_000
+let scheduler : Client.scheduler = { after = (fun ~ms:_ _ -> fun () -> ()) }
 
-let setup ~size ~files =
-  let uri = "file:///bench" in
-  let made_full_text = ref 0 and payload_bytes = ref 0 in
+let connect client =
+  let payload_bytes = ref 0 in
   let receive = ref (fun _ -> ()) in
-  let docs : doc Workspace.document_ops =
-    {
-      positions;
-      length;
-      text =
-        (fun doc ->
-          if doc.prefix <> "" then incr made_full_text;
-          doc.prefix ^ doc.tail);
-    }
-  in
   let transport : Client.transport =
     {
       subscribe =
@@ -76,23 +66,38 @@ let setup ~size ~files =
           | String "textDocument/didChange" -> (
               match read_field "contentChanges" (read_field "params" json) with
               | Array [ change ] -> (
-                  match read_field "text" change with
-                  | String text ->
-                      payload_bytes := !payload_bytes + String.length text
-                  | _ -> failwith "Expected text")
+                  match
+                    (read_field "range" change, read_field "text" change)
+                  with
+                  | Object _, String text when String.length text = 1 ->
+                      incr payload_bytes
+                  | _ -> failwith "Expected a one-byte incremental edit")
               | _ -> failwith "Expected one content change")
           | _ -> ());
           Ok ());
     }
   in
-  let workspace = Workspace.create docs change_ops in
-  let scheduler : Client.scheduler =
-    { after = (fun ~ms:_ _ -> fun () -> ()) }
-  in
-  let client = Client.create ~scheduler workspace in
   Client.connect client transport ~on_initialized:(function
     | Ok () -> ()
     | Error _ -> failwith "Initialize");
+  payload_bytes
+
+let setup ~size ~files =
+  let uri = "file:///bench" in
+  let made_full_text = ref 0 in
+  let docs : doc Workspace.document_ops =
+    {
+      positions;
+      length;
+      text =
+        (fun doc ->
+          if doc.prefix <> "" then incr made_full_text;
+          doc.prefix ^ doc.tail);
+    }
+  in
+  let workspace = Workspace.create docs change_ops in
+  let client = Client.create ~scheduler workspace in
+  let payload_bytes = connect client in
   let prefix = String.make (size - 1) 'x' in
   let before = { prefix; tail = "a" } and after = { prefix; tail = "b" } in
   let open_file uri doc =
@@ -128,4 +133,62 @@ let setup ~size ~files =
     done;
     if !made_full_text <> 0 || !payload_bytes <> iterations then
       failwith "Non-local sync";
+    !payload_bytes
+
+let setup_editor ~size ~files =
+  let module State = Codemirror_ml_state in
+  let module View = Codemirror_ml_view.Editor_view in
+  let uri = "file:///bench" in
+  let connection = Plugin.create ~scheduler () in
+  let client = Plugin.protocol_client connection in
+  let payload_bytes = connect client in
+  let doc =
+    (* Vary the number of lines while keeping each line bounded. *)
+    let line = State.Utf16.of_utf8 (String.make 127 'x') in
+    State.Text.of_lines
+      (List.init (size / 128) (fun _ -> line) @ [ State.Utf16.empty ])
+  in
+  let view =
+    View.create ~doc:(State.Change_set.Text doc)
+      ~extensions:(Plugin.extension connection ~uri ())
+      ~report_exception:(fun context exn ->
+        failwith (context ^ ": " ^ Printexc.to_string exn))
+      ()
+  in
+  for n = 1 to files - 1 do
+    match
+      Client.open_file client
+        ~uri:("file:///other/" ^ string_of_int n)
+        ~language_id:"text" State.Text.empty
+    with
+    | Ok () -> ()
+    | Error _ -> failwith "Open file"
+  done;
+  let edit ch =
+    let module Change = State.Change_set in
+    let changes =
+      Change.Edit
+        {
+          from = 0;
+          to_ = Some 1;
+          insert = Some (String (State.Utf16.of_utf8 ch));
+        }
+    in
+    [ State.Transaction.spec ~changes () ]
+  in
+  let a = edit "a" and b = edit "b" in
+  fun iterations ->
+    payload_bytes := 0;
+    for n = 1 to iterations do
+      let mapping = Client.workspace_mapping client in
+      (match View.dispatch_specs view (if n mod 2 = 0 then a else b) with
+      | Ok () -> ()
+      | Error _ -> failwith "Dispatch edit");
+      Client.sync client;
+      (match Client.map_pos mapping ~uri size with
+      | Some pos when pos = size -> ()
+      | _ -> failwith "Map position");
+      Client.destroy_mapping mapping
+    done;
+    if !payload_bytes <> iterations then failwith "Non-local editor sync";
     !payload_bytes

@@ -322,8 +322,28 @@ let run name test =
   | () -> Printf.printf "ok - %s\n" name
   | exception exn -> failwith (name ^ ": " ^ Printexc.to_string exn)
 
+let upstream_cases =
+  [
+    (43, "can connect to a server");
+    (48, "can open a file");
+    (55, "can update a file");
+    (64, "can update a file with multiple changes");
+    (74, "can close a file");
+    (83, "can open multiple files");
+    (94, "can provide mapping");
+    (109, "can provide mapping across syncs");
+    (126, "reports invalid methods");
+    (136, "can receive custom notifications");
+    (146, "can report unknown notifications");
+    (164, "routes exceptions from Transport.send to the request promise");
+    (195, "can convert to LSP positions");
+    (203, "can convert from positions");
+  ]
+
+let run_upstream line = run (List.assoc line upstream_cases)
+
 let () =
-  run "can connect to a server" (fun () ->
+  run_upstream 43 (fun () ->
       let f = setup () in
       equal Client.Initializing (Client.status f.client);
       (match f.server.sent with
@@ -340,14 +360,14 @@ let () =
         (Protocol.text_document_sync
            (some (Client.server_capabilities f.client))));
 
-  run "can open a file" (fun () ->
+  run_upstream 48 (fun () ->
       let f = setup () in
       open_doc f "stitchwort";
       equal false (Hashtbl.mem f.server.files uri);
       Server.flush f.server;
       equal "stitchwort" (server_text f ()));
 
-  run "can update a file" (fun () ->
+  run_upstream 55 (fun () ->
       let f = setup () in
       open_doc f "goldenrod";
       modify f [ edit 1 1 "-" ];
@@ -355,7 +375,7 @@ let () =
       Server.flush f.server;
       equal "g-oldenrod" (server_text f ()));
 
-  run "can update a file with multiple changes" (fun () ->
+  run_upstream 64 (fun () ->
       let f = setup () in
       let text = String.concat "" (List.init 1000 (fun _ -> "hawkweed\n")) in
       open_doc f text;
@@ -372,7 +392,7 @@ let () =
         (List.map (fun item -> string (field "text" item)) changes);
       equal ("<" ^ text ^ ">") (server_text f ()));
 
-  run "can close a file" (fun () ->
+  run_upstream 74 (fun () ->
       let f = setup () in
       open_doc f "cowleek";
       Server.flush f.server;
@@ -383,7 +403,7 @@ let () =
       let file = Workspace.get_file (Client.workspace f.client) uri |> some in
       equal 1 file.version);
 
-  run "can open multiple files" (fun () ->
+  run_upstream 83 (fun () ->
       let f = setup () and other = "file:///x" in
       open_doc f "elder";
       open_doc f ~uri:other "alfalfa";
@@ -420,10 +440,10 @@ let () =
     equal (Some expected) (Client.map_position mapping ~uri position);
     Client.destroy_mapping mapping
   in
-  run "can provide mapping" (fun () -> check_mapping false 3);
-  run "can provide mapping across syncs" (fun () -> check_mapping true 4);
+  run_upstream 94 (fun () -> check_mapping false 3);
+  run_upstream 109 (fun () -> check_mapping true 4);
 
-  run "reports invalid methods" (fun () ->
+  run_upstream 126 (fun () ->
       let f = setup () in
       let _, result = request f.client "none/such" (Object []) in
       Server.flush f.server;
@@ -440,7 +460,7 @@ let () =
     ignore (request f.client "custom/sendNotification" params);
     Server.flush f.server
   in
-  run "can receive custom notifications" (fun () ->
+  run_upstream 136 (fun () ->
       let received = ref None in
       let config =
         {
@@ -457,7 +477,7 @@ let () =
       trigger_note (setup ~config ());
       equal (Some note_params) !received);
 
-  run "can report unknown notifications" (fun () ->
+  run_upstream 146 (fun () ->
       let received = ref None in
       let on_event = function
         | Client.Unhandled_notification note -> received := note.params
@@ -466,20 +486,19 @@ let () =
       trigger_note (setup ~config:{ Client.default_config with on_event } ());
       equal (Some note_params) !received);
 
-  run "routes exceptions from Transport.send to the request completion"
-    (fun () ->
+  run_upstream 164 (fun () ->
       let f = setup () in
       Server.flush f.server;
       f.server.broken <- true;
       let _, result = request f.client "test" (Object []) in
       equal (Some (Error (Client.Transport_error "Broken Pipe"))) !result);
 
-  run "can convert to LSP positions" (fun () ->
+  run_upstream 195 (fun () ->
       let snapshot = ok (Pos.Snapshot.of_utf8 "one\ntwo\nthree") in
       let expected : Pos.t = { line = 1; character = 2 } in
       equal (Some expected) (Pos.to_position Pos.Snapshot.document snapshot 6));
 
-  run "can convert from positions" (fun () ->
+  run_upstream 203 (fun () ->
       let snapshot = ok (Pos.Snapshot.of_utf8 "one\ntwo\nthree") in
       let convert = Pos.from_position Pos.Snapshot.document snapshot in
       equal (Some 3) (convert { line = 0; character = 3 });

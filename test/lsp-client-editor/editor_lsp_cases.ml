@@ -3,4 +3,4 @@ let () =
     (fun (name, test) ->
       test ();
       Printf.printf "PASS %s\n%!" name)
-    Plugin_cases.cases
+    (Plugin_cases.cases @ Completion_cases.cases @ Tooltip_cases.cases)
