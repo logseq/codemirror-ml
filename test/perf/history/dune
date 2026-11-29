@@ -1,0 +1,28 @@
+(library
+ (name history_perf)
+ (modules bench)
+ (modes native melange)
+ (libraries codemirror-ml.commands codemirror-ml.state))
+
+(executable
+ (name native_main)
+ (modules native_main)
+ (modes native)
+ (libraries history_perf unix))
+
+(rule
+ (alias history-perf-native)
+ (action (run %{exe:native_main.exe})))
+
+(melange.emit
+ (target output)
+ (alias history-perf-compile)
+ (modules node_main)
+ (module_systems commonjs)
+ (preprocess (pps melange.ppx))
+ (libraries history_perf))
+
+(rule
+ (alias history-perf-melange)
+ (deps (alias history-perf-compile))
+ (action (run node --expose-gc %{dep:output/test/perf/history/node_main.js})))

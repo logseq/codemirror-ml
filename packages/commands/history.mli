@@ -63,6 +63,44 @@ module type Algebra = sig
       Returning [None] drops the effect. *)
 end
 
+(** Production history installed in [Codemirror_ml_state.Editor_state]. The
+    generic engine remains available to existing algebra clients. *)
+type t
+type config
+
+val configure :
+  ?min_depth:int ->
+  ?new_group_delay_ms:float ->
+  ?join_to_event:(Codemirror_ml_state.Transaction.t -> bool -> bool) ->
+  unit -> config
+val combine_config : config list -> config
+val default_config : config
+
+val isolate_history : isolation Codemirror_ml_state.Annotation.key
+val inverted_effects :
+  (Codemirror_ml_state.Transaction.t -> Codemirror_ml_state.State_effect.t list,
+   (Codemirror_ml_state.Transaction.t -> Codemirror_ml_state.State_effect.t list) list)
+    Codemirror_ml_state.Facet.t
+(** Inverters read the actual resolved transaction and its starting state.
+    Effects are stored in starting-document coordinates and mapped on rebase. *)
+
+val history_field : t Codemirror_ml_state.State_field.t
+(** Pass this field to [Editor_state.to_json] and [Editor_state.from_json] to
+    preserve both branches. Effects and grouping metadata are transient. *)
+val history : ?config:config -> unit -> Codemirror_ml_state.Extension.t
+(** Installs history storage and configuration. Hosts route native history
+    input events to the state commands below. *)
+
+val undo : Codemirror_ml_state.Editor_state.command
+val redo : Codemirror_ml_state.Editor_state.command
+val undo_selection : Codemirror_ml_state.Editor_state.command
+val redo_selection : Codemirror_ml_state.Editor_state.command
+val undo_depth : Codemirror_ml_state.Editor_state.t -> int
+val redo_depth : Codemirror_ml_state.Editor_state.t -> int
+val can_undo_selection : Codemirror_ml_state.Editor_state.t -> bool
+val can_redo_selection : Codemirror_ml_state.Editor_state.t -> bool
+val history_keymap : Command_descriptor.binding list
+
 module Make (A : Algebra) : sig
   type t
   type config
