@@ -1,5 +1,6 @@
 (* Display-free cases derived from CodeMirror View keymap.ts at
-   8a90c7f7cd110aab365568221c37a3faa12794b8. *)
+   8a90c7f7cd110aab365568221c37a3faa12794b8 and CodeMirror Commands
+   commands.ts at 2d2511920a7201ba65e3a9d86e5bd941aef8dc25. *)
 
 open Codemirror_ml_view
 open Keymap
@@ -254,10 +255,194 @@ let test_prefix_conflict () =
   check [ single; chord ];
   check [ chord; single ]
 
+let resolved_state_map platform state =
+  match state_map ~platform state with
+  | Ok map -> map
+  | Error (Prefix_conflict name) ->
+      failwith ("Unexpected state keymap prefix conflict: " ^ name)
+
+let test_state_dispatch () =
+  let open Codemirror_ml_state in
+  let live = ref (Editor_state.create ()) in
+  let transactions = ref [] in
+  let saw_catch_all = ref false in
+  let pressed = key_event ~modifiers:{ no_modifiers with ctrl = true } "a" in
+  let insert_tab =
+    state_command (fun ~state ~dispatch ->
+        (* Upstream insertTab with empty ranges, followed by a deliberate
+           fall-through to exercise keymap dispatch after a transaction. *)
+        let tab = Change_set.String (Utf16.of_utf8 "\t") in
+        let transaction =
+          Editor_state.update state
+            [
+              Editor_state.replace_selection state tab;
+              Transaction.spec ~scroll_into_view:true ~user_event:"input" ();
+            ]
+        in
+        dispatch transaction;
+        assert (List.hd !transactions == transaction);
+        assert (Utf16.to_utf8 (Editor_state.slice_doc !live ()) = "a\t😀\tb!");
+        false)
+  in
+  let any ~state ~dispatch:_ event =
+    assert (not !saw_catch_all);
+    assert (event == pressed);
+    assert (state == !live);
+    assert (Utf16.to_utf8 (Editor_state.slice_doc state ()) = "a\t😀\tb!");
+    saw_catch_all := true;
+    Pass
+  in
+  let select_all =
+    state_command (fun ~state ~dispatch ->
+        (* Upstream standardKeymap's Mod-a -> selectAll. *)
+        assert !saw_catch_all;
+        let head = Text.length (Editor_state.doc state) in
+        dispatch
+          (Editor_state.update state
+             [
+               Transaction.spec
+                 ~selection:(Editor_selection.single ~head 0)
+                 ~user_event:"select" ();
+             ]);
+        true)
+  in
+  let key = shortcut_name "Mod-a" in
+  let initial =
+    Editor_state.create
+      ~doc:(Change_set.String (Utf16.of_utf8 "a😀b"))
+      ~selection:
+        (Editor_selection.create ~main_index:1
+           [ Selection_range.cursor 1; Selection_range.cursor 3 ])
+      ~extensions:
+        (Extension.group
+           [
+             Facet.of_ Editor_state.allow_multiple_selections true;
+             Facet.of_ keymap
+               [ state_binding ~key ~run:select_all ~stop_propagation:true () ];
+             Precedence.high
+               (Facet.of_ keymap
+                  [
+                    state_binding ~key ~run:insert_tab ();
+                    state_binding ~key ~run:insert_tab ();
+                    state_binding ~any ();
+                  ]);
+           ])
+      ()
+  in
+  live := initial;
+  let dispatch_transaction transaction =
+    assert (Transaction.start_state transaction == !live);
+    transactions := transaction :: !transactions;
+    live := Transaction.state transaction;
+    if Transaction.doc_changed transaction then
+      (* A host can bring the editor up to a more recent state while applying
+         a command's transaction. Fallbacks must read that state. *)
+      let changes =
+        Change_set.Edit
+          {
+            from = Text.length (Editor_state.doc !live);
+            to_ = None;
+            insert = Some (Change_set.String (Utf16.of_utf8 "!"));
+          }
+      in
+      live :=
+        Transaction.state
+          (Editor_state.update !live [ Transaction.spec ~changes () ])
+  in
+  let result =
+    dispatch_state
+      (resolved_state_map Linux !live)
+      (create_context ()) ~now_ms:0. ~editor:(create_editor_id ()) pressed
+      ~state:(fun () -> !live)
+      ~dispatch_transaction
+  in
+  assert (result.handled && result.prevent_default && result.stop_propagation);
+  match List.rev !transactions with
+  | [ tab; select ] ->
+      assert (Transaction.start_state tab == initial);
+      assert (Transaction.is_user_event tab "input");
+      assert (Transaction.scroll_into_view tab);
+      let cursors = Editor_selection.ranges (Transaction.new_selection tab) in
+      assert (List.map Selection_range.head cursors = [ 2; 5 ]);
+      assert (Editor_selection.main_index (Transaction.new_selection tab) = 1);
+      assert (Transaction.is_user_event select "select");
+      assert (not (Transaction.doc_changed select));
+      assert (Transaction.state select == !live);
+      let main = Editor_selection.main (Editor_state.selection !live) in
+      assert (Selection_range.anchor main = 0 && Selection_range.head main = 7)
+  | _ -> failwith "Expected one tab transaction followed by one selection"
+
+let test_state_keymap_reconfiguration () =
+  let open Codemirror_ml_state in
+  let compartment = Compartment.create () in
+  let chord = shortcut_name "Mod-k x" in
+  let original = [ state_binding ~key:chord () ] in
+  let initial =
+    Editor_state.create
+      ~doc:(Change_set.String (Utf16.of_utf8 "😀"))
+      ~extensions:(Compartment.of_ compartment (Facet.of_ keymap original))
+      ()
+  in
+  let initial_map = resolved_state_map Linux initial in
+  let mac_map = resolved_state_map Mac initial in
+  assert (initial_map != mac_map);
+  let reconfigure state bindings =
+    let effects =
+      [ Compartment.reconfigure compartment (Facet.of_ keymap bindings) ]
+    in
+    Transaction.state
+      (Editor_state.update state [ Transaction.spec ~effects () ])
+  in
+  let same = reconfigure initial original in
+  assert (resolved_state_map Linux same == initial_map);
+  assert (resolved_state_map Mac same == mac_map);
+  let context = create_context () and editor = create_editor_id () in
+  let live = ref same in
+  let press now_ms key =
+    dispatch_state
+      (resolved_state_map Linux !live)
+      context ~now_ms ~editor key
+      ~state:(fun () -> !live)
+      ~dispatch_transaction:(fun transaction ->
+        live := Transaction.state transaction)
+  in
+  let prefix =
+    press 0. (key_event ~modifiers:{ no_modifiers with ctrl = true } "k")
+  in
+  assert (prefix.handled && prefix.prevent_default);
+  let cursor_doc_end =
+    state_command (fun ~state ~dispatch ->
+        let selection =
+          Editor_selection.single (Text.length (Editor_state.doc state))
+        in
+        dispatch
+          (Editor_state.update state
+             [
+               Transaction.spec ~selection ~scroll_into_view:true
+                 ~user_event:"select" ();
+             ]);
+        true)
+  in
+  live :=
+    reconfigure same
+      [
+        (* Allocate a separate terminal first so the chord's trie node changes. *)
+        state_binding ~key:(shortcut_name "a") ();
+        state_binding ~key:chord ~run:cursor_doc_end ();
+      ];
+  assert (resolved_state_map Linux !live != initial_map);
+  let result = press 1. (key_event "x") in
+  assert (
+    result.handled && result.prevent_default && not result.stop_propagation);
+  let main = Editor_selection.main (Editor_state.selection !live) in
+  assert (Selection_range.anchor main = 2 && Selection_range.head main = 2)
+
 let () =
   test_platform_and_grammar ();
   test_precedence_and_cancellation ();
   test_character_fallbacks ();
   test_altgr_and_option ();
   test_chords ();
-  test_prefix_conflict ()
+  test_prefix_conflict ();
+  test_state_dispatch ();
+  test_state_keymap_reconfiguration ()

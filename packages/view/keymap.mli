@@ -1,7 +1,6 @@
 (** Platform-independent key binding compilation and key-down dispatch.
 
-    Hosts determine key names, focus scope, and the ordering of keymap facets
-    before calling this module. *)
+    Hosts determine key names, focus scope, and the active platform. *)
 
 type platform = Mac | Windows | Linux | Other
 type modifier = Alt | Ctrl | Meta | Shift | Mod
@@ -110,3 +109,66 @@ val dispatch :
     expire after 4,000 ms. Reusing a command ID deduplicates regular callbacks
     within one dispatch. Catch-alls registered after a specific key can run
     again as fallback if their key-specific invocation passed. *)
+
+type state_command
+
+val state_command : Codemirror_ml_state.Editor_state.command -> state_command
+(** Wrap a command once and reuse the returned handle across its bindings to
+    preserve upstream command deduplication within one key event. *)
+
+type state_event_command =
+  state:Codemirror_ml_state.Editor_state.t ->
+  dispatch:(Codemirror_ml_state.Transaction.t -> unit) ->
+  event ->
+  command_outcome
+
+type state_binding
+
+val state_binding :
+  ?key:shortcut ->
+  ?mac:shortcut ->
+  ?windows:shortcut ->
+  ?linux:shortcut ->
+  ?run:state_command ->
+  ?shift:state_command ->
+  ?any:state_event_command ->
+  ?scopes:scope list ->
+  ?prevent_default:bool ->
+  ?stop_propagation:bool ->
+  unit ->
+  state_binding
+(** Shortcut, scope and cancellation semantics are the same as [binding].
+    Catch-alls receive the normalized event and run in registration order. *)
+
+type state_keymaps
+
+val keymap : (state_binding list, state_keymaps) Codemirror_ml_state.Facet.t
+(** Each input is one ordered binding group. State extension precedence orders
+    the groups, then dispatch respects the order inside each group. *)
+
+type state_map
+
+val state_map :
+  platform:platform ->
+  Codemirror_ml_state.Editor_state.t ->
+  (state_map, compile_error) result
+(** Resolve from the current state at the start of each key event. Each platform
+    has a cached compilation result for the facet output. Derived states with
+    the same ordered group identities reuse that output. Reuse group lists when
+    reconfiguring with the same bindings. *)
+
+val dispatch_state :
+  state_map ->
+  context ->
+  now_ms:float ->
+  editor:editor_id ->
+  ?scope:scope ->
+  event ->
+  state:(unit -> Codemirror_ml_state.Editor_state.t) ->
+  dispatch_transaction:(Codemirror_ml_state.Transaction.t -> unit) ->
+  dispatch_result
+(** Run the resolved map for this event, reading the live state before every
+    callback. Transactions go directly to [dispatch_transaction] in call order,
+    including transactions from commands that return [false]. The host owns
+    transaction application and must expose synchronous updates through [state]
+    before the next callback. The host applies the returned event effects. *)
