@@ -34,7 +34,7 @@ val update :
   ?changes:Codemirror_ml_state.Change_desc.t ->
   ?block_wrappers:Codemirror_ml_view.Tile.Block_wrapper.set list ->
   ?allow_block:(int -> bool) ->
-  ?composition:(int * int * Dom.node) ->
+  ?composition:int * int * Dom.node ->
   doc:Codemirror_ml_state.Text.t ->
   ranges:(int * int) list ->
   decorations:Codemirror_ml_view.Decoration.set list ->

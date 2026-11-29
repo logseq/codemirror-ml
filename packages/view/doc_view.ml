@@ -331,7 +331,8 @@ let clear t =
     (fun () -> t.host.set_children t.root [])
 
 let same_input (a : input) (b : input) =
-  a.doc == b.doc && a.ranges = b.ranges && a.composition = b.composition
+  a.doc == b.doc && a.ranges = b.ranges
+  && a.composition = b.composition
   && ((a.plain && b.plain)
      || List.equal ( == ) a.decorations b.decorations
         && List.equal ( == ) a.wrappers b.wrappers)
@@ -404,8 +405,8 @@ let index_retained host handles =
   in
   List.iter index
 
-let update t ?changes ?(block_wrappers = []) ?allow_block ?composition ~doc ~ranges
-    ~decorations () =
+let update t ?changes ?(block_wrappers = []) ?allow_block ?composition ~doc
+    ~ranges ~decorations () =
   if t.busy || t.destroyed then invalid_arg "Doc_view.update: unavailable view";
   let length = Text.length doc in
   let ranges = Build_tile.normalize ~length ranges in
@@ -421,7 +422,14 @@ let update t ?changes ?(block_wrappers = []) ?allow_block ?composition ~doc ~ran
       composition
   in
   let input =
-    { doc; ranges; decorations; wrappers = block_wrappers; plain; composition = identity }
+    {
+      doc;
+      ranges;
+      decorations;
+      wrappers = block_wrappers;
+      plain;
+      composition = identity;
+    }
   in
   (match (t.previous, changes) with
   | Some before, Some changes
@@ -441,8 +449,10 @@ let update t ?changes ?(block_wrappers = []) ?allow_block ?composition ~doc ~ran
         let work =
           let previous =
             match t.previous with
-            | Some previous when Option.is_some previous.composition
-                                 && Option.is_none identity -> None
+            | Some previous
+              when Option.is_some previous.composition
+                   && Option.is_none identity ->
+                None
             | previous -> previous
           in
           match plain_update previous input edits t.tiles with

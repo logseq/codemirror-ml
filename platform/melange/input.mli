@@ -6,8 +6,12 @@ type 'kind name
 type subscription
 
 val listen :
-  ?capture:bool -> ?passive:bool ->
-  Dom.event_target -> 'kind name -> ('kind event -> unit) -> subscription
+  ?capture:bool ->
+  ?passive:bool ->
+  Dom.event_target ->
+  'kind name ->
+  ('kind event -> unit) ->
+  subscription
 
 val remove : subscription -> unit
 (** Remove the exact registration. Repeated removal is safe. *)
@@ -40,7 +44,6 @@ val dragover : [ `Drag ] name
 val dragleave : [ `Drag ] name
 val drop : [ `Drag ] name
 val plain : string -> [ `Plain ] name
-
 val target : 'kind event -> Dom.event_target option
 val default_prevented : 'kind event -> bool
 val prevent_default : 'kind event -> unit
@@ -69,7 +72,6 @@ val touch_count : touches -> int
 val touch_at : touches -> int -> touch option
 val touch_x : touch -> float
 val touch_y : touch -> float
-
 val input_type : [ `Text_input ] event -> string
 val input_data : [ `Text_input ] event -> Utf16.t option
 val target_ranges : [ `Text_input ] event -> Dom.dom_range array

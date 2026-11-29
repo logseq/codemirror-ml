@@ -171,40 +171,47 @@ The remaining cases use live browser offsetLeft values as the bidi reference.
 
 [Pinned source](https://code.haverbeke.berlin/codemirror/view/src/commit/139478818ccfd18b2625d3b6a7e5449087065225/test/webtest-composition.ts)
 
-The trusted composition event and DOM mutation sequence is pending in Editor_host.
+The [retained Chromium fixture](../test/melange/browser_editor_input.ml) drives
+real DOM text mutations and selection with synthetic composition events. The
+[fake host](../test/upstream/view/editor_input/editor_input_cases.ml) adapts
+16 cases to normalized edits and State transactions (lines 79, 88, 97, 105,
+116, 126, 140, 244, 254, 264, 283, 315, 325, 348, 358 and 368). The four
+fake-host-only cases lack DOM retention assertions through line changes.
+The blocked cases require retaining the native composition across
+decoration, widget or browser-created wrapper changes.
 
 | Line | Status | Upstream title |
 | ---: | --- | --- |
-| 79 | Browser input adapter | Composition supports composition on an empty line |
-| 88 | Browser input adapter | Composition supports composition at end of line in existing node |
-| 97 | Browser input adapter | Composition supports composition at end of line in a new node |
-| 105 | Browser input adapter | Composition supports composition at start of line in a new node |
-| 116 | Browser input adapter | Composition supports composition inside existing text |
-| 126 | Browser input adapter | Composition can deal with Android-style newline-after-composition |
-| 140 | Browser input adapter | Composition handles replacement of existing words |
-| 149 | Browser input adapter | Composition doesn't get interrupted by changes in decorations |
-| 157 | Browser input adapter | Composition works inside highlighted text |
-| 166 | Browser input adapter | Composition can handle compositions spanning multiple tokens |
-| 179 | Browser input adapter | Composition doesn't overwrite widgets next to the composition |
-| 190 | Browser input adapter | Composition works for composition in the middle of a mark |
-| 201 | Browser input adapter | Composition works when composition rewraps the middle of a mark |
-| 220 | Browser input adapter | Composition cancels composition when a change fully overlaps with it |
-| 228 | Browser input adapter | Composition cancels composition when a change partially overlaps with it |
-| 236 | Browser input adapter | Composition cancels composition when a change happens inside of it |
-| 244 | Browser input adapter | Composition doesn't cancel composition when a change happens elsewhere |
-| 254 | Browser input adapter | Composition doesn't cancel composition when the composition is moved into a new line |
-| 264 | Browser input adapter | Composition doesn't cancel composition when a line break is inserted in front of it |
-| 274 | Browser input adapter | Composition works before a block widget |
-| 283 | Browser input adapter | Composition properly handles line break insertion at end of composition |
-| 291 | Browser input adapter | Composition can handle browsers inserting new wrapper nodes around the composition |
-| 302 | Browser input adapter | Composition can handle siblings being moved into a new wrapper |
-| 315 | Browser input adapter | Composition doesn't cancel composition when a newline is added immediately in front |
-| 325 | Browser input adapter | Composition handles compositions rapidly following each other |
-| 348 | Browser input adapter | Composition applies compositions at secondary cursors |
-| 358 | Browser input adapter | Composition applies compositions at secondary cursors even when the change is before the cursor |
-| 368 | Browser input adapter | Composition doesn't try to apply multi-cursor composition in a single node |
-| 377 | Browser input adapter | Composition can handle IME merging spans |
-| 404 | Browser input adapter | Composition can handle IME extending text nodes |
+| 79 | Chromium EditorView | Composition supports composition on an empty line |
+| 88 | Chromium EditorView | Composition supports composition at end of line in existing node |
+| 97 | Chromium EditorView | Composition supports composition at end of line in a new node |
+| 105 | Chromium EditorView | Composition supports composition at start of line in a new node |
+| 116 | Chromium EditorView | Composition supports composition inside existing text |
+| 126 | Chromium EditorView | Composition can deal with Android-style newline-after-composition |
+| 140 | Chromium EditorView | Composition handles replacement of existing words |
+| 149 | Blocked | Composition doesn't get interrupted by changes in decorations |
+| 157 | Blocked | Composition works inside highlighted text |
+| 166 | Blocked | Composition can handle compositions spanning multiple tokens |
+| 179 | Blocked | Composition doesn't overwrite widgets next to the composition |
+| 190 | Blocked | Composition works for composition in the middle of a mark |
+| 201 | Blocked | Composition works when composition rewraps the middle of a mark |
+| 220 | Chromium EditorView | Composition cancels composition when a change fully overlaps with it |
+| 228 | Chromium EditorView | Composition cancels composition when a change partially overlaps with it |
+| 236 | Chromium EditorView | Composition cancels composition when a change happens inside of it |
+| 244 | Chromium EditorView | Composition doesn't cancel composition when a change happens elsewhere |
+| 254 | Fake host only | Composition doesn't cancel composition when the composition is moved into a new line |
+| 264 | Fake host only | Composition doesn't cancel composition when a line break is inserted in front of it |
+| 274 | Blocked | Composition works before a block widget |
+| 283 | Fake host only | Composition properly handles line break insertion at end of composition |
+| 291 | Blocked | Composition can handle browsers inserting new wrapper nodes around the composition |
+| 302 | Blocked | Composition can handle siblings being moved into a new wrapper |
+| 315 | Fake host only | Composition doesn't cancel composition when a newline is added immediately in front |
+| 325 | Chromium EditorView | Composition handles compositions rapidly following each other |
+| 348 | Chromium EditorView | Composition applies compositions at secondary cursors |
+| 358 | Chromium EditorView | Composition applies compositions at secondary cursors even when the change is before the cursor |
+| 368 | Chromium EditorView | Composition doesn't try to apply multi-cursor composition in a single node |
+| 377 | Blocked | Composition can handle IME merging spans |
+| 404 | Blocked | Composition can handle IME extending text nodes |
 
 ## webtest-coords.ts
 
@@ -262,37 +269,43 @@ Requires computed editor and per-line CSS direction.
 
 [Pinned source](https://code.haverbeke.berlin/codemirror/view/src/commit/139478818ccfd18b2625d3b6a7e5449087065225/test/webtest-domchange.ts)
 
-DOM mutation observation, selection readback and applying the resulting input transaction are pending in Editor_host.
+The [Chromium DOM reader fixture](../test/melange/browser_dom_reader.ml)
+executes all 27 scenarios through real mutations, retained rendering, and
+shared State transactions. The [retained Chromium fixture](../test/melange/browser_editor_input.ml)
+also drives the production host listeners for the EditorView rows. The
+[fake host](../test/upstream/view/editor_input/editor_input_cases.ml) covers
+State and selection assertions at lines 11, 18, 26, 33, 42, 52, 59, 67, 75,
+83, 91, 99, 107, 114, 187, 197, 205 and 215.
 
 | Line | Status | Upstream title |
 | ---: | --- | --- |
-| 11 | Browser input adapter | DOM changes notices text changes |
-| 18 | Browser input adapter | DOM changes handles browser enter behavior |
-| 26 | Browser input adapter | DOM changes supports deleting lines |
-| 33 | Browser input adapter | DOM changes can deal with large insertions |
-| 42 | Browser input adapter | DOM changes properly handles selection for ambiguous backspace |
-| 52 | Browser input adapter | DOM changes notices text changes at the end of a long document |
-| 59 | Browser input adapter | DOM changes handles replacing a selection with a prefix of itself |
-| 67 | Browser input adapter | DOM changes handles replacing a selection with a suffix of itself |
-| 75 | Browser input adapter | DOM changes handles replacing a selection with a prefix of itself and something else |
-| 83 | Browser input adapter | DOM changes handles replacing a selection with a suffix of itself and something else |
-| 91 | Browser input adapter | DOM changes handles replacing a selection with new content that shares a prefix and a suffix |
-| 99 | Browser input adapter | DOM changes handles appending |
-| 107 | Browser input adapter | DOM changes handles deleting the first line and the newline after it |
-| 114 | Browser input adapter | DOM changes handles deleting a line with an empty line after it |
-| 121 | Browser input adapter | DOM changes doesn't drop collapsed text |
-| 133 | Browser input adapter | DOM changes preserves text nodes when edited in the middle |
-| 140 | Browser input adapter | DOM changes preserves text nodes when edited at the start |
-| 147 | Browser input adapter | DOM changes preserves text nodes when edited at the end |
-| 154 | Browser input adapter | DOM changes doesn't insert newlines for block widgets |
-| 169 | Browser input adapter | DOM changes correctly handles changes ending on a widget |
-| 187 | Browser input adapter | DOM changes calls input handlers |
-| 197 | Browser input adapter | DOM changes ignores dom-changes in read-only mode |
-| 205 | Browser input adapter | DOM changes can handle crlf insertion |
-| 215 | Browser input adapter | DOM changes works when line breaks are multiple characters |
-| 225 | Browser input adapter | DOM changes doesn't insert a newline after a block widget |
-| 237 | Browser input adapter | DOM changes can repair attributes on lines |
-| 247 | Browser input adapter | DOM changes can repair attributes on marks |
+| 11 | Chromium EditorView and reader | DOM changes notices text changes |
+| 18 | Chromium EditorView and reader | DOM changes handles browser enter behavior |
+| 26 | Chromium EditorView and reader | DOM changes supports deleting lines |
+| 33 | Chromium EditorView and reader | DOM changes can deal with large insertions |
+| 42 | Chromium EditorView and reader | DOM changes properly handles selection for ambiguous backspace |
+| 52 | Chromium EditorView and reader | DOM changes notices text changes at the end of a long document |
+| 59 | Chromium EditorView and reader | DOM changes handles replacing a selection with a prefix of itself |
+| 67 | Chromium EditorView and reader | DOM changes handles replacing a selection with a suffix of itself |
+| 75 | Chromium EditorView and reader | DOM changes handles replacing a selection with a prefix of itself and something else |
+| 83 | Chromium EditorView and reader | DOM changes handles replacing a selection with a suffix of itself and something else |
+| 91 | Chromium EditorView and reader | DOM changes handles replacing a selection with new content that shares a prefix and a suffix |
+| 99 | Chromium EditorView and reader | DOM changes handles appending |
+| 107 | Chromium EditorView and reader | DOM changes handles deleting the first line and the newline after it |
+| 114 | Chromium EditorView and reader | DOM changes handles deleting a line with an empty line after it |
+| 121 | Chromium reader | DOM changes doesn't drop collapsed text |
+| 133 | Chromium reader | DOM changes preserves text nodes when edited in the middle |
+| 140 | Chromium reader | DOM changes preserves text nodes when edited at the start |
+| 147 | Chromium reader | DOM changes preserves text nodes when edited at the end |
+| 154 | Chromium reader | DOM changes doesn't insert newlines for block widgets |
+| 169 | Chromium reader | DOM changes correctly handles changes ending on a widget |
+| 187 | Chromium EditorView and reader | DOM changes calls input handlers |
+| 197 | Chromium EditorView and reader | DOM changes ignores dom-changes in read-only mode |
+| 205 | Chromium EditorView and reader | DOM changes can handle crlf insertion |
+| 215 | Chromium EditorView and reader | DOM changes works when line breaks are multiple characters |
+| 225 | Chromium reader | DOM changes doesn't insert a newline after a block widget |
+| 237 | Chromium EditorView and reader | DOM changes can repair attributes on lines |
+| 247 | Chromium EditorView and reader | DOM changes can repair attributes on marks |
 
 ## webtest-draw-decoration.ts
 
@@ -447,15 +460,19 @@ The two open drawing cases require late DOM attachment observation and shadow-ro
 [Pinned source](https://code.haverbeke.berlin/codemirror/view/src/commit/139478818ccfd18b2625d3b6a7e5449087065225/test/webtest-events.ts)
  · [`editor_core/editor_core_cases.ml`](../test/upstream/view/editor_core/editor_core_cases.ml)
 
+All seven cases execute with a
+[fake host](../test/upstream/view/editor_core/editor_core_cases.ml) and with
+[Chromium DOM event dispatch](../test/melange/browser_editor_input.ml).
+
 | Line | Status | Upstream title |
 | ---: | --- | --- |
-| 19 | Adapted | EditorView events runs built-in handlers |
-| 25 | Adapted | EditorView events runs custom handlers |
-| 32 | Adapted | EditorView events runs handlers in the right order |
-| 43 | Adapted | EditorView events stops running handlers on handled events |
-| 53 | Adapted | EditorView events runs observers before handlers |
-| 63 | Adapted | EditorView events can dynamically change event handlers |
-| 80 | Adapted | EditorView events runs handlers with this bound to the plugin |
+| 19 | Chromium EditorView and fake host | EditorView events runs built-in handlers |
+| 25 | Chromium EditorView and fake host | EditorView events runs custom handlers |
+| 32 | Chromium EditorView and fake host | EditorView events runs handlers in the right order |
+| 43 | Chromium EditorView and fake host | EditorView events stops running handlers on handled events |
+| 53 | Chromium EditorView and fake host | EditorView events runs observers before handlers |
+| 63 | Chromium EditorView and fake host | EditorView events can dynamically change event handlers |
+| 80 | Chromium EditorView and fake host | EditorView events runs handlers with this bound to the plugin |
 
 ## webtest-extension.ts
 

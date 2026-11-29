@@ -412,33 +412,38 @@ let android_newline_after_composition () =
 let composition_with_external_change () =
   (* webtest-composition.ts:244,254,264,283,315. The fake host supplies the
      updated coordinates after the programmatic change. *)
-  let cases =
+  let external_change_cases =
     [
-      ( "change elsewhere",
+      ( 244,
+        "change elsewhere",
         "one\ntwo\nthree",
         [ (4, 4, "x", 5); (5, 5, "y", 6) ],
         (1, 2, "!"),
         Some (6, 6, "z", 7),
         "o!e\nxyztwo\nthree" );
-      ( "composition moved into a new line",
+      ( 254,
+        "composition moved into a new line",
         "one\ntwo three",
         [ (13, 13, "x", 14); (14, 14, "y", 15) ],
         (4, 4, "\n"),
         Some (16, 16, "z", 17),
         "one\n\ntwo threexyz" );
-      ( "line break inserted in front",
+      ( 264,
+        "line break inserted in front",
         "one two three",
         [ (13, 13, "x", 14); (14, 14, "y", 15) ],
         (8, 8, "\n"),
         Some (16, 16, "z", 17),
         "one two \nthreexyz" );
-      ( "line break inserted at composition end",
+      ( 283,
+        "line break inserted at composition end",
         "one two three",
         [ (7, 7, "o", 8) ],
         (8, 8, "\n"),
         None,
         "one twoo\n three" );
-      ( "newline replaces the preceding space",
+      ( 315,
+        "newline replaces the preceding space",
         "one\ntwo three",
         [ (13, 13, "x", 14); (14, 14, "y", 15) ],
         (7, 8, "\n"),
@@ -447,7 +452,7 @@ let composition_with_external_change () =
     ]
   in
   List.iter
-    (fun (name, source, edits, (from_, to_, inserted), last, expected) ->
+    (fun (_, name, source, edits, (from_, to_, inserted), last, expected) ->
       run name (fun () ->
           let harness = make source in
           begin_composition harness;
@@ -468,7 +473,7 @@ let composition_with_external_change () =
             last;
           equal_text "document" expected (doc (state harness));
           ignore (end_composition harness)))
-    cases
+    external_change_cases
 
 let rapid_compositions () =
   (* webtest-composition.ts:325. The host delivers the queued edit from the

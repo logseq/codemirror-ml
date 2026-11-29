@@ -6,6 +6,8 @@ module Editor_state = State.Editor_state
 module Edit = State.Transaction
 module Change = State.Change_set
 module Facet = State.Facet
+module Range = State.Selection_range
+module Selection = State.Editor_selection
 
 type phase = Idle | Reading | Updating
 type tab_mode = Disabled | Enabled | Until of float
@@ -19,6 +21,8 @@ type cached_order = {
 }
 
 type update_error = Update_in_progress | Transaction_start_mismatch of int
+type 'view input_update = Published of 'view View_update.t | Reset
+type input_result = Applied | Handled | Unchanged | Restore
 
 type t = {
   host : View_host.t;
@@ -37,6 +41,11 @@ type t = {
   mutable notifies_focus : bool;
   mutable last_focus_time : float option;
   mutable composing : bool;
+  mutable input : Input.t;
+  mutable pointer : Pointer.t;
+  mutable selection_origin : (Domchange.selection_origin * float) option;
+  keyboard_id : Keymap.editor_id;
+  mutable input_update : t input_update -> unit;
   mutable tab_mode : tab_mode;
   mutable scroll_target : Scroll_target.t option;
   mutable attributes : (View_attributes.t * View_attributes.t) option;
@@ -68,6 +77,9 @@ let has_focus t = (not t.destroyed) && t.host.has_focus ()
 let last_focus_time t = t.last_focus_time
 let composing t = t.composing
 let set_composing t composing = t.composing <- composing
+let input_started t = Input.started t.input
+let input_ready t = (not t.destroyed) && t.phase = Idle
+let observe_input_updates t notify = t.input_update <- notify
 let scroll_target t = t.scroll_target
 
 let take_scroll_target t =
@@ -77,6 +89,13 @@ let take_scroll_target t =
   target
 
 let update_listener : (update -> unit, _) Facet.t = Facet.define_list ()
+
+let input_handler :
+    ( t -> Domchange.edit -> default:(unit -> Edit.t) -> bool,
+      (t -> Domchange.edit -> default:(unit -> Edit.t) -> bool) list )
+    Facet.t =
+  Facet.define_list ()
+
 let exception_sink : (exn -> unit, _) Facet.t = Facet.define_list ()
 
 let focus_change_effect :
@@ -206,6 +225,12 @@ let configure_events t =
 
 let main_selection state =
   State.Editor_selection.main (Editor_state.selection state)
+
+let reset_input t =
+  t.input <- Input.initial;
+  t.pointer <- Pointer.initial;
+  t.composing <- false;
+  t.selection_origin <- None
 
 let static_decoration_sources state = Editor_state.facet state decorations
 
@@ -388,10 +413,13 @@ and update t transactions =
                 let flags = { flags with View_update.focus = focus_changed } in
                 if not (Change.is_empty changes) then map_bidi_cache t changes;
                 t.state <- state;
+                t.pointer <- Pointer.apply_transactions t.pointer transactions;
                 let update =
                   View_update.create ~view:t ~start_state ~state ~transactions
                     ~changes ~flags
                 in
+                (try t.input_update (Published update)
+                 with exn -> report t "input update" exn);
                 if not (View_update.is_empty update) then
                   update_plugins t (Some update);
                 let redrawn = render t ~changes:(Some changes) in
@@ -417,7 +445,13 @@ and update t transactions =
 and with_phase : type a. t -> phase -> (unit -> a) -> a =
  fun t phase f ->
   t.phase <- phase;
-  Fun.protect ~finally:(fun () -> t.phase <- Idle) f
+  match f () with
+  | value ->
+      t.phase <- Idle;
+      value
+  | exception exn ->
+      t.phase <- Idle;
+      raise exn
 
 and update_plugins t update =
   View_plugin.synchronize t.plugins
@@ -490,6 +524,8 @@ and set_state t state =
     with_phase t Updating (fun () ->
         View_plugin.destroy t.plugins ~report:(report t);
         t.state <- state;
+        reset_input t;
+        (try t.input_update Reset with exn -> report t "input reset" exn);
         t.layout_decorations <-
           static_decorations (static_decoration_sources state);
         t.layout <- make_layout state t.layout_decorations;
@@ -651,6 +687,11 @@ let create ?state ?doc ?selection ?extensions ?scroll_to ?dispatch_transactions
       notifies_focus = false;
       last_focus_time = None;
       composing = false;
+      input = Input.initial;
+      pointer = Pointer.initial;
+      selection_origin = None;
+      keyboard_id = Keymap.create_editor_id ();
+      input_update = ignore;
       tab_mode = Disabled;
       scroll_target;
       attributes = None;
@@ -671,6 +712,8 @@ let destroy t =
   else (
     with_phase t Updating (fun () ->
         t.destroyed <- true;
+        reset_input t;
+        t.input_update <- ignore;
         cancel_frame t;
         Measure.clear t.measurements;
         View_plugin.destroy t.plugins ~report:(report t);
@@ -716,6 +759,14 @@ let tab_focus_mode t =
   | Disabled -> false
   | Enabled -> true
   | Until time -> t.host.now_ms () <= time
+
+let route_tab_key t ~tab ~escape ~modifier =
+  if tab && tab_focus_mode t then true
+  else (
+    (match t.tab_mode with
+    | Until _ when not (escape || modifier) -> t.tab_mode <- Disabled
+    | _ -> ());
+    false)
 
 let set_tab_focus_mode t = function
   | `Toggle ->
@@ -811,6 +862,156 @@ let skip_atoms t ~old_pos next =
     List.map (fun source -> source t) (Editor_state.facet t.state atomic_ranges)
   in
   Cursor.skip_atoms ranges ~old_pos next
+
+let observe_selection_origin t origin =
+  t.selection_origin <- Some (origin, t.host.now_ms ())
+
+let adjust_input_selection t selection =
+  let atoms =
+    List.map (fun source -> source t) (Editor_state.facet t.state atomic_ranges)
+  in
+  Cursor.skip_atoms_for_selection atoms selection
+
+let input_transition t event =
+  let input, directives = Input.reduce t.input event in
+  t.input <- input;
+  t.composing <- Input.composing input;
+  directives
+
+let begin_composition t =
+  let main = main_selection t.state in
+  let spans_blocks =
+    (not (Range.is_empty main || Input.started t.input))
+    && (line_block_at t (Range.from main)).from
+       <> (line_block_at t (Range.to_ main)).from
+  in
+  let input, directives =
+    Input.begin_or_update t.input ~state:t.state
+      ~main_spans_line_blocks:spans_blocks
+  in
+  t.input <- input;
+  t.composing <- Input.composing input;
+  List.iter
+    (fun directive ->
+      Option.iter
+        (fun tr -> ignore (dispatch t tr))
+        (Input.directive_transaction t.state directive))
+    directives
+
+let end_composition t ~pending_changes ~android_chrome =
+  input_transition t
+    (Input.End_observed
+       { now_ms = t.host.now_ms (); pending_changes; android_chrome })
+
+let abort_composition t = ignore (input_transition t Input.Abandon)
+let end_direct_composition t = ignore (input_transition t Input.End_direct)
+
+let route_input_key t ~safari_desktop ~synthetic =
+  let input, route =
+    Input.route_key t.input ~now_ms:(t.host.now_ms ()) ~safari_desktop
+      ~synthetic
+  in
+  t.input <- input;
+  route
+
+let run_input_key t ~platform ~context event =
+  match Keymap.state_map ~platform t.state with
+  | Error (Keymap.Prefix_conflict key) ->
+      report t "keymap compilation" (Invalid_argument key);
+      {
+        Keymap.handled = false;
+        prevent_default = false;
+        stop_propagation = false;
+      }
+  | Ok map ->
+      Keymap.dispatch_state map context ~now_ms:(t.host.now_ms ())
+        ~editor:t.keyboard_id event
+        ~state:(fun () -> t.state)
+        ~dispatch_transaction:(fun tr -> ignore (dispatch t tr))
+
+let observe_input_selection t range =
+  let current = Editor_state.selection t.state in
+  let main = Selection.main current in
+  if
+    Range.anchor main = Range.anchor range && Range.head main = Range.head range
+  then Unchanged
+  else
+    let selection =
+      if Input.started t.input || Input.has_pending_change t.input then
+        Selection.replace_range current range
+      else Selection.create [ range ]
+    in
+    let recent_origin =
+      Option.bind t.selection_origin (fun (origin, time) ->
+          if t.host.now_ms () -. time < 50. then Some origin else None)
+    in
+    match
+      Domchange.selection_transaction
+        ~skip_pointer_atoms:(adjust_input_selection t) t.state
+        ~has_focus:(has_focus t)
+        ~editable:(Editor_state.facet t.state editable)
+        ~recent_origin selection
+    with
+    | None -> Unchanged
+    | Some tr -> if Result.is_ok (dispatch t tr) then Applied else Restore
+
+let apply_input_edit t ~new_main ~composition_span_after (edit : Domchange.edit)
+    =
+  let start_state = t.state in
+  if Editor_state.read_only start_state then Restore
+  else
+    let main = main_selection start_state in
+    let boundary = Range.head main in
+    let atomic_boundary =
+      if boundary = edit.replaced.from_ && Range.is_empty main then
+        let next = skip_atoms t ~old_pos:main (Range.cursor boundary) in
+        let pos = Range.head next in
+        if pos <> boundary then Some pos else None
+      else None
+    in
+    let handle edit ~default =
+      Editor_state.facet start_state input_handler
+      |> List.exists (fun handler ->
+          try handler t edit ~default
+          with exn ->
+            report t "input handler" exn;
+            false)
+    in
+    let update_input input =
+      t.input <- input;
+      t.composing <- Input.composing input
+    in
+    let _, transaction =
+      Domchange.apply_edit ~handle ~update_input t.input ~state:start_state
+        ~now_ms:(t.host.now_ms ()) ~new_main ~composition_span_after
+        ~atomic_boundary edit
+    in
+    match transaction with
+    | None -> Handled
+    | Some tr ->
+        if Result.is_ok (dispatch t tr) && t.state != start_state then Applied
+        else Restore
+
+let run_pointer t ~platform ~layout event =
+  let context : Pointer.context =
+    {
+      state = t.state;
+      focused = has_focus t;
+      platform;
+      layout;
+      adjust_selection = adjust_input_selection t;
+    }
+  in
+  let pointer, effects = Pointer.step context t.pointer event in
+  t.pointer <- pointer;
+  if effects.record_pointer_origin || Option.is_some effects.transaction then
+    observe_selection_origin t Domchange.Pointer;
+  if effects.focus_without_scroll then focus t;
+  Option.iter (fun tr -> ignore (dispatch t tr)) effects.transaction;
+  effects.prevent_default
+
+let pointer_active t = Pointer.gesture_active t.pointer
+let pointer_scroll t = Pointer.scroll_intent t.pointer
 
 let move_by_char ?by t ~start ~forward =
   Cursor.move_by_char ?by ~doc:(Editor_state.doc t.state)

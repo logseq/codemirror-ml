@@ -428,13 +428,79 @@
       "package": "view",
       "path": "test/webtest-composition.ts",
       "commit": "139478818ccfd18b2625d3b6a7e5449087065225",
-      "claims": [],
-      "review": {
-        "reason": "The display-free input fixtures combine parts of browser cases. Identify the exact upstream IDs, a named fixture for each distinct adaptation, its retained assertions, and the missing browser behavior.",
-        "files": [
-          "test/upstream/view_input/input_composition_test.ml"
-        ]
-      }
+      "claims": [
+        {
+          "cases": [
+            "cm6:f74a656cef29ce2a418635e86021e365d8c488813b811762dd0dfbb1bbd7b67b",
+            "cm6:6a7f06c95b9e97215feea65d9d447c699a611bf07cbafa18ffd76f02216f8164",
+            "cm6:be50ebf7b66819666d0aa75fc3c4c571994a0338051be9f0eaef77da90e3a32c",
+            "cm6:1648318241325c061dd9ab1c0f4b6813ba763115ac62fa2d73b3c2be01e747b2",
+            "cm6:2007e711a3806db2f8b6d40b1a3c6cc63138ecaee17720200449d43a6ddf07bf",
+            "cm6:4b192aa77e17fe8125fa9b23087bd2ee4fa856d5bc61ddc69adf0276a101479c",
+            "cm6:b553e84444c252c7a1824d2b1ba62e23f84824d7fd9db04b4c86e805be985858",
+            "cm6:f38c966579bf6d81d91853a4ed256eae4ecc430c7437b868fe65344d7414a992",
+            "cm6:c25a9cba1c9a3f5342db49da1530fe3c4f1ff048fa00a6a8da7c8970bb2be271",
+            "cm6:34c1e2bc683068d931388b4f06998be8d10d92ee4a8b9de6632aab0221c558f1",
+            "cm6:b7ab1960e441745d44c66f210b3eb2e911777237e0a489b3a4797a9b0f2e43bb",
+            "cm6:0c4e9e14a25cd4b478feaf42a4c5bec5984dbbf950f0e6569fa86c7911b704ee",
+            "cm6:2c6d11f9b83a6d655c32d2b664b7a1f82159188cb3e6ab781ec5e193044e4198",
+            "cm6:e25c6daad92d5dcc4768494b25221fd58280a28b94782ef9302c2a86c862e3b9",
+            "cm6:260838e8b988aee58e04e001b9ad5ee7126c83714f24f2770c05f41afea9cdbf"
+          ],
+          "status": "adapted",
+          "reason": "Uses synthetic CompositionEvents and real Chromium text/selection mutations against retained EditorView. Chromium selection and applicable native text identity are asserted.",
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/melange/browser_editor_input.ml",
+            "binding": "composition_cases",
+            "key": "title"
+          }
+        },
+        {
+          "cases": [
+            "cm6:510da7ceeb0e76cfd31cb3046a373d9b59e198cc81554a7887e74df75abab2af",
+            "cm6:5dc3d3e33acd0a075da492bb8298e5658af75a4cde61dcef8112d1f6ca8d18a6",
+            "cm6:5e45bfe82bbb9205500601c74f9c2ba9e8cbbb20def940d992c48447a558c63b",
+            "cm6:e4f18cb2cef1a5f9e97645b590b9e889c34f925239cb43d984b13179c425ecf6"
+          ],
+          "status": "adapted",
+          "reason": "Checks continued composition and final State with normalized input and mapped offsets from the fake host. Native DOM parent identity through line changes is pending.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/editor_input/editor_input_cases.ml",
+            "binding": "external_change_cases",
+            "key": "line"
+          }
+        },
+        {
+          "cases": [
+            "cm6:f8efd9d2dc5f572b083112b2268060c6a0b76ea4c7e98467eefbf8294913506c",
+            "cm6:563440ea2c5bf43d397af2daa36f495d39e41d92c5e7831586dea870e8997047",
+            "cm6:c649ad3f9fd5a345cf8edfaeb65234322ec211944d673912ee998a31b4e230a9",
+            "cm6:2b33d271e4d11292c9741388c9ed7603f547eb37a7122f8af804768b57a0a068",
+            "cm6:1bb485d04ea91c60c69728bf2fe321021bf937d9575335074142302482e6dc56",
+            "cm6:0e472e5bc577a161de3c2b75084918447f2953a254e6e2d914fe21bf6b51224c",
+            "cm6:62900b3be6feaf306069779989ef5f7e3dea9310283f30556a6e04c2b49c7722"
+          ],
+          "status": "blocked",
+          "reason": "Requires preservation of the active native composition text and its ancestor chain across mark, token, or widget boundaries."
+        },
+        {
+          "cases": [
+            "cm6:068c70683b4f410e00c03387c3c5e2498c8fe68009d60391bea5be6a6d883d91",
+            "cm6:2c6b4392b4217c63cfbb8c05684f07ab6b32963ac892d7a11f7646547e7218a0",
+            "cm6:af629d20ee33b13851b1d035283ebaccb3df1e9dd92daee22f288b05b5aa9f2e",
+            "cm6:15d7c6f9cd2d377a94ed3bdafbc48a653f3f2a713e45c7289fdf1f51721f9c4c"
+          ],
+          "status": "blocked",
+          "reason": "Requires retaining the browser-created wrapper or moved text ancestors through composition updates."
+        }
+      ]
     },
     {
       "package": "view",
@@ -512,13 +578,64 @@
       "package": "view",
       "path": "test/webtest-domchange.ts",
       "commit": "139478818ccfd18b2625d3b6a7e5449087065225",
-      "claims": [],
-      "review": {
-        "reason": "The display-free input fixtures combine parts of browser cases. Identify the exact upstream IDs, a named fixture for each distinct adaptation, its retained assertions, and the missing browser behavior.",
-        "files": [
-          "test/upstream/view_input/input_composition_test.ml"
-        ]
-      }
+      "claims": [
+        {
+          "cases": [
+            "cm6:c346b038585520ec121fec23a1f503e7c90dedf7b096cae9a3daa51e5f44dc72",
+            "cm6:5954971458013f4dee9b2a34a8afb8aa899f27156011dd488b18fa2f6a4213e9",
+            "cm6:3c1f740c6b969c5fff612133a3fcfe27b7c51240d3c37ec2d8374aff2e207409",
+            "cm6:e1a6d4ff5f4ae1bbd64ef66f1bfdf375a4e5e6bbbb50481e669873b9318c8b6d",
+            "cm6:3877d19e3f3d10c823d129b597374527c2b96b2da0e48d20dd0238023b70a214",
+            "cm6:ac0c1aa83f0a13de9a0ca53a31ea9844a5d32a120827a6555dc546281d532b6a",
+            "cm6:2576d8bd93d5b7e63e5d7310515a528c225cca8a3afbf9b3c8d1301edd21ea0d",
+            "cm6:33289f7cf38401ffaba08ed123a9f93a72d08b2a5e8a2b3fdf4fffc0e1c3d1fa",
+            "cm6:d2d02600b4cabbda6c854d7274129f828fabfb4be2918f658336d5f4bcb85500",
+            "cm6:77887c4e2d514475580307abb54d867e5bf2a64033f883f41f04fd32a817b4fc",
+            "cm6:67b5c7aab0b5d6215e8479de31368aff3478d7e40b050ad92d507626bd1c187c",
+            "cm6:8c900d99576ccb9dbfe2b5ea82756a3b157dc950cb108cc16484092034b959fb",
+            "cm6:8e42aa167f83ecb3ee5f0fd4bf031010f72968391ce27cf122b796cb42913882",
+            "cm6:833bc1edbe09f7b141e0da564bb4d57925e46e931d989c84efc03951a9f95abf",
+            "cm6:2db1c77248961ca99cfc2580982710a8006fee0bc1c071666f24c9e3b770ef2b",
+            "cm6:d272395bb6ca1c336a3d293ed5887e2b363ae8afcbe6f1c833891d5959d3e25c",
+            "cm6:5830a3394ea3abe5b325ae216c6f1851ade7bdad12926a4e0572d0279dd7cbdb",
+            "cm6:eb919573fa16b3bce75993419fa1a838ca877b418dabe4c35d0777c2f8ae07e5",
+            "cm6:005b613cc8f886e978eeb814988646295d801b71c0cfc0cdf5968cc12f3b14de",
+            "cm6:d64c6b8632fb8a238c38b6fed1ebb5698003bf6b3537df13df094fe47385c723"
+          ],
+          "status": "adapted",
+          "reason": "Uses real Chromium DOM mutations and retained EditorView listeners, with synthetic input where needed.",
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/melange/browser_editor_input.ml",
+            "binding": "dom_cases",
+            "key": "title"
+          }
+        },
+        {
+          "cases": [
+            "cm6:f48e3e70a901b05de8a08b456126497389dddadb364a63f0e12f008ab31ebb61",
+            "cm6:10b7ff1a2054e05ed7676545184401628529be10971e1c4954e768f878167a79",
+            "cm6:292d48a3ae7a05402844d317577bf2cd91c1e073a4500f722f863b08b6553ab7",
+            "cm6:1368a784ebe00b648cf84cb2ff13e998917c26e8e9711d90e99bb9f254b11b09",
+            "cm6:31b5aa73119e3ad13beb7ce40e7c2906171d9de43518668a8148f590ce68fdd1",
+            "cm6:3c7566806349ab29b924d341e5ff134df7d1eb42e77238aa941467e867dc7913",
+            "cm6:429980b38feefbd494c63a1ec85230b11e2da5a7b5170f40890703d69cd50738"
+          ],
+          "status": "adapted",
+          "reason": "Uses real Chromium mutations, reader and renderer with the shared State transaction adapter. This fixture drives the adapter directly.",
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/melange/browser_dom_reader.ml",
+            "binding": "cases",
+            "key": "title",
+            "prefix": "DOM changes "
+          }
+        }
+      ]
     },
     {
       "package": "view",
@@ -759,13 +876,21 @@
       "package": "view",
       "path": "test/webtest-events.ts",
       "commit": "139478818ccfd18b2625d3b6a7e5449087065225",
-      "claims": [],
-      "review": {
-        "reason": "Executable adapted registrations use imperative or parameterized test runners. The exact upstream-title mapping is recorded in docs/view-web-case-coverage.md.",
-        "files": [
-          "test/upstream/view/editor_core/editor_core_cases.ml"
-        ]
-      }
+      "claims": [
+        {
+          "cases": "all",
+          "status": "adapted",
+          "reason": "Uses Chromium event dispatch through retained EditorView. Plugin handler binding uses the typed plugin value.",
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/melange/browser_editor_input.ml",
+            "binding": "event_cases",
+            "key": "title"
+          }
+        }
+      ]
     },
     {
       "package": "view",

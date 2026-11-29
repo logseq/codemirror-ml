@@ -368,6 +368,9 @@ let read_range reader (bounds : Retained.bounds) =
       let retained = Retained.retained reader.render node in
       match (retained, Dom.as_text node) with
       | Some { content = Tile.Gap _; _ }, _ -> false
+      | Some { content = Tile.Break; _ }, _ ->
+          end_of_node reader node;
+          exit node retained
       | Some ({ content = Tile.Widget _ | Buffer _; _ } as tile), _ ->
           read_widget reader node tile;
           exit node retained

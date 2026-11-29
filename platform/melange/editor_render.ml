@@ -334,17 +334,21 @@ let restore_dom t =
   Hashtbl.iter restore t.dirty;
   Hashtbl.clear t.dirty
 
-let update t ?changes ?block_wrappers ?allow_block ?composition ~doc ~ranges ~decorations ()
-    =
+let update t ?changes ?block_wrappers ?allow_block ?composition ~doc ~ranges
+    ~decorations () =
   let composition =
     Option.bind composition (fun (from, to_, dom) ->
         if from < 0 || to_ <= from || to_ > State.Text.length doc then None
         else
-          match (Dom.as_text dom, Option.bind (Dom.parent dom) (weak_get t.handles)) with
+          match
+            (Dom.as_text dom, Option.bind (Dom.parent dom) (weak_get t.handles))
+          with
           | Some text, Some parent
             when to_ <= (State.Text.line_bounds_at doc from).to_
                  && Utf16.to_js_string (Dom.text text)
-                    = Utf16.to_js_string (to_dom_text (State.Text.slice_string doc ~from ~to_ ())) ->
+                    = Utf16.to_js_string
+                        (to_dom_text
+                           (State.Text.slice_string doc ~from ~to_ ())) ->
               let node =
                 match weak_get t.handles dom with
                 | Some node -> node
@@ -357,8 +361,8 @@ let update t ?changes ?block_wrappers ?allow_block ?composition ~doc ~ranges ~de
   let next_length = Some (State.Text.length doc) in
   let repair = Hashtbl.length t.dirty > 0 in
   match
-    Doc_view.update t.view ?changes ?block_wrappers ?allow_block ?composition ~doc ~ranges
-      ~decorations ()
+    Doc_view.update t.view ?changes ?block_wrappers ?allow_block ?composition
+      ~doc ~ranges ~decorations ()
   with
   | () ->
       let after = Doc_view.tiles t.view in

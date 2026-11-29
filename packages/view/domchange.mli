@@ -94,6 +94,7 @@ val plan_edit :
 
 val apply_edit :
   ?handle:(edit -> default:(unit -> Codemirror_ml_state.Transaction.t) -> bool) ->
+  ?update_input:(Input.t -> unit) ->
   Input.t ->
   state:Codemirror_ml_state.Editor_state.t ->
   now_ms:float ->
@@ -106,7 +107,8 @@ val apply_edit :
     [true] takes responsibility for dispatch. The handler can synchronously
     consult the memoized [default] transaction. Record composition progress
     before invoking the handler and classify the event when [default] is first
-    evaluated. *)
+    evaluated. [update_input] publishes the input tracker at these two points.
+*)
 
 type selection_origin = Keyboard | Pointer
 
