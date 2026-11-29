@@ -139,9 +139,9 @@ type files
 type file
 
 external clipboard_data : [ `Clipboard ] event -> transfer option = "clipboardData"
-[@@mel.get] [@@mel.return null_to_opt]
+[@@mel.get] [@@mel.return nullable]
 external drag_data : [ `Drag ] event -> transfer option = "dataTransfer"
-[@@mel.get] [@@mel.return null_to_opt]
+[@@mel.get] [@@mel.return nullable]
 external get_data : transfer -> mime:string -> Utf16.t = "getData" [@@mel.send]
 external set_data : transfer -> mime:string -> Utf16.t -> unit = "setData" [@@mel.send]
 external set_effect_allowed : transfer -> string -> unit = "effectAllowed" [@@mel.set]
