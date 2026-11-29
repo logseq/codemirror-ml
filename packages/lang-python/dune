@@ -7,4 +7,6 @@
   codemirror-ml.autocomplete
   codemirror-ml.language
   codemirror-ml.lezer_common
+  codemirror-ml.lezer_lr
+  codemirror-ml.lezer_python
   codemirror-ml.state))
