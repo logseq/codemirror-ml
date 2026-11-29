@@ -33,6 +33,16 @@ val widget :
   node ->
   View.Decoration.Widget.t
 
+val lazy_widget :
+  ?estimated_height:float ->
+  ?gutter_class:string ->
+  (unit -> node) ->
+  View.Decoration.Widget.t
+(** Build the description once, when a retained host first requests it. *)
+
 val describe : View.Decoration.Widget.t -> (node * string option) option
 (** Recover the contents and optional marker class for the widget's gutter row.
 *)
+
+val gutter_class : View.Decoration.Widget.t -> string option
+(** Read the marker class without constructing the widget's contents. *)

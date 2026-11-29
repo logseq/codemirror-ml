@@ -20,13 +20,21 @@ let element ?(attributes = []) ?on_mouse_down ?on_click tag children =
 module Widget =
   View.Decoration.Widget.Make
     (struct
-      type t = node * string option
+      type t = node Lazy.t * string option
 
       let equal (a, gutter_a) (b, gutter_b) = a == b && gutter_a = gutter_b
     end)
     ()
 
 let widget ?estimated_height ?gutter_class node =
-  Widget.create ?estimated_height (node, gutter_class)
+  Widget.create ?estimated_height (Lazy.from_val node, gutter_class)
 
-let describe = Widget.content
+let lazy_widget ?estimated_height ?gutter_class build =
+  Widget.create ?estimated_height (Lazy.from_fun build, gutter_class)
+
+let describe widget =
+  Option.map
+    (fun (contents, gutter) -> (Lazy.force contents, gutter))
+    (Widget.content widget)
+
+let gutter_class widget = Option.bind (Widget.content widget) snd
