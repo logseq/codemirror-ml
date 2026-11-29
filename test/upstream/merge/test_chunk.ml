@@ -5,67 +5,25 @@
 open Codemirror_merge
 open Chunk
 
+module State = Codemirror_ml_state
+
 module Text = struct
-  type t = { units : Utf16.t; starts : int array }
+  let of_string text = State.Text.of_string (Utf16.of_utf8 text)
+  let length = State.Text.length
+  let line_start doc number = (State.Text.line doc number).from
+  let line_end doc number = (State.Text.line doc number).to_
 
-  let of_units units =
-    let starts = ref [ 0 ] in
-    for pos = 0 to Utf16.length units - 1 do
-      if Utf16.get units pos = 10 then starts := (pos + 1) :: !starts
-    done;
-    { units; starts = Array.of_list (List.rev !starts) }
-
-  let of_string text = of_units (Utf16.of_utf8 text)
-  let length doc = Utf16.length doc.units
-
-  let line doc number =
-    let from = doc.starts.(number - 1) in
-    let to_ =
-      if number = Array.length doc.starts then length doc
-      else doc.starts.(number) - 1
-    in
-    (from, to_)
-
-  let line_at doc pos =
-    if pos < 0 || pos > length doc then invalid_arg "fixture line_at";
-    let number = ref 1 in
-    while !number < Array.length doc.starts && doc.starts.(!number) <= pos do
-      incr number
-    done;
-    line doc !number
-
-  let line_start doc number = fst (line doc number)
-  let line_end doc number = snd (line doc number)
-  let slice doc ~from ~to_ = Utf16.sub doc.units ~start:from ~length:(to_ - from)
+  let apply doc spec =
+    let set = State.Change_set.of_spec ~length:(length doc) spec in
+    (State.Change_set.apply set doc, State.Change_set.desc set)
 
   let edit doc edits =
-    let old_length = length doc in
-    let original = Utf16.to_units doc.units in
-    let rec apply old_pos new_pos buffers ranges = function
-      | [] ->
-          let suffix = Array.sub original old_pos (old_length - old_pos) in
-          let units =
-            Utf16.of_units (Array.concat (List.rev (suffix :: buffers)))
-          in
-          let ranges = List.rev ranges in
-          ( of_units units,
-            change_desc ~old_length ~iter_changed_ranges:(fun f ->
-                List.iter f ranges) )
-      | (from_old, to_old, text) :: rest ->
-          let gap_length = from_old - old_pos in
-          let unchanged = Array.sub original old_pos gap_length in
-          let insertion = Utf16.to_units (Utf16.of_utf8 text) in
-          let from_new = new_pos + gap_length in
-          let to_new = from_new + Array.length insertion in
-          let range = { from_old; to_old; from_new; to_new } in
-          apply to_old to_new
-            (insertion :: unchanged :: buffers)
-            (range :: ranges) rest
+    let spec (from, to_, text) =
+      State.Change_set.Edit
+        { from; to_ = Some to_; insert = Some (String (Utf16.of_utf8 text)) }
     in
-    apply 0 0 [] [] edits
+    apply doc (State.Change_set.Specs (List.map spec edits))
 end
-
-module Chunk = Make (Text)
 
 let equal label expected actual = if actual <> expected then failwith label
 let count expected chunks = equal "chunk count" expected (List.length chunks)
@@ -86,7 +44,9 @@ let doc_a, doc_b =
       ]
   in
   lines_b.(499) <- "line D";
-  let doc lines = Text.of_string (String.concat "\n" (Array.to_list lines)) in
+  let doc lines =
+    State.Text.of_lines (List.map Utf16.of_utf8 (Array.to_list lines))
+  in
   (doc lines_a, doc lines_b)
 
 let enumerates_changed_chunks () =
@@ -160,7 +120,10 @@ let can_handle_deleting_updates () =
 let clears_chunks_when_a_is_set_to_equal_b () =
   let a = Text.of_string "" and b = Text.of_string "foo\n" in
   let chunks = Chunk.build a b in
-  let a, changes = Text.edit a [ (0, 0, "foo\n") ] in
+  let a, changes =
+    Text.apply a
+      (State.Change_set.Edit { from = 0; to_ = None; insert = Some (Text b) })
+  in
   count 0 (Chunk.update_a chunks ~a ~b ~changes)
 
 let drops_old_chunks_when_a_doc_is_cleared () =
@@ -233,6 +196,71 @@ let drops_ranges_at_the_start_of_the_document () =
   let a, changes = Text.edit a [ (1, 1, "\n") ] in
   count 1 (Chunk.update_a chunks ~a ~b ~changes)
 
+let preserves_utf16_in_incremental_updates () =
+  let doc side =
+    State.Text.of_lines
+      [
+        Utf16.of_utf8 ("left " ^ side);
+        Utf16.of_utf8 (String.make 1300 'x');
+        Utf16.of_units [| 91; 0xd83d; 0xde00; 124; 0xd800; 124; 122; 93 |];
+        Utf16.of_utf8 (String.make 1300 'y');
+        Utf16.of_utf8 ("right " ^ side);
+      ]
+  in
+  let a, b = (doc "A", doc "B") in
+  let initial = Chunk.build a b in
+  let empty = State.Change_set.(desc (empty (Text.length a))) in
+  equal "no-op update retains chunks" true
+    (Chunk.update_a initial ~a ~b ~changes:empty == initial);
+  (* Adjacent edits remove the low surrogate of the pair and replace the
+     separator. The new line contains two lone high surrogates. *)
+  let edit doc =
+    let from = Text.line_start doc 3 in
+    Text.edit doc [ (from + 2, from + 3, ""); (from + 3, from + 4, "!") ]
+  in
+  let a, changes = edit a in
+  let after_a = Chunk.update_a initial ~a ~b ~changes in
+  equal "UTF-16 bounds after A"
+    [ (0, 7, 0, 7); (1308, 1316, 1308, 1317); (2617, 2625, 2618, 2626) ]
+    (List.map bounds after_a);
+  (match (initial, after_a) with
+  | [ head; tail ], [ head_a; middle; tail_a ] ->
+      let open Diff in
+      equal "relative UTF-16 change"
+        [ { from_a = 2; to_a = 3; from_b = 2; to_b = 4 } ]
+        middle.changes;
+      equal "unshifted chunk retains identity" true (head_a == head);
+      equal "shifted chunk retains relative changes" true
+        (tail_a.changes == tail.changes)
+  | _ -> failwith "expected two original chunks and three updated chunks");
+  equal "A increment matches build" (Chunk.build a b) after_a;
+  let b, changes = edit b in
+  let after_b = Chunk.update_b after_a ~a ~b ~changes in
+  equal "UTF-16 bounds after B" [ (0, 7, 0, 7); (2617, 2625, 2617, 2625) ]
+    (List.map bounds after_b);
+  equal "B increment matches build" (Chunk.build a b) after_b
+
+let updates_overlapping_chunks () =
+  let a = Text.of_string (String.concat "" (List.init 1100 (fun _ -> "😀"))) in
+  let b, changes = Text.edit a [ (10, 10, "Q"); (2100, 2100, "Y\nZ") ] in
+  let after_b = Chunk.update_b (Chunk.build a a) ~a ~b ~changes in
+  count 2 after_b;
+  let first, second = (List.nth after_b 0, List.nth after_b 1) in
+  equal "initial chunks overlap in A" true (second.from_a < first.to_a);
+  let a, changes = Text.edit a [ (50, 50, "R") ] in
+  let after_a = Chunk.update_a after_b ~a ~b ~changes in
+  count 1 after_a;
+  let chunk = List.hd after_a in
+  equal "recomputed bounds" (0, 2202, 0, 2205) (bounds chunk);
+  let open Diff in
+  equal "pinned relative changes in overlapping chunks"
+    [
+      { from_a = 10; to_a = 10; from_b = 10; to_b = 11 };
+      { from_a = 50; to_a = 51; from_b = 51; to_b = 51 };
+      { from_a = 2101; to_a = 2101; from_b = 2101; to_b = 2104 };
+    ]
+    chunk.changes
+
 let run () =
   let cases =
     [
@@ -254,6 +282,9 @@ let run () =
       ("correctly handles changes to empty doc", handles_changes_to_empty_doc);
       ( "properly drops ranges at the start of the document",
         drops_ranges_at_the_start_of_the_document );
+      ( "preserves UTF-16 in incremental updates",
+        preserves_utf16_in_incremental_updates );
+      ("updates overlapping chunks", updates_overlapping_chunks);
     ]
   in
   List.iter

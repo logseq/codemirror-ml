@@ -3,14 +3,14 @@
  (modules run_merge_native run_merge test_chunk test_diff)
  (package codemirror-ml)
  (modes native)
- (libraries codemirror-ml.merge unix))
+ (libraries codemirror-ml.merge codemirror-ml.state unix))
 
 (melange.emit
  (target output)
  (alias melange-compile)
  (modules run_merge_melange run_merge test_chunk test_diff)
  (module_systems commonjs)
- (libraries codemirror-ml.merge))
+ (libraries codemirror-ml.merge codemirror-ml.state))
 
 (rule
  (alias melange-tests)

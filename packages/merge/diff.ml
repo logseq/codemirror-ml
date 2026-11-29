@@ -141,6 +141,19 @@ let index_extensions pattern_len pattern_at text_len text_at =
   fun pos -> if pos = text_len then 0 else matches.(text_start + pos)
 
 let find_match a from_a to_a b from_b to_b ~size ~min_size =
+  (* A seed cannot match before the first occurrence of its opening unit.
+     Reuse that search for consecutive seeds with the same opening unit. *)
+  let opening_unit = ref (-1) and first_start = ref from_b in
+  let start_in_b seed_start =
+    let unit = code a seed_start in
+    if unit <> !opening_unit then (
+      let rec find pos =
+        if pos = to_b || code b pos = unit then pos else find (pos + 1)
+      in
+      opening_unit := unit;
+      first_start := find from_b);
+    !first_start
+  in
   let rec seeds size =
     if size < min_size || size = 0 then None
     else
@@ -206,7 +219,7 @@ let find_match a from_a to_a b from_b to_b ~size ~min_size =
               in
               (before, after)
           in
-          iter_matches a start seed_length b from_b to_b (fun found ->
+          iter_matches a start seed_length b (start_in_b start) to_b (fun found ->
               let after_seed = found + seed_length in
               let upper =
                 seed_length

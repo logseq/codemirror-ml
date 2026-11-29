@@ -20,6 +20,33 @@ val end_a : t -> int
 val end_b : t -> int
 (** The last changed line's end, or [from_b] for an empty side. *)
 
+val build :
+  ?config:Diff.config ->
+  Codemirror_ml_state.Text.t ->
+  Codemirror_ml_state.Text.t ->
+  t list
+(** Build chunks from the two State documents in document order. *)
+
+val update_a :
+  ?config:Diff.config ->
+  t list ->
+  a:Codemirror_ml_state.Text.t ->
+  b:Codemirror_ml_state.Text.t ->
+  changes:Codemirror_ml_state.Change_desc.t ->
+  t list
+(** Update chunks for edits to A. Pass chunks for the pre-edit documents, the
+    new A, the unchanged B, and the description of the edits to A. *)
+
+val update_b :
+  ?config:Diff.config ->
+  t list ->
+  a:Codemirror_ml_state.Text.t ->
+  b:Codemirror_ml_state.Text.t ->
+  changes:Codemirror_ml_state.Change_desc.t ->
+  t list
+(** Update chunks for edits to B. Pass chunks for the pre-edit documents, the
+    unchanged A, the new B, and the description of the edits to B. *)
+
 type changed_range = {
   from_old : int;
   to_old : int;
