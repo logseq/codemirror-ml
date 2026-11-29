@@ -1,0 +1,10 @@
+{
+  "name": "codemirror-ml-lezer-lr-generator-fixtures",
+  "private": true,
+  "dependencies": {
+    "@lezer/common": "1.5.7",
+    "@lezer/generator": "1.8.1",
+    "@lezer/lr": "1.4.13",
+    "typescript": "5.9.3"
+  }
+}
