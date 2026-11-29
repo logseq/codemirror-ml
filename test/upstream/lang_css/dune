@@ -1,0 +1,36 @@
+(test
+ (name test_lang_css)
+ (package codemirror-ml)
+ (modes native)
+ (libraries
+  codemirror-ml.autocomplete
+  codemirror-ml.lang-css
+  codemirror-ml.language
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_highlight
+  codemirror-ml.state))
+
+(alias
+ (name native-tests)
+ (deps (alias runtest)))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (module_systems commonjs)
+ (libraries
+  codemirror-ml.autocomplete
+  codemirror-ml.lang-css
+  codemirror-ml.lang-css-melange
+  codemirror-ml.language
+  codemirror-ml.language_clock_melange
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_highlight
+  codemirror-ml.state
+  codemirror-ml.weak_identity_map_melange))
+
+(rule
+ (alias melange-tests)
+ (deps (alias melange-compile))
+ (action
+  (run node %{dep:output/test/upstream/lang_css/test_lang_css.js})))
