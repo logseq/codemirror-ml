@@ -13,7 +13,8 @@
 
 (rule
  (target run_melange.ml)
- (action (copy run_native.ml %{target})))
+ (action
+  (copy run_native.ml %{target})))
 
 (melange.emit
  (target output)
@@ -24,5 +25,7 @@
 
 (rule
  (alias melange-tests)
- (deps (alias melange-compile))
- (action (run node %{dep:output/test/upstream/view/surfaces/run_melange.js})))
+ (deps
+  (alias melange-compile))
+ (action
+  (run node %{dep:output/test/upstream/view/surfaces/run_melange.js})))

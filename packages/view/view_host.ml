@@ -36,22 +36,27 @@ type render = {
   gap_rect : from:int -> to_:int -> rect;
 }
 
-let tile_ranges request = List.map (fun (range : range) -> (range.from, range.to_)) request.render_ranges
+let tile_ranges request =
+  List.map
+    (fun (range : range) -> (range.from, range.to_))
+    request.render_ranges
 
 let tile_decorations request =
   request.decorations
   @ (match request.outer_decorations with
-     | [] -> [] | sets -> [Decoration.join sets])
-  @ [request.line_gaps]
+    | [] -> []
+    | sets -> [ Decoration.join sets ])
+  @ [ request.line_gaps ]
 
 type t = {
-  request_frame : (unit -> unit) -> (unit -> unit);
+  request_frame : (unit -> unit) -> unit -> unit;
   defer : (unit -> unit) -> unit;
   now_ms : unit -> float;
   read_layout : unit -> layout option;
   measure_blocks : range -> Heightmap.measurement list;
   render : render -> bool;
-  set_attributes : editor:View_attributes.t -> content:View_attributes.t -> unit;
+  set_attributes :
+    editor:View_attributes.t -> content:View_attributes.t -> unit;
   set_selection : Codemirror_ml_state.Selection_range.t -> unit;
   set_event_names : string list -> unit;
   has_focus : unit -> bool;
@@ -61,7 +66,8 @@ type t = {
   grapheme_rect : int -> rect option;
   line_direction : int -> direction option;
   adjust_scroll : [ `By of float | `To_bottom ] -> bool;
-  scroll_into_view : Scroll_target.t -> [ `Unavailable | `Unchanged | `Scrolled ];
+  scroll_into_view :
+    Scroll_target.t -> [ `Unavailable | `Unchanged | `Scrolled ];
   destroy : unit -> unit;
 }
 

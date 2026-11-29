@@ -3,6 +3,7 @@
 module Key = Codemirror_ml_state.Typed_key
 
 type key = unit Key.t
+
 let key = Key.create
 
 type ('view, 'value) request = {
@@ -46,12 +47,14 @@ let add q request =
             Queue.add entry q.pending))
 
 let is_empty q = Queue.is_empty q.pending
+
 let clear q =
   Queue.clear q.pending;
   Hashtbl.clear q.keys;
   Hashtbl.clear q.ids
 
-type 'view measured = Measured : ('value -> 'view -> unit) * 'value -> 'view measured
+type 'view measured =
+  | Measured : ('value -> 'view -> unit) * 'value -> 'view measured
 
 let read q ~report view =
   let batch = Queue.create () in
@@ -71,12 +74,12 @@ let read q ~report view =
           report exn;
           writes)
       [] batch
-    |> List.rev
-    |> ref
+    |> List.rev |> ref
   in
   fun () ->
     let ready = !writes in
     writes := [];
     List.iter
-      (fun (Measured (write, value)) -> try write value view with exn -> report exn)
+      (fun (Measured (write, value)) ->
+        try write value view with exn -> report exn)
       ready

@@ -18,9 +18,7 @@ type cached_order = {
   spans : Bidi.span array;
 }
 
-type update_error =
-  | Update_in_progress
-  | Transaction_start_mismatch of int
+type update_error = Update_in_progress | Transaction_start_mismatch of int
 
 type t = {
   host : View_host.t;
@@ -52,7 +50,10 @@ type attributes =
   | Static_attributes of View_attributes.t
   | Dynamic_attributes of (t -> View_attributes.t)
 
-type decoration_source = Static of Decoration.set | Dynamic of (t -> Decoration.set)
+type decoration_source =
+  | Static of Decoration.set
+  | Dynamic of (t -> Decoration.set)
+
 type block_wrapper_source =
   | Static_wrappers of Tile.Block_wrapper.set
   | Dynamic_wrappers of (t -> Tile.Block_wrapper.set)
@@ -63,7 +64,7 @@ let viewport t = View_layout.viewport t.layout
 let visible_ranges t = View_layout.visible_ranges t.layout
 let render_ranges t = View_layout.render_ranges t.layout
 let in_view t = View_layout.in_view t.layout
-let has_focus t = not t.destroyed && t.host.has_focus ()
+let has_focus t = (not t.destroyed) && t.host.has_focus ()
 let last_focus_time t = t.last_focus_time
 let composing t = t.composing
 let set_composing t composing = t.composing <- composing
@@ -77,6 +78,7 @@ let take_scroll_target t =
 
 let update_listener : (update -> unit, _) Facet.t = Facet.define_list ()
 let exception_sink : (exn -> unit, _) Facet.t = Facet.define_list ()
+
 let focus_change_effect :
     (Editor_state.t -> bool -> State.State_effect.t option, _) Facet.t =
   Facet.define_list ()
@@ -87,12 +89,18 @@ let decorations : (decoration_source, _) Facet.t = Facet.define_list ()
 let outer_decorations : (decoration_source, _) Facet.t = Facet.define_list ()
 let block_wrappers : (block_wrapper_source, _) Facet.t = Facet.define_list ()
 let bidi_isolated_ranges : (decoration_source, _) Facet.t = Facet.define_list ()
+
 let per_line_text_direction : (bool, bool) Facet.t =
   Facet.define ~combine:(List.exists Fun.id) ()
+
 type atomic_ranges = Cursor.atomic_ranges =
   | Atomic_ranges : 'a State.Range_set.t -> atomic_ranges
+
 let atomic_ranges : (t -> atomic_ranges, _) Facet.t = Facet.define_list ()
-let scroll_handler : (t -> Scroll_target.t -> bool, _) Facet.t = Facet.define_list ()
+
+let scroll_handler : (t -> Scroll_target.t -> bool, _) Facet.t =
+  Facet.define_list ()
+
 let scroll_into_view = Scroll_target.scroll_into_view
 
 let editable =
@@ -100,10 +108,13 @@ let editable =
 
 let cursor_scroll_margin =
   Facet.define ~compare:( = )
-    ~combine:(function margin :: _ -> margin | [] -> View_host.{ x = 5.; y = 5. }) ()
+    ~combine:(function
+      | margin :: _ -> margin | [] -> View_host.{ x = 5.; y = 5. })
+    ()
 
 let line_wrapping =
-  Facet.of_ content_attributes (Static_attributes [ ("class", "cm-lineWrapping") ])
+  Facet.of_ content_attributes
+    (Static_attributes [ ("class", "cm-lineWrapping") ])
 
 let plugin_sources : (t View_plugin.source, _) Facet.t =
   Facet.define ~combine:View_plugin.unique ~compare:View_plugin.same_sources ()
@@ -133,59 +144,81 @@ module Plugin = struct
                    Facet.of_ decorations
                      (Dynamic
                         (fun view ->
-                          match View_plugin.lookup view.plugins raw ~report:(report view) view with
+                          match
+                            View_plugin.lookup view.plugins raw
+                              ~report:(report view) view
+                          with
                           | None -> Decoration.none
                           | Some value -> get value)))
                  provide_decorations
              in
              State.Extension.group
-               (Option.to_list from_value @
-                Option.to_list (Option.map (fun provide -> provide plugin) provide)));
+               (Option.to_list from_value
+               @ Option.to_list
+                   (Option.map (fun provide -> provide plugin) provide)));
       }
     in
     plugin
 
   let of_ plugin arg =
     State.Extension.group
-      [ Lazy.force plugin.additional; Facet.of_ plugin_sources (View_plugin.source plugin.raw arg) ]
+      [
+        Lazy.force plugin.additional;
+        Facet.of_ plugin_sources (View_plugin.source plugin.raw arg);
+      ]
 
   let extension plugin = of_ plugin ()
 end
 
-let plugin t plugin = View_plugin.lookup t.plugins plugin.Plugin.raw ~report:(report t) t
+let plugin t plugin =
+  View_plugin.lookup t.plugins plugin.Plugin.raw ~report:(report t) t
 
 let event_handlers handlers =
   Plugin.extension
     (Plugin.define
-       ~spec:{ View_plugin.default_spec with
-               event_handlers = List.map (fun (name, f) -> (name, fun () -> f)) handlers }
+       ~spec:
+         {
+           View_plugin.default_spec with
+           event_handlers =
+             List.map (fun (name, f) -> (name, fun () -> f)) handlers;
+         }
        (fun _ () -> ()))
 
 let event_observers observers =
   Plugin.extension
     (Plugin.define
-       ~spec:{ View_plugin.default_spec with
-               event_observers = List.map (fun (name, f) -> (name, fun () -> f)) observers }
+       ~spec:
+         {
+           View_plugin.default_spec with
+           event_observers =
+             List.map (fun (name, f) -> (name, fun () -> f)) observers;
+         }
        (fun _ () -> ()))
 
 let configure_events t =
-  let names = List.sort_uniq String.compare ("blur" :: "focus" :: "scroll" :: View_plugin.event_names t.plugins) in
+  let names =
+    List.sort_uniq String.compare
+      ("blur" :: "focus" :: "scroll" :: View_plugin.event_names t.plugins)
+  in
   if t.event_names <> names then (
     t.host.set_event_names names;
     t.event_names <- names)
 
-let main_selection state = State.Editor_selection.main (Editor_state.selection state)
+let main_selection state =
+  State.Editor_selection.main (Editor_state.selection state)
 
-let static_decoration_sources state =
-  Editor_state.facet state decorations
+let static_decoration_sources state = Editor_state.facet state decorations
 
 let static_decorations sources =
-  List.filter_map (function Static set -> Some set | Dynamic _ -> None) sources
+  List.filter_map
+    (function Static set -> Some set | Dynamic _ -> None)
+    sources
 
 let guesses_wrapping state =
   List.exists
     (function
-      | Static_attributes attrs -> List.assoc_opt "class" attrs = Some "cm-lineWrapping"
+      | Static_attributes attrs ->
+          List.assoc_opt "class" attrs = Some "cm-lineWrapping"
       | Dynamic_attributes _ -> false)
     (Editor_state.facet state content_attributes)
 
@@ -193,9 +226,14 @@ let make_layout state decorations =
   View_layout.create ~wrapping:(guesses_wrapping state) ~decorations state
 
 let resolve_decorations t sources =
-  List.map (function
-    | Static set -> set
-    | Dynamic get -> (try get t with exn -> report t "decoration source" exn; Decoration.none))
+  List.map
+    (function
+      | Static set -> set
+      | Dynamic get -> (
+          try get t
+          with exn ->
+            report t "decoration source" exn;
+            Decoration.none))
     sources
 
 let map_bidi_cache t changes =
@@ -203,11 +241,18 @@ let map_bidi_cache t changes =
   t.bidi_cache <-
     List.filter_map
       (fun entry ->
-        if State.Change_desc.touches_range desc ~from:entry.from ~to_:entry.to_ () <> Untouched
+        if
+          State.Change_desc.touches_range desc ~from:entry.from ~to_:entry.to_
+            ()
+          <> Untouched
         then None
-        else Some { entry with
-                    from = State.Change_desc.map_pos desc ~assoc:1 entry.from;
-                    to_ = State.Change_desc.map_pos desc ~assoc:(-1) entry.to_ })
+        else
+          Some
+            {
+              entry with
+              from = State.Change_desc.map_pos desc ~assoc:1 entry.from;
+              to_ = State.Change_desc.map_pos desc ~assoc:(-1) entry.to_;
+            })
       t.bidi_cache
 
 let render t ~changes =
@@ -218,8 +263,11 @@ let render t ~changes =
     if List.for_all static sources && List.for_all static outer then None
     else
       let sources = List.map static sources in
-      let authority = Array.of_list
-          (if outer = [] then sources else sources @ [List.for_all static outer]) in
+      let authority =
+        Array.of_list
+          (if outer = [] then sources
+           else sources @ [ List.for_all static outer ])
+      in
       Some (fun rank -> rank >= Array.length authority || authority.(rank))
   in
   t.host.render
@@ -232,8 +280,11 @@ let render t ~changes =
       decorations = resolve_decorations t sources;
       outer_decorations = resolve_decorations t outer;
       line_gaps = View_layout.line_gap_decorations t.layout;
-      block_wrappers = Editor_state.facet t.state block_wrappers
-          |> List.map (function Static_wrappers set -> set | Dynamic_wrappers get -> get t);
+      block_wrappers =
+        Editor_state.facet t.state block_wrappers
+        |> List.map (function
+          | Static_wrappers set -> set
+          | Dynamic_wrappers get -> get t);
       allow_block;
       gap_rect = View_layout.gap_rect t.layout (Editor_state.doc t.state);
     }
@@ -242,20 +293,33 @@ let update_attributes t =
   let attrs facet base =
     Editor_state.facet t.state facet
     |> List.rev
-    |> List.map (function Static_attributes attrs -> attrs | Dynamic_attributes get -> get t)
+    |> List.map (function
+      | Static_attributes attrs -> attrs
+      | Dynamic_attributes get -> get t)
     |> View_attributes.combine ~base
   in
-  let editor = attrs editor_attributes [ ("class", if has_focus t then "cm-editor cm-focused" else "cm-editor") ] in
+  let editor =
+    attrs editor_attributes
+      [ ("class", if has_focus t then "cm-editor cm-focused" else "cm-editor") ]
+  in
   let content =
     let base =
-      [ ("spellcheck", "false"); ("autocorrect", "off"); ("autocapitalize", "off");
-        ("writingsuggestions", "false"); ("translate", "no");
+      [
+        ("spellcheck", "false");
+        ("autocorrect", "off");
+        ("autocapitalize", "off");
+        ("writingsuggestions", "false");
+        ("translate", "no");
         ("contenteditable", string_of_bool (Editor_state.facet t.state editable));
-        ("class", "cm-content"); ("style", "tab-size: " ^ string_of_int (Editor_state.tab_size t.state));
-        ("role", "textbox"); ("aria-multiline", "true") ]
+        ("class", "cm-content");
+        ("style", "tab-size: " ^ string_of_int (Editor_state.tab_size t.state));
+        ("role", "textbox");
+        ("aria-multiline", "true");
+      ]
     in
     let base =
-      if Editor_state.read_only t.state then ("aria-readonly", "true") :: base else base
+      if Editor_state.read_only t.state then ("aria-readonly", "true") :: base
+      else base
     in
     attrs content_attributes base
   in
@@ -278,7 +342,8 @@ and update t transactions =
     let rec resolve index state = function
       | [] -> Ok state
       | tr :: rest ->
-          if Edit.start_state tr != state then Error (Transaction_start_mismatch index)
+          if Edit.start_state tr != state then
+            Error (Transaction_start_mismatch index)
           else resolve (index + 1) (Edit.state tr) rest
     in
     match resolve 0 t.state transactions with
@@ -287,48 +352,67 @@ and update t transactions =
         if t.destroyed then (
           t.state <- state;
           Ok ())
-        else if Editor_state.facet t.state Editor_state.phrases != Editor_state.facet state Editor_state.phrases then
-          set_state t state
-        else (
+        else if
+          Editor_state.facet t.state Editor_state.phrases
+          != Editor_state.facet state Editor_state.phrases
+        then set_state t state
+        else
           let start_state = t.state in
           let changes =
             match transactions with
-            | [] -> Change.empty (State.Text.length (Editor_state.doc start_state))
+            | [] ->
+                Change.empty (State.Text.length (Editor_state.doc start_state))
             | tr :: tail ->
-                List.fold_left (fun all tr -> Change.compose all (Edit.changes tr)) (Edit.changes tr) tail
+                List.fold_left
+                  (fun all tr -> Change.compose all (Edit.changes tr))
+                  (Edit.changes tr) tail
           in
           let is_focused = has_focus t in
           let update, redrawn, should_measure, focus_transaction =
             with_phase t Updating (fun () ->
-                let focus_changed, focus_transaction = update_focus t transactions state is_focused in
+                let focus_changed, focus_transaction =
+                  update_focus t transactions state is_focused
+                in
                 let target = update_scroll t transactions in
                 t.scroll_target <- target;
-                let previous_decorations = static_decoration_sources start_state in
+                let previous_decorations =
+                  static_decoration_sources start_state
+                in
                 let next_decorations = static_decoration_sources state in
                 if previous_decorations != next_decorations then
                   t.layout_decorations <- static_decorations next_decorations;
-                let flags = View_layout.update t.layout ~changes ~target
-                    ~decorations:t.layout_decorations state in
+                let flags =
+                  View_layout.update t.layout ~changes ~target
+                    ~decorations:t.layout_decorations state
+                in
                 let flags = { flags with View_update.focus = focus_changed } in
                 if not (Change.is_empty changes) then map_bidi_cache t changes;
                 t.state <- state;
-                let update = View_update.create ~view:t ~start_state ~state ~transactions ~changes ~flags in
-                if not (View_update.is_empty update) then update_plugins t (Some update);
+                let update =
+                  View_update.create ~view:t ~start_state ~state ~transactions
+                    ~changes ~flags
+                in
+                if not (View_update.is_empty update) then
+                  update_plugins t (Some update);
                 let redrawn = render t ~changes:(Some changes) in
                 let attrs_changed = update_attributes t in
                 t.host.set_selection (main_selection state);
-                (update, redrawn, redrawn || attrs_changed || Option.is_some target, focus_transaction))
+                ( update,
+                  redrawn,
+                  redrawn || attrs_changed || Option.is_some target,
+                  focus_transaction ))
           in
           if should_measure then schedule t;
-          if redrawn then View_plugin.doc_view_update t.plugins ~report:(report t) t;
+          if redrawn then
+            View_plugin.doc_view_update t.plugins ~report:(report t) t;
           notify t update;
           Option.iter
             (fun tr ->
               t.host.defer (fun () ->
-                  if not t.destroyed && t.state == Edit.start_state tr then
+                  if (not t.destroyed) && t.state == Edit.start_state tr then
                     ignore (dispatch_transactions t [ tr ])))
             focus_transaction;
-          Ok ())
+          Ok ()
 
 and with_phase : type a. t -> phase -> (unit -> a) -> a =
  fun t phase f ->
@@ -336,18 +420,24 @@ and with_phase : type a. t -> phase -> (unit -> a) -> a =
   Fun.protect ~finally:(fun () -> t.phase <- Idle) f
 
 and update_plugins t update =
-  View_plugin.synchronize t.plugins (Editor_state.facet t.state plugin_sources)
+  View_plugin.synchronize t.plugins
+    (Editor_state.facet t.state plugin_sources)
     ~update ~report:(report t) t;
   configure_events t
 
 and notify t update =
   if not (View_update.is_empty update) then
     List.iter
-      (fun listen -> try listen update with exn -> report t "update listener" exn)
+      (fun listen ->
+        try listen update with exn -> report t "update listener" exn)
       (Editor_state.facet t.state update_listener)
 
 and update_focus t transactions state focused =
-  if List.exists (fun tr -> Option.is_some (Edit.annotation tr focus_annotation)) transactions then (
+  if
+    List.exists
+      (fun tr -> Option.is_some (Edit.annotation tr focus_annotation))
+      transactions
+  then (
     t.notifies_focus <- focused;
     (true, None))
   else if t.notifies_focus = focused then (false, None)
@@ -373,10 +463,14 @@ and update_scroll t transactions =
     (fun pending tr ->
       let pending =
         if Edit.scroll_into_view tr then
-          Some (Scroll_target.of_selection ~x_margin:margins.x ~y_margin:margins.y
-                  (main_selection (Edit.state tr)))
+          Some
+            (Scroll_target.of_selection ~x_margin:margins.x ~y_margin:margins.y
+               (main_selection (Edit.state tr)))
         else
-          Option.map (fun target -> Scroll_target.map target (Change.desc (Edit.changes tr))) pending
+          Option.map
+            (fun target ->
+              Scroll_target.map target (Change.desc (Edit.changes tr)))
+            pending
       in
       List.fold_left
         (fun current item ->
@@ -391,12 +485,13 @@ and set_state t state =
   else if t.destroyed then (
     t.state <- state;
     Ok ())
-  else (
+  else
     let focused = has_focus t in
     with_phase t Updating (fun () ->
         View_plugin.destroy t.plugins ~report:(report t);
         t.state <- state;
-        t.layout_decorations <- static_decorations (static_decoration_sources state);
+        t.layout_decorations <-
+          static_decorations (static_decoration_sources state);
         t.layout <- make_layout state t.layout_decorations;
         t.bidi_cache <- [];
         t.scroll_target <- None;
@@ -406,7 +501,7 @@ and set_state t state =
         t.host.set_selection (main_selection state));
     if focused then t.host.focus ();
     schedule t;
-    Ok ())
+    Ok ()
 
 and cancel_frame t =
   let pending = t.cancel_frame in
@@ -414,71 +509,99 @@ and cancel_frame t =
   Option.iter (fun cancel -> cancel ()) pending
 
 and schedule t =
-  if not t.destroyed && not t.measuring && Option.is_none t.cancel_frame then
-    t.cancel_frame <- Some (t.host.request_frame (fun () ->
-        t.cancel_frame <- None;
-        measure t))
+  if (not t.destroyed) && (not t.measuring) && Option.is_none t.cancel_frame
+  then
+    t.cancel_frame <-
+      Some
+        (t.host.request_frame (fun () ->
+             t.cancel_frame <- None;
+             measure t))
 
 and measure t =
-  if not t.destroyed && t.phase = Idle && not t.measuring then (
+  if (not t.destroyed) && t.phase = Idle && not t.measuring then (
     cancel_frame t;
     t.measuring <- true;
     let start_state = t.state in
-    let changes = Change.empty (State.Text.length (Editor_state.doc start_state)) in
+    let changes =
+      Change.empty (State.Text.length (Editor_state.doc start_state))
+    in
     let make_update flags =
-      View_update.create ~view:t ~start_state ~state:start_state ~transactions:[] ~changes ~flags
+      View_update.create ~view:t ~start_state ~state:start_state
+        ~transactions:[] ~changes ~flags
     in
     let rec loop passes accumulated =
       let flags, writes =
         with_phase t Reading (fun () ->
             let sample = t.host.read_layout () in
-            let flags = View_layout.measure t.layout ~sample ~line_heights:t.host.measure_blocks in
+            let flags =
+              View_layout.measure t.layout ~sample
+                ~line_heights:t.host.measure_blocks
+            in
             let writes =
-              if flags.View_update.viewport || Measure.is_empty t.measurements then Fun.id
-              else Measure.read t.measurements ~report:(report t "measure read") t
+              if flags.View_update.viewport || Measure.is_empty t.measurements
+              then Fun.id
+              else
+                Measure.read t.measurements ~report:(report t "measure read") t
             in
             (flags, writes))
       in
       let update = make_update flags in
       let scrolled =
         with_phase t Updating (fun () ->
-          let redrawn =
-            if View_update.is_empty update then false
-            else (
-              update_plugins t (Some update);
-              ignore (update_attributes t);
-              let redrawn = render t ~changes:(Some changes) in
-              if redrawn then View_plugin.doc_view_update t.plugins ~report:(report t) t;
-              redrawn)
-          in
-          writes ();
-          if redrawn then t.host.set_selection (main_selection t.state);
-          match t.scroll_target with
-          | Some target when not flags.viewport && Measure.is_empty t.measurements -> (
-              let handled =
-                not target.is_snapshot
-                && List.exists
-                     (fun handler ->
-                       try handler t target with exn -> report t "scroll handler" exn; false)
-                     (Editor_state.facet t.state scroll_handler)
-              in
-              match if handled then `Unchanged else t.host.scroll_into_view target with
-              | `Unavailable -> false
-              | `Unchanged -> ignore (take_scroll_target t); View_layout.clear_scroll_anchor t.layout; false
-              | `Scrolled -> ignore (take_scroll_target t); View_layout.clear_scroll_anchor t.layout; true)
-          | None when not flags.viewport && Measure.is_empty t.measurements ->
-              let adjustment = View_layout.scroll_adjustment t.layout in
-              View_layout.clear_scroll_anchor t.layout;
-              Option.fold ~none:false ~some:t.host.adjust_scroll adjustment
-          | _ -> false)
+            let redrawn =
+              if View_update.is_empty update then false
+              else (
+                update_plugins t (Some update);
+                ignore (update_attributes t);
+                let redrawn = render t ~changes:(Some changes) in
+                if redrawn then
+                  View_plugin.doc_view_update t.plugins ~report:(report t) t;
+                redrawn)
+            in
+            writes ();
+            if redrawn then t.host.set_selection (main_selection t.state);
+            match t.scroll_target with
+            | Some target
+              when (not flags.viewport) && Measure.is_empty t.measurements -> (
+                let handled =
+                  (not target.is_snapshot)
+                  && List.exists
+                       (fun handler ->
+                         try handler t target
+                         with exn ->
+                           report t "scroll handler" exn;
+                           false)
+                       (Editor_state.facet t.state scroll_handler)
+                in
+                match
+                  if handled then `Unchanged else t.host.scroll_into_view target
+                with
+                | `Unavailable -> false
+                | `Unchanged ->
+                    ignore (take_scroll_target t);
+                    View_layout.clear_scroll_anchor t.layout;
+                    false
+                | `Scrolled ->
+                    ignore (take_scroll_target t);
+                    View_layout.clear_scroll_anchor t.layout;
+                    true)
+            | None when (not flags.viewport) && Measure.is_empty t.measurements
+              ->
+                let adjustment = View_layout.scroll_adjustment t.layout in
+                View_layout.clear_scroll_anchor t.layout;
+                Option.fold ~none:false ~some:t.host.adjust_scroll adjustment
+            | _ -> false)
       in
       let accumulated = View_update.union accumulated flags in
-      if passes > 1 && (scrolled || flags.viewport || not (Measure.is_empty t.measurements)) then
-        loop (passes - 1) accumulated
+      if
+        passes > 1
+        && (scrolled || flags.viewport || not (Measure.is_empty t.measurements))
+      then loop (passes - 1) accumulated
       else accumulated
     in
     let flags =
-      Fun.protect ~finally:(fun () -> t.measuring <- false)
+      Fun.protect
+        ~finally:(fun () -> t.measuring <- false)
         (fun () -> loop 6 View_update.no_flags)
     in
     if not (Measure.is_empty t.measurements) then schedule t;
@@ -488,22 +611,28 @@ let dispatch t tr = dispatch_transactions t [ tr ]
 let dispatch_specs t specs = dispatch t (Editor_state.update t.state specs)
 
 let create ?state ?doc ?selection ?extensions ?scroll_to ?dispatch_transactions
-    ?(report_exception = fun context exn -> prerr_endline (context ^ ": " ^ Printexc.to_string exn))
+    ?(report_exception =
+      fun context exn -> prerr_endline (context ^ ": " ^ Printexc.to_string exn))
     ?(host = View_host.inert) () =
   let state =
     match state with
     | Some state -> state
-    | None -> Editor_state.create ?doc ?selection ?extensions ~clock:host.now_ms ()
+    | None ->
+        Editor_state.create ?doc ?selection ?extensions ~clock:host.now_ms ()
   in
   let scroll_target =
     Option.bind scroll_to (State.State_effect.get Scroll_target.effect_key)
     |> Option.map (fun target -> Scroll_target.clip target state)
   in
-  let layout_decorations = static_decorations (static_decoration_sources state) in
+  let layout_decorations =
+    static_decorations (static_decoration_sources state)
+  in
   let layout = make_layout state layout_decorations in
-  if Option.is_some scroll_target then (
-    let changes = Change.empty (State.Text.length (Editor_state.doc state)) in
-    ignore (View_layout.update layout ~changes ~target:scroll_target ~decorations:layout_decorations state));
+  (if Option.is_some scroll_target then
+     let changes = Change.empty (State.Text.length (Editor_state.doc state)) in
+     ignore
+       (View_layout.update layout ~changes ~target:scroll_target
+          ~decorations:layout_decorations state));
   let t =
     {
       host;
@@ -579,7 +708,7 @@ let handle_event t event =
       in
       View_plugin.handle_event t.plugins ~report:(report t) ~observe t event
   in
-  (if t.phase = Idle then handle () else t.host.defer handle);
+  if t.phase = Idle then handle () else t.host.defer handle;
   View_event.default_prevented event
 
 let tab_focus_mode t =
@@ -589,9 +718,13 @@ let tab_focus_mode t =
   | Until time -> t.host.now_ms () <= time
 
 let set_tab_focus_mode t = function
-  | `Toggle -> t.tab_mode <- (match t.tab_mode with Disabled -> Enabled | _ -> Disabled)
+  | `Toggle ->
+      t.tab_mode <-
+        (match t.tab_mode with Disabled -> Enabled | _ -> Disabled)
   | `Set enable -> t.tab_mode <- (if enable then Enabled else Disabled)
-  | `For_ms duration -> if t.tab_mode <> Enabled then t.tab_mode <- Until (t.host.now_ms () +. duration)
+  | `For_ms duration ->
+      if t.tab_mode <> Enabled then
+        t.tab_mode <- Until (t.host.now_ms () +. duration)
 
 let read_measured t =
   match t.phase with
@@ -606,15 +739,14 @@ let line_block_at_height t height =
   View_layout.line_block_at_height t.layout height
 
 let viewport_line_blocks t = View_layout.viewport_line_blocks t.layout
-
 let content_height t = View_layout.content_height t.layout
-
 let text_direction t = View_layout.direction t.layout
 
 let text_direction_at t pos =
   let viewport = viewport t in
-  if not (Editor_state.facet t.state per_line_text_direction)
-     || pos < viewport.from || pos > viewport.to_
+  if
+    (not (Editor_state.facet t.state per_line_text_direction))
+    || pos < viewport.from || pos > viewport.to_
   then text_direction t
   else (
     read_measured t;
@@ -634,26 +766,39 @@ let line_order t (line : State.Text.line) =
       else
         let sets = resolve_decorations t sources in
         Bidi.isolates_of_spans line ~iter:(fun emit ->
-            ignore (Decoration.iter_render_spans sets ~from:line.from ~to_:line.to_
-              ~span:(fun ~from ~to_ ~marks ~open_start ->
-                let active = List.filter_map (fun mark ->
-                    match Decoration.bidi_isolate mark with
-                    | Some Ltr -> Some (Bidi.Explicit Ltr)
-                    | Some Rtl -> Some (Bidi.Explicit Rtl)
-                    | Some Auto -> Some Bidi.Auto
-                    | None -> None) marks in
-                let open_count = min open_start (List.length active) in
-                emit ~from ~to_ active ~open_count)
-              ~point:(fun ~from:_ ~to_:_ _ ~marks:_ ~open_start:_ ~rank:_ -> ())))
+            ignore
+              (Decoration.iter_render_spans sets ~from:line.from ~to_:line.to_
+                 ~span:(fun ~from ~to_ ~marks ~open_start ->
+                   let active =
+                     List.filter_map
+                       (fun mark ->
+                         match Decoration.bidi_isolate mark with
+                         | Some Ltr -> Some (Bidi.Explicit Ltr)
+                         | Some Rtl -> Some (Bidi.Explicit Rtl)
+                         | Some Auto -> Some Bidi.Auto
+                         | None -> None)
+                       marks
+                   in
+                   let open_count = min open_start (List.length active) in
+                   emit ~from ~to_ active ~open_count)
+                 ~point:(fun ~from:_ ~to_:_ _ ~marks:_ ~open_start:_ ~rank:_ ->
+                   ())))
     in
     let spans =
-      match List.find_opt (fun entry ->
-          entry.from = line.from && entry.to_ = line.to_ && entry.direction = direction
-          && Bidi.isolates_equal entry.isolates isolates) t.bidi_cache with
+      match
+        List.find_opt
+          (fun entry ->
+            entry.from = line.from && entry.to_ = line.to_
+            && entry.direction = direction
+            && Bidi.isolates_equal entry.isolates isolates)
+          t.bidi_cache
+      with
       | Some entry -> entry.spans
       | None ->
           let spans = Bidi.compute_order line.text direction isolates in
-          let entry = { from = line.from; to_ = line.to_; direction; isolates; spans } in
+          let entry =
+            { from = line.from; to_ = line.to_; direction; isolates; spans }
+          in
           t.bidi_cache <- entry :: List.take 9 t.bidi_cache;
           spans
     in
@@ -662,23 +807,29 @@ let line_order t (line : State.Text.line) =
 let bidi_spans t line = Array.copy (snd (line_order t line))
 
 let skip_atoms t ~old_pos next =
-  let ranges = List.map (fun source -> source t) (Editor_state.facet t.state atomic_ranges) in
+  let ranges =
+    List.map (fun source -> source t) (Editor_state.facet t.state atomic_ranges)
+  in
   Cursor.skip_atoms ranges ~old_pos next
 
 let move_by_char ?by t ~start ~forward =
-  Cursor.move_by_char ?by ~doc:(Editor_state.doc t.state) ~line_order:(line_order t)
-    ~start ~forward ()
+  Cursor.move_by_char ?by ~doc:(Editor_state.doc t.state)
+    ~line_order:(line_order t) ~start ~forward ()
   |> skip_atoms t ~old_pos:start
 
 let move_by_group t ~start ~forward =
-  let categorize = Editor_state.char_categorizer t.state (State.Selection_range.head start) in
-  Cursor.move_by_group ~categorize ~doc:(Editor_state.doc t.state) ~line_order:(line_order t)
-    ~start ~forward
+  let categorize =
+    Editor_state.char_categorizer t.state (State.Selection_range.head start)
+  in
+  Cursor.move_by_group ~categorize ~doc:(Editor_state.doc t.state)
+    ~line_order:(line_order t) ~start ~forward
   |> skip_atoms t ~old_pos:start
 
 let move_to_line_boundary t ~start ~forward =
   let block = line_block_at t (State.Selection_range.head start) in
-  Cursor.line_boundary ~from:block.from ~to_:(View_state.block_end block) ~forward
+  Cursor.line_boundary ~from:block.from
+    ~to_:(View_state.block_end block)
+    ~forward
   |> skip_atoms t ~old_pos:start
 
 let length t = State.Text.length (Editor_state.doc t.state)
@@ -690,11 +841,13 @@ let coords_at_pos ?(assoc = 1) t pos =
 
 let coords_for_char t pos =
   read_measured t;
-  if t.destroyed || pos < 0 || pos >= length t then None else t.host.grapheme_rect pos
+  if t.destroyed || pos < 0 || pos >= length t then None
+  else t.host.grapheme_rect pos
 
 let pos_and_side_at_coords ?(precise = true) t (point : View_host.point) =
   read_measured t;
-  if t.destroyed || not (Float.is_finite point.x && Float.is_finite point.y) then None
+  if t.destroyed || not (Float.is_finite point.x && Float.is_finite point.y)
+  then None
   else
     match t.host.hit_test ~precise point with
     | Some hit when hit.pos >= 0 && hit.pos <= length t -> Some hit
@@ -702,4 +855,6 @@ let pos_and_side_at_coords ?(precise = true) t (point : View_host.point) =
     | _ -> View_layout.estimate_hit t.layout point
 
 let pos_at_coords ?precise t point =
-  Option.map (fun hit -> hit.View_host.pos) (pos_and_side_at_coords ?precise t point)
+  Option.map
+    (fun hit -> hit.View_host.pos)
+    (pos_and_side_at_coords ?precise t point)

@@ -49,9 +49,10 @@ let unique sources =
 
 let rec same_sources a b =
   a == b
-  || match (a, b) with
-     | x :: xs, y :: ys -> x == y && same_sources xs ys
-     | _ -> false
+  ||
+  match (a, b) with
+  | x :: xs, y :: ys -> x == y && same_sources xs ys
+  | _ -> false
 
 type 'value life = Uninitialized | Creating | Live of 'value | Inactive
 
@@ -62,8 +63,7 @@ type ('view, 'arg, 'value) instance = {
   mutable pending : 'view View_update.t option;
 }
 
-type 'view packed =
-  | Instance : ('view, 'arg, 'value) instance -> 'view packed
+type 'view packed = Instance : ('view, 'arg, 'value) instance -> 'view packed
 
 type 'view event_bindings = {
   observers : ('view -> View_event.t -> unit) list;
@@ -78,7 +78,12 @@ type 'view registry = {
 }
 
 let create () =
-  { sources = []; ordered = []; by_id = Hashtbl.create 4; events = Hashtbl.create 8 }
+  {
+    sources = [];
+    ordered = [];
+    by_id = Hashtbl.create 4;
+    events = Hashtbl.create 8;
+  }
 
 let crash = "CodeMirror plugin crashed"
 
@@ -114,12 +119,15 @@ let destroy_instance ~report (Instance slot) =
   slot.life <- Inactive;
   slot.pending <- None;
   match life with
-  | Live value -> (try slot.plugin.spec.destroy value with exn -> report crash exn)
+  | Live value -> (
+      try slot.plugin.spec.destroy value with exn -> report crash exn)
   | _ -> ()
 
 let bind_events registry =
   let empty = { observers = []; handlers = [] } in
-  let bindings name = Option.value (Hashtbl.find_opt registry.events name) ~default:empty in
+  let bindings name =
+    Option.value (Hashtbl.find_opt registry.events name) ~default:empty
+  in
   Hashtbl.clear registry.events;
   List.iter
     (fun (Instance slot) ->
@@ -127,22 +135,32 @@ let bind_events registry =
         (fun (name, callback) ->
           let found = bindings name in
           let run view event =
-            match slot.life with Live value -> callback value view event | _ -> ()
+            match slot.life with
+            | Live value -> callback value view event
+            | _ -> ()
           in
-          Hashtbl.replace registry.events name { found with observers = run :: found.observers })
+          Hashtbl.replace registry.events name
+            { found with observers = run :: found.observers })
         slot.plugin.spec.event_observers;
       List.iter
         (fun (name, callback) ->
           let found = bindings name in
           let run view event =
-            match slot.life with Live value -> callback value view event | _ -> false
+            match slot.life with
+            | Live value -> callback value view event
+            | _ -> false
           in
-          Hashtbl.replace registry.events name { found with handlers = run :: found.handlers })
+          Hashtbl.replace registry.events name
+            { found with handlers = run :: found.handlers })
         slot.plugin.spec.event_handlers)
     registry.ordered;
   Hashtbl.filter_map_inplace
     (fun _ found ->
-      Some { observers = List.rev found.observers; handlers = List.rev found.handlers })
+      Some
+        {
+          observers = List.rev found.observers;
+          handlers = List.rev found.handlers;
+        })
     registry.events
 
 let synchronize registry sources ~update ~report view =
@@ -150,37 +168,40 @@ let synchronize registry sources ~update ~report view =
     slot.pending <- update;
     instance
   in
-  if registry.sources == sources then
-    List.iter (fun instance -> ignore (mark instance)) registry.ordered
-  else (
-    let new_by_id = Hashtbl.create (List.length sources) in
-    let new_ordered =
-      List.map
-        (fun (Source (plugin, arg) as source) ->
-          let id = source_id source in
-          let instance =
-            match Hashtbl.find_opt registry.by_id id with
-            | Some (prev, instance) when prev == source -> mark instance
-            | _ -> Instance { plugin; arg; life = Uninitialized; pending = None }
-          in
-          Hashtbl.add new_by_id id (source, instance);
-          instance)
-        sources
-    in
-    List.iter
-      (fun (Instance slot as instance) ->
-        match Hashtbl.find_opt new_by_id (Key.uid slot.plugin.key) with
-        | Some (_, next) when next == instance -> ()
-        | _ -> destroy_instance ~report instance)
-      registry.ordered;
-    registry.sources <- sources;
-    registry.ordered <- new_ordered;
-    registry.by_id <- new_by_id;
-    bind_events registry);
-  List.iter (fun (Instance slot) -> ignore (ensure ~report view slot)) registry.ordered
+  (if registry.sources == sources then
+     List.iter (fun instance -> ignore (mark instance)) registry.ordered
+   else
+     let new_by_id = Hashtbl.create (List.length sources) in
+     let new_ordered =
+       List.map
+         (fun (Source (plugin, arg) as source) ->
+           let id = source_id source in
+           let instance =
+             match Hashtbl.find_opt registry.by_id id with
+             | Some (prev, instance) when prev == source -> mark instance
+             | _ ->
+                 Instance { plugin; arg; life = Uninitialized; pending = None }
+           in
+           Hashtbl.add new_by_id id (source, instance);
+           instance)
+         sources
+     in
+     List.iter
+       (fun (Instance slot as instance) ->
+         match Hashtbl.find_opt new_by_id (Key.uid slot.plugin.key) with
+         | Some (_, next) when next == instance -> ()
+         | _ -> destroy_instance ~report instance)
+       registry.ordered;
+     registry.sources <- sources;
+     registry.ordered <- new_ordered;
+     registry.by_id <- new_by_id;
+     bind_events registry);
+  List.iter
+    (fun (Instance slot) -> ignore (ensure ~report view slot))
+    registry.ordered
 
-let lookup (type view arg value) registry
-    (plugin : (view, arg, value) t) ~report view : value option =
+let lookup (type view arg value) registry (plugin : (view, arg, value) t)
+    ~report view : value option =
   match Hashtbl.find_opt registry.by_id (Key.uid plugin.key) with
   | None -> None
   | Some (_, Instance slot) -> (
@@ -192,9 +213,9 @@ let doc_view_update registry ~report view =
   List.iter
     (fun (Instance slot) ->
       match slot.life with
-      | Live value ->
-          (try slot.plugin.spec.doc_view_update value view
-           with exn -> report "doc view update listener" exn)
+      | Live value -> (
+          try slot.plugin.spec.doc_view_update value view
+          with exn -> report "doc view update listener" exn)
       | _ -> ())
     registry.ordered
 

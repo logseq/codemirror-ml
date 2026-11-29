@@ -26,13 +26,14 @@ val bind :
   ?grapheme_rect:(int -> View.View_host.rect option) ->
   ?line_direction:(int -> View.View_host.direction option) ->
   ?covered:(unit -> Dom.node View.Scroll_layout.covered list) ->
-  ?scroll_into_view:(View.Scroll_target.t -> [ `Unavailable | `Unchanged | `Scrolled ]) ->
+  ?scroll_into_view:
+    (View.Scroll_target.t -> [ `Unavailable | `Unchanged | `Scrolled ]) ->
   ?destroy:(unit -> unit) ->
   render:(View.View_host.render -> bool) ->
   unit ->
   View.View_host.t * (View.Editor_view.t -> unit)
-(** Pass the first result to [Editor_view.create], then call the second
-    with the created view to enable browser event delivery. *)
+(** Pass the first result to [Editor_view.create], then call the second with the
+    created view to enable browser event delivery. *)
 
 type retained = {
   host : View.View_host.t;

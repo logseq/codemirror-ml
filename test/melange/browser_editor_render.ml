@@ -128,34 +128,44 @@ let virtual_gap_measurement () =
 (* CodeMirror view test/webtest-coords.ts: returns null for non-rendered
    characters. Copyright (C) Marijn Haverbeke and others. MIT license. *)
 let non_rendered_character_coords =
-  ("coordsForChar returns null for non-rendered characters", fun () ->
-    with_root (fun document editor editor_node ->
-        let scroller = Dom.create_element document "div" in
-        let content = Dom.create_element document "div" in
-        Dom.append_child editor_node (Dom.node_of_element scroller);
-        Dom.append_child (Dom.node_of_element scroller) (Dom.node_of_element content);
-        Dom.remove_attribute editor "contenteditable";
-        let binding =
-          Browser.Editor_host.bind_retained ~root:(Document document)
-            ~editor ~scroller ~content ()
-        in
-        let replacement =
-          Decoration.range (Decoration.replace ()) ~from:1 ~to_:2
-        in
-        let extensions = State.Facet.of_ View.Editor_view.decorations
-            (Static (Decoration.set [replacement])) in
-        let doc = State.Change_set.String (State.Utf16.of_utf8 "abc\ndef\n") in
-        let view = View.Editor_view.create ~host:binding.host ~doc ~extensions () in
-        binding.attach view;
-        Fun.protect ~finally:(fun () -> Result.get_ok (View.Editor_view.destroy view))
-          (fun () ->
-            check "rendered neighbor has a box"
-              (Option.is_some (View.Editor_view.coords_for_char view 0));
-            List.iter
-              (fun pos ->
-                check "non-rendered character has no box"
-                  (View.Editor_view.coords_for_char view pos = None))
-              [1; 3; 8])))
+  ( "coordsForChar returns null for non-rendered characters",
+    fun () ->
+      with_root (fun document editor editor_node ->
+          let scroller = Dom.create_element document "div" in
+          let content = Dom.create_element document "div" in
+          Dom.append_child editor_node (Dom.node_of_element scroller);
+          Dom.append_child
+            (Dom.node_of_element scroller)
+            (Dom.node_of_element content);
+          Dom.remove_attribute editor "contenteditable";
+          let binding =
+            Browser.Editor_host.bind_retained ~root:(Document document) ~editor
+              ~scroller ~content ()
+          in
+          let replacement =
+            Decoration.range (Decoration.replace ()) ~from:1 ~to_:2
+          in
+          let extensions =
+            State.Facet.of_ View.Editor_view.decorations
+              (Static (Decoration.set [ replacement ]))
+          in
+          let doc =
+            State.Change_set.String (State.Utf16.of_utf8 "abc\ndef\n")
+          in
+          let view =
+            View.Editor_view.create ~host:binding.host ~doc ~extensions ()
+          in
+          binding.attach view;
+          Fun.protect
+            ~finally:(fun () -> Result.get_ok (View.Editor_view.destroy view))
+            (fun () ->
+              check "rendered neighbor has a box"
+                (Option.is_some (View.Editor_view.coords_for_char view 0));
+              List.iter
+                (fun pos ->
+                  check "non-rendered character has no box"
+                    (View.Editor_view.coords_for_char view pos = None))
+                [ 1; 3; 8 ])) )
 
 module Widget = Decoration.Widget.Make (String) ()
 

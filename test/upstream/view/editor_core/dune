@@ -6,7 +6,8 @@
 
 (rule
  (target run_melange.ml)
- (action (copy editor_core_cases.ml %{target})))
+ (action
+  (copy editor_core_cases.ml %{target})))
 
 (melange.emit
  (target output)
@@ -17,5 +18,7 @@
 
 (rule
  (alias melange-tests)
- (deps (alias melange-compile))
- (action (run node %{dep:output/test/upstream/view/editor_core/run_melange.js})))
+ (deps
+  (alias melange-compile))
+ (action
+  (run node %{dep:output/test/upstream/view/editor_core/run_melange.js})))

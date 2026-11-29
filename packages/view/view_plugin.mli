@@ -11,14 +11,18 @@ type ('view, 'value) spec = {
 val default_spec : ('view, 'value) spec
 
 type ('view, 'arg, 'value) t
-val define : ('view -> 'arg -> 'value) -> ('view, 'value) spec -> ('view, 'arg, 'value) t
+
+val define :
+  ('view -> 'arg -> 'value) -> ('view, 'value) spec -> ('view, 'arg, 'value) t
 
 type 'view source
+
 val source : ('view, 'arg, 'value) t -> 'arg -> 'view source
 val unique : 'view source list -> 'view source list
 val same_sources : 'view source list -> 'view source list -> bool
 
 type 'view registry
+
 val create : unit -> 'view registry
 
 val synchronize :
@@ -28,8 +32,8 @@ val synchronize :
   report:(string -> exn -> unit) ->
   'view ->
   unit
-(** Reconcile the registrations and deliver the update to surviving instances.
-    A lookup can bring forward work scheduled for an instance. *)
+(** Reconcile the registrations and deliver the update to surviving instances. A
+    lookup can bring forward work scheduled for an instance. *)
 
 val lookup :
   'view registry ->

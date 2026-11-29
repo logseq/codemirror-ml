@@ -11,14 +11,22 @@ type flags = {
 }
 
 let no_flags =
-  { focus = false; height = false; viewport = false; viewport_moved = false;
-    geometry = false }
+  {
+    focus = false;
+    height = false;
+    viewport = false;
+    viewport_moved = false;
+    geometry = false;
+  }
 
 let union a b =
-  { focus = a.focus || b.focus; height = a.height || b.height;
+  {
+    focus = a.focus || b.focus;
+    height = a.height || b.height;
     viewport = a.viewport || b.viewport;
     viewport_moved = a.viewport_moved || b.viewport_moved;
-    geometry = a.geometry || b.geometry }
+    geometry = a.geometry || b.geometry;
+  }
 
 type 'view t = {
   view : 'view;
@@ -38,8 +46,11 @@ let state t = t.state
 let transactions t = t.transactions
 let changes t = t.changes
 let doc_changed t = not (State.Change_set.is_empty t.changes)
+
 let selection_set t =
-  List.exists (fun tr -> Option.is_some (State.Transaction.selection tr)) t.transactions
+  List.exists
+    (fun tr -> Option.is_some (State.Transaction.selection tr))
+    t.transactions
 
 let focus_changed t = t.flags.focus
 let height_changed t = t.flags.height

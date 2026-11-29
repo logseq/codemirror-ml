@@ -184,12 +184,14 @@ let create ?widgets ~root () =
   in
   let gap_attributes (size, vertical) =
     let px = Js.Float.toString size ^ "px" in
-    let style = if vertical then "height: " ^ px
-      else "display: inline-block; width: " ^ px ^ "; height: 2px" in
-    [("contenteditable", "false"); ("aria-hidden", "true"); ("style", style)]
+    let style =
+      if vertical then "height: " ^ px
+      else "display: inline-block; width: " ^ px ^ "; height: 2px"
+    in
+    [ ("contenteditable", "false"); ("aria-hidden", "true"); ("style", style) ]
   in
   let mount_widget ~block widget =
-    match View.View_state.line_gap_widget widget, widgets with
+    match (View.View_state.line_gap_widget widget, widgets) with
     | Some gap, _ -> new_element "div" (gap_attributes gap)
     | None, Some host -> (
         match host.mount widget with
@@ -208,14 +210,18 @@ let create ?widgets ~root () =
     | None, None -> placeholder ~block
   in
   let update_widget node ~previous widget =
-    match View.View_state.line_gap_widget previous, View.View_state.line_gap_widget widget with
+    match
+      ( View.View_state.line_gap_widget previous,
+        View.View_state.line_gap_widget widget )
+    with
     | Some _, Some gap ->
-        Option.iter (fun element -> set_attributes node element (gap_attributes gap))
+        Option.iter
+          (fun element -> set_attributes node element (gap_attributes gap))
           (Dom.as_element node.dom);
         true
     | Some _, None | None, Some _ -> false
     | None, None -> (
-        match widgets, node.custom with
+        match (widgets, node.custom) with
         | Some host, Some element -> host.update element ~previous widget
         | None, _ -> true
         | Some _, None -> false)
@@ -279,8 +285,7 @@ let point node offset : Dom.point = { node; offset }
 let clip ~limit offset = max 0 (min limit offset)
 
 let line_element t ~pos =
-  Option.bind (Doc_view.resolve_block t.view ~pos ~side:1)
-    (fun { tile; _ } ->
+  Option.bind (Doc_view.resolve_block t.view ~pos ~side:1) (fun { tile; _ } ->
       let node = tile_dom tile in
       match Tile.content tile with
       | Tile.Line _ when contains t node -> Dom.as_element node

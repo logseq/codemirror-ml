@@ -9,7 +9,8 @@ val event_key : string -> Input.event View.View_event.key
 val bind :
   ?editor_node:'node ->
   ?measure_blocks:(View.View_host.range -> View.Heightmap.measurement list) ->
-  ?scroll_into_view:(View.Scroll_target.t -> [ `Unavailable | `Unchanged | `Scrolled ]) ->
+  ?scroll_into_view:
+    (View.Scroll_target.t -> [ `Unavailable | `Unchanged | `Scrolled ]) ->
   ?destroy:(unit -> unit) ->
   ('custom, 'node) Host.t ->
   render:(View.View_host.render -> bool) ->

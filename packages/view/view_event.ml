@@ -25,4 +25,6 @@ let get (type a) (key : a key) t : a option =
   match t.payload with
   | None -> None
   | Some (Payload (actual, value)) -> (
-      match Key.equal key.id actual.id with Some Key.Refl -> Some value | None -> None)
+      match Key.equal key.id actual.id with
+      | Some Key.Refl -> Some value
+      | None -> None)
