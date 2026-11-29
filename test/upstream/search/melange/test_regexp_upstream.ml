@@ -35,7 +35,8 @@ module Cursor = Regexp_cursor.Make (struct
       (fun found ->
         let matched = Js.Re.captures found |> fun groups -> Js.Nullable.toOption groups.(0) |> Option.get in
         let start = Js.Re.index found in
-        { Regexp_cursor.groups = [| Some (span start (start + Js.String.length matched)) |];
+        { Regexp_cursor.full_match = span start (start + Js.String.length matched);
+          captures = [||];
           named_groups = [] })
       (Js.Re.exec ~str:subject regexp)
 end)

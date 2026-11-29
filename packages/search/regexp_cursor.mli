@@ -1,11 +1,12 @@
 (** Document-level cursor policy from upstream [regexp.ts]. *)
 
 type exec_match = {
-  groups : Search_text.span option array;
+  full_match : Search_text.span;
+  captures : Search_text.span option array;
   named_groups : (Search_text.t * Search_text.span option) list;
 }
 (** Ranges are UTF-16 offsets relative to the prepared subject. The zero
-    index is the whole match. Unmatched groups have no range. *)
+    index of [captures] is capture group 1. Unmatched groups have no range. *)
 
 module type Engine = sig
   type compiled
@@ -19,8 +20,7 @@ module type Engine = sig
   val prepare : Search_text.t -> subject
 
   val exec : compiled -> subject -> from:int -> exec_match option
-  (** Start ECMAScript [exec] with the supplied [lastIndex]. The result must
-      include the full-match range on success. *)
+  (** Start ECMAScript [exec] with the supplied [lastIndex]. *)
 end
 
 module Make (Engine : Engine) : sig

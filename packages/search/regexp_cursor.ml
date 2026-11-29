@@ -4,7 +4,8 @@
 open Search_text
 
 type exec_match = {
-  groups : span option array;
+  full_match : span;
+  captures : span option array;
   named_groups : (t * span option) list;
 }
 
@@ -49,14 +50,9 @@ let rec to_char_end document pos =
     if 0xDC00 <= unit && unit <= 0xDFFF then to_char_end document (pos + 1)
     else pos
 
-let whole_range result =
-  match Array.get result.groups 0 with
-  | Some full_match -> full_match
-  | None -> invalid_arg "Regexp_cursor: missing whole-match range"
-
-let result_for input input_offset result full_range =
+let result_for input input_offset { full_match; captures; named_groups } =
   let absolute { from; to_ } = { from = from + input_offset; to_ = to_ + input_offset } in
-  let matched = slice input ~from:full_range.from ~to_:full_range.to_ in
+  let matched = slice input ~from:full_match.from ~to_:full_match.to_ in
   let capture range =
     Option.map
       (fun { from; to_ } ->
@@ -64,9 +60,9 @@ let result_for input input_offset result full_range =
           span = Some (absolute { from; to_ }) })
       range
   in
-  let captures = Array.init (Array.length result.groups - 1) (fun i -> capture result.groups.(i + 1)) in
-  let named_captures = List.map (fun (key, range) -> key, capture range) result.named_groups in
-  { Search_regexp.span = absolute full_range; matched; captures; named_captures; input; input_offset }
+  let captures = Array.map capture captures in
+  let named_captures = List.map (fun (key, range) -> key, capture range) named_groups in
+  { Search_regexp.span = absolute full_match; matched; captures; named_captures; input; input_offset }
 
 module Make (Engine : Engine) = struct
   type chunk = { range : span; text : t; subject : Engine.subject }
@@ -99,12 +95,12 @@ module Make (Engine : Engine) = struct
           advance line;
           next ()
         | Some raw ->
-          let range = whole_range raw in
+          let range = raw.full_match in
           let start = line.range.from + range.from and stop = line.range.from + range.to_ in
           match_pos := to_char_end document (if start = stop then stop + 1 else stop);
           if start = line.range.to_ then advance line;
           if start < stop || start > !previous_to then
-            let found = result_for line.text line.range.from raw range in
+            let found = result_for line.text line.range.from raw in
             if test found then (
               previous_to := stop;
               Some found)
@@ -129,7 +125,7 @@ module Make (Engine : Engine) = struct
         let exec =
           match Engine.exec compiled flat.subject ~from:offset with
           | Some raw ->
-            let range = whole_range raw in
+            let range = raw.full_match in
             if range.from = offset && range.to_ = offset then
               Engine.exec compiled flat.subject ~from:(offset + 1)
             else Some raw
@@ -137,11 +133,11 @@ module Make (Engine : Engine) = struct
         in
         match exec with
         | Some raw ->
-          let range = whole_range raw in
+          let range = raw.full_match in
           if flat.range.to_ >= to_ || range.to_ <= length flat.text - 10 then (
             let stop = flat.range.from + range.to_ in
             match_pos := to_char_end document (if range.from = range.to_ then stop + 1 else stop);
-            let found = result_for flat.text flat.range.from raw range in
+            let found = result_for flat.text flat.range.from raw in
             if test found then Some found else next ())
           else grow flat
         | None -> grow flat

@@ -14,7 +14,7 @@ let assert_text name expected actual =
   if not (equal expected actual) then failwith name
 
 let result from to_ =
-  Some { Regexp_cursor.groups = [| Some (span from to_) |]; named_groups = [] }
+  Some { Regexp_cursor.full_match = span from to_; captures = [||]; named_groups = [] }
 
 let cursor ~pattern ?(from = 0) ?to_ ?(test = fun _ -> true) doc exec =
   let module Cursor =
@@ -41,7 +41,7 @@ let range_and_captures () =
       (fun subject offset ->
         assert_text "right-clipped subject retains left context" (ascii "abab") subject;
         if offset = 1 then
-          Some { Regexp_cursor.groups = [| Some (span 2 4); Some (span 2 3); None |];
+          Some { Regexp_cursor.full_match = span 2 4; captures = [| Some (span 2 3); None |];
                  named_groups = [ group_name, Some (span 2 3) ] }
         else None)
   in
