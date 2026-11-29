@@ -8,8 +8,7 @@ let equal name expected actual =
   if expected <> actual then
     failwith (Printf.sprintf "%s: expected %S, got %S" name expected actual)
 
-let tokens (mode : _ Mode.t) state line =
-  let text = Mode.text line in
+let token_spans (mode : _ Mode.t) state text =
   if Mode.Text.length text = 0 then (
     mode.blank_line state 2;
     "")
@@ -23,12 +22,13 @@ let tokens (mode : _ Mode.t) state line =
         let style = mode.token stream state in
         let stop = Stream.pos stream in
         if stop <= start || stop > Mode.Text.length text then
-          failwith
-            (Printf.sprintf "%s: invalid span at %S:%d" mode.name line start);
+          failwith (Printf.sprintf "%s: invalid span at %d" mode.name start);
         let style = match style with None -> "" | Some tag -> ":" ^ tag in
         read (Printf.sprintf "%d-%d%s" start stop style :: acc)
     in
     read []
+
+let tokens mode state line = token_spans mode state (Mode.text line)
 
 let expect_line (mode : _ Mode.t) state (line, expected) =
   equal (mode.name ^ " " ^ line) expected (tokens mode state line)
@@ -92,8 +92,6 @@ let test_cmake () =
     [ ("x\"", "0-2:string"); ("(a)", "0-1:bracket 1-2 2-3:bracket") ];
   List.iter (expect_line mode state)
     [ ("(a)", "0-3:string"); ("end\"", "0-4:string") ]
-
-let () = test_cmake ()
 
 module State = Codemirror_ml_state
 module Data = State.Editor_state.Language_data
@@ -327,8 +325,54 @@ let test_ntriples () =
   List.iter (expect_line mode copy) rest;
   List.iter (expect_line mode state) rest
 
+let test_orphan_surrogates () =
+  let high = 0xd800 and low = 0xdfff in
+  let ascii ch = Char.code ch in
+  let check (mode : _ Mode.t) code_units expected =
+    let text =
+      Result.get_ok (Mode.Text.of_code_units (Array.of_list code_units))
+    in
+    equal
+      (mode.name ^ " orphan surrogates")
+      expected
+      (token_spans mode (mode.start_state 2) text)
+  in
+  check Cmake.cmake
+    [
+      ascii '"';
+      high;
+      ascii '$';
+      ascii '{';
+      ascii 'X';
+      ascii '}';
+      low;
+      ascii '"';
+    ]
+    "0-2:string 2-6:variableName.special 6-8:string";
+  check Dtd.dtd
+    [
+      ascii '<';
+      ascii '?';
+      ascii 'x';
+      high;
+      ascii '?';
+      ascii '>';
+      low;
+      ascii '[';
+    ]
+    "0-2:meta 2-6:meta 6-7 7-8";
+  check Webidl.web_idl
+    (low :: ascii ':'
+    :: (List.of_seq (String.to_seq "DOMString" |> Seq.map ascii) @ [ high ]))
+    "0-1 1-2:operator 2-11:builtin 11-12";
+  check Ntriples.ntriples
+    [ ascii '<'; high; ascii '#'; low; ascii '>' ]
+    "0-2:variable 2-4:url 4-5:variable"
+
 let () =
+  test_cmake ();
   test_dtd ();
   test_webidl ();
   test_ntriples ();
+  test_orphan_surrogates ();
   print_endline "Legacy config parity: CMake, DTD, WebIDL, and N-Triples passed"
