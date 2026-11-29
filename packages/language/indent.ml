@@ -106,6 +106,7 @@ module Indent_context = struct
 
   let state context = context.state
   let unit context = context.unit
+  let indentation_override context = context.override_indentation
 
   let line_at ?(bias = After) context pos =
     let line = Doc.line_at (Editor_state.doc context.state) pos in
