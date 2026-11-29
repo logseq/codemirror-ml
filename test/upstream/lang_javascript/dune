@@ -14,9 +14,11 @@
  (modules editor_cases)
  (modes native)
  (libraries
+  codemirror-ml.autocomplete
   codemirror-ml.lang-javascript
   codemirror-ml.language
   codemirror-ml.lezer_common
+  codemirror-ml.lint
   codemirror-ml.state))
 
 (alias
@@ -34,6 +36,7 @@
   codemirror-ml.lang-javascript
   codemirror-ml.language
   codemirror-ml.lezer_common
+  codemirror-ml.lint
   codemirror-ml.state
   codemirror-ml.language_clock_melange
   codemirror-ml.weak_identity_map_melange))
