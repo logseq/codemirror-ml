@@ -39,7 +39,7 @@ let check_mode name parser ?line ?block ?brackets ?autocomplete
   in
   equal "name" name parser.Mode.Parser.name;
   equal "merge_tokens" true parser.merge_tokens;
-  let data = Option.get parser.language_data in
+  let data = Option.value ~default:[] parser.language_data in
   let comments =
     match (line, block) with
     | None, None -> None
