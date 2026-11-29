@@ -10,7 +10,7 @@
         "binding": "cases"
       },
       "scope": "The pinned package registers no upstream tests. The shared contract suite verifies all 143 catalog rows and typed requests, all declared names and extensions, all 8 filename predicates, fuzzy discovery, and deferred loading, caching and retry with a fixture.",
-      "gap": "No catalog entry has a built-in language provider at this revision. Parser construction and behavior require the 22 modern language packages or the legacy-modes exports designated by the catalog."
+      "gap": "No catalog entry has a built-in language provider at this revision. Parser construction and behavior require the 21 modern language packages or the legacy-modes exports designated by the catalog."
     }
   ],
   "suites": [

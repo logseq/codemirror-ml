@@ -293,14 +293,17 @@ Filename and name matching retain upstream declaration-order scans.
 
 | Catalog entries | Provider needed for successful loads |
 | --- | --- |
-| 33 modern descriptions | The corresponding 22 `lang-*` packages. C and C++ both use the C++ factory. JavaScript has default, JSX, TypeScript and TSX modes. Sass has indented and SCSS modes. SQL uses eight dialects. |
-| 110 legacy descriptions | The named stream mode exports in `legacy-modes`. ASN.1 requires calling the factory with default configuration before wrapping the stream parser. |
+| 33 modern descriptions | The corresponding 21 `lang-*` packages. C and C++ both use the C++ factory. JavaScript has default, JSX, TypeScript and TSX modes. Sass has indented and SCSS modes. SQL uses eight dialects. |
+| 110 legacy descriptions | Named stream modes from 94 `legacy-modes` subpaths. ASN.1 requires calling the factory with default configuration before wrapping the stream parser. |
 
 All 143 entries can be discovered now. A native or Melange host instantiates
 `Make (Async)` and can pass a resolver for any of the 138 distinct requests to
-`languages ~load ()`. The default resolver reports `Unavailable` for all 143 entries at
-this revision. Provider integration and parser behavior remain pending for
-all entries. The shared suite uses a real stream-backed support fixture to
+`languages ~load ()`. The default resolver reports `Unavailable` for all 143
+entries at this revision. Provider integration, parser behavior, and cold
+load performance remain pending for all entries. Reuse the constructed
+catalog to retain its load cache. The host's async implementation controls
+completion timing, including microtask scheduling when using JavaScript
+Promises. The shared suite uses a real stream-backed support fixture to
 verify deferred execution, shared pending loads, cached success and retry
 after a recoverable error.
 
