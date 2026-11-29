@@ -63,7 +63,7 @@ tracked separately below.
 
 The scaffold contains native and Melange smoke tests. Coverage for the
 runtime regexp primitive, Unicode primitives, streamparser/language slices,
-commands/search slices, rectangular selection, and Lezer Common are recorded below.
+commands/search slices, rectangular selection, Lezer Common, and Merge/Collab computation are recorded below.
 
 For each port, record the upstream tests and their corresponding OCaml tests,
 with the verification status on both platforms. Record the upstream package
@@ -254,3 +254,63 @@ parent where upstream has already materialized it. The tree returned from
 the parse contains the materialized nodes. `Node_type.match_` returns typed
 values and accepts an explicit `~accept` predicate for callers that rely on
 JavaScript truthiness.
+
+### Merge and Collab computation
+
+| Upstream source | OCaml implementation | Integration boundary |
+| --- | --- | --- |
+| `@codemirror/merge/src/diff.ts` | [`Codemirror_merge.Diff`](../packages/merge/diff.mli) in `codemirror-ml.merge` | The public [`Utf16`](../packages/merge/utf16.mli) support module supplies immutable code units and constant-time slices. Private `Merge_word_char` supplies Unicode 17 Alphabetic and Number properties used by the upstream JavaScript regular expression. |
+| `@codemirror/merge/src/chunk.ts` | [`Codemirror_merge.Chunk`](../packages/merge/chunk.mli) in `codemirror-ml.merge` | `Chunk.Make` takes a Text adapter and consumes ordered, disjoint ChangeDesc ranges. Line lookup uses UTF-16 positions and the previous chunks must describe the pre-edit documents. |
+| `@codemirror/collab/src/collab.ts`, `rebaseUpdates` | [`Collab.Make`](../packages/collab/collab.mli) in `codemirror-ml.collab` | A typed operations module supplies ChangeSet, ChangeDesc and StateEffect mapping. The caller supplies the ordered authority suffix from the submission's base version and stable client IDs. |
+
+| Upstream test file | OCaml test | Native OCaml | Melange/Node |
+| --- | --- | ---: | ---: |
+| `merge/test/test-diff.ts` | [`test_diff.ml`](../test/upstream/merge/test_diff.ml), 5 raw and 14 presentable registrations | 19/19 | 19/19 |
+| `merge/test/test-chunk.ts` | [`test_chunk.ml`](../test/upstream/merge/test_chunk.ml), construction and both update directions | 12/12 | 12/12 |
+| `collab/test/test-rebasing-collab.ts` | [Authority fixtures](../test/upstream/collab/README.md#authority-fixture-mapping), eight scripted cases and 100 seeded schedules grouped under the randomized case | 9/10 | 9/10 |
+| `collab/test/test-collab.ts` | [Client fixture dependencies](../test/upstream/collab/README.md#client-fixture-dependencies) | 0/14 | 0/14 |
+
+Each runtime also passes four supplemental cases covering lone surrogates,
+diff budgets, overrides and effect mapping. The Chunk tests use an ASCII
+fixture Text adapter. The authority tests use a test-only change algebra and
+peer simulator. The production Text, ChangeDesc, ChangeSet and StateEffect
+adapters need their own conformance runs when State is available. The rebasing
+case `properly undoes rebased changes` requires editor transactions and
+history. Client configuration, version and pending state, receive transactions,
+annotations and shared effects remain to be ported. Merge split and unified
+views, decorations, spacers, conflict controls and their UI testing also remain.
+
+The two backends matched the pinned JavaScript diff and presentable diff on
+16,000 generated well-formed UTF-16 pairs. A second corpus generated arbitrary
+units and code-unit edits. Upstream completed 15,989 of 16,000 pairs. Of the
+15,973 completed pairs with valid upstream results, 15 had a shape difference
+in at least one mode. Upstream returned invalid ranges in 16 completed pairs
+and hit the recursion limit on another 11. Both OCaml backends returned
+valid reconstructing changes for all 16,000 pairs. Full mixed UTF-16 shape
+parity remains open.
+
+A generated Melange/Node comparison also matched 80 initial Chunk builds
+and 480 incremental updates against the pinned JavaScript implementation.
+The authority loop processed 100,000 submitted and 100,000 intervening
+updates in a Melange/Node stack test with constant-cost fixture operations.
+
+The OCaml diff returns precision with each call and requires an injected
+clock for nonzero timeouts. This replaces upstream process-wide scratch state
+and `diffIsPrecise()`. An override starts with precise output, while the
+upstream override path can retain the previous call's precision. These
+differences remain open for API compatibility review.
+
+The [localized update benchmark](../test/perf/merge/README.md) checks
+4,002 diff input units per one-unit replacement across two document sizes
+and checks reuse of unaffected chunk records. Chunk updates also share the
+unchanged list tail when the remaining coordinates are unchanged. The
+list still traverses chunks up to the last affected region and updates
+coordinates in the suffix when the document length changes. Document editing,
+rope sharing and full UI invalidation will need separate integration checks.
+
+On repeated seed matches, Diff builds a linear extension index for a seed
+after direct extensions scan a full range's worth of units. The matching
+order and first-occurrence tie rule are unchanged. With two distinct
+endpoints around 32,000 matching spaces, this reduced a stress run of
+the raw diff from seconds to milliseconds on both runtimes. The timeout
+still follows the upstream checkpoints and is a best-effort budget.
