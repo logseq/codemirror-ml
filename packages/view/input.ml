@@ -2,8 +2,10 @@
    Copyright (C) 2018-2021 by Marijn Haverbeke and others. MIT license.
    https://code.haverbeke.berlin/codemirror/view/commit/8a90c7f7cd110aab365568221c37a3faa12794b8 *)
 
+module State = Codemirror_ml_state
+module Range = State.Selection_range
+
 type bounds = { from_ : int; to_ : int }
-type range = { anchor : int; head : int }
 type phase = Idle | Active of { changed : bool; first : bool }
 type ending = { at_ms : float; pending_key : bool; pending_change : bool }
 type t = { phase : phase; ending : ending option }
@@ -20,7 +22,7 @@ type directive =
 type event =
   | Begin_or_update of {
       read_only : bool;
-      selection : range list;
+      selection : State.Editor_selection.t;
       main_spans_line_blocks : bool;
     }
   | End_observed of {
@@ -35,7 +37,6 @@ type event =
 type key_route = Dispatch | Ignore_for_composition
 type origin = Type | Compose_start | Compose
 
-let bounds { anchor; head } = { from_ = min anchor head; to_ = max anchor head }
 let started t = match t.phase with Idle -> false | Active _ -> true
 let composing t = match t.phase with Idle -> false | Active a -> a.changed
 
@@ -45,14 +46,18 @@ let reduce t event =
       if started t then (t, [])
       else
         let directives =
-          if read_only || not main_spans_line_blocks then []
+          if
+            read_only
+            || (not main_spans_line_blocks)
+            || Range.is_empty (State.Editor_selection.main selection)
+          then []
           else
             let deletions =
               List.filter_map
                 (fun range ->
-                  if range.anchor = range.head then None
-                  else Some (bounds range))
-                selection
+                  if Range.is_empty range then None
+                  else Some { from_ = Range.from range; to_ = Range.to_ range })
+                (State.Editor_selection.ranges selection)
             in
             if deletions = [] then [] else [ Delete_selection deletions ]
         in
@@ -81,6 +86,30 @@ let reduce t event =
         | Active active -> Active { active with changed = true }
       in
       ({ t with phase }, [])
+
+let begin_or_update t ~state ~main_spans_line_blocks =
+  reduce t
+    (Begin_or_update
+       {
+         read_only = State.Editor_state.read_only state;
+         selection = State.Editor_state.selection state;
+         main_spans_line_blocks;
+       })
+
+let directive_transaction state = function
+  | Delete_selection bounds ->
+      let changes =
+        State.Change_set.Specs
+          (List.map
+             (fun { from_; to_ } ->
+               State.Change_set.Edit
+                 { from = from_; to_ = Some to_; insert = None })
+             bounds)
+      in
+      Some
+        (State.Editor_state.update state
+           [ State.Transaction.spec ~changes ~user_event:"input" () ])
+  | Flush_changes _ | Refresh_composition_view _ -> None
 
 let route_key t ~now_ms ~safari_desktop ~synthetic =
   if synthetic then (t, Dispatch)
