@@ -30,6 +30,13 @@ with the pattern, and uses explicit stacks for groups and sets. Small parser
 frames and capture buffers use local storage. A pattern that needs more
 capture or register slots gets a buffer sized to that pattern.
 
+In Unicode mode, native unanchored search can attempt a zero-width match
+between the code units of a surrogate pair. A sticky search started at a
+trail surrogate attempts the lead position first and can then retry at the
+original offset. Character-consuming atoms still match complete code points.
+This follows V8's
+[unanchored advance and lead-surrogate retry](https://github.com/nodejs/node/blob/v24.21.0/deps/v8/src/regexp/regexp-compiler.cc#L4020-L4083).
+
 For Node 24's `vi` behavior, ASCII property escapes preserve exact ranges.
 Single-code-point class strings preserve their canonicalized code point.
 When a set operation mixes exact and folded ranges, the compiler expands
