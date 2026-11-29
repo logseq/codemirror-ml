@@ -256,4 +256,30 @@ let cases : (string * (unit -> unit)) list =
       let custom = Text.of_string ~line_separator:separator input in
       assert (Text.length custom = 3);
       assert (Utf16.equal (Text.slice_string custom ~line_separator:separator ()) input));
+    "Supplemental Text shares unaffected subtrees after a localized edit", (fun () ->
+      let physical_line = u "line" in
+      let doc = Text.of_lines (List.init 4096 (fun _ -> physical_line)) in
+      let pos = (Text.line doc 2047).from + 2 in
+      let edited = Text.replace doc ~from:pos ~to_:(pos + 1) (of_line "X") in
+      assert (Utf16.equal (Text.line doc 2047).text physical_line);
+      assert (Utf16.equal (Text.line edited 2047).text (u "liXe"));
+      let rec check_path before after from =
+        assert (before != after);
+        match Text.children before, Text.children after with
+        | None, None -> 0
+        | Some before, Some after ->
+            let child_from = ref from and changed_depth = ref None in
+            List.iter2 (fun before after ->
+              let child_to = !child_from + Text.length before in
+              if !child_from <= pos && pos <= child_to then
+                changed_depth := Some (check_path before after !child_from)
+              else assert (before == after);
+              child_from := child_to + 1
+            ) before after;
+            (match !changed_depth with
+             | Some depth -> 1 + depth
+             | None -> failwith "Edit must affect one child")
+        | _ -> failwith "A same-length local edit changed the tree shape"
+      in
+      assert (check_path doc edited 0 >= 2));
   ]

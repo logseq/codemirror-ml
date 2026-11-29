@@ -23,13 +23,129 @@
    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
    THE SOFTWARE. *)
 
+(* The outer tree groups logical lines. Within a long line, the AVL tree below
+   keeps editing local and bounds how much storage a small fragment can retain. *)
+module Line_content = struct
+  type t =
+    | Chunk of Utf16.t
+    | Joined of { left : t; right : t; length : int; height : int }
+
+  let chunk_size = 1024
+  let empty = Chunk Utf16.empty
+  let length = function Chunk text -> Utf16.length text | Joined part -> part.length
+  let height = function Chunk _ -> 0 | Joined part -> part.height
+
+  let join left right =
+    Joined { left; right; length = length left + length right;
+             height = 1 + max (height left) (height right) }
+
+  let balance left right =
+    match left, right with
+    | Joined a, _ when a.height > height right + 1 ->
+        (match a.right with
+         | Joined b when height a.left < b.height ->
+             join (join a.left b.left) (join b.right right)
+         | _ -> join a.left (join a.right right))
+    | _, Joined b when b.height > height left + 1 ->
+        (match b.left with
+         | Joined a when height b.right < a.height ->
+             join (join left a.left) (join a.right b.right)
+         | _ -> join (join left b.left) b.right)
+    | _ -> join left right
+
+  let rec append left right =
+    if length left = 0 then right
+    else if length right = 0 then left
+    else
+      match left, right with
+      | Chunk a, Chunk b when length left + length right <= chunk_size ->
+          Chunk (Utf16.append a b)
+      | Joined a, _ when a.height > height right + 1 ->
+          balance a.left (append a.right right)
+      | _, Joined b when b.height > height left + 1 ->
+          balance (append left b.left) b.right
+      | _ -> join left right
+
+  let of_slice text from count =
+    let rec build from count chunks =
+      if chunks <= 1 then
+        (* [Utf16.sub] is a view. Take ownership so a one-unit Text slice
+           cannot retain the entire original input. *)
+        Chunk (Utf16.compact (Utf16.sub text from count))
+      else
+        let left_chunks = chunks / 2 in
+        let left_count = left_chunks * chunk_size in
+        join (build from left_count left_chunks)
+          (build (from + left_count) (count - left_count) (chunks - left_chunks))
+    in
+    if count = 0 then empty
+    else build from count (1 + ((count - 1) / chunk_size))
+
+  let of_utf16 text = of_slice text 0 (Utf16.length text)
+
+  let rec sub text from count =
+    if count = 0 then empty
+    else if count = length text then text
+    else
+      match text with
+      | Chunk text -> Chunk (Utf16.sub text from count)
+      | Joined part ->
+          let left_length = length part.left in
+          if from >= left_length then sub part.right (from - left_length) count
+          else if count <= left_length - from then sub part.left from count
+          else
+            let left_count = left_length - from in
+            append (sub part.left from left_count) (sub part.right 0 (count - left_count))
+
+  let rec fragments text tail =
+    match text with
+    | Chunk text -> text :: tail
+    | Joined part -> fragments part.left (fragments part.right tail)
+
+  let to_utf16 = function
+    | Chunk text -> text
+    | Joined _ as text -> Utf16.concat (fragments text [])
+
+  let rec next_chunk = function
+    | [] -> None
+    | Chunk text :: rest -> Some (text, rest)
+    | Joined part :: rest -> next_chunk (part.left :: part.right :: rest)
+
+  let equal a b =
+    let rec compare a a_pos a_rest b b_pos b_rest =
+      let a_left = Utf16.length a - a_pos and b_left = Utf16.length b - b_pos in
+      let size = min a_left b_left in
+      Utf16.equal (Utf16.sub a a_pos size) (Utf16.sub b b_pos size)
+      &&
+      if a_left = b_left then compare_next a_rest b_rest
+      else if a_left < b_left then
+        match next_chunk a_rest with
+        | Some (a, a_rest) -> compare a 0 a_rest b (b_pos + size) b_rest
+        | None -> false
+      else
+        match next_chunk b_rest with
+        | Some (b, b_rest) -> compare a (a_pos + size) a_rest b 0 b_rest
+        | None -> false
+    and compare_next a b =
+      match next_chunk a, next_chunk b with
+      | None, None -> true
+      | Some (a, a_rest), Some (b, b_rest) -> compare a 0 a_rest b 0 b_rest
+      | _ -> false
+    in
+    a == b
+    || (length a = length b
+        && match a, b with
+           | Chunk a, Chunk b -> Utf16.equal a b
+           | _ -> compare_next [a] [b])
+end
+
 type t = {
   length : int;
   lines : int;
   node : node;
 }
 
-and node = Leaf of Utf16.t array | Branch of t array
+and node = Leaf of Line_content.t array | Branch of t array
 
 type line = { from : int; to_ : int; number : int; text : Utf16.t }
 
@@ -48,17 +164,19 @@ let children doc =
 
 let leaf text =
   let lines = Array.length text in
-  let length = Array.fold_left (fun acc line -> acc + Utf16.length line) (lines - 1) text in
+  let length =
+    Array.fold_left (fun acc line -> acc + Line_content.length line) (lines - 1) text
+  in
   { length; lines; node = Leaf text }
 
-let empty = leaf [| Utf16.empty |]
+let empty = leaf [| Line_content.empty |]
 
 let rec flatten doc tail =
   match doc.node with
   | Leaf text -> Array.fold_right List.cons text tail
   | Branch children -> Array.fold_right flatten children tail
 
-let to_lines doc = flatten doc []
+let to_lines doc = List.map Line_content.to_utf16 (flatten doc [])
 let to_json = to_lines
 
 (* Adjacent children are separated by an implicit one-unit line break. *)
@@ -109,7 +227,7 @@ let rec balance parts =
 let of_line_array text =
   let count = Array.length text in
   if count = 0 then invalid_arg "A document must have at least one line";
-  if count = 1 && Utf16.length text.(0) = 0 then empty
+  if count = 1 && Line_content.length text.(0) = 0 then empty
   else if count <= branch_factor then leaf text
   else
     let rec split start parts =
@@ -120,38 +238,65 @@ let of_line_array text =
     in
     split 0 []
 
-let of_lines text = of_line_array (Array.of_list text)
+let of_lines text = of_line_array (Array.of_list (List.map Line_content.of_utf16 text))
 
 let of_string ?line_separator text =
   let length = Utf16.length text in
-  let break_at =
-    match line_separator with
-    | Some separator when Utf16.length separator > 0 ->
-        let size = Utf16.length separator in
-        let rec matches pos index =
-          index = size
-          || (Utf16.get text (pos + index) = Utf16.get separator index
-              && matches pos (index + 1))
-        in
-        fun pos -> if size <= length - pos && matches pos 0 then size else 0
-    | _ ->
-        fun pos ->
-          match Utf16.get text pos with
-          | 0x0a -> 1
-          | 0x0d when pos + 1 < length && Utf16.get text (pos + 1) = 0x0a -> 2
-          | 0x0d -> 1
-          | _ -> 0
+  let segment start stop lines =
+    Line_content.of_slice text start (stop - start) :: lines
   in
-  let rec split start pos lines =
-    if pos = length then of_lines (List.rev (Utf16.sub text start (pos - start) :: lines))
-    else
-      let size = break_at pos in
-      if size = 0 then split start (pos + 1) lines
+  let finish start lines =
+    of_line_array (Array.of_list (List.rev (segment start length lines)))
+  in
+  match line_separator with
+  | Some separator when Utf16.length separator = 1 ->
+      let separator = Utf16.get separator 0 in
+      let rec split start pos lines =
+        if pos = length then finish start lines
+        else
+          let next = pos + 1 in
+          if Utf16.get text pos = separator then split next next (segment start pos lines)
+          else split start next lines
+      in
+      split 0 0 []
+  | Some separator when Utf16.length separator > 0 ->
+      let size = Utf16.length separator in
+      if size > length then finish 0 []
       else
-        let next = pos + size in
-        split next next (Utf16.sub text start (pos - start) :: lines)
-  in
-  split 0 0 []
+        (* Knuth–Morris–Pratt avoids rescanning repeated separator prefixes. *)
+        let prefix = Array.make size 0 in
+        let rec advance unit matched =
+          if unit = Utf16.get separator matched then matched + 1
+          else if matched = 0 then 0
+          else advance unit prefix.(matched - 1)
+        in
+        for i = 1 to size - 1 do
+          prefix.(i) <- advance (Utf16.get separator i) prefix.(i - 1)
+        done;
+        let rec split start pos matched lines =
+          if pos = length then finish start lines
+          else
+            let matched = advance (Utf16.get text pos) matched in
+            let next = pos + 1 in
+            if matched = size then split next next 0 (segment start (next - size) lines)
+            else split start next matched lines
+        in
+        split 0 0 0 []
+  | _ ->
+      let rec split start pos lines =
+        if pos = length then finish start lines
+        else
+          let next = pos + 1 in
+          match Utf16.get text pos with
+          | 0x0a -> split next next (segment start pos lines)
+          | 0x0d ->
+              let next =
+                if next < length && Utf16.get text next = 0x0a then next + 1 else next
+              in
+              split next next (segment start pos lines)
+          | _ -> split start next lines
+      in
+      split 0 0 []
 
 type line_target = Position of int | Number of int
 
@@ -165,9 +310,9 @@ let rec find_line doc target offset number =
   | Leaf text ->
       let rec scan index offset =
         let line = text.(index) in
-        let end_pos = offset + Utf16.length line in
+        let end_pos = offset + Line_content.length line in
         let number = number + index in
-        if reaches target end_pos number then { from = offset; to_ = end_pos; number; text = line }
+        if reaches target end_pos number then (offset, end_pos, number, line)
         else scan (index + 1) (end_pos + 1)
       in
       scan 0 offset
@@ -180,15 +325,20 @@ let rec find_line doc target offset number =
       in
       scan 0 offset number
 
+let describe_line (from, to_, number, text) =
+  { from; to_; number; text = Line_content.to_utf16 text }
+
 let line_at doc pos =
   if pos < 0 || pos > doc.length then
     invalid_arg (Printf.sprintf "Invalid position %d in document of length %d" pos doc.length);
-  find_line doc (Position pos) 0 1
+  describe_line (find_line doc (Position pos) 0 1)
 
-let line doc number =
+let find_line_number doc number =
   if number < 1 || number > doc.lines then
     invalid_arg (Printf.sprintf "Invalid line number %d in %d-line document" number doc.lines);
   find_line doc (Number number) 0 1
+
+let line doc number = describe_line (find_line_number doc number)
 
 let clip doc from to_ =
   let from = max 0 (min doc.length from) in
@@ -199,13 +349,13 @@ let slice_leaf text from to_ =
     if i = Array.length text || pos > to_ then Array.of_list (List.rev acc)
     else
       let line = text.(i) in
-      let end_pos = pos + Utf16.length line in
+      let end_pos = pos + Line_content.length line in
       let acc =
         if end_pos < from then acc
         else
           let start = max 0 (from - pos) in
           let size = min end_pos to_ - pos - start in
-          Utf16.sub line start size :: acc
+          Line_content.sub line start size :: acc
       in
       scan (i + 1) (end_pos + 1) acc
   in
@@ -213,7 +363,7 @@ let slice_leaf text from to_ =
 
 let join_leaves left right =
   let last = Array.length left - 1 in
-  let middle = Utf16.append left.(last) right.(0) in
+  let middle = Line_content.append left.(last) right.(0) in
   Array.init (last + Array.length right) (fun i ->
     if i < last then left.(i)
     else if i = last then middle
@@ -311,21 +461,38 @@ let slice doc ~from ?(to_ = doc.length) () =
 
 type direction = Forward | Backward
 
-type step = { value : Utf16.t; done_ : bool; line_break : bool }
+type step = { value : Line_content.t; done_ : bool; line_break : bool }
 
 let item ?(line_break = false) value = { value; done_ = false; line_break }
-let end_of_cursor = { value = Utf16.empty; done_ = true; line_break = false }
+let blank_item = item Line_content.empty
+let break_item = item ~line_break:true (Line_content.of_utf16 lf)
+let end_of_cursor = { blank_item with done_ = true }
 
 module Cursor = struct
-  type t = { advance : int -> step; mutable current : step }
+  type t = {
+    advance : int -> step;
+    mutable current : step;
+    mutable rendered : Utf16.t option;
+  }
 
-  let make advance = { advance; current = item Utf16.empty }
+  let make advance = { advance; current = blank_item; rendered = None }
 
   let next ?(skip = 0) cursor =
     cursor.current <- cursor.advance skip;
+    cursor.rendered <- None;
     cursor
 
-  let value cursor = cursor.current.value
+  let content cursor = cursor.current.value
+  let step cursor = cursor.current
+
+  let value cursor =
+    match cursor.rendered with
+    | Some value -> value
+    | None ->
+        let value = Line_content.to_utf16 (content cursor) in
+        cursor.rendered <- Some value;
+        value
+
   let done_ cursor = cursor.current.done_
   let line_break cursor = cursor.current.line_break
 
@@ -365,19 +532,19 @@ let raw_cursor doc direction =
               advance dir skip
         else if top.offset land 1 = (if forward then 0 else 1) then (
           top.offset <- top.offset + delta;
-          if skip = 0 then item ~line_break:true lf else advance dir (skip - 1))
+          if skip = 0 then break_item else advance dir (skip - 1))
         else
           let index = if forward then index else index - 1 in
           match top.doc.node with
           | Leaf text ->
               let value = text.(index) in
-              let length = Utf16.length value in
+              let length = Line_content.length value in
               top.offset <- top.offset + delta;
               if length <= skip then advance dir (skip - length)
               else if skip = 0 then item value
               else
                 let from = if forward then skip else 0 in
-                item (Utf16.sub value from (length - skip))
+                item (Line_content.sub value from (length - skip))
           | Branch children ->
               let child = children.(index) in
               if skip > child.length then (
@@ -394,7 +561,7 @@ let raw_cursor doc direction =
       else
         let opposite = if direction = Forward then Backward else Forward in
         let rewind = if skip = min_int then max_int else -skip in
-        Utf16.length (advance opposite rewind).value
+        Line_content.length (advance opposite rewind).value
     in
     advance direction skip)
 
@@ -419,25 +586,27 @@ let iter_range doc ~from ?(to_ = doc.length) () =
       let skip = min limit skip in
       let limit = limit - skip in
       let current = Cursor.next ~skip inner in
-      let value = Cursor.value current in
-      let length = Utf16.length value in
+      let value = Cursor.content current in
+      let length = Line_content.length value in
       pos := !pos + ((length + skip) * direction_step direction);
       if length = 0 || limit = 0 then end_of_cursor
-      else if length <= limit then item ~line_break:(Cursor.line_break current) value
+      else if length <= limit then Cursor.step current
       else
         let offset = if forward then 0 else length - limit in
-        item ~line_break:(Cursor.line_break current) (Utf16.sub value offset limit))
+        item ~line_break:(Cursor.line_break current) (Line_content.sub value offset limit))
 
 let iter_lines doc ?from ?(to_ = doc.lines + 1) () =
   let inner =
     match from with
     | None -> iter doc
     | Some number ->
-        let start = (line doc number).from in
+        let start, _, _, _ = find_line_number doc number in
         let stop =
           if to_ = doc.lines + 1 then doc.length
           else if to_ <= 1 then 0
-          else (line doc (to_ - 1)).to_
+          else
+            let _, stop, _, _ = find_line_number doc (to_ - 1) in
+            stop
         in
         iter_range doc ~from:start ~to_:(max start stop) ()
   in
@@ -446,15 +615,15 @@ let iter_lines doc ?from ?(to_ = doc.lines + 1) () =
     let cursor = Cursor.next ~skip inner in
     if Cursor.done_ cursor then (
       if !after_break then after_break := false else done_ := true;
-      { (item Utf16.empty) with done_ = !done_ })
+      if !done_ then end_of_cursor else blank_item)
     else if Cursor.line_break cursor then
-      if !after_break then { (item Utf16.empty) with done_ = !done_ }
+      if !after_break then (if !done_ then end_of_cursor else blank_item)
       else (
         after_break := true;
         advance 0)
     else (
       after_break := false;
-      { (item (Cursor.value cursor)) with done_ = !done_ })
+      { (item (Cursor.content cursor)) with done_ = !done_ })
   in
   Cursor.make advance
 
@@ -464,28 +633,17 @@ let to_seq doc =
 let slice_string doc ?(from = 0) ?(to_ = doc.length) ?(line_separator = lf) () =
   let from, to_ = clip doc from to_ in
   let cursor = iter_range doc ~from ~to_ () in
-  let rec collect parts length =
+  let rec collect parts =
     let cursor = Cursor.next cursor in
-    if Cursor.done_ cursor then
-      match parts with
-      | [] -> Utf16.empty
-      | [part] -> part
-      | _ ->
-          let units = Array.make length 0 in
-          let offset = ref length in
-          List.iter
-            (fun part ->
-              let part = Utf16.to_code_units part in
-              let size = Array.length part in
-              offset := !offset - size;
-              Array.blit part 0 units !offset size)
-            parts;
-          Utf16.of_code_units units
+    if Cursor.done_ cursor then Utf16.concat (List.fold_left prepend [] parts)
     else
-      let part = if Cursor.line_break cursor then line_separator else Cursor.value cursor in
-      collect (part :: parts) (length + Utf16.length part)
+      let part = if Cursor.line_break cursor then None else Some (Cursor.content cursor) in
+      collect (part :: parts)
+  and prepend tail = function
+    | Some content -> Line_content.fragments content tail
+    | None -> if Utf16.length line_separator = 0 then tail else line_separator :: tail
   in
-  collect [] 0
+  if from = to_ then Utf16.empty else collect []
 
 let to_string doc = slice_string doc ()
 
@@ -513,11 +671,11 @@ let equal a b =
     let left = iter a and right = iter b in
     let rec compare pos skip =
       let left = Cursor.next ~skip left and right = Cursor.next ~skip right in
-      let value = Cursor.value left in
+      let value = Cursor.content left in
       Cursor.line_break left = Cursor.line_break right
       && Cursor.done_ left = Cursor.done_ right
-      && Utf16.equal value (Cursor.value right)
-      && (let pos = pos + Utf16.length value in
+      && Line_content.equal value (Cursor.content right)
+      && (let pos = pos + Line_content.length value in
           Cursor.done_ left || pos >= stop || compare pos 0)
     in
     compare start start
