@@ -1,0 +1,5 @@
+(library
+ (name codemirror_ml_language_data)
+ (public_name codemirror-ml.language_data)
+ (modes native byte melange)
+ (libraries codemirror-ml.language codemirror-ml.unicode))

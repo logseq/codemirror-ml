@@ -1,5 +1,18 @@
 {
   "schema_version": 1,
+  "supplemental": [
+    {
+      "package": "language-data",
+      "commit": "e0a0578fc1d1d678bec348fd409d0100a834be34",
+      "targets": ["native", "melange-node"],
+      "registration": {
+        "file": "test/upstream/language-data/test_language_data.ml",
+        "binding": "cases"
+      },
+      "scope": "The pinned package registers no upstream tests. The shared contract suite verifies all 143 catalog rows and typed requests, all declared names and extensions, all 8 filename predicates, fuzzy discovery, and deferred loading, caching and retry with a fixture.",
+      "gap": "No catalog entry has a built-in language provider at this revision. Parser construction and behavior require the 22 modern language packages or the legacy-modes exports designated by the catalog."
+    }
+  ],
   "suites": [
     {
       "package": "state",

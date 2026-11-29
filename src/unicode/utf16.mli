@@ -12,6 +12,11 @@ val empty : t
 val length : t -> int
 val equal : t -> t -> bool
 
+val index_of : ?from:int -> t -> needle:t -> int option
+(** The first matching code-unit index at or after [from] (default zero).
+    An empty needle matches at [from]. Raises [Invalid_argument] for a starting
+    position outside the sequence. *)
+
 val get : t -> int -> int
 (** Constant-time indexed access. Raises [Invalid_argument] outside the
     sequence. *)

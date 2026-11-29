@@ -300,7 +300,7 @@ def check_claim(root, claim, selected, suite, cache, mapped, registrations):
 
 
 def validate_ledger(root, ledger, packages, suites):
-    fields(ledger, ("schema_version", "suites"))
+    fields(ledger, ("schema_version", "suites"), ("supplemental",))
     require(type(ledger["schema_version"]) is int and ledger["schema_version"] == 1,
             "unsupported coverage ledger schema_version")
     require(isinstance(ledger["suites"], list), "suites must be an array")
@@ -334,6 +334,32 @@ def validate_ledger(root, ledger, packages, suites):
         except LedgerError as exc:
             raise LedgerError(f"{LEDGER} suites[{index}]: {exc}") from exc
     return mapped, reviews
+
+
+def validate_supplemental(root, entries, packages):
+    require(isinstance(entries, list), "supplemental must be an array")
+    supplemental = {}
+    for entry in entries:
+        fields(entry, ("package", "commit", "targets", "registration", "scope", "gap"))
+        package = nonempty(entry["package"], "supplemental.package")
+        require(package in packages and entry["commit"] == packages[package],
+                f"supplemental {package}: expected a pinned package and commit")
+        require(package not in supplemental, f"duplicate supplemental package {package}")
+        targets = unique_strings(entry["targets"], "targets")
+        require(set(targets) <= set(TARGETS), f"unknown targets: {targets}")
+        registration = entry["registration"]
+        fields(registration, ("file", "binding"))
+        path = source_file(root, registration["file"])
+        binding = nonempty(registration["binding"], "binding")
+        names = registrants(ocaml_tokens(path.read_text(encoding="utf-8")), binding, "title")
+        require(names and all(len(lines) == 1 for lines in names.values()),
+                f"supplemental {package}: expected unique registered titles")
+        nonempty(entry["scope"], "scope")
+        nonempty(entry["gap"], "gap")
+        supplemental[package] = {
+            **entry, "cases": [{"title": title, "line": lines[0]} for title, lines in names.items()],
+        }
+    return supplemental
 
 
 def summarize(cases):
@@ -398,8 +424,13 @@ def validate(root, write_matrix=False):
     start, stop = section(matrix, BEGIN, END)
     require(matrix[start:stop] == f"\n\n{matrix_table(manifest['packages'])}\n\n",
             f"{MATRIX}: release inventory differs from the pinned manifest")
-    mapped, reviews = validate_ledger(root, load_json(root / LEDGER), packages, suites)
+    ledger = load_json(root / LEDGER)
+    mapped, reviews = validate_ledger(root, ledger, packages, suites)
+    supplemental = validate_supplemental(root, ledger.get("supplemental", []), packages)
     report = build_report(root, packages, suites, mapped, reviews)
+    for package in report["packages"]:
+        if package["package"] in supplemental:
+            package["supplemental"] = supplemental[package["package"]]
     start, stop = section(matrix, COVERAGE_BEGIN, COVERAGE_END)
     expected = f"\n\n{coverage_table(report)}\n\n"
     if matrix[start:stop] != expected:

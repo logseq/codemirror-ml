@@ -279,6 +279,43 @@ Token columns advance incrementally with start offsets. Line indentation is
 computed once per assigned line. Extra substring search space is bounded by
 the pattern length and single-unit searches use constant extra space.
 
+### Language data
+
+`packages/language-data` exposes `codemirror-ml.language_data` and the
+`Codemirror_ml_language_data` namespace. It mirrors the 6.5.2
+`src/language-data.ts` module at `e0a0578fc1d1d678bec348fd409d0100a834be34`.
+It reuses `Codemirror_ml_language.Language_description` for discovery and
+load caching. Its text adapter uses shared UTF-16 substring search and
+ECMAScript lowercasing. The eight fixed filename predicates preserve the
+upstream case flags, anchors, and line terminator rules. The catalog shares
+immutable metadata and allocates independent load state per construction.
+Filename and name matching retain upstream declaration-order scans.
+
+| Catalog entries | Provider needed for successful loads |
+| --- | --- |
+| 33 modern descriptions | The corresponding 22 `lang-*` packages. C and C++ both use the C++ factory. JavaScript has default, JSX, TypeScript and TSX modes. Sass has indented and SCSS modes. SQL uses eight dialects. |
+| 110 legacy descriptions | The named stream mode exports in `legacy-modes`. ASN.1 requires calling the factory with default configuration before wrapping the stream parser. |
+
+All 143 entries can be discovered now. A native or Melange host instantiates
+`Make (Async)` and can pass a resolver for any of the 138 distinct requests to
+`languages ~load ()`. The default resolver reports `Unavailable` for all 143 entries at
+this revision. Provider integration and parser behavior remain pending for
+all entries. The shared suite uses a real stream-backed support fixture to
+verify deferred execution, shared pending loads, cached success and retry
+after a recoverable error.
+
+The pinned release registers zero upstream Node and zero browser cases. One
+local contract suite runs on native and Melange/Node. It checks all 143
+ordered rows and their loader requests, all 182 distinct name/alias keys,
+all 224 distinct declared extensions, all eight filename predicates and
+fuzzy matching. Regenerate the fixture using the ESM build of the pinned
+upstream oracle workspace:
+
+```sh
+node test/upstream/language-data/generate_oracle.mjs "$ORACLE_WORKSPACE/language-data" \
+  | diff - test/upstream/language-data/oracle_cases.ml
+```
+
 ### Unicode primitives
 
 | Upstream | Released behavior covered | Native | Melange (Node) |

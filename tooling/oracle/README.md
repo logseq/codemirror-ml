@@ -177,6 +177,12 @@ upstream inventory against the pinned manifest. The remaining prose and
 package-specific summaries retain their original scope and are outside
 the validator's structured checks.
 
+The optional `supplemental` array records local tests independently of upstream
+case counts. Each entry specifies a pinned `package` and `commit`, its
+`targets`, a literal title-keyed `registration` with `file` and `binding`, a
+`scope`, and the remaining `gap`. The JSON report lists the validated local
+titles under the package's `supplemental` field.
+
 ```sh
 python3 -B tooling/oracle/ocaml_coverage.py --write-matrix > ocaml-coverage-report.json
 python3 -B tooling/oracle/ocaml_coverage.py > ocaml-coverage-report.json
