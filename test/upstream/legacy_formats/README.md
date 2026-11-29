@@ -23,3 +23,8 @@ group defines indentation or electric-input callbacks. Protobuf and Mbox
 provide completion strings in source order, TOML and YAML provide a line
 comment marker, and the other modes carry no language metadata. Copied state
 must remain independent when one of two continuations is advanced first.
+
+The pinned TOML tokenizer stalls if a quoted segment starts with a line
+separator such as U+2028. The OCaml scanner consumes that code unit as part of
+the string and preserves the quote state. A separate progress case covers this
+recovery without running the stalled oracle.

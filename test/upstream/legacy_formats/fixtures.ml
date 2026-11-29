@@ -21,6 +21,267 @@ let units codes =
   | Ok text -> text
   | Error _ -> invalid_arg "fixture code units"
 
+let http =
+  [
+    {
+      name = "http";
+      prefix = [];
+      main =
+        [
+          ( text "GET /path?x=🦥 HTTP/1.1",
+            "0-3:keyword 3-4:_ 4-14:string.special 14-15:_ 15-23:keyword" );
+          (text "Host: example.org", "0-5:atom 5-17:string");
+          (text "X-Empty:", "0-8:atom");
+          (text "invalid", "0-7:error");
+          (text "\t  folded", "0-9:string");
+          (text " folded2: x", "0-11:string");
+          (text ": bare", "0-1:atom 1-6:string");
+          (text "", "");
+          (text "Content-Type: body", "0-18:_");
+        ];
+      fork = [];
+      line_comment = None;
+      autocomplete = None;
+    };
+    {
+      name = "http";
+      prefix = [];
+      main =
+        [
+          ( text "HTTP/2.0 399 Success",
+            "0-8:keyword 8-9:_ 9-12:atom 12-13:_ 13-20:_" );
+          (text "Content-Type: text/plain", "0-13:atom 13-24:string");
+          (text "", "");
+          (text "body", "0-4:_");
+        ];
+      fork = [];
+      line_comment = None;
+      autocomplete = None;
+    };
+    {
+      name = "http";
+      prefix = [];
+      main =
+        [
+          ( text "HTTP/1.1 400 Error",
+            "0-8:keyword 8-9:_ 9-12:error 12-13:_ 13-18:_" );
+          (text "X: y", "0-2:atom 2-4:string");
+        ];
+      fork = [];
+      line_comment = None;
+      autocomplete = None;
+    };
+    {
+      name = "http";
+      prefix = [];
+      main =
+        [
+          ( text " HTTP/1.0 099 not good",
+            "0-1:_ 1-9:keyword 9-10:_ 10-13:error 13-14:_ 14-22:_" );
+          (text "No colon", "0-8:error");
+          (text "", "");
+          (text "GET / HTTP/1.1", "0-14:_");
+        ];
+      fork = [];
+      line_comment = None;
+      autocomplete = None;
+    };
+    {
+      name = "http";
+      prefix = [];
+      main =
+        [
+          (text "GET / HTTP/1.1", "0-14:error");
+          (text "Anchor: good", "0-7:atom 7-12:string");
+        ];
+      fork = [];
+      line_comment = None;
+      autocomplete = None;
+    };
+    {
+      name = "http";
+      prefix = [];
+      main =
+        [
+          ( text "GET /path HTTP/1.1 ",
+            "0-3:keyword 3-4:_ 4-9:string.special 9-10:_ 10-19:error" );
+          (text "Fold: x", "0-5:atom 5-7:string");
+        ];
+      fork = [];
+      line_comment = None;
+      autocomplete = None;
+    };
+    {
+      name = "http";
+      prefix = [];
+      main =
+        [
+          (text "GET nope", "0-3:keyword 3-4:_ 4-8:string.special");
+          (text "HTTP/1.1", "0-8:keyword");
+          (text "X: y", "0-2:atom 2-4:string");
+        ];
+      fork = [];
+      line_comment = None;
+      autocomplete = None;
+    };
+    {
+      name = "http";
+      prefix = [];
+      main =
+        [
+          (text "HTTP/1.1 XXX", "0-8:keyword 8-9:_ 9-12:error");
+          (text "valid: x", "0-6:atom 6-8:string");
+        ];
+      fork = [];
+      line_comment = None;
+      autocomplete = None;
+    };
+    {
+      name = "http";
+      prefix = [];
+      main =
+        [
+          (text "HTTP/1.1 100", "0-8:keyword 8-9:_ 9-12:atom");
+          (text "Header: x", "0-9:_");
+          (text "Other: y", "0-6:atom 6-8:string");
+        ];
+      fork = [];
+      line_comment = None;
+      autocomplete = None;
+    };
+    {
+      name = "http";
+      prefix = [ (text "POST ", "0-4:keyword 4-5:_") ];
+      main =
+        [
+          (text "/other HTTP/1.1", "0-6:string.special 6-7:_ 7-15:keyword");
+          (text "X: a", "0-2:atom 2-4:string");
+          (text "", "");
+          (text "X: b", "0-4:_");
+        ];
+      fork =
+        [
+          (text "their-path", "0-10:string.special");
+          (text "HTTP/2.0", "0-8:keyword");
+          (text "X: b", "0-2:atom 2-4:string");
+        ];
+      line_comment = None;
+      autocomplete = None;
+    };
+    {
+      name = "http";
+      prefix = [];
+      main = [ (text "", ""); (text "HTTP/1.0 195 ok", "0-15:_") ];
+      fork = [];
+      line_comment = None;
+      autocomplete = None;
+    };
+  ]
+
+let mbox_completion =
+  Some
+    [
+      "From";
+      "Sender";
+      "Reply-To";
+      "To";
+      "Cc";
+      "Bcc";
+      "Message-ID";
+      "In-Reply-To";
+      "References";
+      "Resent-From";
+      "Resent-Sender";
+      "Resent-To";
+      "Resent-Cc";
+      "Resent-Bcc";
+      "Resent-Message-ID";
+      "Return-Path";
+      "Received";
+      "Date";
+      "Subject";
+      "Comments";
+      "Keywords";
+      "Resent-Date";
+    ]
+
+let mbox =
+  [
+    {
+      name = "mbox";
+      prefix = [];
+      main =
+        [
+          (text "X-Unrecognized: unknown", "0-23:_");
+          ( text "From who@example.org Mon Jan 1 2026",
+            "0-5:atom 5-20:link 20-35:atom" );
+          (text "Subject: mail <name@example.org>", "0-9:atom 9-32:header");
+          ( text "To: Name <friend@example.org>, <other@example.net>",
+            "0-4:atom 4-9:string 9-29:string link 29-31:string 31-50:string \
+             link" );
+          (text "Message-ID: <id@example.com>", "0-12:atom 12-28:string link");
+          (text "Date: today <ignored>", "0-6:atom 6-21:string");
+          (text "X-Custom: <odd>", "0-9:atom 9-10:string 10-15:string link");
+          (text "\t folded <two>", "0-1:_ 1-9:string 9-14:string link");
+          (text "subject: lowercase", "0-8:atom 8-18:string");
+          (text "From:without-required-space", "0-5:atom 5-27:string");
+          (text "", "");
+          (text "X-Falls-Outside: tail", "0-21:_");
+          (text "Subject: Reopens", "0-9:atom 9-16:header");
+          (text "  fold line", "0-1:_ 1-11:header");
+          (text "From nobody", "0-5:atom 5-11:atom");
+          (text "From a b@c date", "0-5:atom 5-7:atom 7-10:link 10-15:atom");
+          (text "raw body", "0-8:_");
+          (text "X-Ignored: foo", "0-14:_");
+        ];
+      fork = [];
+      line_comment = None;
+      autocomplete = mbox_completion;
+    };
+    {
+      name = "mbox";
+      prefix =
+        [
+          (text "From sender@x Sat", "0-5:atom 5-13:link 13-17:atom");
+          (text "Subject: hello", "0-9:atom 9-14:header");
+        ];
+      main =
+        [
+          (text "\tmore", "0-1:_ 1-5:header");
+          (text "", "");
+          (text "X-custom: <lost>", "0-16:_");
+        ];
+      fork =
+        [
+          (text " one <topic>", "0-1:_ 1-12:header");
+          ( text "X-custom: brack<eted> lo",
+            "0-9:atom 9-15:string 15-21:string link 21-24:string" );
+          (text "\t<fold>", "0-1:_ 1-7:string link");
+          (text "From: <origin>", "0-6:atom 6-14:string link");
+        ];
+      line_comment = None;
+      autocomplete = mbox_completion;
+    };
+    {
+      name = "mbox";
+      prefix = [];
+      main =
+        [
+          (text "To:\tmissing", "0-11:_");
+          (text "To: good", "0-4:atom 4-8:string");
+          ( text "X: <> bodies",
+            "0-2:atom 2-3:string 3-5:string link 5-12:string" );
+          (text "References:", "0-11:atom");
+          (text "From text\ta@b time", "0-5:atom 5-13:link 13-18:atom");
+          (text "From  \t @a", "0-5:atom 5-10:atom");
+          (text "From a@b@c @no a@ z", "0-5:atom 5-10:link 10-19:atom");
+        ];
+      fork = [];
+      line_comment = None;
+      autocomplete = mbox_completion;
+    };
+  ]
+
 let toml =
   [
     {
