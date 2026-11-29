@@ -107,43 +107,9 @@ let eat_space stream =
 
 let skip_to_end stream = stream.pos <- Text.length stream.string
 
-let find_substring text from needle =
-  let length = Text.length text in
-  let needle_length = Text.length needle in
-  if needle_length = 0 then Some from
-  else if needle_length > length - from then None
-  else if needle_length = 1 then
-    let unit = Text.get needle 0 in
-    let rec find index =
-      if index = length then None
-      else if Text.get text index = unit then Some index
-      else find (index + 1)
-    in
-    find from
-  else
-    (* Knuth-Morris-Pratt. On a mismatch, keep the longest matched prefix
-       that is also a suffix, so overlapping matches never rescan the line. *)
-    let fallback = Array.make needle_length 0 in
-    let rec advance matched unit =
-      if Text.get needle matched = unit then matched + 1
-      else if matched = 0 then 0
-      else advance fallback.(matched - 1) unit
-    in
-    for index = 1 to needle_length - 1 do
-      fallback.(index) <- advance fallback.(index - 1) (Text.get needle index)
-    done;
-    let rec find index matched =
-      if index = length then None
-      else
-        let matched = advance matched (Text.get text index) in
-        if matched = needle_length then Some (index + 1 - needle_length)
-        else find (index + 1) matched
-    in
-    find from 0
-
 let skip_to stream needle =
   let from = min (Text.length stream.string) (max 0 stream.pos) in
-  match find_substring stream.string from needle with
+  match Text.index_of ~from stream.string ~needle with
   | None -> false
   | Some index ->
       stream.pos <- index;

@@ -254,6 +254,7 @@ packages/
   state/            upstream @codemirror/state: text, changes, selections, ranges, transactions, facets
   view/             upstream @codemirror/view: viewport, layout, decoration, input state machines, view state
   language/         upstream @codemirror/language integration and parser interfaces
+  language-data/    upstream @codemirror/language-data language discovery catalog
   commands/         upstream @codemirror/commands and history
   search/           upstream @codemirror/search state machines and query engine
   autocomplete/     upstream @codemirror/autocomplete state machines and snippets
@@ -419,6 +420,14 @@ Implementation is parallelized with child Devin sessions. Work is split only alo
 
 ### Phase 5 — official language packages
 
+- Port the pinned language-data catalog with the same ordering, names, aliases,
+  extensions, filename predicates, and loader selection. Use the language
+  core's description types and matching algorithms on lossless UTF-16.
+- Construct the catalog with a host-selected asynchronous type and an optional
+  loader from a typed language request to language support. The catalog is
+  usable for discovery without a resolver. A missing provider returns a typed
+  error naming its request. Loads remain lazy, share a pending operation, cache
+  success per description, and can retry a recoverable failure.
 - Port or generate OCaml implementations of upstream language package integrations.
 - Implement or port required Lezer grammars.
 - Port language tests and parser golden tests.

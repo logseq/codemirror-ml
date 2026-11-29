@@ -177,6 +177,12 @@ upstream inventory against the pinned manifest. The remaining prose and
 package-specific summaries retain their original scope and are outside
 the validator's structured checks.
 
+The optional `supplemental` array records local tests independently of upstream
+case counts. Each entry specifies a pinned `package` and `commit`, its
+`targets`, a literal title-keyed `registration` with `file` and `binding`, a
+`scope`, and the remaining `gap`. The JSON report lists the validated local
+titles under the package's `supplemental` field.
+
 ```sh
 python3 -B tooling/oracle/ocaml_coverage.py --write-matrix > ocaml-coverage-report.json
 python3 -B tooling/oracle/ocaml_coverage.py > ocaml-coverage-report.json
@@ -190,9 +196,8 @@ and equivalence of assertions require separate evidence. Historical CSV
 results, supplemental fixtures, upstream support files, and scenarios
 inside a single registration are outside the case totals.
 
-The optional `supplemental_suites` and `lezer_dependency_suites` arrays
-record named OCaml registrations outside those totals. Record the package,
-pinned commit, targets, registration file and binding, and case count. The
-validator checks CodeMirror pins against the release manifest and Lezer pins
-against the language inventory. The JSON report includes each registered
-case title and line number.
+The optional `lezer_dependency_suites` array records parser dependencies'
+test registrations. Each entry records the package, pinned commit, targets,
+registration file and binding, and case count. The validator checks these
+pins against the language inventory, and the JSON report includes each
+registered case title and line number.

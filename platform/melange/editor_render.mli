@@ -1,0 +1,75 @@
+(** Realize the shared document view in an existing editable DOM element.
+
+    The caller owns the root, viewport and selection. Reconciliation changes
+    only the root's rendered descendants. Geometry is read on demand in CSS
+    pixels, and document positions use UTF-16 code units. *)
+
+type t
+
+type widget_host = {
+  mount : Codemirror_ml_view.Decoration.Widget.t -> Dom.element option;
+  update :
+    Dom.element ->
+    previous:Codemirror_ml_view.Decoration.Widget.t ->
+    Codemirror_ml_view.Decoration.Widget.t ->
+    bool;
+  destroy : Dom.element -> Codemirror_ml_view.Decoration.Widget.t -> unit;
+  editable : Codemirror_ml_view.Decoration.Widget.t -> bool;
+  coords :
+    Dom.element ->
+    Codemirror_ml_view.Decoration.Widget.t ->
+    offset:int ->
+    side:int ->
+    Geometry.rect option;
+}
+(** [mount] returns an element with an identity distinct from any live renderer
+    node. Returning [None] yields an empty noneditable placeholder. [update] may
+    retain the element by returning [true]. [coords] may override its browser
+    geometry. *)
+
+val create : ?widgets:widget_host -> root:Dom.element -> unit -> t
+
+val update :
+  t ->
+  ?changes:Codemirror_ml_state.Change_desc.t ->
+  ?block_wrappers:Codemirror_ml_view.Tile.Block_wrapper.set list ->
+  ?allow_block:(int -> bool) ->
+  doc:Codemirror_ml_state.Text.t ->
+  ranges:(int * int) list ->
+  decorations:Codemirror_ml_view.Decoration.set list ->
+  unit ->
+  bool
+(** Render the supplied document windows. The first call takes ownership of the
+    root's children. The result reports whether the retained tree changed. *)
+
+val dom_at_pos : t -> pos:int -> side:int -> Dom.point option
+(** Resolve an editable point using the supplied affinity. Positions strictly
+    inside a virtual gap, out-of-bounds positions and destroyed renderers return
+    [None]. *)
+
+val pos_from_dom : t -> Dom.point -> int option
+(** Interpret a point under the root using the current document. An unmapped
+    descendant uses the nearest retained ancestor. Outside points return [None].
+*)
+
+val coords_at_pos :
+  t -> ?rtl:bool -> pos:int -> side:int -> unit -> Geometry.rect option
+(** Read the rectangle at the requested side. With [rtl], flatten text and
+    buffer rectangles to the corresponding caret edge. *)
+
+val coords_for_char : t -> pos:int -> Geometry.rect option
+(** Measure the grapheme starting at [pos] when it is represented by text. *)
+
+val line_element : t -> pos:int -> Dom.element option
+
+val measure_visible_line_heights :
+  t -> from:int -> to_:int -> Codemirror_ml_view.Heightmap.measurement list
+(** Measure rendered blocks in order, including leading space contributed by
+    wrappers. Virtual gaps are omitted. Ranges are in document coordinates. *)
+
+val set_gap_heights : t -> height:(from:int -> to_:int -> float) -> unit
+(** Apply the host's layout estimates to virtual gaps, without reading layout.
+    Call in the write phase, after [update], when estimates change. *)
+
+val destroy : t -> unit
+(** Idempotently clear rendered children and release mounted widgets. *)

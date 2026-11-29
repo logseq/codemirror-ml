@@ -301,7 +301,7 @@ def check_claim(root, claim, selected, suite, cache, mapped, registrations):
 
 
 def validate_ledger(root, ledger, packages, suites):
-    fields(ledger, ("schema_version", "suites"), ("supplemental_suites", "lezer_dependency_suites"))
+    fields(ledger, ("schema_version", "suites"), ("supplemental", "lezer_dependency_suites"))
     require(type(ledger["schema_version"]) is int and ledger["schema_version"] == 1,
             "unsupported coverage ledger schema_version")
     require(isinstance(ledger["suites"], list), "suites must be an array")
@@ -337,39 +337,66 @@ def validate_ledger(root, ledger, packages, suites):
     return mapped, reviews
 
 
-def local_coverage(root, group, entries, packages):
-    """Validate local cases separately from upstream case identities."""
+def registered_titles(root, registration, tokens):
+    fields(registration, ("file", "binding"))
+    path = source_file(root, registration["file"])
+    binding = nonempty(registration["binding"], "binding")
+    if path not in tokens:
+        tokens[path] = ocaml_tokens(path.read_text(encoding="utf-8"))
+    names = registrants(tokens[path], binding, "title")
+    require(names and all(len(lines) == 1 for lines in names.values()),
+            f"{binding}: expected unique registered titles")
+    return [{"title": title, "line": lines[0]} for title, lines in names.items()]
+
+
+def validate_lezer_dependencies(root, entries):
+    group = "lezer_dependency_suites"
     require(isinstance(entries, list), f"{group} must be an array")
+    if not entries:
+        return []
+    pins = {
+        entry["npm_package"]: entry["commit"]
+        for entry in load_json(root / LANGUAGE_INVENTORY)["lezer_packages"]
+    }
     seen, results, tokens = set(), [], {}
     for index, entry in enumerate(entries):
         try:
             fields(entry, ("package", "commit", "targets", "registration", "case_count"))
             package = nonempty(entry["package"], "package")
-            require(package in packages and entry["commit"] == packages[package],
+            require(package in pins and entry["commit"] == pins[package],
                     f"expected a pinned package commit for {package}")
             targets = unique_strings(entry["targets"], "targets")
             require(set(targets) <= set(TARGETS), "unknown target")
             registration = entry["registration"]
-            fields(registration, ("file", "binding"))
-            file = registration["file"]
-            path = source_file(root, file)
-            binding = nonempty(registration["binding"], "binding")
-            identity = package, file, binding
+            cases = registered_titles(root, registration, tokens)
+            identity = package, registration["file"], registration["binding"]
             require(identity not in seen, f"duplicate suite {identity}")
             seen.add(identity)
-            if path not in tokens:
-                tokens[path] = ocaml_tokens(path.read_text(encoding="utf-8"))
-            names = registrants(tokens[path], binding, "title")
             count = entry["case_count"]
-            require(type(count) is int and count > 0 and len(names) == count,
-                    f"{binding}: case_count {count} differs from {len(names)} registered titles")
-            require(all(len(lines) == 1 for lines in names.values()), f"{binding}: duplicate title")
-            results.append({**entry, "cases": [
-                {"title": title, "line": lines[0]} for title, lines in names.items()
-            ]})
+            require(type(count) is int and len(cases) == count,
+                    f"{identity}: case_count {count} differs from {len(cases)} registered titles")
+            results.append({**entry, "cases": cases})
         except LedgerError as exc:
             raise LedgerError(f"{LEDGER} {group}[{index}]: {exc}") from exc
     return results
+
+
+def validate_supplemental(root, entries, packages):
+    require(isinstance(entries, list), "supplemental must be an array")
+    supplemental, tokens = {}, {}
+    for entry in entries:
+        fields(entry, ("package", "commit", "targets", "registration", "scope", "gap"))
+        package = nonempty(entry["package"], "supplemental.package")
+        require(package in packages and entry["commit"] == packages[package],
+                f"supplemental {package}: expected a pinned package and commit")
+        require(package not in supplemental, f"duplicate supplemental package {package}")
+        targets = unique_strings(entry["targets"], "targets")
+        require(set(targets) <= set(TARGETS), f"unknown targets: {targets}")
+        cases = registered_titles(root, entry["registration"], tokens)
+        nonempty(entry["scope"], "scope")
+        nonempty(entry["gap"], "gap")
+        supplemental[package] = {**entry, "cases": cases}
+    return supplemental
 
 
 def summarize(cases):
@@ -436,13 +463,14 @@ def validate(root, write_matrix=False):
             f"{MATRIX}: release inventory differs from the pinned manifest")
     ledger = load_json(root / LEDGER)
     mapped, reviews = validate_ledger(root, ledger, packages, suites)
+    supplemental = validate_supplemental(root, ledger.get("supplemental", []), packages)
     report = build_report(root, packages, suites, mapped, reviews)
-    dependencies = {
-        entry["npm_package"]: entry["commit"]
-        for entry in load_json(root / LANGUAGE_INVENTORY)["lezer_packages"]
-    } if ledger.get("lezer_dependency_suites") else {}
-    for group, pins in (("supplemental_suites", packages), ("lezer_dependency_suites", dependencies)):
-        report[group] = local_coverage(root, group, ledger.get(group, []), pins)
+    for package in report["packages"]:
+        if package["package"] in supplemental:
+            package["supplemental"] = supplemental[package["package"]]
+    report["lezer_dependency_suites"] = validate_lezer_dependencies(
+        root, ledger.get("lezer_dependency_suites", [])
+    )
     start, stop = section(matrix, COVERAGE_BEGIN, COVERAGE_END)
     expected = f"\n\n{coverage_table(report)}\n\n"
     if matrix[start:stop] != expected:

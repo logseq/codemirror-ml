@@ -1,0 +1,24 @@
+(test
+ (name editor_core_cases)
+ (package codemirror-ml)
+ (modes native)
+ (libraries codemirror-ml.view))
+
+(rule
+ (target run_melange.ml)
+ (action
+  (copy editor_core_cases.ml %{target})))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (module_systems commonjs)
+ (modules run_melange)
+ (libraries codemirror-ml.view))
+
+(rule
+ (alias melange-tests)
+ (deps
+  (alias melange-compile))
+ (action
+  (run node %{dep:output/test/upstream/view/editor_core/run_melange.js})))

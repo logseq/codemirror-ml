@@ -35,6 +35,46 @@ let equal left right =
      if is_full left && is_full right then String.equal left.packed right.packed
      else loop 0
 
+let index_of ?(from = 0) text ~needle =
+  if from < 0 || from > text.length then invalid_arg "Utf16.index_of";
+  let needle_length = needle.length in
+  let last = text.length - needle_length in
+  if from > last then None
+  else if needle_length = 0 then Some from
+  else if needle_length <= 16 then
+    (* Avoid a scratch table for short searches. *)
+    let rec matches start offset =
+      offset = needle_length
+      || (unit_at text (start + offset) = unit_at needle offset
+          && matches start (offset + 1))
+    in
+    let rec search start =
+      if start > last then None
+      else if matches start 0 then Some start
+      else search (start + 1)
+    in
+    search from
+  else
+    (* Knuth-Morris-Pratt keeps the longest matched prefix on a mismatch,
+       so searches with long overlapping prefixes never rescan the input. *)
+    let fallback = Array.make needle_length 0 in
+    let rec advance matched unit =
+      if unit_at needle matched = unit then matched + 1
+      else if matched = 0 then 0
+      else advance fallback.(matched - 1) unit
+    in
+    for index = 1 to needle_length - 1 do
+      fallback.(index) <- advance fallback.(index - 1) (unit_at needle index)
+    done;
+    let rec find index matched =
+      if index = text.length then None
+      else
+        let matched = advance matched (unit_at text index) in
+        if matched = needle_length then Some (index + 1 - needle_length)
+        else find (index + 1) matched
+    in
+    find from 0
+
 let max_length = Sys.max_string_length / 2
 
 let compact text =
