@@ -13,7 +13,7 @@ type comment_tokens = { line : string option; block : block_comment option }
 type electric_input = Disabled | Pattern of (Text.t -> bool)
 
 let comment_tokens = Key.create ()
-let indent_on_input = Key.create ()
+let indent_on_input = Codemirror_ml_language.Indent.on_input
 let electric_input = Key.create ()
 let close_brackets = Key.create ()
 let autocomplete = Key.create ()
@@ -49,9 +49,13 @@ let regexp ?flags source =
 
 let test re value = Option.is_some (fst (Regexp.exec re (regexp_input value)))
 
+let regexp_cache = Stream.cache_key ()
+
 let match_regexp ?consume re stream =
   let matcher suffix =
-    match fst (Regexp.exec re (regexp_input suffix)) with
+    let line = Stream.memoize_line regexp_cache regexp_input stream in
+    let start = Regexp.Utf16.length line - Text.length suffix in
+    match fst (Regexp.exec_suffix re line ~start) with
     | None -> None
     | Some matched ->
         let slice ({ start; stop } : Regexp.span) =

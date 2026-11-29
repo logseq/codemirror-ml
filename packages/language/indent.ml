@@ -37,3 +37,25 @@ let indent_string ~tab_size unit ~columns =
     else Text.init columns (fun _ -> unit.whitespace)
   in
   Result.get_ok text
+
+module State = Codemirror_ml_state
+
+exception Invalid_unit of Text.t
+
+let unit_facet =
+  State.Facet.define ~static:true
+    ~combine:(fun values ->
+      match resolve_unit values with
+      | Ok unit -> unit
+      | Error (Invalid_indent_unit text) -> raise (Invalid_unit text))
+    ()
+
+let state_indent_unit state =
+  get_indent_unit ~tab_size:(State.Editor_state.tab_size state)
+    (State.Editor_state.facet state unit_facet)
+
+let state_indent_string state ~columns =
+  indent_string ~tab_size:(State.Editor_state.tab_size state)
+    (State.Editor_state.facet state unit_facet) ~columns
+
+let on_input = State.Typed_key.create ()

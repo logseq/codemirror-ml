@@ -2,4 +2,4 @@
  (name codemirror_ml_language)
  (public_name codemirror-ml.language)
  (modes native byte melange)
- (libraries codemirror-ml.streamparser))
+ (libraries codemirror-ml.streamparser codemirror-ml.state))

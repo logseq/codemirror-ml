@@ -37,6 +37,11 @@ let units_of_string string =
 
 let prepare = string_of_units
 
+external slice_string : Js.String.t -> int -> int -> Js.String.t = "slice"
+[@@mel.send]
+
+let slice input ~start ~length = slice_string input start (start + length)
+
 let compile pattern flags =
   (* [d] exposes every capture's range. [g] enables lastIndex for search
      unless [y] already enables lastIndex for sticky matching. *)
