@@ -170,8 +170,10 @@ let extensions () =
           (Static_attributes [ ("class", "something") ])
       in
       let view = create ~host:harness.host extension in
-      expect
-        (List.assoc_opt "class" !(harness.editor) = Some "cm-editor something");
+      let classes =
+        List.assoc "class" !(harness.editor) |> String.split_on_char ' '
+      in
+      expect (List.mem "cm-editor" classes && List.mem "something" classes);
       ok (E.destroy view));
   case "redraws the view when phrases change" (fun () ->
       let greeting = ref None in

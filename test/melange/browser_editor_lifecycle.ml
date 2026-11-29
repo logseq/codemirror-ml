@@ -464,6 +464,50 @@ let with_scroller ?extensions ?widgets ~height ~doc fn =
 
 let dispatch view spec = ignore (Result.get_ok (E.dispatch_specs view [ spec ]))
 
+external color : style -> string = "color" [@@mel.get]
+
+let scoped_theme =
+  ( "editor theme cascade follows reconfiguration in a shadow root",
+    fun () ->
+      let rule selector rgb =
+        (selector, Some [ ("color", Style_mod.Value ("rgb(" ^ rgb ^ ")")) ])
+      in
+      let base =
+        Result.get_ok
+          (E.base_theme
+             [
+               rule "&light .cm-content" "1, 2, 3";
+               rule "&dark .cm-content" "4, 5, 6";
+             ])
+      and theme =
+        Result.get_ok (E.theme ~dark:true [ rule ".cm-content" "7, 8, 9" ])
+      in
+      let compartment = State.Compartment.create () in
+      let extensions =
+        State.Extension.group
+          [ base; State.Compartment.of_ compartment State.Extension.empty ]
+      in
+      with_editor ~shadow:() ~extensions ~doc:""
+        (fun ~document ~root:_ ~editor:_ ~content ~parent:_ ~view ~binding:_ ->
+          let read_color () =
+            color (computed_style (get (Dom.window document)) (element content))
+          in
+          let set extension =
+            dispatch view
+              (State.Transaction.spec
+                 ~effects:[ State.Compartment.reconfigure compartment extension ]
+                 ())
+          in
+          check "light base theme applies on mount"
+            (read_color () = "rgb(1, 2, 3)");
+          set theme;
+          check "scoped editor theme takes precedence over a dark base theme"
+            (read_color () = "rgb(7, 8, 9)");
+          set (State.Facet.of_ E.dark_theme true);
+          check "dark base theme applies after the scoped theme is removed"
+            (read_color () = "rgb(4, 5, 6)");
+          Js.Promise.resolve ()) )
+
 let require_visible ?(top = true) ?(bottom = true) view scroller pos =
   let bounds = Browser.Geometry.element_box scroller in
   let rect = get (E.coords_at_pos view pos) in
@@ -740,6 +784,7 @@ let run () =
     (Js.Promise.resolve ())
     [
       shadow_root;
+      scoped_theme;
       write_dom_selection;
       detached;
       resized_widget;

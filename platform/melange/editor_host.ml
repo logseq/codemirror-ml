@@ -150,7 +150,7 @@ let sync_attributes element previous next =
   List.iter
     (fun (name, value) ->
       if List.assoc_opt name previous <> Some value then
-        Dom.set_attribute element name value)
+        Dom.set_attribute element name (Utf16.decode_utf8 value))
     next
 
 let same_point (a : Dom.point) (b : Dom.point) =
