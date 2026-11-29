@@ -171,12 +171,11 @@ let expand view ~pos =
   | Ok () ->
       let state = Editor_view.state view in
       (match
-         ( Merge_state.get_chunks state,
-           Editor_state.facet state Merge_state.config )
+         (Merge_state.get_chunks state, Merge_state.merge_view_siblings view)
        with
-      | Some (chunks, _), Some { side; sibling = Some sibling; _ } ->
+      | Some (chunks, Some side), Some (a, b) ->
           let position = map_to_sibling side chunks pos in
-          ignore (dispatch (sibling ()) position)
+          ignore (dispatch (if side = A then b else a) position)
       | _ -> ());
       true
 

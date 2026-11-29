@@ -27,6 +27,42 @@ let input ?(compute = Extension.empty) ?(extra = []) chunks =
      ]
     @ extra)
 
+let chunk_effects () =
+  let chunk start : Chunk.t =
+    {
+      from_a = start;
+      to_a = start + 1;
+      from_b = start;
+      to_b = start + 1;
+      changes = [];
+      precise = true;
+    }
+  in
+  let compute transform chunks _ =
+    List.map
+      (fun (current : Chunk.t) -> chunk (transform current.from_b))
+      chunks
+  in
+  let extensions =
+    Extension.group
+      [
+        State_field.extension Merge_state.chunks;
+        Facet.of_ Merge_state.compute_chunks (compute (fun start -> start + 1));
+        Facet.of_ Merge_state.compute_chunks (compute (fun start -> start * 2));
+      ]
+  in
+  let state =
+    Editor_state.create ~doc:(string (String.make 40 '\n')) ~extensions ()
+  in
+  check "uninitialized comparison" (Merge_state.get_chunks state = None);
+  let set start = State_effect.of_ Merge_state.set_chunks [ chunk start ] in
+  let next =
+    Editor_state.update state [ Transaction.spec ~effects:[ set 2; set 8 ] () ]
+    |> Transaction.state
+  in
+  check "last effect precedes providers in extension order"
+    (Merge_state.get_chunks next = Some ([ chunk 18 ], None))
+
 let navigation () =
   let base =
     {
@@ -203,7 +239,8 @@ let decorations () =
   ignore (Editor_view.destroy view)
 
 let run () =
+  chunk_effects ();
   navigation ();
   folds ();
   decorations ();
-  print_endline "merge views: 3 shared source-derived contracts passed"
+  print_endline "merge views: 4 shared source-derived contracts passed"

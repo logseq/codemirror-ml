@@ -74,8 +74,10 @@ let get_chunks state =
 
 let merge_view_siblings view =
   match Editor_state.facet (View.Editor_view.state view) config with
-  | Some { side = A; sibling = Some sibling; _ } -> Some (view, sibling ())
-  | Some { side = B; sibling = Some sibling; _ } -> Some (sibling (), view)
+  | Some { side; sibling = Some sibling; _ } -> (
+      match sibling () with
+      | other -> Some (if side = A then (view, other) else (other, view))
+      | exception Not_found -> None)
   | _ -> None
 
 let move_by_chunk ~forward state ~dispatch =

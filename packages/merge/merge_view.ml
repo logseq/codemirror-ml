@@ -86,7 +86,7 @@ let collapse_compartment = State.Compartment.create ()
 let a t = t.a
 let b t = t.b
 let chunks t = t.chunks
-let siblings view = try merge_view_siblings view with Not_found -> None
+let siblings = merge_view_siblings
 let editor_for t = function A -> t.a | B -> t.b
 let other_side = function A -> B | B -> A
 let doc view = Editor_state.doc (Editor.state view)
@@ -339,7 +339,7 @@ let create ?(config = config ()) ?host ~a ~b () =
   let shared =
     State.Extension.group
       [
-        State.Precedence.low Merge_deco.decorate_chunks;
+        Merge_deco.decorate_chunks;
         Merge_spacing.extension;
         State.Facet.of_ Editor.update_listener listen;
       ]
@@ -347,7 +347,13 @@ let create ?(config = config ()) ?host ~a ~b () =
   let state side ({ doc; selection; extensions } : editor_config) =
     let class_name = match side with A -> "cm-merge-a" | B -> "cm-merge-b" in
     let attrs = Editor.Static_attributes [ ("class", class_name) ] in
-    Editor_state.create ?doc ?selection
+    let clock =
+      Option.map
+        (fun (host : host) ->
+          (match side with A -> host.a | B -> host.b).now_ms)
+        host
+    in
+    Editor_state.create ?doc ?selection ?clock
       ~extensions:
         (State.Extension.group
            [
