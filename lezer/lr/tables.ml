@@ -117,18 +117,18 @@ let get_goto ?(loose = false) t state term =
   if term < 0 || term >= word table 0 then -1 else find (word table (term + 1))
 
 let has_action t state term =
-  let rec find i =
+  let rec find in_actions i =
     let next = data_at t i in
     if next = seq_end then
       match data_at t (i + 1) with
-      | kind when kind = seq_next -> find (pair t.data (i + 2))
+      | kind when kind = seq_next -> find in_actions (pair t.data (i + 2))
       | kind when kind = seq_other -> pair t.data (i + 2)
+      | _ when in_actions -> find false (skip t state)
       | _ -> 0
     else if next = term || next = err then pair t.data (i + 1)
-    else find (i + 3)
+    else find in_actions (i + 3)
   in
-  let action = find (actions t state) in
-  if action <> 0 then action else find (skip t state)
+  find true (actions t state)
 
 let all_actions t state visit =
   let rec scan i =
