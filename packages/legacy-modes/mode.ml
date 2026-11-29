@@ -13,7 +13,7 @@ type comment_tokens = { line : string option; block : block_comment option }
 type electric_input = Disabled | Pattern of (Text.t -> bool)
 
 let comment_tokens = Key.create ()
-let indent_on_input = Codemirror_ml_language.Indent.on_input
+let indent_on_input = Data.indent_on_input
 let electric_input = Key.create ()
 let close_brackets = Key.create ()
 let autocomplete = Key.create ()

@@ -260,8 +260,8 @@ operations, with Node's regex and Unicode lowercase used as callback providers.
 Another 32,000 seeded checks verified the linear substring search and
 indentation cache on mutated lines against the same release.
 The typed tokenizer configuration requires start and copy callbacks to specify
-the OCaml state representation. The future Language driver will consume its
-metadata and token-merging flag when building Lezer trees.
+the OCaml state representation. The Language driver consumes its metadata and
+token-merging flag when building Lezer trees.
 
 `Language.Description` takes typed adapters for ECMAScript UTF-16 text
 operations and serialized async execution. The native and Melange tests use
@@ -271,13 +271,45 @@ State keys. EditorState facets and Lezer mounted-language queries supply
 ordered contributions by position.
 
 Run `dune build --force @streamparser-perf` to measure repeated-prefix substring
-search, repeated indentation queries and token slicing with advancing columns
-at 8,192 and 32,768 code units. The benchmark checks elapsed-time and allocation
+search, cached indentation queries, token slicing with advancing columns,
+and prepared regular expression prefixes at 8,192 and 32,768 code units.
+The benchmark checks elapsed-time and allocation
 scaling. It reports OCaml allocated bytes and Node/V8 sampled allocated bytes
 separately. Token slices are constant-time views of the existing immutable line.
 Token columns advance incrementally with start offsets. Line indentation is
 computed once per assigned line. Extra substring search space is bounded by
 the pattern length and single-unit searches use constant extra space.
+
+### Legacy modes
+
+`Codemirror_ml_language.Stream_parser.define_legacy` installs a mode in
+EditorState through the integrated StreamLanguage driver. The raw mode
+callbacks also run independently. `indent_number` exposes the upstream
+numeric callback for modes with fractional columns or `NaN`. The editor's
+indentation services use integer columns.
+
+The [CSV ledger](../test/oracle/codemirror-legacy-mode-coverage.csv) enumerates
+all 103 pinned upstream module files, runtime exports, corresponding OCaml
+exports, status, and retained Native and Melange test evidence. A complete
+row has all runtime exports and passing fixtures sampled from the pin.
+There are 97 complete modules, five with deliberate progress fixes, and one
+partial module (Pug). Velocity and LiveScript are both complete.
+
+- The shallow copies of Clojure, Common Lisp, Cypher, C-like, D, Go, Groovy,
+  Stylus, Verilog, TL-Verilog and VHDL preserve observable changes to shared
+  state. Ceylon also shares its interpolation continuation across independently
+  started states.
+- TOML consumes U+2028 after a quote, where the pinned tokenizer hangs.
+  XQuery consumes an unfinished quoted EQName through the end of its line,
+  where the pinned tokenizer loops at end of input. EBNF, PEG.js and Spreadsheet
+  consume raw ECMAScript line terminators in tokenizer states where the
+  upstream fallback can loop.
+- Pug's JavaScript attribute probe differs on some malformed expressions.
+  For example, the port styles `b` as an attribute after `-x ** 2`,
+  while the pinned implementation keeps it in the JavaScript value.
+- A direct Brainfuck token call at end of line raises `Invalid_argument`.
+  GAS raises the same exception on `constructor` and `__proto__`, where
+  upstream fails when the stream driver consumes the non-string style.
 
 ### Unicode primitives
 

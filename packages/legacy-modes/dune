@@ -7,5 +7,4 @@
  (libraries
   codemirror-ml.streamparser
   codemirror-ml.state
-  codemirror-ml.language
   codemirror-ml.regexp))

@@ -733,3 +733,9 @@ let define ?token_table ?indent spec =
   in
   Language.create ~name:spec.name ~allows_nesting:false data
     (Parser.create (Parse.start driver top))
+
+let define_legacy spec =
+  let language_data =
+    Option.map Language.Data.of_values spec.Tokenizer.language_data
+  in
+  define { spec with Tokenizer.language_data }

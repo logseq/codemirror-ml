@@ -1087,6 +1087,7 @@ module Language_data = struct
   type provider = editor_state -> int -> side -> value list list
 
   let word_chars : Utf16.t key = Typed_key.create ()
+  let indent_on_input : (Utf16.t -> bool) key = Typed_key.create ()
 
   let get (type a) (key : a key) (Value (other, value)) : a option =
     match Typed_key.equal key other with

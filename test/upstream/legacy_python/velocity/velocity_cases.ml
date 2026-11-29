@@ -2,7 +2,8 @@ module Legacy = Codemirror_ml_legacy_modes
 module Mode = Legacy.Mode
 module Stream = Mode.Stream
 module Editor = Codemirror_ml_state.Editor_state
-module Language = Codemirror_ml_language.Stream_language
+module Language = Codemirror_ml_language.Language
+module Stream_parser = Codemirror_ml_language.Stream_parser
 
 let parser = Legacy.Velocity.velocity
 
@@ -47,7 +48,7 @@ let check_fixtures () =
 let check_language_data () =
   if parser.name <> "velocity" || not parser.merge_tokens then
     failwith "unexpected mode name or merge behavior";
-  let lang = Language.define parser in
+  let lang = Stream_parser.define_legacy parser in
   let doc =
     Codemirror_ml_state.Change_set.String (Mode.text "#if($x)\n  #end")
   in
@@ -58,8 +59,9 @@ let check_language_data () =
   if Editor.language_data_at editor Mode.electric_input 0 <> []
      || Editor.language_data_at editor Mode.indent_on_input 0 <> [] then
     failwith "unexpected electric or indent-on-input metadata";
-  let parsed = Language.parsed lang editor |> Option.get |> Result.get_ok in
-  if Language.indent parsed 8 <> Ok None then
+  if Lezer_common.Tree.length (Language.syntax_tree editor) <> 14 then
+    failwith "Velocity should publish a syntax tree for the editor document";
+  if Codemirror_ml_language.Indent.get_indentation_at editor 8 <> None then
     failwith "Velocity should use the editor's default indentation"
 
 let () =

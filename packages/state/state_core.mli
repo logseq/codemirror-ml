@@ -173,6 +173,7 @@ module Editor_state : sig
     type provider = t -> int -> side -> value list list
 
     val word_chars : Utf16.t key
+    val indent_on_input : (Utf16.t -> bool) key
   end
 
   (** Without a host-supplied clock, timestamps default to [0.]. The clock is

@@ -19,8 +19,8 @@ revisions in the [parity matrix](../parity-matrix.md).
   upstream mode shares mutable state across copies and the sharing changes
   public behavior, preserve it and record the specific case in the parity matrix.
   Reuse completed prefix chunks after a document edit and preserve upstream
-  indentation replay limits. Keep the compact style spans independent of a
-  future Lezer highlight and parse context adapter.
+  indentation replay limits. Build compact Lezer trees in the integrated
+  Language driver and preserve raw tokenizer callbacks in Streamparser.
 - Respect the initial viewport size, map viewport updates through edits and
   restart at distant viewports. Resume skipped regions when they come into view.
 - Expose language metadata via typed EditorState data keys at the same

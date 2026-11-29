@@ -132,7 +132,37 @@ let check_fixture preset label lines =
         [ state; snapshot ])
     lines
 
+let check_editor_indent_on_input () =
+  let open Codemirror_ml_state in
+  let open Codemirror_ml_language in
+  let language = Stream_parser.define_legacy Xml.xml in
+  let source = text "<root>\n  </root" in
+  let pos = Mode.Text.length source in
+  let editor =
+    Editor_state.create ~doc:(Change_set.String source)
+      ~selection:(Editor_selection.single pos)
+      ~extensions:
+        (Extension.group
+           [ Language.extension language; Indent.indent_on_input () ])
+      ()
+  in
+  let changes =
+    Change_set.Edit
+      { from = pos; to_ = None; insert = Some (Change_set.String (text ">")) }
+  in
+  let transaction =
+    Editor_state.update editor
+      [
+        Transaction.spec ~changes ~selection:(Editor_selection.single (pos + 1))
+          ~user_event:"input.type" ();
+      ]
+  in
+  let actual = Editor_state.slice_doc (Transaction.state transaction) () in
+  if not (Mode.Text.equal actual (text "<root>\n</root>")) then
+    failwith "typing the closing angle bracket should unindent the closing tag"
+
 let () =
+  check_editor_indent_on_input ();
   List.iter
     (fun (preset, label, lines) -> check_fixture preset label lines)
     scenarios;
