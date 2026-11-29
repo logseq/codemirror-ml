@@ -1,0 +1,6 @@
+(library
+ (name lezer_rust)
+ (public_name codemirror-ml.lezer_rust)
+ (modes native byte melange)
+ (libraries codemirror-ml.lezer_common codemirror-ml.lezer_highlight codemirror-ml.lezer_lr)
+ (private_modules parser_data tokens highlight))
