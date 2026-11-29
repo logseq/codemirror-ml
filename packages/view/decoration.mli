@@ -107,6 +107,10 @@ val set : range list -> set
 
 val map : set -> Codemirror_ml_state.Change_desc.t -> set
 
+val filter : ?filter_from:int -> ?filter_to:int -> (int -> int -> t -> bool) -> set -> set
+(** Retain decorations for which the predicate succeeds. An optional window
+    limits filtering to decorations touching that window. *)
+
 val join : set list -> set
 (** Combine sources at the same rendering precedence, as used for outer
     decorations. *)

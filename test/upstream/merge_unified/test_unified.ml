@@ -270,11 +270,14 @@ let relative_widget_reuse () =
   check "reused widget resolves against the moved original"
     (List.map line_text block.lines_before = [ "old tail" ])
 
-let () =
-  original_and_joint_updates ();
-  command_outcomes ();
-  inline_presentation ();
-  highlight_and_controls ();
-  truncated_deletion ();
-  relative_widget_reuse ();
-  print_endline "merge unified: 6 contract groups passed"
+let ui_cases =
+  [
+    ("Unified combines original and editor updates", original_and_joint_updates);
+    ("Unified accepts and rejects at chunk selection boundaries", command_outcomes);
+    ("Unified chooses inline or block deletion presentation", inline_presentation);
+    ("Unified highlights deletions and configures custom controls", highlight_and_controls);
+    ("Unified reveals truncated deletion lines on demand", truncated_deletion);
+    ("Unified reuses a deletion widget across UTF-16 coordinate shifts", relative_widget_reuse);
+  ]
+
+let () = List.iter (fun (_, run) -> run ()) ui_cases

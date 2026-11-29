@@ -308,9 +308,12 @@ let spacer_alignment () =
   ok (Editor.destroy a);
   ok (Editor.destroy b)
 
-let () =
-  character_decorations ();
-  plugin_invalidation ();
-  collapse_lifecycle ();
-  spacer_alignment ();
-  print_endline "Merge decoration: four supplemental cases passed"
+let cases =
+  [
+    ("Decorations mark changed UTF-16 text and lines", character_decorations);
+    ("Decorations invalidate on viewport, chunk and config changes", plugin_invalidation);
+    ("Unchanged folds expand across siblings and map across edits", collapse_lifecycle);
+    ("Measured spacers align both panes and retain equal widgets", spacer_alignment);
+  ]
+
+let () = List.iter (fun (_, run) -> run ()) cases

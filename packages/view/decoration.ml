@@ -471,6 +471,14 @@ let map set changes =
   if State.Change_desc.is_empty changes then set
   else with_render (Range_set.map set.render changes)
 
+let filter ?filter_from ?filter_to keep set =
+  let render =
+    Range_set.update ?filter_from ?filter_to
+      ~filter:(fun from to_ value -> keep from to_ (State.Range_value.payload value))
+      set.render
+  in
+  if render == set.render then set else with_render render
+
 let join = function
   | [] -> none
   | [ set ] -> set

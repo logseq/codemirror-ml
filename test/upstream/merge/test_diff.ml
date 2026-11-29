@@ -203,14 +203,8 @@ let parse_fixture fixture =
   let changes = parse 0 0 0 [] in
   (Utf16.of_utf8 (Buffer.contents a), Utf16.of_utf8 (Buffer.contents b), changes)
 
-let presentable_tests =
-  List.map
-    (fun (name, fixture) ->
-      ( "presentableDiff " ^ name,
-        fun () ->
-          let a, b, expected = parse_fixture fixture in
-          check_exact a b expected (Diff.presentable_diff a b) ))
-    [
+let presentable_fixtures =
+  [
       ("grows changes to word start", "one [two/twi] three");
       ("grows changes to word end", "one [iwo/two] three");
       ("grows changes from both sides", "[drop/drip]");
@@ -225,7 +219,16 @@ let presentable_tests =
       ("moves indentation after a change", "x\n[   foo/]\n   bar\n   baz");
       ("aligns insertions to line boundaries", " x,\n[/ y,]\n z,\n");
       ("aligns deletions to line boundaries", " x,\n[ y,/]\n z,\n");
-    ]
+  ]
+
+let presentable_tests =
+  List.map
+    (fun (name, fixture) ->
+      ( "presentableDiff " ^ name,
+        fun () ->
+          let a, b, expected = parse_fixture fixture in
+          check_exact a b expected (Diff.presentable_diff a b) ))
+    presentable_fixtures
 
 let lone_surrogates () =
   List.iter

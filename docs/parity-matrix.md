@@ -99,7 +99,7 @@ implementation slices and their recorded runs.
 | autocomplete | 0 | 1 | 0 | 0 |
 | lint | 0 | 7 | 0 | 0 |
 | collab | 0 | 8 | 15 | 1 |
-| merge | 0 | 17 | 0 | 14 |
+| merge | 0 | 31 | 0 | 0 |
 | lsp-client | 0 | 0 | 13 | 14 |
 | lang-javascript | 0 | 0 | 0 | 22 |
 | lang-python | 0 | 0 | 0 | 16 |
@@ -111,7 +111,7 @@ implementation slices and their recorded runs.
 | lang-liquid | 0 | 0 | 0 | 26 |
 | lang-less | 0 | 0 | 0 | 21 |
 | lang-jinja | 0 | 0 | 0 | 37 |
-| **Total** | 506 | 343 | 39 | 311 |
+| **Total** | 506 | 357 | 39 | 297 |
 
 <!-- END GENERATED OCAML CASE COVERAGE -->
 
@@ -1069,7 +1069,7 @@ Automatic bracket insertion requires the shared close-bracket extension.
 JSON lint diagnostic wording follows Node 24.21.0. Browser-specific wording
 is unverified. The LR benchmark above measures the shared runtime.
 
-### Merge computation and Collab state
+### Merge editor and Collab state
 
 See the [production State integration specification](research/codemirror-merge-collab-state-integration.md).
 
@@ -1077,6 +1077,8 @@ See the [production State integration specification](research/codemirror-merge-c
 | --- | --- | --- |
 | `@codemirror/merge/src/diff.ts` | [`Codemirror_merge.Diff`](../packages/merge/diff.mli) in `codemirror-ml.merge` | The public [`Utf16`](../packages/merge/utf16.mli) support module supplies immutable code units and constant-time slices. Private `Merge_word_char` supplies Unicode 17 Alphabetic and Number properties used by the upstream JavaScript regular expression. |
 | `@codemirror/merge/src/chunk.ts` | [`Codemirror_merge.Chunk`](../packages/merge/chunk.mli) in `codemirror-ml.merge` | `build`, `update_a`, and `update_b` consume production State text and change descriptions. Line bounds come from the rope without materializing the containing line, and diff slices use the shared UTF-16 representation. The generic `Chunk.Make` remains available. |
+| `@codemirror/merge/src/merge.ts`, `src/deco.ts`, and `src/theme.ts` | [`Merge`](../packages/merge/merge.mli), [`Deco`](../packages/merge/deco.mli), and [`Theme`](../packages/merge/theme.mli) | State fields and navigation, viewport-scoped character and line decorations, gutter markers, unchanged folds, and alignment spacers. |
+| `@codemirror/merge/src/mergeview.ts`, `src/unified.ts` | [`Mergeview`](../packages/merge/mergeview.mli), [`Unified`](../packages/merge/unified.mli), and the [Melange adapter](../platform/melange/merge/codemirror_merge_melange.mli) | Split states share incremental chunks. Unified editors retain the original in State and expose typed deleted widgets and controls. The Melange adapter mounts the split panes, shared scroll container, widgets, and gutters. Native hosts can consume the shared render model and invoke the same commands. |
 | `@codemirror/collab/src/collab.ts`, `rebaseUpdates` | [`Collab.rebase_updates`](../packages/collab/collab.mli) in `codemirror-ml.collab` | Uses production State change and effect mapping. The caller supplies the ordered authority suffix from the submission's base version and stable client IDs. The generic `Collab.Make` remains available. |
 | `@codemirror/collab/src/collab.ts`, client extension | [`Collab.collab` and `Collab.receive_updates`](../packages/collab/collab.mli) | State facet and field hold the configuration, confirmed version and persistent pending queue. Receive produces a State transaction with the upstream remote and history annotations. Pending edits retain their original transaction through remapping. |
 
@@ -1093,8 +1095,17 @@ The Collab fixtures apply updates through production State transactions and
 the Commands history adapter. Supplemental cases cover dropped and shifted
 effects, absent versus present-empty effects, and UTF-16 edits through
 receive and acknowledgement. Collab still needs delivery and dispatch in a
-host editor and end-to-end client integration tests. Merge split and unified
-views, decorations, spacers, conflict controls and their UI tests remain open.
+host editor and end-to-end client integration tests.
+
+The Merge [editor integration spec](research/codemirror-merge-ui.md) tracks
+15 supplemental UI cases on Native OCaml and Melange/Node: 1 navigation,
+4 decoration, 4 split, and 6 unified. Three additional Melange/Chromium
+cases exercise split geometry and revert, shared vertical scrolling, and
+unified deleted widgets and actions. The pinned Merge package registers
+31 executable computation cases and no browser cases. The case ledger maps
+all 31 to the Native OCaml and Melange/Node runs, with zero blocked or
+missing upstream cases. Other browser engines and toolkit-specific native
+controls, gutters and scrolling are unverified.
 
 The two backends matched the pinned JavaScript diff and presentable diff on
 16,000 generated well-formed UTF-16 pairs. A second corpus generated arbitrary
@@ -1130,7 +1141,10 @@ list still traverses chunks up to the last affected region and updates
 coordinates in the suffix when the document length changes. Both runtimes
 check full-build equivalence on State ropes, including edits in lines as long
 as 1,048,576 UTF-16 units. The native benchmark caps allocation at 64 KiB
-for a localized update in those lines. Host UI invalidation remains untested.
+for a localized update in those lines. The split editor regression test
+observes 4,002 total diff input units on an equal-length local edit with
+87,999 units in each pane and checks identity of the unaffected chunk.
+Decoration tests check viewport invalidation, fold mapping, and spacer reuse.
 
 On repeated seed matches, Diff builds a linear extension index for a seed
 after direct extensions scan a full range's worth of units. The matching

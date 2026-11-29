@@ -2,6 +2,47 @@
   "schema_version": 1,
   "supplemental": [
     {
+      "package": "merge",
+      "commit": "d206cc871bf9f8bdaaa46e1030265da8bce468b5",
+      "targets": ["native", "melange-node"],
+      "registration": {
+        "file": "test/upstream/merge/test_navigation.ml",
+        "binding": "cases"
+      },
+      "additional_suites": [
+        {
+          "targets": ["native", "melange-node"],
+          "registration": {
+            "file": "test/upstream/merge_deco/merge_deco_cases.ml",
+            "binding": "cases"
+          }
+        },
+        {
+          "targets": ["native", "melange-node"],
+          "registration": {
+            "file": "test/upstream/merge_split/run_merge_split.ml",
+            "binding": "cases"
+          }
+        },
+        {
+          "targets": ["native", "melange-node"],
+          "registration": {
+            "file": "test/upstream/merge_unified/test_unified.ml",
+            "binding": "ui_cases"
+          }
+        },
+        {
+          "targets": ["melange-browser"],
+          "registration": {
+            "file": "test/upstream/merge_browser/merge_browser.ml",
+            "binding": "cases"
+          }
+        }
+      ],
+      "scope": "Navigation, UTF-16 highlights and actions, fold lifecycle, split controller synchronization and measurement, bounded editor edit diff work, unified original changes, controls and deleted widgets. Browser cases exercise real layout, shared scrolling and DOM actions.",
+      "gap": "The pinned Merge package has no upstream UI suite. Browser verification is limited to headless Chromium. Native verification exercises the shared view and deterministic host contracts; toolkit-specific controls, gutters and scrolling require a concrete native host."
+    },
+    {
       "package": "language-data",
       "commit": "e0a0578fc1d1d678bec348fd409d0100a834be34",
       "targets": ["native", "melange-node"],
@@ -2226,7 +2267,7 @@
             "key": "title",
             "prefix": "chunks "
           },
-          "reason": "Uses a fixture Text adapter and explicit ChangeDesc-shaped mappings for both update directions."
+          "reason": "Uses production EditorState Text and ChangeDesc values in the pinned fixtures and exercises both incremental update directions."
         }
       ]
     },
@@ -2284,14 +2325,38 @@
             "key": "title"
           },
           "reason": "The OCaml diff takes per-call precision and an injected clock. Deterministic clock readings exercise the budget checkpoints."
+        },
+        {
+          "cases": [
+            "cm6:56955bb9596e2a9a12e9e0ae89bc27dd8d9ec9141537cf2cad24479aa6368878",
+            "cm6:66549940ce99ae31ffed08f09b7bc6b552f3fbcfbdd6a361a011e89476bfde3d",
+            "cm6:d291f6abe366433e0153ef250f755efa18ff99c62e503d8bb323987e66489f23",
+            "cm6:1237367b8fdd96ae2d716d4cb2ffe6986d2e6c7111a70f6156de66cde271c8da",
+            "cm6:67afa9116f622dcaef9b677f49c17c30a9d7c6af1f06b77f21b18d489531dd11",
+            "cm6:7243a0f4642c757b4482f88b0125f9d90bf235353766332fb59d9a792c2a1e97",
+            "cm6:779ef20771e8cfcf725f294eac16b52c6f7cb5e8be31bdd14ec8265859ef62b2",
+            "cm6:3adb20475ee22cb5009a0a483071a9332161c7265b61f8e0fda725571f340944",
+            "cm6:397e810b203b86c46f571e9e179185680cb4d740087ae14239394d8afa55e072",
+            "cm6:0c06a9bc2324b23d8e7789b22652227fddd03f38b520f22b0c76c32cedbb3ca9",
+            "cm6:ae2fbb8fd4f4ede8d1a43e740deacccdf29222f867c87f90b37181f2bd4257af",
+            "cm6:826d0fa16d680d7cf0cfec6749ff6a8d66e18d73b8367dc016486cc05cc04959",
+            "cm6:a395502e0597626148f6bc9395a5a87086d64e97a384802bf0ae62d57f7c0e14",
+            "cm6:facabdba22d94e06315c89457a307cac8ce887f3c9f2f51ac0d95eb6bbef77a8"
+          ],
+          "status": "adapted",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/merge/test_diff.ml",
+            "binding": "presentable_fixtures",
+            "key": "title",
+            "prefix": "presentableDiff "
+          },
+          "reason": "Runs the pinned presentable diff fixtures through lossless UTF-16 input and expected change ranges."
         }
-      ],
-      "review": {
-        "reason": "The 14 presentable diff cases share upstream source line 122 and use a List.map-generated registration list in OCaml. Map each ID by full title and verify the literal input behind each generated test.",
-        "files": [
-          "test/upstream/merge/test_diff.ml"
-        ]
-      }
+      ]
     },
     {
       "package": "lsp-client",

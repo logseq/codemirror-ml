@@ -140,6 +140,34 @@ let diff_reconfiguration_is_deferred () =
     "next edit no longer uses the cleared override";
   Mergeview.destroy split
 
+let local_edit_limits_diff_work () =
+  let lines = 8000 in
+  let fixture changed =
+    List.init lines (fun line -> if changed && line = lines - 7 then "zyxwvutsrq" else "abcdefghij")
+    |> String.concat "\n"
+  in
+  let split = Mergeview.create ~a:(config (fixture true)) ~b:(config (fixture false)) () in
+  let unchanged = List.hd (Mergeview.chunks split) in
+  let input_units = ref 0 in
+  let diff_config =
+    Diff.config
+      ~override:(fun left right ->
+        input_units := !input_units + Utf16.length left + Utf16.length right;
+        (Diff.diff left right).changes)
+      ()
+  in
+  ok (Mergeview.reconfigure split ~diff_config:(Some diff_config) ());
+  let a = Mergeview.a split in
+  let from = (State.Text.line_bounds (doc a) 4000).from in
+  ok (Editor.dispatch a (transaction a from (from + 1) "X"));
+  check (!input_units > 0 && !input_units <= 4100) "the editor edit rediffs only a local window";
+  check
+    (match Mergeview.chunks split with [ _; last ] -> last == unchanged | _ -> false)
+    "the remote chunk record survives a local editor edit";
+  Printf.printf "split edit: %d diff input units from %d units per document\n%!"
+    !input_units (State.Text.length (doc a));
+  Mergeview.destroy split
+
 let viewport_and_frame_lifecycle () =
   let frames = Queue.create () in
   let request_frame run =
@@ -180,15 +208,15 @@ let viewport_and_frame_lifecycle () =
     in
     { View.View_host.inert with read_layout; request_frame }
   in
-  let scroll_a = ref 0. and scroll_b = ref 0. in
+  let scroll = ref 0. in
   let tail =
     List.init 374 (fun index -> "common line " ^ string_of_int (index + 2))
     |> String.concat "\n"
   in
   let last_layout = ref None in
   let split =
-    Mergeview.create ~revert:A_to_b ~host_a:(host scroll_a)
-      ~host_b:(host scroll_b)
+    Mergeview.create ~revert:A_to_b ~host_a:(host scroll)
+      ~host_b:(host scroll)
       ~on_layout:(fun layout -> last_layout := Some layout)
       ~a:(config ("same\nA\n" ^ tail))
       ~b:(config ("same\nB\n" ^ tail))
@@ -200,16 +228,19 @@ let viewport_and_frame_lifecycle () =
   check
     ((Mergeview.layout split).buttons = [ { chunk = 0; top } ])
     "visible chunk publishes a control at A's line block";
-  scroll_b := 5000.;
+  scroll := 2200.;
+  Editor.request_measure a;
   Editor.request_measure b;
   flush_frames ();
   check
     ((Editor.viewport b).from > 5)
-    "B actually measured an offscreen viewport";
+    (Printf.sprintf "B actually measured an offscreen viewport (got %d to %d, y %.1f)"
+       (Editor.viewport b).from (Editor.viewport b).to_ (Editor.document_top b));
   check
     ((Mergeview.layout split).buttons = [])
     "a chunk outside B's viewport has no control";
-  scroll_b := 0.;
+  scroll := 0.;
+  Editor.request_measure a;
   Editor.request_measure b;
   ok (Mergeview.reconfigure split ~orientation:B_a ());
   let before_destroy = !last_layout in
@@ -222,7 +253,12 @@ let viewport_and_frame_lifecycle () =
     (!last_layout == before_destroy)
     "queued measurement cannot publish layout after destruction"
 
-let () =
-  synchronizes_batches_and_reverts_logical_sides ();
-  diff_reconfiguration_is_deferred ();
-  viewport_and_frame_lifecycle ()
+let cases =
+  [
+    ("Split synchronizes batched edits and reverts logical sides", synchronizes_batches_and_reverts_logical_sides);
+    ("Split diff reconfiguration waits until the next edit", diff_reconfiguration_is_deferred);
+    ("Split local edits bound diff input and share remote chunks", local_edit_limits_diff_work);
+    ("Split viewport controls and frame cleanup follow host measurement", viewport_and_frame_lifecycle);
+  ]
+
+let () = List.iter (fun (_, run) -> run ()) cases

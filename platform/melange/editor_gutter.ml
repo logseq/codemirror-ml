@@ -581,6 +581,13 @@ let gutter config =
   let config = { config with side = config.side } in
   State.Extension.group [ gutters ~fixed:true; Facet.of_ configs config ]
 
+let gutter_if ~deps ~enabled config =
+  State.Extension.group
+    [
+      gutters ~fixed:true;
+      Facet.compute_n configs deps (fun state -> if enabled state then [ config ] else []);
+    ]
+
 let line_number_markers : (marker_set, marker_set list) Facet.t =
   Facet.define_list ()
 

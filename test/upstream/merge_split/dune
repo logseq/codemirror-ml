@@ -14,7 +14,8 @@
  (alias melange-compile)
  (modules run_merge_split_melange)
  (module_systems commonjs)
- (libraries codemirror-ml.merge codemirror-ml.state codemirror-ml.view))
+ (libraries codemirror-ml.merge codemirror-ml.state codemirror-ml.view
+  codemirror-ml.language_clock_melange codemirror-ml.weak_identity_map_melange))
 
 (rule
  (alias melange-tests)

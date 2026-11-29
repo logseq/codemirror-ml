@@ -133,9 +133,7 @@ let update_listener t update =
                  (Transaction.effects transaction))
              (View.View_update.transactions update)))
     && Option.is_some t.request_frame
-  then
-    if t.dispatching then schedule_measure t ~force:true
-    else if Option.is_none t.cancel_frame then measure t
+  then schedule_measure t ~force:true
 
 let compose_batch start transactions =
   let rec compose index state changes = function

@@ -60,6 +60,14 @@ type config = {
 
 val default_config : config
 val gutter : config -> State.Extension.t
+val gutter_if :
+  deps:State.Facet.dep list ->
+  enabled:(State.Editor_state.t -> bool) ->
+  config ->
+  State.Extension.t
+(** Include a gutter column when its state predicate holds. Supply every facet
+    or field read by [enabled] as a dependency. *)
+
 val gutters : fixed:bool -> State.Extension.t
 
 val line_classes : (marker_set, marker_set list) State.Facet.t

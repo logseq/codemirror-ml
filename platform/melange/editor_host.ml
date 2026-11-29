@@ -446,10 +446,11 @@ let bind_host ~root ~editor ~scroller ~content ?input_events ?nonce
     ?(measure_blocks = fun _ -> []) ?(position = fun ~assoc:_ _ -> None)
     ?pos_from_dom ?(hit_test = fun ~precise:_ _ -> None) ?caret_rect
     ?(grapheme_rect = fun _ -> None) ?(line_direction = fun _ -> None) ?line_at
-    ?(hover_widget_at = fun _ -> None) ?covered ?scroll_into_view
+    ?(hover_widget_at = fun _ -> None) ?covered ?vertical_scroller ?scroll_into_view
     ?(destroy = fun () -> ()) ~render () =
   let document = Dom.document_of_root root in
   let window = Dom.window document in
+  let scroll_y = Option.value vertical_scroller ~default:scroller in
   let keys = Key_event.detect window in
   let scratch = lazy (Geometry.scratch document) in
   let node = Dom.node_of_element content in
@@ -671,8 +672,8 @@ let bind_host ~root ~editor ~scroller ~content ?input_events ?nonce
         let white_space = property css "white-space" in
         let padding_top = padding "padding-top"
         and padding_bottom = padding "padding-bottom" in
-        let scroll_offset = Dom.scroll_top scroller in
-        let max_scroll_y = scroll_height scroller -. client_height scroller in
+        let scroll_offset = Dom.scroll_top scroll_y in
+        let max_scroll_y = scroll_height scroll_y -. client_height scroll_y in
         Some
           ({
              viewport;
@@ -840,14 +841,14 @@ let bind_host ~root ~editor ~scroller ~content ?input_events ?nonce
           ~line_top target)
   in
   let adjust_scroll correction =
-    let before = Dom.scroll_top scroller in
+    let before = Dom.scroll_top scroll_y in
     let after =
       match correction with
       | `By delta -> before +. delta
-      | `To_bottom -> scroll_height scroller -. client_height scroller
+      | `To_bottom -> scroll_height scroll_y -. client_height scroll_y
     in
-    Dom.set_scroll_top scroller after;
-    Dom.scroll_top scroller <> before
+    Dom.set_scroll_top scroll_y after;
+    Dom.scroll_top scroll_y <> before
   in
   let render_overlays, has_overlay_focus, overlay_rect, destroy_overlays =
     bind_overlays ~root ~editor ~scroller ~content ~caret_rect ~keys
@@ -951,11 +952,11 @@ let bind_host ~root ~editor ~scroller ~content ?input_events ?nonce
 
 let bind ~root ~editor ~scroller ~content ?nonce ?measure_blocks ?position
     ?pos_from_dom ?hit_test ?caret_rect ?grapheme_rect ?line_direction ?line_at
-    ?hover_widget_at ?covered ?scroll_into_view ?destroy ~render () =
+    ?hover_widget_at ?covered ?vertical_scroller ?scroll_into_view ?destroy ~render () =
   let host, attach, _ =
     bind_host ~root ~editor ~scroller ~content ?nonce ?measure_blocks ?position
       ?pos_from_dom ?hit_test ?caret_rect ?grapheme_rect ?line_direction ?line_at
-      ?hover_widget_at ?covered ?scroll_into_view ?destroy ~render ()
+      ?hover_widget_at ?covered ?vertical_scroller ?scroll_into_view ?destroy ~render ()
   in
   (host, attach)
 
@@ -1170,10 +1171,11 @@ type retained = {
 (* Native event coordination follows upstream input.ts and domobserver.ts
    (Marijn Haverbeke and contributors, MIT). The readers and transfer handlers
    keep browser payload interpretation outside the shared EditorView. *)
-let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce
+let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?vertical_scroller ?nonce
     ?edit_context () =
   Style_mod_dom.mount root ?nonce [ Lazy.force base_style; Editor_layer.styles () ];
   add_class (class_list scroller) "cm-scroller";
+  let scroll_y = Option.value vertical_scroller ~default:scroller in
   let gutter = Editor_gutter.host ~root ~scroller ~content ?nonce () in
   let covered () =
     Editor_gutter.covered gutter
@@ -1642,7 +1644,7 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce
                let { Pointer.dx; dy } = E.pointer_scroll view in
                if E.input_ready view && (dx <> 0. || dy <> 0.) then (
                  Dom.set_scroll_left scroller (Dom.scroll_left scroller +. dx);
-                 Dom.set_scroll_top scroller (Dom.scroll_top scroller +. dy);
+                 Dom.set_scroll_top scroll_y (Dom.scroll_top scroll_y +. dy);
                  ignore
                    (E.run_pointer view ~platform:pointer_platform
                       ~layout:(pointer_layout view) Pointer.Scrolled);
@@ -1887,7 +1889,7 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce
     bind_host ~root ~editor ~scroller ~content ~input_events ?nonce
       ~last_written_selection ~measure_blocks
       ~position ~hit_test ~caret_rect ~grapheme_rect ~line_direction ~line_at ~hover_widget_at ~covered
-      ~destroy ~render ()
+      ?vertical_scroller ~destroy ~render ()
   in
   set_selection := write_selection;
   let attach view =
