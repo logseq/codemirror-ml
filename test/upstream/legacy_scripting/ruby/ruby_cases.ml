@@ -102,6 +102,15 @@ let run_malformed_indent_case () =
      The shared OCaml contract represents an unavailable indent with None. *)
   assert (ruby.indent state (Mode.text "x") ~unit_width:2 = None)
 
+let run_exhausted_stream_case () =
+  let state = ruby.start_state 2 in
+  let stream = Stream.create ~tab_size:4 ~indent_unit:2 (Mode.text "") in
+  assert (ruby.token stream state = Some "variable" && Stream.pos stream = 0);
+  let stream = Stream.create ~tab_size:4 ~indent_unit:2 (Mode.text ".") in
+  assert (ruby.token stream state = Some "operator");
+  Stream.set_start stream 1;
+  assert (ruby.token stream state = Some "property" && Stream.pos stream = 1)
+
 let metadata (type value) (key : value Key.t) =
   let rec find : Mode.metadata -> value option = function
     | [] -> None
@@ -144,4 +153,5 @@ let () =
   run_copy_cases ();
   run_unicode_case ();
   run_malformed_indent_case ();
+  run_exhausted_stream_case ();
   run_metadata_cases ()
