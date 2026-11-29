@@ -1,0 +1,9 @@
+(library
+ (name w3c_keyname)
+ (public_name codemirror-ml.w3c-keyname)
+ (modes native byte melange))
+
+(install
+ (package codemirror-ml)
+ (section doc)
+ (files (LICENSE as w3c-keyname/LICENSE)))
