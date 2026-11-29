@@ -1,0 +1,25 @@
+(test
+ (name merge_deco_cases)
+ (modules merge_deco_cases)
+ (package codemirror-ml)
+ (modes native)
+ (libraries codemirror-ml.merge codemirror-ml.state codemirror-ml.view))
+
+(rule
+ (target run_melange.ml)
+ (action
+  (copy merge_deco_cases.ml %{target})))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (modules run_melange)
+ (module_systems commonjs)
+ (libraries codemirror-ml.merge codemirror-ml.state codemirror-ml.view))
+
+(rule
+ (alias melange-tests)
+ (deps
+  (alias melange-compile))
+ (action
+  (run node %{dep:output/test/upstream/merge_deco/run_melange.js})))
