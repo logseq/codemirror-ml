@@ -319,7 +319,9 @@ let build ?(start = 0) ?(buffer_start = 0) ?length
       | (entry, node_stop, end_index) :: rest when pos cursor <= node_stop ->
           write entry index end_index;
           copy (index - 4) rest
-      | _ when pos cursor <= stop -> ()
+      (* A zero-depth reduction can claim the lookahead marker just before
+         its parent's packed range. Finish a pending node before stopping. *)
+      | [] when pos cursor <= stop -> ()
       | _ -> (
           let entry = current cursor in
           next cursor;

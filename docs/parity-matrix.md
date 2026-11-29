@@ -755,8 +755,8 @@ allocations from the Node inspector in a separate pass.
 
 Use `dune runtest` and `dune build @melange-tests` for the deterministic
 cases and supplementary invariants. The five mixed cases use OCaml fixture
-parsers. Run those scenarios with the pinned generated grammars when the
-Lezer LR and generator ports are available.
+parsers. The Lezer LR suite also runs ten mixed cases using pinned generated
+grammars.
 
 Use `dune build @lezer-common-benchmark @lezer-common-melange-benchmark`
 for cursor throughput and single-node rewrite throughput. The native rewrite
@@ -775,6 +775,71 @@ parent where upstream has already materialized it. The tree returned from
 the parse contains the materialized nodes. `Node_type.match_` returns typed
 values and accepts an explicit `~accept` predicate for callers that rely on
 JavaScript truthiness.
+
+## Lezer LR
+
+| Upstream package | Release | Commit | OCaml implementation |
+| --- | --- | --- | --- |
+| `@lezer/lr` | `1.4.13` | [`df257eb6`](https://code.haverbeke.berlin/lezer/lr/commit/df257eb65972a2eefef4c938108c6a0a5363eef5) | [`codemirror-ml.lezer_lr`](lezer-lr-runtime.md) |
+| `@lezer/generator` | `1.8.1` | [`fb36fac8`](https://code.haverbeke.berlin/lezer/generator/commit/fb36fac862d045f012c45b0162c8cd826e5529c0) | Pinned fixture generation and runtime expectations |
+
+| Upstream tests | OCaml suite | Native | Melange and Node |
+| --- | --- | ---: | ---: |
+| Generator `test/test-parse.ts` | [Direct runtime port](../tooling/lezer_lr/generator/README.md), including incremental and mixed parsing | 31/31 | 31/31 |
+| Generator `test/test-cases.ts` | [Pinned v14 fixtures](../tooling/lezer_lr/generator/README.md) from 49 runnable grammar files | 86/86 | 86/86 |
+| Language inventory | [Static v14 reference parses](../tooling/lezer_lr/static/README.md), including node spans, recovery, strict errors, and incremental identity | 23/23 | 23/23 |
+| LR regression contracts | [Incremental work and context suite](../test/upstream/lezer_lr/bench/lr_work.ml), including strict-context mismatch and a 100,000-unit token | 4/4 | 4/4 |
+
+The LR release points to the generator for its tests. The generator also
+registers [17 grammar diagnostics and a test-file reader case](../tooling/lezer_lr/generator/README.md)
+that produce no LR parse. The pinned JavaScript generator checks the original
+diagnostics when regenerating fixtures. The OCaml generator remains outside
+the runtime slice.
+
+The 22-asset [language inventory](../test/oracle/codemirror-language-packages.json)
+records the exact binding slot, source module, and export for each asset.
+Raw reference parses for the following 16 assets require the listed
+language-specific runtime bindings. See the inventory for their additional
+highlight property sources.
+
+| Asset | Required tokenizer, context, or specializer exports |
+| --- | --- |
+| `codemirror/lang-sql/sql` | `tokens` |
+| `codemirror/lang-angular/angular` | `text`, `attrSingle`, `attrDouble`, `scriptAttrSingle`, `scriptAttrDouble` |
+| `codemirror/lang-liquid/liquid` | `base`, `raw`, `comment`, `inlineComment` |
+| `codemirror/lang-less/less` | `descendant`, `unitToken`, `argList` |
+| `codemirror/lang-jinja/jinja` | `base`, `raw` |
+| `lezer/cpp/cpp` | `rawString`, `fallback` |
+| `lezer/css/css` | `descendant`, `unitToken`, `identifiers`, `queryIdentifiers`, `hashColor` |
+| `lezer/go/go` | `trackTokens`, `semicolon` |
+| `lezer/html/html` | `elementContext`, `scriptTokens`, `styleTokens`, `textareaTokens`, `endTag`, `tagStart`, `commentContent` |
+| `lezer/javascript/javascript` | `trackNewline`, `noSemicolon`, `noSemicolonType`, `operatorToken`, `jsx`, `insertSemicolon` |
+| `lezer/php/php` | `expression`, `interpolated`, `semicolon`, `eofToken`, `keywords` |
+| `lezer/python/python` | `trackIndent`, `legacyPrint`, `indentation`, `newlines`, `strings` |
+| `lezer/rust/rust` | `closureParam`, `tpDelim`, `literalTokens`, `logicAnd` |
+| `lezer/sass/sass` | `trackIndent`, `indentation`, `descendant`, `interpolationEnd`, `unitToken`, `identifiers`, `spaces`, `comments`, `indentedMixins` |
+| `lezer/xml/xml` | `elementContext`, `startTag`, `commentContent`, `piContent`, `cdataContent` |
+| `lezer/yaml/yaml` | `indentation`, `newlines`, `blockMark`, `literals`, `blockLiteral` |
+
+The raw Vue and frontmatter cases cover the v14 parsers. Their embedded
+HTML, JavaScript, YAML, and Markdown require the associated language wrappers.
+Complete package-level results depend on the language ports and their
+highlight property sources.
+
+Run `dune runtest` and `dune build @melange-tests` for the parity suites.
+Run `dune build @lezer-lr-benchmark @lezer-lr-melange-benchmark` for timing
+and allocation. For an edit in an 8,192-record document, both backends
+reused 56,840 of 57,344 UTF-16 units and made 73 tokenizer calls, compared
+with 8,193 on a clean parse.
+
+| Backend | Clean parse | Incremental edit | Clean allocation | Incremental allocation |
+| --- | ---: | ---: | ---: | ---: |
+| OCaml 5.5.0 | 4.37 ms | 0.055 ms | 11.86 MB | 0.22 MB |
+| Melange on Node 24.21.0 | 13.16 ms | 0.257 ms | 46.56 MB | 0.58 MB |
+
+Allocation is measured with OCaml GC counters and estimated with V8
+allocation sampling on Node. The suites guard tokenizer calls and physical
+tree reuse independently of timing and sampling.
 
 ### Merge computation and Collab state
 

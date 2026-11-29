@@ -1,0 +1,42 @@
+(library
+ (name lr_work)
+ (modules lr_work)
+ (modes native melange)
+ (libraries codemirror-ml.lezer_lr))
+
+(test
+ (name native_main)
+ (package codemirror-ml)
+ (modules native_main)
+ (modes native)
+ (libraries lr_work unix))
+
+(alias
+ (name native-tests)
+ (deps
+  (alias runtest)))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (modules node_main)
+ (module_systems commonjs)
+ (preprocess
+  (pps melange.ppx))
+ (libraries lr_work codemirror-ml.weak_identity_map_melange))
+
+(rule
+ (alias melange-tests)
+ (action
+  (run node %{dep:output/test/upstream/lezer_lr/bench/node_main.js})))
+
+(rule
+ (alias lezer-lr-benchmark)
+ (action
+  (run %{exe:native_main.exe} --benchmark)))
+
+(rule
+ (alias lezer-lr-melange-benchmark)
+ (action
+  (run node %{dep:profile_allocations.cjs}
+   %{dep:output/test/upstream/lezer_lr/bench/node_main.js} --benchmark)))
