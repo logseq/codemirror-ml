@@ -997,9 +997,9 @@ All 24 cases (118 assertions) passed on native OCaml and on Melange with Node,
 along with nine supplemental invariants, via `dune runtest` and
 `dune build @melange-tests`.
 
-Of the 369 pinned View web cases, 226 have deterministic adaptations on both
-backends and 10 run through the retained EditorView and its Chromium host.
-133 remain open, comprising 72 browser behavior cases, 57 browser-input
+Of the 369 pinned View web cases, 220 have deterministic adaptations on both
+backends and 56 run through the retained EditorView and its Chromium host.
+93 remain open, comprising 32 browser behavior cases, 57 browser-input
 adapter cases and four hover-tooltip cases. The [exact case inventory](view-web-case-coverage.md)
 records each upstream title, source line, status and corresponding suite.
 The generated OCaml coverage table above recognizes literal test registrations.

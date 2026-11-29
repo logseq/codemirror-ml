@@ -2,22 +2,22 @@
 
 Pinned upstream commit `139478818ccfd18b2625d3b6a7e5449087065225`. The 24 Node HeightMap cases are tracked separately in the [parity matrix](parity-matrix.md).
 
-The 226 adaptations run in native OCaml and Melange with Node. They substitute deterministic inputs for browser-dependent observations. The 10 direct cases run through the retained EditorView host in Chromium. Where a case has both types of tests, this table counts it under Chromium.
+The 220 adaptations run in native OCaml and Melange with Node. They substitute deterministic inputs for browser-dependent observations. The 56 direct cases run in Chromium. Where a case has both types of tests, this table counts it under Chromium.
 
 | Upstream file | Adapted | Chromium | Browser | Browser input adapter | Host feature | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `webtest-bidi.ts` | 96 | 0 | 40 | 0 | 0 | 136 |
+| `webtest-bidi.ts` | 96 | 40 | 0 | 0 | 0 | 136 |
 | `webtest-composition.ts` | 0 | 0 | 0 | 30 | 0 | 30 |
 | `webtest-coords.ts` | 0 | 1 | 30 | 0 | 0 | 31 |
 | `webtest-direction.ts` | 0 | 0 | 2 | 0 | 0 | 2 |
 | `webtest-domchange.ts` | 0 | 0 | 0 | 27 | 0 | 27 |
 | `webtest-draw-decoration.ts` | 93 | 4 | 0 | 0 | 0 | 97 |
-| `webtest-draw.ts` | 24 | 3 | 0 | 0 | 0 | 27 |
+| `webtest-draw.ts` | 18 | 9 | 0 | 0 | 0 | 27 |
 | `webtest-events.ts` | 7 | 0 | 0 | 0 | 0 | 7 |
 | `webtest-extension.ts` | 6 | 0 | 0 | 0 | 0 | 6 |
 | `webtest-hover.ts` | 0 | 0 | 0 | 0 | 4 | 4 |
 | `webtest-motion.ts` | 0 | 2 | 0 | 0 | 0 | 2 |
-| **Total** | 226 | 10 | 72 | 57 | 4 | 369 |
+| **Total** | 220 | 56 | 32 | 57 | 4 | 369 |
 
 Line numbers and titles follow the pinned upstream manifest.
 
@@ -26,50 +26,50 @@ Line numbers and titles follow the pinned upstream manifest.
 [Pinned source](https://code.haverbeke.berlin/codemirror/view/src/commit/139478818ccfd18b2625d3b6a7e5449087065225/test/webtest-bidi.ts)
  · [`bidi_cursor/bidi_upstream_cases.ml`](../test/upstream/view/bidi_cursor/bidi_upstream_cases.ml)
 
-The remaining cases use live browser offsetLeft values as the bidi reference.
+The 40 context cases use live browser `offsetLeft` values in [the Chromium suite](../test/upstream/view/bidi_browser/browser_bidi.ml). On macOS Chromium 154, upstream's Al Bayan font gives some adjacent Arabic glyphs the same coordinate. The suite uses Tahoma at 16px and requires distinct offsets before comparing the order.
 
 | Line | Status | Upstream title |
 | ---: | --- | --- |
-| 72 | Browser | bidi LTR context&#160;&#160;&#160;foo&#160;&#160; |
-| 72 | Browser | bidi LTR context&#160;&#160;&#160;مرآة&#160;&#160; |
-| 72 | Browser | bidi LTR context (([^ء-ي]&#124;^)و) |
-| 72 | Browser | bidi LTR context (ء)و) |
-| 72 | Browser | bidi LTR context [foo(barء)] |
-| 72 | Browser | bidi LTR context ab مرآة10 cde 20مرآة! |
-| 72 | Browser | bidi LTR context ab12-34%م |
-| 72 | Browser | bidi LTR context code123مرآة157abc |
-| 72 | Browser | bidi LTR context codemirror |
-| 72 | Browser | bidi LTR context codeمرآة |
-| 72 | Browser | bidi LTR context codeمرآةabc |
-| 72 | Browser | bidi LTR context xyאהxyאהxyאהxyאהxyאהxyאהxyאה |
-| 72 | Browser | bidi LTR context ء(و) |
-| 72 | Browser | bidi LTR context الشفرةmirror |
-| 72 | Browser | bidi LTR context ر12:34ر |
-| 72 | Browser | bidi LTR context كو, |
-| 72 | Browser | bidi LTR context كود1234المرآة |
-| 72 | Browser | bidi LTR context كودabcالمرآة |
-| 72 | Browser | bidi LTR context كودالمرآة |
-| 72 | Browser | bidi LTR context م1234%bc |
-| 72 | Browser | bidi RTL context&#160;&#160;&#160;foo&#160;&#160; |
-| 72 | Browser | bidi RTL context&#160;&#160;&#160;مرآة&#160;&#160; |
-| 72 | Browser | bidi RTL context (([^ء-ي]&#124;^)و) |
-| 72 | Browser | bidi RTL context (ء)و) |
-| 72 | Browser | bidi RTL context [foo(barء)] |
-| 72 | Browser | bidi RTL context ab مرآة10 cde 20مرآة! |
-| 72 | Browser | bidi RTL context ab12-34%م |
-| 72 | Browser | bidi RTL context code123مرآة157abc |
-| 72 | Browser | bidi RTL context codemirror |
-| 72 | Browser | bidi RTL context codeمرآة |
-| 72 | Browser | bidi RTL context codeمرآةabc |
-| 72 | Browser | bidi RTL context xyאהxyאהxyאהxyאהxyאהxyאהxyאה |
-| 72 | Browser | bidi RTL context ء(و) |
-| 72 | Browser | bidi RTL context الشفرةmirror |
-| 72 | Browser | bidi RTL context ر12:34ر |
-| 72 | Browser | bidi RTL context كو, |
-| 72 | Browser | bidi RTL context كود1234المرآة |
-| 72 | Browser | bidi RTL context كودabcالمرآة |
-| 72 | Browser | bidi RTL context كودالمرآة |
-| 72 | Browser | bidi RTL context م1234%bc |
+| 72 | Chromium | bidi LTR context&#160;&#160;&#160;foo&#160;&#160; |
+| 72 | Chromium | bidi LTR context&#160;&#160;&#160;مرآة&#160;&#160; |
+| 72 | Chromium | bidi LTR context (([^ء-ي]&#124;^)و) |
+| 72 | Chromium | bidi LTR context (ء)و) |
+| 72 | Chromium | bidi LTR context [foo(barء)] |
+| 72 | Chromium | bidi LTR context ab مرآة10 cde 20مرآة! |
+| 72 | Chromium | bidi LTR context ab12-34%م |
+| 72 | Chromium | bidi LTR context code123مرآة157abc |
+| 72 | Chromium | bidi LTR context codemirror |
+| 72 | Chromium | bidi LTR context codeمرآة |
+| 72 | Chromium | bidi LTR context codeمرآةabc |
+| 72 | Chromium | bidi LTR context xyאהxyאהxyאהxyאהxyאהxyאהxyאה |
+| 72 | Chromium | bidi LTR context ء(و) |
+| 72 | Chromium | bidi LTR context الشفرةmirror |
+| 72 | Chromium | bidi LTR context ر12:34ر |
+| 72 | Chromium | bidi LTR context كو, |
+| 72 | Chromium | bidi LTR context كود1234المرآة |
+| 72 | Chromium | bidi LTR context كودabcالمرآة |
+| 72 | Chromium | bidi LTR context كودالمرآة |
+| 72 | Chromium | bidi LTR context م1234%bc |
+| 72 | Chromium | bidi RTL context&#160;&#160;&#160;foo&#160;&#160; |
+| 72 | Chromium | bidi RTL context&#160;&#160;&#160;مرآة&#160;&#160; |
+| 72 | Chromium | bidi RTL context (([^ء-ي]&#124;^)و) |
+| 72 | Chromium | bidi RTL context (ء)و) |
+| 72 | Chromium | bidi RTL context [foo(barء)] |
+| 72 | Chromium | bidi RTL context ab مرآة10 cde 20مرآة! |
+| 72 | Chromium | bidi RTL context ab12-34%م |
+| 72 | Chromium | bidi RTL context code123مرآة157abc |
+| 72 | Chromium | bidi RTL context codemirror |
+| 72 | Chromium | bidi RTL context codeمرآة |
+| 72 | Chromium | bidi RTL context codeمرآةabc |
+| 72 | Chromium | bidi RTL context xyאהxyאהxyאהxyאהxyאהxyאהxyאה |
+| 72 | Chromium | bidi RTL context ء(و) |
+| 72 | Chromium | bidi RTL context الشفرةmirror |
+| 72 | Chromium | bidi RTL context ر12:34ر |
+| 72 | Chromium | bidi RTL context كو, |
+| 72 | Chromium | bidi RTL context كود1234المرآة |
+| 72 | Chromium | bidi RTL context كودabcالمرآة |
+| 72 | Chromium | bidi RTL context كودالمرآة |
+| 72 | Chromium | bidi RTL context م1234%bc |
 | 80 | Adapted | bidi LTR motion&#160;&#160;&#160;foo&#160;&#160;&#160;backward |
 | 80 | Adapted | bidi LTR motion&#160;&#160;&#160;foo&#160;&#160;&#160;forward |
 | 80 | Adapted | bidi LTR motion&#160;&#160;&#160;مرآة&#160;&#160;&#160;backward |
@@ -410,7 +410,7 @@ DOM mutation observation, selection readback and applying the resulting input tr
  · [`surfaces/upstream_scroll_cases.ml`](../test/upstream/view/surfaces/upstream_scroll_cases.ml)
  · [`editor_core/editor_core_cases.ml`](../test/upstream/view/editor_core/editor_core_cases.ml)
 
-[`browser_editor_lifecycle.ml`](../test/melange/browser_editor_lifecycle.ml) drives late DOM attachment, shadow-root theme realization and asynchronous widget growth. The widget-height adaptation also runs in the deterministic viewport suite.
+[`browser_editor_lifecycle.ml`](../test/melange/browser_editor_lifecycle.ml) drives late DOM attachment, shadow-root theme realization asynchronous widget growth, range scrolling, selection render windows, and scroll anchoring. The widget-height adaptation also runs in the deterministic viewport suite.
 
 | Line | Status | Upstream title |
 | ---: | --- | --- |
@@ -421,9 +421,9 @@ DOM mutation observation, selection readback and applying the resulting input tr
 | 80 | Adapted | EditorView drawing notices the doc needs to be redrawn when only inserting empty lines |
 | 86 | Adapted | EditorView drawing draws BR nodes on empty lines |
 | 95 | Adapted | EditorView drawing only draws visible content |
-| 110 | Adapted | EditorView drawing scrolls the selection into view when asked |
-| 120 | Adapted | EditorView drawing can scroll ranges into view |
-| 142 | Adapted | EditorView drawing keeps a drawn area around selection ends |
+| 110 | Chromium | EditorView drawing scrolls the selection into view when asked |
+| 120 | Chromium | EditorView drawing can scroll ranges into view |
+| 142 | Chromium | EditorView drawing keeps a drawn area around selection ends |
 | 152 | Adapted | EditorView drawing can handle replace-all like events |
 | 164 | Adapted | EditorView drawing can replace across line boundaries |
 | 170 | Adapted | EditorView drawing can handle deleting a line's content |
@@ -432,9 +432,9 @@ DOM mutation observation, selection readback and applying the resulting input tr
 | 189 | Adapted | EditorView drawing correctly handles very complicated transactions |
 | 218 | Chromium | EditorView drawing notices it is added to the DOM even if initially detached |
 | 229 | Adapted | EditorView drawing hides parts of long lines that are horizontally out of view |
-| 245 | Adapted | EditorView drawing stabilizes the scroll position in the middle |
-| 253 | Adapted | EditorView drawing stabilizes the scroll position at the end |
-| 261 | Adapted | EditorView drawing doesn't overcompensate scroll position for poorly estimated height |
+| 245 | Chromium | EditorView drawing stabilizes the scroll position in the middle |
+| 253 | Chromium | EditorView drawing stabilizes the scroll position at the end |
+| 261 | Chromium | EditorView drawing doesn't overcompensate scroll position for poorly estimated height |
 | 287 | Adapted | EditorView drawing hides parts of long lines that are vertically out of view |
 | 308 | Chromium | EditorView drawing properly attaches styles in shadow roots |
 | 320 | Adapted | EditorView drawing allows editor attributes to override each other |
