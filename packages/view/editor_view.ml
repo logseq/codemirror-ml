@@ -42,6 +42,7 @@ type t = {
   mutable attributes : (View_attributes.t * View_attributes.t) option;
   mutable event_names : string list;
   mutable has_overlays : bool;
+  mutable styles : Style_mod.t list list;
 }
 
 type view = t
@@ -121,6 +122,8 @@ let plugin_sources : (t View_plugin.source, _) Facet.t =
   Facet.define ~combine:View_plugin.unique ~compare:View_plugin.same_sources ()
 
 let overlays : (t -> Overlay.t list, _) Facet.t = Facet.define_list ()
+let style_modules : (Style_mod.t list, Style_mod.t list list) Facet.t =
+  Facet.define_list ()
 let now_ms t = t.host.now_ms ()
 let set_timeout t ~delay_ms callback =
   t.host.set_timeout ~delay_ms (fun () -> if not t.destroyed then callback ())
@@ -267,7 +270,25 @@ let map_bidi_cache t changes =
             })
       t.bidi_cache
 
+let render_overlays t =
+  let sources = Editor_state.facet t.state overlays in
+  if sources = [] && not t.has_overlays then false
+  else
+    let next =
+      List.concat_map (fun source ->
+          try source t with exn ->
+            report t "overlay source" exn;
+            [])
+        sources
+    in
+    t.has_overlays <- next <> [];
+    t.host.render_overlays next
+
 let render t ~changes =
+  let styles = Editor_state.facet t.state style_modules in
+  if styles != t.styles then (
+    t.styles <- styles;
+    t.host.mount_styles (List.concat (List.rev styles)));
   let sources = Editor_state.facet t.state decorations in
   let outer = Editor_state.facet t.state outer_decorations in
   let static = function Static _ -> true | Dynamic _ -> false in
@@ -301,18 +322,7 @@ let render t ~changes =
       gap_rect = View_layout.gap_rect t.layout (Editor_state.doc t.state);
     }
   in
-  let sources = Editor_state.facet t.state overlays in
-  if sources = [] && not t.has_overlays then drawn
-  else
-    let next =
-      List.concat_map (fun source ->
-          try source t with exn ->
-            report t "overlay source" exn;
-            [])
-        sources
-    in
-    t.has_overlays <- next <> [];
-    t.host.render_overlays next || drawn
+  render_overlays t || drawn
 
 let update_attributes t =
   let attrs facet base =
@@ -574,7 +584,9 @@ and measure t =
       let scrolled =
         with_phase t Updating (fun () ->
             let redrawn =
-              if View_update.is_empty update then false
+              if View_update.is_empty update then (
+                ignore (render_overlays t);
+                false)
               else (
                 update_plugins t (Some update);
                 ignore (update_attributes t);
@@ -681,6 +693,7 @@ let create ?state ?doc ?selection ?extensions ?scroll_to ?dispatch_transactions
       attributes = None;
       event_names = [];
       has_overlays = false;
+      styles = [];
     }
   in
   with_phase t Updating (fun () ->

@@ -65,6 +65,7 @@ type t = {
   render : render -> bool;  (** True if the document surface changed. *)
   render_overlays : Overlay.t list -> bool;
       (** Reconcile overlay membership. Return true if an overlay changed. *)
+  mount_styles : Style_mod.t list -> unit;
   set_attributes :
     editor:View_attributes.t -> content:View_attributes.t -> unit;
   set_selection : Codemirror_ml_state.Selection_range.t -> unit;

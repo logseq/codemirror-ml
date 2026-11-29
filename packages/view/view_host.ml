@@ -57,6 +57,7 @@ type t = {
   measure_blocks : range -> Heightmap.measurement list;
   render : render -> bool;
   render_overlays : Overlay.t list -> bool;
+  mount_styles : Style_mod.t list -> unit;
   set_attributes :
     editor:View_attributes.t -> content:View_attributes.t -> unit;
   set_selection : Codemirror_ml_state.Selection_range.t -> unit;
@@ -85,6 +86,7 @@ let inert =
     measure_blocks = (fun _ -> []);
     render = (fun _ -> false);
     render_overlays = (fun _ -> false);
+    mount_styles = (fun _ -> ());
     set_attributes = (fun ~editor:_ ~content:_ -> ());
     set_selection = (fun _ -> ());
     set_event_names = (fun _ -> ());

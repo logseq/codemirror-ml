@@ -7,9 +7,13 @@ type handlers = {
   keydown : (Keymap.event -> bool) option;
   mouse_enter : (unit -> unit) option;
   mouse_leave : (unit -> unit) option;
+  mouse_move : (unit -> unit) option;
 }
 
 type tag = Text of Codemirror_ml_state.Utf16.t | Element of string
+type box = { left : float; top : float; right : float; bottom : float }
+type measured = { box : box; parent : box; space : box; by_id : string -> box option }
+type position = { class_name : string option; style : string option }
 
 type node = {
   key : string option;
@@ -17,31 +21,33 @@ type node = {
   attrs : View_attributes.t;
   handlers : handlers;
   focus : bool;
+  reveal : bool;
   anchor : int option;
+  position : (measured -> position) option;
   children : node list;
 }
 
 let no_handlers =
-  { click = None; mouse_down = None; keydown = None; mouse_enter = None; mouse_leave = None }
+  { click = None; mouse_down = None; keydown = None; mouse_enter = None;
+    mouse_leave = None; mouse_move = None }
 
 let text16 text =
-  { key = None; tag = Text text; attrs = []; handlers = no_handlers; focus = false;
-    anchor = None; children = [] }
+  { key = None; tag = Text text; attrs = []; handlers = no_handlers; focus = false; reveal = false;
+    anchor = None; position = None; children = [] }
 
 let text value = text16 (Codemirror_ml_state.Utf16.of_utf8 value)
 
 let element ?key ?(attrs = []) ?on_click ?on_mouse_down ?on_keydown
-    ?on_mouse_enter ?on_mouse_leave ?(focus = false) ?anchor tag children =
+    ?on_mouse_enter ?on_mouse_leave ?on_mouse_move ?(focus = false) ?(reveal = false)
+    ?anchor ?position tag children =
   let handlers =
     { click = on_click; mouse_down = on_mouse_down; keydown = on_keydown;
-      mouse_enter = on_mouse_enter; mouse_leave = on_mouse_leave }
+      mouse_enter = on_mouse_enter; mouse_leave = on_mouse_leave; mouse_move = on_mouse_move }
   in
-  { key; tag = Element tag; attrs; handlers; focus; anchor; children }
+  { key; tag = Element tag; attrs; handlers; focus; reveal; anchor; position; children }
 
 type t = { key : string; slot : slot; content : node }
 let make ~key slot content = { key; slot; content }
-
-type box = { left : float; top : float; right : float; bottom : float }
 
 let place_tooltip anchor ~viewport ~target ~width ~height =
   if target.bottom < viewport.top || target.top > viewport.bottom
@@ -70,6 +76,7 @@ module Retained = struct
     detach : 'node -> unit;
     release : 'node -> unit;
     focus : 'node -> unit;
+    reveal : 'node -> unit;
   }
 
   type 'node entry = {
@@ -78,6 +85,8 @@ module Retained = struct
     mutable unsubscribe : unit -> unit;
     mutable children : 'node entry list;
     mutable index : int;
+    mutable positioned : View_attributes.t;
+    mutable needs_position : bool;
   }
 
   type 'node t = {
@@ -115,8 +124,11 @@ module Retained = struct
        && same_handler a.keydown b.keydown
        && same_handler a.mouse_enter b.mouse_enter
        && same_handler a.mouse_leave b.mouse_leave
+       && same_handler a.mouse_move b.mouse_move
 
-  let rec reconcile ops parent entries nodes focus =
+  let rec reconcile ops parent entries nodes focus reveal =
+    if entries = [] && nodes = [] then []
+    else
     let keyed = Hashtbl.create (List.length entries) in
     List.iteri (fun index entry ->
         entry.index <- index;
@@ -146,15 +158,18 @@ module Retained = struct
           match previous with
           | Some entry when same_tag entry.old.tag node.tag ->
               used.(entry.index) <- true;
-              update_entry ops focus entry node;
+              update_entry ops focus reveal entry node;
               entry
           | _ ->
               let handle = ops.create node.tag in
               if node.attrs <> [] then ops.attributes handle ~previous:[] node.attrs;
               let unsubscribe = ops.handlers handle node.handlers in
-              let children = reconcile ops handle [] node.children focus in
+              let children = reconcile ops handle [] node.children focus reveal in
               if node.focus then focus := Some handle;
-              { handle; old = node; children; unsubscribe; index = -1 })
+              if node.reveal then reveal := Some handle;
+              { handle; old = node; children; unsubscribe; index = -1;
+                positioned = node.attrs; needs_position =
+                   Option.is_some node.position || List.exists (fun e -> e.needs_position) children })
         nodes
     in
     List.iter (fun entry -> if not used.(entry.index) then remove ops entry) entries;
@@ -170,30 +185,36 @@ module Retained = struct
       (List.rev next);
     next
 
-  and update_entry ops focus entry node =
+  and update_entry ops focus reveal entry node =
     let old = entry.old in
     if old != node then (
       (match old.tag, node.tag with
       | Text a, Text b when not (Codemirror_ml_state.Utf16.equal a b) ->
           ops.text entry.handle b
       | _ -> ());
-      if old.attrs <> node.attrs then
-        ops.attributes entry.handle ~previous:old.attrs node.attrs;
+      if old.attrs <> node.attrs || Option.is_none node.position then (
+        if entry.positioned <> node.attrs then
+          ops.attributes entry.handle ~previous:entry.positioned node.attrs;
+        entry.positioned <- node.attrs);
       if not (same_handlers old.handlers node.handlers) then (
         entry.unsubscribe ();
         entry.unsubscribe <- ops.handlers entry.handle node.handlers);
       if old.children != node.children then
-        entry.children <- reconcile ops entry.handle entry.children node.children focus;
+        entry.children <- reconcile ops entry.handle entry.children node.children focus reveal;
       if node.focus && not old.focus then focus := Some entry.handle;
+      if node.reveal && not old.reveal then reveal := Some entry.handle;
+      entry.needs_position <-
+        Option.is_some node.position || List.exists (fun e -> e.needs_position) entry.children;
       entry.old <- node)
 
   let update t nodes =
     if t.last == nodes then false
     else (
-      let focus = ref None in
-      t.children <- reconcile t.ops t.root t.children nodes focus;
+      let focus = ref None and reveal = ref None in
+      t.children <- reconcile t.ops t.root t.children nodes focus reveal;
       t.last <- nodes;
       Option.iter t.ops.focus !focus;
+      Option.iter t.ops.reveal !reveal;
       true)
 
   let clear t = ignore (update t [])
@@ -204,4 +225,102 @@ module Retained = struct
       List.iter run entry.children
     in
     List.iter run t.children
+
+  let position t ~space ~bounds =
+    let rec find id = function
+      | [] -> None
+      | entry :: rest ->
+          if List.assoc_opt "id" entry.old.attrs = Some id then bounds entry.handle
+          else
+            match find id entry.children with
+            | None -> find id rest
+            | some -> some
+    in
+    let rec collect parent pending entry =
+      if not entry.needs_position then pending
+      else
+        let pending =
+          match entry.old.position with
+          | None -> pending
+          | Some place ->
+              (match bounds entry.handle, bounds parent with
+              | Some box, Some parent ->
+                  let answer = place { box; parent; space; by_id = (fun id -> find id t.children) } in
+                  let attrs =
+                    View_attributes.combine ~base:entry.old.attrs
+                      [List.filter_map Fun.id
+                        [Option.map (fun class_name -> "class", class_name) answer.class_name;
+                         Option.map (fun css -> "style", css) answer.style]]
+                  in
+                  if attrs = entry.positioned then pending else (entry, attrs) :: pending
+              | _ -> pending)
+        in
+        List.fold_left (collect entry.handle) pending entry.children
+    in
+    List.fold_left (collect t.root) [] t.children
+    |> List.iter (fun (entry, attrs) ->
+        t.ops.attributes entry.handle ~previous:entry.positioned attrs;
+        entry.positioned <- attrs)
+end
+
+module Mounts = struct
+  type overlay = t
+  type 'node mounted = { tree : 'node Retained.t; slot : slot; content : node }
+  type 'node t = {
+    ops : 'node Retained.ops;
+    mount : slot -> 'node;
+    layout : slot -> 'node Retained.t -> unit;
+    mounted : (string, 'node mounted) Hashtbl.t;
+  }
+
+  let create ops ~mount ~layout =
+    { ops; mount; layout; mounted = Hashtbl.create 4 }
+
+  let same_slot a b =
+    match a, b with
+    | Tooltip _, Tooltip _ -> true
+    | Panel a, Panel b -> a = b
+    | Gutter a, Gutter b -> a = b
+    | _ -> false
+
+  let remove t mounted =
+    Retained.clear mounted.tree;
+    let root = Retained.root mounted.tree in
+    t.ops.detach root;
+    t.ops.release root
+
+  let update t overlays =
+    let live = Hashtbl.create (List.length overlays) in
+    let changed = ref false in
+    List.iter (fun ({ key; slot; content } : overlay) ->
+        if not (Hashtbl.mem live key) then (
+          Hashtbl.add live key ();
+          let old = Hashtbl.find_opt t.mounted key in
+          let tree, previous =
+            match old with
+            | Some old when same_slot old.slot slot -> old.tree, Some old.content
+            | _ ->
+                Option.iter (remove t) old;
+                changed := true;
+                Retained.create t.ops (t.mount slot), None
+          in
+          (match previous with
+          | Some previous when previous == content -> ()
+          | _ -> changed := Retained.update tree [content] || !changed);
+          Hashtbl.replace t.mounted key { tree; slot; content };
+          t.layout slot tree))
+      overlays;
+    let abandoned =
+      Hashtbl.fold (fun key mounted acc ->
+          if Hashtbl.mem live key then acc else (key, mounted) :: acc)
+        t.mounted []
+    in
+    List.iter (fun (key, mounted) -> Hashtbl.remove t.mounted key; remove t mounted)
+      abandoned;
+    !changed || abandoned <> []
+
+  let roots t =
+    Hashtbl.fold (fun _ mounted acc -> Retained.root mounted.tree :: acc) t.mounted []
+
+  let clear t = ignore (update t [])
 end

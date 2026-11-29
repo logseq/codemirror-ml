@@ -2,6 +2,8 @@ module View = Codemirror_ml_view
 module Core = View.View_host
 module Event = View.View_event
 module Range = Codemirror_ml_state.Selection_range
+module Overlay = View.Overlay
+module Keymap = View.Keymap
 
 let event_keys = Hashtbl.create 24
 
@@ -60,10 +62,139 @@ let direction = function
   | Geometry.Left_to_right -> Core.Left_to_right
   | Right_to_left -> Right_to_left
 
-let bind ?editor_node ?(measure_blocks = fun _ -> []) ?scroll_into_view
+let key = function
+  | Input.Named value -> Keymap.key_of_name value
+  | Input.Character value -> Keymap.key_of_utf16 value
+
+let keyboard (k : Input.keyboard) : Keymap.event =
+  let { Input.alt; ctrl; meta; shift } = k.modifiers in
+  { key = key k.key; base_key = Option.map key k.base_key;
+    shifted_key = Option.map key k.shifted_key; is_modifier = k.is_modifier;
+    modifiers = { alt; ctrl; meta; shift } }
+
+let pointer (p : Input.pointer) : Event.pointer =
+  let button = match p.button with
+    | None -> -1 | Some Primary -> 0 | Some Auxiliary -> 1
+    | Some Secondary -> 2 | Some (Other value) -> value
+  in
+  { x = p.at.x; y = p.at.y; button }
+
+let add_shared_event event = function
+  | Input.Key_down k -> Event.add Event.keyboard (keyboard k) event
+  | Input.Pointer (Down, p) -> Event.add Event.pointer_down (pointer p) event
+  | Input.Pointer (Move, p) -> Event.add Event.pointer_move (pointer p) event
+  | Input.Pointer (Leave, p) -> Event.add Event.pointer_leave (pointer p) event
+  | Input.Before_edit { action = Insert_text; text = Some text; _ } ->
+      Event.add Event.before_input text event
+  | _ -> ()
+
+let overlay_box (r : Geometry.rect) : Overlay.box =
+  { left = r.left; right = r.right; top = r.top; bottom = r.bottom }
+
+let geometry_box (r : Overlay.box) : Geometry.rect =
+  { left = r.left; right = r.right; top = r.top; bottom = r.bottom }
+
+let overlays (surface : (_, _) Surface.t) (geometry : _ Geometry.t) input =
+  let handlers = ref [] in
+  let focused = ref None in
+  let ops : _ Overlay.Retained.ops =
+    {
+      create = (function
+        | Overlay.Text text -> surface.create (Surface.Text text)
+        | Overlay.Element _ -> surface.create Surface.Element);
+      text = (fun node text -> surface.update node (Surface.Text text));
+      attributes = (fun node ~previous:_ attrs -> surface.set_attributes node attrs);
+      handlers = (fun node (h : Overlay.handlers) ->
+        if h.click = None && h.mouse_down = None && h.keydown = None
+           && h.mouse_enter = None && h.mouse_leave = None && h.mouse_move = None
+        then fun () -> ()
+        else
+          let entry = (node, h) in
+          handlers := entry :: !handlers;
+          fun () -> handlers := List.filter (fun current -> current != entry) !handlers);
+      insert = surface.insert;
+      detach = surface.detach;
+      release = (fun node ->
+        if Option.fold ~none:false ~some:(surface.same node) !focused then focused := None;
+        surface.release node);
+      focus = (fun node ->
+        focused := Some node;
+        input.Input.request_focus node ~prevent_scroll:true);
+      reveal = (fun _ -> ());
+    }
+  in
+  let mount slot =
+    let root = surface.create Surface.Element in
+    let parent = surface.root (match slot with
+      | Overlay.Tooltip _ -> Surface.Tooltip
+      | Overlay.Panel side -> Surface.Panel side
+      | Overlay.Gutter side -> Surface.Gutter side)
+    in
+    surface.insert ~parent ~before:None root;
+    root
+  in
+  let layout slot mounted =
+    let root = Overlay.Retained.root mounted in
+    match slot with
+    | Overlay.Tooltip anchor ->
+        let placement =
+          match geometry.viewport (), geometry.caret_rect Geometry.Neutral anchor.pos,
+                surface.rect root with
+          | Some viewport, Some target, Some size ->
+              Overlay.place_tooltip anchor ~viewport:(overlay_box viewport.visible)
+                ~target:(overlay_box target) ~width:(size.right -. size.left)
+                ~height:(size.bottom -. size.top)
+              |> Option.map (fun (box, _) -> geometry_box box)
+          | _ -> None
+        in
+        surface.place root placement;
+        Option.iter (fun (viewport : Geometry.viewport) ->
+            Overlay.Retained.position mounted ~space:(overlay_box viewport.visible)
+              ~bounds:(fun node -> Option.map overlay_box (surface.rect node)))
+          (geometry.viewport ())
+    | Overlay.Panel _ -> ()
+    | Overlay.Gutter _ ->
+        Overlay.Retained.iter_anchors mounted (fun node pos ->
+            surface.place node (geometry.caret_rect Geometry.Neutral pos))
+  in
+  let mounts = Overlay.Mounts.create ops ~mount ~layout in
+  let dispatch (delivery : _ Input.delivery) =
+    let rec visit event node =
+      let handled =
+        match List.find_opt (fun (target, _) -> surface.same target node) !handlers with
+        | None -> false
+        | Some (_, (h : Overlay.handlers)) ->
+            let consume = Option.fold ~none:false ~some:(fun run -> run ()) in
+            match event with
+            | Input.Key_down key ->
+                Option.fold ~none:false ~some:(fun run -> run (keyboard key)) h.keydown
+            | Pointer (Down, _) -> consume h.mouse_down
+            | Pointer (Up, _) -> consume h.click
+            | Pointer (Enter, _) -> Option.iter (fun f -> f ()) h.mouse_enter; false
+            | Pointer (Leave, _) -> Option.iter (fun f -> f ()) h.mouse_leave; false
+            | Pointer (Move, _) -> Option.iter (fun f -> f ()) h.mouse_move; false
+            | _ -> false
+      in
+      handled || Option.fold ~none:false ~some:(visit event) (surface.parent node)
+    in
+    (match delivery.event with
+    | Focus_changed { content_focused = true; _ }
+    | Focus_changed { window_focused = false; _ } -> focused := None
+    | _ -> ());
+    not delivery.default_prevented &&
+    Option.fold ~none:false ~some:(visit delivery.event) delivery.target
+  in
+  (Overlay.Mounts.update mounts, dispatch, (fun () -> Option.is_some !focused),
+   fun () -> Overlay.Mounts.clear mounts)
+
+let bind ?editor_node ?(keyboard_platform = Keymap.Other)
+    ?(measure_blocks = fun _ -> []) ?scroll_into_view
     ?(destroy = fun () -> ()) (native : (_, _) Host.t) ~render =
   let { Host.clock; geometry; input; surface } = native in
   let content = surface.root Surface.Content in
+  let render_overlays, overlay_event, has_overlay_focus, destroy_overlays =
+    overlays surface geometry input
+  in
   let subscription = ref None in
   let disposed = ref false in
   let view_ref = ref None in
@@ -136,7 +267,10 @@ let bind ?editor_node ?(measure_blocks = fun _ -> []) ?scroll_into_view
                    (event_key (name payload))
                    payload
                in
-               let prevent_default = View.Editor_view.handle_event view event in
+               add_shared_event event payload;
+               let prevent_default =
+                 overlay_event delivery || View.Editor_view.handle_event view event
+               in
                { Input.prevent_default; stop_propagation = false })))
   in
   let line_top pos =
@@ -179,6 +313,7 @@ let bind ?editor_node ?(measure_blocks = fun _ -> []) ?scroll_into_view
       scroll_into_view;
       adjust_scroll;
       render;
+      render_overlays;
       set_attributes =
         (fun ~editor ~content:attrs ->
           Option.iter
@@ -197,6 +332,8 @@ let bind ?editor_node ?(measure_blocks = fun _ -> []) ?scroll_into_view
                  affinity = affinity (Range.assoc range);
                }));
       has_focus;
+      has_overlay_focus;
+      keyboard_platform;
       focus = (fun () -> input.request_focus content ~prevent_scroll:true);
       hit_test =
         (fun ~precise (point : Core.point) ->
@@ -217,12 +354,13 @@ let bind ?editor_node ?(measure_blocks = fun _ -> []) ?scroll_into_view
           view_ref := None;
           Option.iter (fun stop -> stop ()) !subscription;
           subscription := None;
+          destroy_overlays ();
           destroy ());
     }
   in
   (host, bind_input)
 
-let bind_retained ?editor_node ?widgets native =
+let bind_retained ?editor_node ?widgets ?keyboard_platform native =
   let make_renderer () = Editor_render.create ?widgets native in
   let renderer = ref (make_renderer ()) in
   let destroy () = Editor_render.destroy !renderer in
@@ -277,4 +415,4 @@ let bind_retained ?editor_node ?widgets native =
     | block :: _ when block.range.from = range.from -> collect None blocks
     | _ -> []
   in
-  bind ?editor_node ~measure_blocks ~destroy native ~render
+  bind ?editor_node ?keyboard_platform ~measure_blocks ~destroy native ~render

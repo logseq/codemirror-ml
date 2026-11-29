@@ -34,6 +34,7 @@ val focus_change_effect :
 val editor_attributes : (attributes, attributes list) State.Facet.t
 val content_attributes : (attributes, attributes list) State.Facet.t
 val overlays : (t -> Overlay.t list, (t -> Overlay.t list) list) State.Facet.t
+val style_modules : (Style_mod.t list, Style_mod.t list list) State.Facet.t
 val decorations : (decoration_source, decoration_source list) State.Facet.t
 
 val outer_decorations :

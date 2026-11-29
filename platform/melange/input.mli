@@ -17,6 +17,9 @@ val keyup : [ `Keyboard ] name
 val mousedown : [ `Mouse ] name
 val mousemove : [ `Mouse ] name
 val mouseup : [ `Mouse ] name
+val pointerdown : [ `Mouse ] name
+val pointermove : [ `Mouse ] name
+val pointerleave : [ `Mouse ] name
 val touchstart : [ `Touch ] name
 val touchmove : [ `Touch ] name
 val touchend : [ `Touch ] name

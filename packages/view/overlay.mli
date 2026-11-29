@@ -9,9 +9,13 @@ type handlers = {
   keydown : (Keymap.event -> bool) option;
   mouse_enter : (unit -> unit) option;
   mouse_leave : (unit -> unit) option;
+  mouse_move : (unit -> unit) option;
 }
 
 type tag = Text of Codemirror_ml_state.Utf16.t | Element of string
+type box = { left : float; top : float; right : float; bottom : float }
+type measured = { box : box; parent : box; space : box; by_id : string -> box option }
+type position = { class_name : string option; style : string option }
 type node
 
 val text : string -> node
@@ -20,13 +24,14 @@ val element :
   ?key:string -> ?attrs:View_attributes.t ->
   ?on_click:(unit -> bool) -> ?on_mouse_down:(unit -> bool) ->
   ?on_keydown:(Keymap.event -> bool) -> ?on_mouse_enter:(unit -> unit) ->
-  ?on_mouse_leave:(unit -> unit) -> ?focus:bool -> ?anchor:int ->
+  ?on_mouse_leave:(unit -> unit) -> ?on_mouse_move:(unit -> unit) ->
+  ?focus:bool -> ?reveal:bool -> ?anchor:int ->
+  ?position:(measured -> position) ->
   string -> node list -> node
 
 type t = private { key : string; slot : slot; content : node }
 val make : key:string -> slot -> node -> t
 
-type box = { left : float; top : float; right : float; bottom : float }
 val place_tooltip :
   anchor -> viewport:box -> target:box -> width:float -> height:float ->
   (box * bool) option
@@ -41,6 +46,7 @@ module Retained : sig
     detach : 'node -> unit;
     release : 'node -> unit;
     focus : 'node -> unit;
+    reveal : 'node -> unit;
   }
   type 'node t
   val create : 'node ops -> 'node -> 'node t
@@ -48,4 +54,18 @@ module Retained : sig
   val clear : 'node t -> unit
   val root : 'node t -> 'node
   val iter_anchors : 'node t -> ('node -> int -> unit) -> unit
+  val position : 'node t -> space:box -> bounds:('node -> box option) -> unit
+end
+
+module Mounts : sig
+  type overlay = t
+  type 'node t
+  val create :
+    'node Retained.ops ->
+    mount:(slot -> 'node) ->
+    layout:(slot -> 'node Retained.t -> unit) ->
+    'node t
+  val update : 'node t -> overlay list -> bool
+  val roots : 'node t -> 'node list
+  val clear : 'node t -> unit
 end
