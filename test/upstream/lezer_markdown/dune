@@ -16,7 +16,8 @@
  (modes native)
  (libraries
   codemirror-ml.lezer_common
-  codemirror-ml.lezer_json
+  codemirror-ml.lezer_html
+  codemirror-ml.lezer_lr
   codemirror-ml.lezer_markdown
   codemirror-ml.regexp.native
   markdown_upstream_suite))
@@ -32,7 +33,8 @@
  (module_systems commonjs)
  (libraries
   codemirror-ml.lezer_common
-  codemirror-ml.lezer_json
+  codemirror-ml.lezer_html
+  codemirror-ml.lezer_lr
   codemirror-ml.lezer_markdown
   codemirror-ml.weak_identity_map_melange
   codemirror-ml.regexp.melange
