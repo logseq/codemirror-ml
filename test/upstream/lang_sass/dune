@@ -3,9 +3,12 @@
  (package codemirror-ml)
  (modes native)
  (libraries
+  codemirror-ml.autocomplete
   codemirror-ml.lang-sass
   codemirror-ml.language
   codemirror-ml.lezer_common
+  codemirror-ml.lezer_lr
+  codemirror-ml.lezer_sass
   codemirror-ml.state))
 
 (alias
@@ -18,9 +21,12 @@
  (alias melange-compile)
  (module_systems commonjs)
  (libraries
+  codemirror-ml.autocomplete
   codemirror-ml.lang-sass
   codemirror-ml.language
   codemirror-ml.lezer_common
+  codemirror-ml.lezer_lr
+  codemirror-ml.lezer_sass
   codemirror-ml.state
   codemirror-ml.language_clock_melange
   codemirror-ml.weak_identity_map_melange))
