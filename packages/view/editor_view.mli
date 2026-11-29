@@ -88,6 +88,9 @@ val scroll_handler :
   State.Facet.t
 
 val editable : (bool, bool) State.Facet.t
+val rectangular_selection : (bool, bool) State.Facet.t
+val rectangular_selection_enabled : t -> bool
+(** Host input adapters can use this to leave ordinary mouse input to the toolkit. *)
 val cursor_scroll_margin : (View_host.point, View_host.point) State.Facet.t
 val line_wrapping : State.Extension.t
 
@@ -256,6 +259,7 @@ val apply_input_edit :
     [composition_span_after] use post-edit coordinates. *)
 
 val run_pointer :
+  ?alt:bool ->
   t ->
   platform:Pointer.platform ->
   layout:Pointer.layout ->
@@ -265,6 +269,9 @@ val run_pointer :
 
 val pointer_active : t -> bool
 val pointer_scroll : t -> Pointer.scroll_delta
+
+val measure_drop_cursor : t -> int -> View_host.rect option
+val draw_drop_cursor : t -> View_host.drop_cursor option -> unit
 val scroll_target : t -> Scroll_target.t option
 
 val scroll_into_view :

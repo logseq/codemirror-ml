@@ -2,9 +2,7 @@
     [@codemirror/language]. *)
 
 module Highlight_style : sig
-  type presentation =
-    | Class of string
-    | Declarations of Style_mod.Style_spec.t
+  type presentation = Class of string | Declarations of Style_mod.Style_spec.t
 
   type tag_style = {
     tags : Codemirror_ml_lezer_highlight.Highlight.Tag.t list;
@@ -33,6 +31,17 @@ module Highlight_style : sig
     t -> Codemirror_ml_lezer_highlight.Highlight.Tag.t list -> rule list
   (** Matching rules in input tag order, retaining duplicates, with [all] first
       if present. Use [rules] when realizing declaration precedence. *)
+
+  val theme_type : t -> Codemirror_ml_view.Theme.kind option
+
+  val style_module : t -> Style_mod.t option
+  (** The CSS rules for generated classes, in declaration precedence order. *)
+
+  val to_highlighter :
+    ?scope:(Lezer_common.Node_type.t -> bool) ->
+    t ->
+    Codemirror_ml_lezer_highlight.Highlight.Highlighter.t
+  (** Resolve matching rules to generated or external class names. *)
 end
 
 type 'scope registration

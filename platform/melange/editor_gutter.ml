@@ -6,6 +6,7 @@ module State = Codemirror_ml_state
 module E = View.Editor_view
 module Update = View.View_update
 module Gutter = View.Gutter
+module Shared = View.Editor_gutter
 module Layout = View.Scroll_layout
 module Facet = State.Facet
 
@@ -59,14 +60,81 @@ let default_config =
     event_handlers = [];
   }
 
-let configs : (config, config list) Facet.t = Facet.define_list ()
+type Shared.source += Browser of config
+
 let line_classes : (marker_set, marker_set list) Facet.t = Facet.define_list ()
 
 let widget_classes : (widget_marker, widget_marker list) Facet.t =
   Facet.define_list ()
 
 let unfixed = Facet.define ~combine:(List.exists Fun.id) ()
+let enabled = Facet.define ~combine:(List.exists Fun.id) ()
 let facet view facet = State.Editor_state.facet (E.state view) facet
+
+let line_number_markers : (marker_set, marker_set list) Facet.t =
+  Facet.define_list ()
+
+let text_kind =
+  let equal left right =
+    match (left.Gutter.content, right.Gutter.content) with
+    | Some left, Some right -> left.key = right.key
+    | _ -> false
+  in
+  State.Range_value.create_kind ~equal
+
+let text_marker ({ Shared.text; title } : Shared.marker) =
+  let mount _ document =
+    let text = Dom.node_of_text (Dom.create_text document (Utf16.of_js_string text)) in
+    if title = "" then text
+    else
+      let span = Dom.create_element document "span" in
+      Dom.set_attribute span "title" title;
+      let node = Dom.node_of_element span in
+      Dom.append_child node text;
+      node
+  in
+  let content = { key = Some (text ^ "\000" ^ title); mount; destroy = (fun _ -> ()) } in
+  Gutter.marker ~kind:text_kind ~content ()
+
+let text_config shared =
+  let spacer = Option.map (fun make view -> text_marker (make view)) shared.Shared.spacer in
+  {
+    default_config with
+    class_name = shared.class_name;
+    line_marker = (fun view block _ -> Option.map text_marker (shared.marker view block));
+    line_marker_change = shared.marker_change;
+    initial_spacer = spacer;
+    update_spacer = (fun previous update ->
+        match spacer with Some make -> make (Update.view update) | None -> previous);
+    event_handlers =
+      Option.to_list
+        (Option.map (fun click -> on (Input.plain "click") (fun view block _ -> click view block))
+           shared.on_click);
+  }
+
+let number_config =
+  let config = text_config Shared.line_number_config in
+  {
+    config with
+    markers = (fun view -> facet view line_number_markers);
+    line_marker = (fun view block markers ->
+        if List.exists (fun marker -> Option.is_some (State.Range_value.payload marker).Gutter.content) markers
+        then None
+        else config.line_marker view block markers);
+  }
+
+let active_highlighter = Gutter.active_line_highlighter ()
+
+let effective_line_classes view =
+  let custom = facet view line_classes in
+  if facet view Shared.active_line then
+    let state = E.state view in
+    let doc = State.Editor_state.doc state in
+    let active = Gutter.active_lines active_highlighter
+        ~line_start_at:(fun pos -> (State.Text.line_bounds_at doc pos).from)
+        (State.Editor_state.selection state) in
+    active :: custom
+  else custom
 
 type style
 
@@ -313,20 +381,20 @@ let sync_column document view column ~viewport_from ~padding_top ~scale_y
   column.rows <- sync column.rows wanted;
   !marker_change
 
-type host = {
+type host_config = {
   root : Dom.root;
   scroller : Dom.element;
   content : Dom.element;
   nonce : Js.String.t option;
-  mutable view : E.t option;
 }
 
 type mounted = {
-  host : host;
+  host : host_config;
   document : Dom.document;
   before : Dom.element;
   mutable after : Dom.element option;
-  mutable configurations : config list;
+  mutable sources : Shared.source list;
+  mutable configurations : (Shared.source * config) list;
   mutable columns : column list;
   mutable viewport : View.View_host.range;
   mutable fixed : bool;
@@ -375,7 +443,6 @@ let reconcile_columns mounted view configurations =
         | Some column -> column
         | None -> make_column mounted.document view mounted.host.content config)
       configurations;
-  mounted.configurations <- configurations;
   let before = ref (Dom.first_child (node mounted.before)) in
   let after =
     ref (Option.bind mounted.after (fun elt -> Dom.first_child (node elt)))
@@ -393,11 +460,30 @@ let reconcile_columns mounted view configurations =
       | _ -> Dom.insert_before parent child ~before:!next)
     mounted.columns
 
+let update_sources mounted view sources =
+  if sources != mounted.sources then (
+    let resolve source =
+      match List.find_opt (fun (old, _) -> source == old) mounted.configurations with
+      | Some known -> Some known
+      | None -> (
+          match source with
+          | Browser config -> Some (source, config)
+          | Shared.Line_numbers -> Some (source, number_config)
+          | Shared.Text shared -> Some (source, text_config shared)
+          | _ -> None)
+    in
+    let configurations = List.filter_map resolve sources in
+    reconcile_columns mounted view (List.map snd configurations);
+    mounted.configurations <- configurations;
+    mounted.sources <- sources;
+    true)
+  else false
+
 let sync_rows mounted view ~detach =
   let viewport = E.viewport view in
   let padding_top = E.document_padding_top view and scale_y = E.scale_y view in
   let blocks = E.viewport_line_blocks view in
-  let line_classes = facet view line_classes in
+  let line_classes = effective_line_classes view in
   let widget_classes =
     List.map (fun provider -> provider view) (facet view widget_classes)
   in
@@ -444,9 +530,7 @@ let update_column document view update (viewport : View.View_host.range) column
   (spacer_changed, rows_changed)
 
 let update_mounted mounted view update =
-  let configurations = facet view configs in
-  let configs_changed = configurations != mounted.configurations in
-  if configs_changed then reconcile_columns mounted view configurations;
+  let configs_changed = update_sources mounted view (facet view Shared.sources) in
   let viewport = E.viewport view in
   let spacer_changed, rows_changed =
     List.fold_left
@@ -464,12 +548,16 @@ let update_mounted mounted view update =
          (State.Editor_state.facet previous line_classes)
          (State.Editor_state.facet current line_classes))
   in
+  let old_active = State.Editor_state.facet previous Shared.active_line in
+  let active = State.Editor_state.facet current Shared.active_line in
   let markers_changed =
     if
       configs_changed || rows_changed
       || Update.viewport_changed update
       || Update.geometry_changed update
       || line_classes_changed ()
+      || old_active <> active
+      || (active && (Update.doc_changed update || Update.selection_set update))
       || State.Editor_state.facet previous widget_classes
          != State.Editor_state.facet current widget_classes
     then
@@ -496,177 +584,97 @@ let update_mounted mounted view update =
   if configs_changed || spacer_changed || markers_changed then
     E.request_measure view
 
-type ('key, 'value) weak_map
+type host = {
+  config : host_config;
+  mutable view : E.t option;
+  mutable mounted : mounted option;
+}
 
-external weak_map : unit -> ('key, 'value) weak_map = "WeakMap" [@@mel.new]
+let unmount host =
+  Option.iter
+    (fun mounted ->
+      remove (node mounted.before);
+      Option.iter (fun group -> remove (node group)) mounted.after;
+      List.iter destroy_column mounted.columns)
+    host.mounted;
+  host.mounted <- None
 
-external weak_get : ('key, 'value) weak_map -> 'key -> 'value option = "get"
-[@@mel.send] [@@mel.return undefined_to_opt]
-
-external weak_set : ('key, 'value) weak_map -> 'key -> 'value -> unit = "set"
-[@@mel.send]
-
-external weak_delete : ('key, 'value) weak_map -> 'key -> bool = "delete"
-[@@mel.send]
-
-let hosts : (E.t, host) weak_map = weak_map ()
-
-type instance = { mutable mounted : mounted option }
-
-let ensure_mounted instance view =
-  match instance.mounted with
-  | Some _ -> ()
-  | None ->
-      Option.iter
-        (fun host ->
-          let document = Dom.document_of_root host.root in
-          let before = make_group document Before in
-          let fixed = not (facet view unfixed) in
-          let min_height = E.content_height view /. E.scale_y view in
-          let mounted =
-            {
-              host;
-              document;
-              before;
-              after = None;
-              configurations = [];
-              columns = [];
-              viewport = E.viewport view;
-              fixed;
-              min_height;
-            }
-          in
-          instance.mounted <- Some mounted;
-          Style_mod_dom.mount host.root ?nonce:host.nonce
-            [ Lazy.force stylesheet ];
-          style_group before ~fixed ~height:min_height;
-          Dom.insert_before (node host.scroller) (node before)
-            ~before:(Some (node host.content));
-          reconcile_columns mounted view (facet view configs);
-          ignore (sync_rows mounted view ~detach:false);
-          E.request_measure view)
-        (weak_get hosts view)
+let synchronize host view update =
+  let sources = facet view Shared.sources in
+  if sources = [] && not (facet view enabled) then (
+    if Option.is_some host.mounted then (
+      unmount host;
+      E.request_measure view))
+  else
+    match host.mounted with
+    | Some mounted -> Option.iter (update_mounted mounted view) update
+    | None ->
+        let config = host.config in
+        let document = Dom.document_of_root config.root in
+        let before = make_group document Before in
+        let fixed = not (facet view unfixed) in
+        let min_height = E.content_height view /. E.scale_y view in
+        let mounted =
+          { host = config; document; before; after = None; sources = [];
+            configurations = []; columns = []; viewport = E.viewport view;
+            fixed; min_height }
+        in
+        host.mounted <- Some mounted;
+        Style_mod_dom.mount config.root ?nonce:config.nonce [ Lazy.force stylesheet ];
+        style_group before ~fixed ~height:min_height;
+        Dom.insert_before (node config.scroller) (node before)
+          ~before:(Some (node config.content));
+        ignore (update_sources mounted view sources);
+        ignore (sync_rows mounted view ~detach:false);
+        E.request_measure view
 
 let plugin =
-  let spec =
-    {
-      View.View_plugin.default_spec with
-      update =
-        (fun instance update ->
-          let view = Update.view update in
-          match instance.mounted with
-          | Some mounted -> update_mounted mounted view update
-          | None -> ensure_mounted instance view);
-      destroy =
-        (fun instance ->
-          Option.iter
-            (fun mounted ->
-              remove (node mounted.before);
-              Option.iter (fun group -> remove (node group)) mounted.after;
-              List.iter destroy_column mounted.columns)
-            instance.mounted;
-          instance.mounted <- None);
-    }
-  in
-  E.Plugin.define ~spec (fun view () ->
-      let instance = { mounted = None } in
-      ensure_mounted instance view;
-      instance)
+  View.View_plugin.define
+    (fun view host -> synchronize host view None; host)
+    { View.View_plugin.default_spec with
+      update = (fun host update -> synchronize host (Update.view update) (Some update));
+      destroy = unmount }
 
 let gutters ~fixed =
-  State.Extension.group
-    [ E.Plugin.extension plugin; Facet.of_ unfixed (not fixed) ]
+  State.Extension.group [ Facet.of_ enabled true; Facet.of_ unfixed (not fixed) ]
 
-let gutter config =
-  let config = { config with side = config.side } in
-  State.Extension.group [ gutters ~fixed:true; Facet.of_ configs config ]
+let gutter config = Facet.of_ Shared.sources (Browser config)
 
-let gutter_if ~deps ~enabled config =
+let gutter_if ~deps ~enabled:include_column config =
+  let sources = [ Browser config ] in
   State.Extension.group
     [
       gutters ~fixed:true;
-      Facet.compute_n configs deps (fun state -> if enabled state then [ config ] else []);
+      Facet.compute_n Shared.sources deps (fun state ->
+          if include_column state then sources else []);
     ]
 
-let line_number_markers : (marker_set, marker_set list) Facet.t =
-  Facet.define_list ()
-
-let number_kind =
-  let equal left right =
-    match (left.Gutter.content, right.Gutter.content) with
-    | Some left, Some right -> left.key = right.key
-    | _ -> false
-  in
-  State.Range_value.create_kind ~equal
-
-let number_marker text =
-  let content =
-    {
-      key = Some text;
-      mount =
-        (fun _ document ->
-          Dom.node_of_text (Dom.create_text document (Utf16.of_js_string text)));
-      destroy = (fun _ -> ());
-    }
-  in
-  Gutter.marker ~kind:number_kind ~content ()
-
-let spacer view =
-  let doc = State.Editor_state.doc (E.state view) in
-  number_marker (string_of_int (Gutter.max_line_number (State.Text.lines doc)))
-
-let line_numbers =
-  gutter
-    {
-      default_config with
-      class_name = "cm-lineNumbers";
-      markers = (fun view -> facet view line_number_markers);
-      line_marker =
-        (fun view block markers ->
-          let doc = State.Editor_state.doc (E.state view) in
-          let line_number_at pos = (State.Text.line_at doc pos).number in
-          Gutter.line_number ~line_number_at ~format:string_of_int block markers
-          |> Option.map number_marker);
-      initial_spacer = Some spacer;
-      update_spacer = (fun _ update -> spacer (Update.view update));
-    }
-
-let highlight_active_line =
-  let highlighter = Gutter.active_line_highlighter () in
-  Facet.compute line_classes [ Facet.doc; Facet.selection ] (fun state ->
-      let doc = State.Editor_state.doc state in
-      Gutter.active_lines highlighter
-        ~line_start_at:(fun pos -> (State.Text.line_at doc pos).from)
-        (State.Editor_state.selection state))
+let line_numbers = Shared.line_numbers ()
+let highlight_active_line = Shared.highlight_active_line ()
 
 let host ~root ~scroller ~content ?nonce () =
-  { root; scroller; content; nonce; view = None }
+  { config = { root; scroller; content; nonce }; view = None; mounted = None }
 
 let attach host view =
-  if Option.is_none host.view && not (E.destroyed view) then (
-    host.view <- Some view;
-    weak_set hosts view host;
-    Option.iter
-      (fun instance -> ensure_mounted instance view)
-      (E.plugin view plugin))
+  if Option.is_none host.view && not (E.destroyed view) then
+    match E.attach_host_plugin view plugin host with
+    | Ok () -> host.view <- Some view
+    | Error _ -> ()
 
 let covered host =
-  let covered view =
-    Option.bind (E.plugin view plugin) (fun instance ->
-        Option.bind instance.mounted (fun mounted ->
-            if (not mounted.fixed) || mounted.columns = [] then None
-            else
-              let direction =
-                match E.text_direction view with
-                | View.Bidi.Ltr -> Layout.Ltr
-                | Rtl -> Rtl
-              in
-              Gutter.covered_margins ~active:true ~fixed:true ~direction
-                ~before:(node mounted.before, rect mounted.before)
-                ~after:(Option.map rect mounted.after)))
-  in
-  Option.to_list (Option.bind host.view covered)
+  match host.view, host.mounted with
+  | Some view, Some mounted when mounted.fixed && mounted.columns <> [] ->
+      let direction =
+        match E.text_direction view with
+        | View.Bidi.Ltr -> Layout.Ltr
+        | Rtl -> Rtl
+      in
+      Gutter.covered_margins ~active:true ~fixed:true ~direction
+        ~before:(node mounted.before, rect mounted.before)
+        ~after:(Option.map rect mounted.after)
+      |> Option.to_list
+  | _ -> []
 
 let release host =
-  Option.iter (fun view -> ignore (weak_delete hosts view)) host.view;
-  host.view <- None
+  host.view <- None;
+  unmount host

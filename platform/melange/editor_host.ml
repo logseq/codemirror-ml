@@ -215,15 +215,28 @@ let to_dom text =
   | Ok text -> text
   | Error _ -> invalid_arg "Editor_host overlay text"
 
-let add_shared_event keys event = function
-  | Keyboard raw when Event.name event = "keydown" && not (Input.is_composing raw) ->
-      Event.add Event.keyboard (Key_event.normalize keys raw) event
+let cursor_modifiers { Input.alt; ctrl; meta; shift } : View.Rectangular_selection.modifiers =
+  { alt; control = ctrl; meta; shift }
+
+let add_shared_event ~content keys event = function
+  | Keyboard raw ->
+      let key =
+        if Event.name event = "keydown" then Event.cursor_key_down
+        else Event.cursor_key_up
+      in
+      Event.add key
+        { key_code = Input.key_code raw; held = cursor_modifiers (Input.modifiers raw) }
+        event;
+      if Event.name event = "keydown" && not (Input.is_composing raw) then
+        Event.add Event.keyboard (Key_event.normalize keys raw) event
   | Mouse raw ->
       let add key =
         let { Input.x; y; button; _ } = Input.mouse raw in
         Event.add key { Event.x; y; button } event
       in
       (match Event.name event with
+      | "mousemove" ->
+          Event.add Event.cursor_mouse_move (cursor_modifiers (Input.modifiers raw)) event
       | "pointerdown" -> add Event.pointer_down
       | "pointermove" -> add Event.pointer_move
       | "pointerleave" -> add Event.pointer_leave
@@ -236,6 +249,20 @@ let add_shared_event keys event = function
         (Input.input_data raw)
   | Clipboard raw when Event.name event = "paste" ->
       Event.add Event.paste (Editor_transfer.paste_payload raw) event
+  | Drag raw -> (
+      match Event.name event with
+      | "dragover" ->
+          let { Input.x; y; _ } = Input.mouse raw in
+          Event.add Event.drop_cursor_over (x, y) event
+      | "dragleave" ->
+          let target = Option.bind (Input.target raw) Dom.node_of_target
+          and related = Option.bind (Input.related_target raw) Dom.node_of_target in
+          let left =
+            Option.exists (Dom.same_node content) target
+            || not (Option.exists (Dom.contains content) related)
+          in
+          Event.add Event.drop_cursor_leave left event
+      | _ -> ())
   | _ -> ()
 
 let overlay_box r : Overlay.box =
@@ -446,7 +473,8 @@ let bind_host ~root ~editor ~scroller ~content ?input_events ?nonce
     ?(measure_blocks = fun _ -> []) ?(position = fun ~assoc:_ _ -> None)
     ?pos_from_dom ?(hit_test = fun ~precise:_ _ -> None) ?caret_rect
     ?(grapheme_rect = fun _ -> None) ?(line_direction = fun _ -> None) ?line_at
-    ?(hover_widget_at = fun _ -> None) ?covered ?vertical_scroller ?scroll_into_view
+    ?(hover_widget_at = fun _ -> None) ?(widget_target = fun _ -> None)
+    ?covered ?vertical_scroller ?scroll_into_view
     ?(destroy = fun () -> ()) ~render () =
   let document = Dom.document_of_root root in
   let window = Dom.window document in
@@ -529,7 +557,13 @@ let bind_host ~root ~editor ~scroller ~content ?input_events ?nonce
               | "historyRedo" -> Event.add E.history_input `Redo event
               | _ -> ())
           | _ -> ());
-          add_shared_event keys event payload;
+          add_shared_event ~content:node keys event payload;
+          if name = "click" then
+            Option.iter
+              (fun widget -> Event.add Event.widget_click widget event)
+              (Option.bind
+                 (Option.bind (Input.target raw) Dom.node_of_target)
+                 widget_target);
           if not outside_pointer then ignore (E.handle_event view event);
           if Event.propagation_stopped event then Input.stop_propagation raw;
           if
@@ -855,6 +889,45 @@ let bind_host ~root ~editor ~scroller ~content ?input_events ?nonce
       ~on_blur:(fun () ->
         Option.iter (fun view -> ignore (E.handle_event view (Event.plain "blur"))) !view)
   in
+  let drop_cursor = ref None in
+  let scroller_node = Dom.node_of_element scroller in
+  let measure_drop_cursor (caret : Core.rect) : Core.rect =
+    let box = view_rect (Geometry.element_box content) in
+    let sx = ratio (box.right -. box.left) (offset_width content) in
+    let sy = ratio (box.bottom -. box.top) (offset_height content) in
+    let outer = view_rect (Geometry.element_box scroller) in
+    let left = ((caret.left -. outer.left) /. sx) +. Dom.scroll_left scroller in
+    let top = ((caret.top -. outer.top) /. sy) +. Dom.scroll_top scroller in
+    { left; right = left; top; bottom = top +. ((caret.bottom -. caret.top) /. sy) }
+  in
+  let draw_drop_cursor = function
+    | None ->
+        Option.iter
+          (fun marker ->
+            let node = Dom.node_of_element marker in
+            Option.iter (fun parent -> Dom.remove_child parent node) (Dom.parent node))
+          !drop_cursor;
+        drop_cursor := None
+    | Some position ->
+        let marker =
+          match !drop_cursor with
+          | Some marker -> marker
+          | None ->
+              let marker = Dom.create_element document "div" in
+              Dom.set_attribute marker "class" (Utf16.decode_utf8 "cm-dropCursor");
+              Dom.append_child scroller_node (Dom.node_of_element marker);
+              drop_cursor := Some marker;
+              marker
+        in
+        let position =
+          match position with
+          | Core.Hidden -> "left:-100000px"
+          | Core.At bounds ->
+              "left:" ^ pixel bounds.left ^ ";top:" ^ pixel bounds.top
+              ^ ";height:" ^ pixel (bounds.bottom -. bounds.top)
+        in
+        Dom.set_attribute marker "style" (Utf16.decode_utf8 position)
+  in
   let host =
     {
       Core.request_frame =
@@ -922,6 +995,8 @@ let bind_host ~root ~editor ~scroller ~content ?input_events ?nonce
       hit_test;
       caret_rect;
       grapheme_rect;
+      measure_drop_cursor;
+      draw_drop_cursor;
       line_direction;
       scroll_into_view;
       adjust_scroll;
@@ -939,6 +1014,7 @@ let bind_host ~root ~editor ~scroller ~content ?input_events ?nonce
           Hashtbl.clear subscriptions;
           Panel_dom.destroy panels;
           destroy_overlays ();
+          draw_drop_cursor None;
           destroy ());
     }
   in
@@ -1651,9 +1727,9 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?vertical_s
                  schedule_pointer_scroll view))
              Pointer.scroll_interval_ms)
   in
-  let run_pointer view event =
+  let run_pointer ?alt view event =
     let prevent =
-      E.run_pointer view ~platform:pointer_platform
+      E.run_pointer ?alt view ~platform:pointer_platform
         ~layout:(pointer_layout view) event
     in
     schedule_pointer_scroll view;
@@ -1776,7 +1852,7 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?vertical_s
             (fun pos -> pos > Range.from range && pos < Range.to_ range)
             position
         in
-        run_pointer view
+        run_pointer ~alt:mods.alt view
           (Pointer.Mouse_down
              {
                at = { x = mouse.x; y = mouse.y };
@@ -1885,11 +1961,12 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?vertical_s
   in
   let line_at pos = Editor_render.line_element !renderer ~pos in
   let hover_widget_at node = Editor_render.widget_at !renderer node in
+  let widget_target node = Editor_render.widget_target !renderer node in
   let host, attach, write_selection =
     bind_host ~root ~editor ~scroller ~content ~input_events ?nonce
       ~last_written_selection ~measure_blocks
-      ~position ~hit_test ~caret_rect ~grapheme_rect ~line_direction ~line_at ~hover_widget_at ~covered
-      ?vertical_scroller ~destroy ~render ()
+      ~position ~hit_test ~caret_rect ~grapheme_rect ~line_direction ~line_at
+      ~hover_widget_at ~widget_target ~covered ?vertical_scroller ~destroy ~render ()
   in
   set_selection := write_selection;
   let attach view =

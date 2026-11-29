@@ -2,6 +2,17 @@
   "schema_version": 1,
   "supplemental": [
     {
+      "package": "codemirror",
+      "commit": "76462c05acb10fe77e0f04edd7fcddfeb9987abd",
+      "targets": ["native", "melange-node"],
+      "registration": {
+        "file": "test/upstream/codemirror_setup/setup_cases.ml",
+        "binding": "cases"
+      },
+      "scope": "The pinned package registers zero upstream tests. The supplemental shared contracts cover the production View export, ordered and repeated keymap bindings, precedence and duplicate preset identities, and basic versus minimal editor behavior.",
+      "gap": "Host integration has separate native retained and Melange/Chromium regressions. Pixel-level parity and actual native toolkit rendering are outside these tests."
+    },
+    {
       "package": "merge",
       "commit": "d206cc871bf9f8bdaaa46e1030265da8bce468b5",
       "targets": ["native", "melange-node"],
@@ -46,7 +57,7 @@
           }
         }
       ],
-      "scope": "Navigation, UTF-16 highlights and actions, fold lifecycle, split controller synchronization and measurement, bounded editor edit diff work, unified original changes, controls and deleted widgets. Browser cases exercise real layout, shared scrolling and DOM actions.",
+      "scope": "Navigation, UTF-16 highlights and actions, fold lifecycle, split controller synchronization and measurement, bounded editor edit diff work, unified original changes, controls and deleted widgets. Browser cases exercise real layout, shared scrolling, preset and change gutter coexistence during reconfiguration, and DOM actions.",
       "gap": "The pinned Merge package has no upstream UI suite. Browser verification is limited to headless Chromium. Native verification includes the deterministic retained scene; toolkit-specific controls, gutters and scrolling require a concrete native host."
     },
     {

@@ -51,11 +51,11 @@ let utf16 = State.Utf16.of_utf8
 let contents view =
   State.Editor_state.slice_doc (Editor.state view) () |> State.Utf16.to_utf8
 
-let editor doc : Split.editor_config =
+let editor ?(extensions = State.Extension.empty) doc : Split.editor_config =
   {
     doc = Some (String (utf16 doc));
     selection = None;
-    extensions = State.Extension.empty;
+    extensions;
   }
 
 let sync controller =
@@ -140,16 +140,31 @@ let split_folds_and_gutters () =
   let common =
     List.init 35 (fun i -> Printf.sprintf "common %d" i) |> String.concat "\n"
   in
+  let extensions = Codemirror_ml_codemirror.basic_setup in
   let browser =
     Browser.create_split ~root:(root ())
       ~parent:(Dom.node_of_element (find "#split"))
       ~collapse:{ margin = 1; min_size = 4 }
-      ~a:(editor ("old\n" ^ common))
-      ~b:(editor ("new\n" ^ common))
+      ~a:(editor ~extensions ("old\n" ^ common))
+      ~b:(editor ~extensions ("new\n" ^ common))
       ()
   in
   let controller = Browser.controller browser in
   sync controller;
+  let preset_columns =
+    List.map (fun selector -> (selector, Dom.node_of_element (find selector)))
+      [ "#split .cm-merge-a .cm-lineNumbers";
+        "#split .cm-merge-a .cm-foldGutter";
+        "#split .cm-merge-b .cm-lineNumbers";
+        "#split .cm-merge-b .cm-foldGutter" ]
+  in
+  let check_preset_columns () =
+    List.iter (fun (selector, node) ->
+        expect (Dom.same_node node (Dom.node_of_element (find selector)))
+          "preset gutter stays mounted when MergeView changes its gutter")
+      preset_columns
+  in
+  ignore (find "#split .cm-changeGutter .cm-changedLineGutter");
   let folded = find "#split .cm-merge-a .cm-collapsedLines" in
   ignore (find "#split .cm-merge-b .cm-collapsedLines");
   ignore (send folded "click");
@@ -162,10 +177,12 @@ let split_folds_and_gutters () =
   expect
     (Option.is_none (query "#split .cm-changeGutter"))
     "disabled gutter is detached";
+  check_preset_columns ();
   expect
     (Result.is_ok (Split.reconfigure controller ~gutter:true ()))
     "enable gutter";
   ignore (find "#split .cm-changeGutter .cm-changedLineGutter");
+  check_preset_columns ();
   Browser.destroy browser
 
 let unified_actions () =

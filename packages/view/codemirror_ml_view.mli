@@ -21,11 +21,14 @@ module Panel_ui = Panel_ui
 module Overlay = Overlay
 module Tooltip = Tooltip
 module Gutter = Gutter
+module Editor_gutter = Editor_gutter
 module Layer = Layer
 module Draw_selection = Draw_selection
+module Setup_highlight = Setup_highlight
 module Bidi = Bidi
 module Cursor = Cursor
 module Editor_view = Editor_view
+module Setup_pointer = Setup_pointer
 
 (** Host integration and rendering contracts. These expose implementation
     types to adapters that realize the shared view in a platform toolkit. *)

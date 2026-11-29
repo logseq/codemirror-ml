@@ -37,3 +37,6 @@ type declaration =
   | Text_decoration of text_decoration
 
 type t = declaration list
+
+val to_css : t -> (string * string) list
+(** Serialized CSS declarations in their original order. *)

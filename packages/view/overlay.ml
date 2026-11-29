@@ -278,12 +278,15 @@ module Mounts = struct
   type 'node t = {
     ops : 'node Retained.ops;
     mount : slot -> 'node;
-    layout : slot -> 'node Retained.t -> anchor_node:'node option -> unit;
+    layout : key:string -> slot -> 'node Retained.t -> anchor_node:'node option -> unit;
     mounted : (string, 'node mounted) Hashtbl.t;
   }
 
-  let create ops ~mount ~layout =
+  let create_keyed ops ~mount ~layout =
     { ops; mount; layout; mounted = Hashtbl.create 4 }
+
+  let create ops ~mount ~layout =
+    create_keyed ops ~mount ~layout:(fun ~key:_ -> layout)
 
   let same_slot a b =
     match a, b with
@@ -317,7 +320,7 @@ module Mounts = struct
           | Some previous when previous == content -> ()
           | _ -> changed := Retained.update tree [content] || !changed);
           Hashtbl.replace t.mounted key { tree; slot; content };
-          Some (slot, tree, anchor_id))
+          Some (key, slot, tree, anchor_id))
         else None)
       overlays in
     let abandoned =
@@ -328,13 +331,13 @@ module Mounts = struct
     List.iter (fun (key, mounted) -> Hashtbl.remove t.mounted key; remove t mounted)
       abandoned;
     let find_anchor id =
-      List.find_map (fun (_, tree, _) -> Retained.by_id tree id) laid_out
+      List.find_map (fun (_, _, tree, _) -> Retained.by_id tree id) laid_out
     in
-    List.iter (fun (slot, tree, _) -> match slot with
+    List.iter (fun (key, slot, tree, _) -> match slot with
         | Tooltip _ -> ()
-        | _ -> t.layout slot tree ~anchor_node:None) laid_out;
-    List.iter (fun (slot, tree, anchor_id) -> match slot with
-        | Tooltip _ -> t.layout slot tree ~anchor_node:(Option.bind anchor_id find_anchor)
+        | _ -> t.layout ~key slot tree ~anchor_node:None) laid_out;
+    List.iter (fun (key, slot, tree, anchor_id) -> match slot with
+        | Tooltip _ -> t.layout ~key slot tree ~anchor_node:(Option.bind anchor_id find_anchor)
         | _ -> ()) laid_out;
     !changed || abandoned <> []
 

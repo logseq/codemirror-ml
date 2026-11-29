@@ -151,6 +151,10 @@ let scroll_into_view = Scroll_target.scroll_into_view
 let editable =
   Facet.define ~combine:(function enabled :: _ -> enabled | [] -> true) ()
 
+let rectangular_selection = Facet.define ~combine:(List.exists Fun.id) ()
+let rectangular_selection_enabled t =
+  Editor_state.facet t.state rectangular_selection
+
 let cursor_scroll_margin =
   Facet.define ~compare:( = )
     ~combine:(function
@@ -1232,24 +1236,6 @@ let apply_input_edit t ~new_main ~composition_span_after (edit : Domchange.edit)
         if Result.is_ok (dispatch t tr) && t.state != start_state then Applied
         else Restore
 
-let run_pointer t ~platform ~layout event =
-  let context : Pointer.context =
-    {
-      state = t.state;
-      focused = has_focus t;
-      platform;
-      layout;
-      adjust_selection = adjust_input_selection t;
-    }
-  in
-  let pointer, effects = Pointer.step context t.pointer event in
-  t.pointer <- pointer;
-  if effects.record_pointer_origin || Option.is_some effects.transaction then
-    observe_selection_origin t Domchange.Pointer;
-  if effects.focus_without_scroll then focus t;
-  Option.iter (fun tr -> ignore (dispatch t tr)) effects.transaction;
-  effects.prevent_default
-
 let pointer_active t = Pointer.gesture_active t.pointer
 let pointer_scroll t = Pointer.scroll_intent t.pointer
 
@@ -1278,6 +1264,11 @@ let coords_for_char t pos =
   if t.destroyed || pos < 0 || pos >= length t then None
   else t.host.grapheme_rect pos
 
+let measure_drop_cursor t pos =
+  Option.map t.host.measure_drop_cursor (coords_at_pos t pos)
+
+let draw_drop_cursor t = t.host.draw_drop_cursor
+
 let pos_and_side_at_coords ?(precise = true) t (point : View_host.point) =
   read_measured t;
   if t.destroyed || not (Float.is_finite point.x && Float.is_finite point.y)
@@ -1292,6 +1283,104 @@ let pos_at_coords ?precise t point =
   Option.map
     (fun hit -> hit.View_host.pos)
     (pos_and_side_at_coords ?precise t point)
+
+let rectangle_document state : Rectangular_selection.document =
+  let doc = Editor_state.doc state in
+  let line (line : State.Text.line_bounds) : Rectangular_selection.line =
+    let text = lazy ((State.Text.line doc line.number).text) in
+    {
+      number = line.number;
+      from = line.from;
+      length = line.to_ - line.from;
+      code_unit_at = (fun offset -> State.Utf16.get (Lazy.force text) offset);
+      next_cluster_break =
+        (fun offset -> State.Grapheme.find_cluster_break (Lazy.force text) offset);
+    }
+  in
+  {
+    line_at = (fun pos -> line (State.Text.line_bounds_at doc pos));
+    line = (fun number -> line (State.Text.line_bounds doc number));
+    tab_size = Editor_state.tab_size state;
+  }
+
+let rectangle_style t (down : Pointer.mouse_down) =
+  let module Rect = Rectangular_selection in
+  let geometry () : Rect.geometry =
+    read_measured t;
+    {
+      position_at = (fun at -> pos_at_coords ~precise:false t { x = at.x; y = at.y });
+      viewport_start_x =
+        (fun () ->
+          Option.map (fun (box : View_host.rect) -> box.left)
+            (coords_at_pos t (viewport t).from));
+      default_character_width = (View_layout.metrics t.layout).char_width;
+    }
+  in
+  let create_selection ranges ~append =
+    let ranges =
+      List.map
+        (fun (range : Rect.raw_range) ->
+          State.Selection_range.range ~anchor:range.anchor range.head)
+        ranges
+    in
+    let additional = Option.fold ~none:[] ~some:State.Editor_selection.ranges append in
+    State.Editor_selection.create (ranges @ additional)
+  in
+  let rec style drag : Pointer.selection_style =
+    {
+      select =
+        (fun state (at : Pointer.point) ~multiple ->
+          Rect.drag_selection ~document:(rectangle_document state)
+            ~geometry:(geometry ()) ~create_selection ~multiple drag
+            { x = at.x; y = at.y });
+      map =
+        (fun ~before ~after change ->
+          let mapping : (_, _) Rect.change_mapping =
+            {
+              map_pos_before = (fun change pos -> State.Change_desc.map_pos change pos);
+              map_selection = (fun change selection -> State.Editor_selection.map selection change);
+            }
+          in
+          style
+            (Rect.rebase_drag ~before:(rectangle_document before)
+               ~after:(rectangle_document after) ~mapping ~change drag));
+    }
+  in
+  let { Pointer.shift; meta; ctrl } = down.modifiers in
+  let event : Rect.mouse_down =
+    {
+      pointer = { x = down.at.x; y = down.at.y };
+      button = (if down.button = Primary then 0 else -1);
+      modifiers = { alt = true; shift; meta; control = ctrl };
+    }
+  in
+  Rect.begin_drag ~document:(rectangle_document t.state) ~geometry:(geometry ())
+    ~selection:(Editor_state.selection t.state) event
+  |> Option.map style
+
+let run_pointer ?(alt = false) t ~platform ~layout event =
+  let style =
+    match event with
+    | Pointer.Mouse_down down when alt && rectangular_selection_enabled t ->
+        rectangle_style t down
+    | _ -> None
+  in
+  let context : Pointer.context =
+    {
+      state = t.state;
+      focused = has_focus t;
+      platform;
+      layout;
+      adjust_selection = adjust_input_selection t;
+    }
+  in
+  let pointer, effects = Pointer.step ?style context t.pointer event in
+  t.pointer <- pointer;
+  if effects.record_pointer_origin || Option.is_some effects.transaction then
+    observe_selection_origin t Domchange.Pointer;
+  if effects.focus_without_scroll then focus t;
+  Option.iter (fun tr -> ignore (dispatch t tr)) effects.transaction;
+  effects.prevent_default
 
 (* Cursor geometry adapted from CodeMirror View 6.44.2 (MIT, see LICENSE). *)
 let default_line_height t = (View_layout.metrics t.layout).line_height

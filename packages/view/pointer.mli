@@ -123,4 +123,19 @@ val apply_transactions : t -> Codemirror_ml_state.Transaction.t list -> t
     subevents cancels the gesture and clears its scroll intent. Otherwise the
     batch's composed changes remap the original selection and hit. *)
 
-val step : context -> t -> event -> t * effects
+type selection_style = {
+  select :
+    Codemirror_ml_state.Editor_state.t ->
+    point ->
+    multiple:bool ->
+    Codemirror_ml_state.Editor_selection.t;
+  map :
+    before:Codemirror_ml_state.Editor_state.t ->
+    after:Codemirror_ml_state.Editor_state.t ->
+    Codemirror_ml_state.Change_desc.t ->
+    selection_style;
+}
+
+val step : ?style:selection_style -> context -> t -> event -> t * effects
+(** A supplied selection style applies only to a new mouse down and is kept
+    for the lifetime of that gesture. *)

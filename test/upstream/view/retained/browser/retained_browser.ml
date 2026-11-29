@@ -119,6 +119,45 @@ let block_widgets current () =
       check "widget DOM identity follows its equality"
         (Dom.same_node last (child node 3) = String.equal current "B"))
 
+let setup_highlighting () =
+  let module Setup = Codemirror_ml_view.Setup_highlight in
+  let extensions =
+    State.Extension.group
+      [ Setup.highlight_special_chars (); Setup.highlight_active_line () ]
+  in
+  with_view ~extensions "a\x00b\nc" (fun document view node ->
+      let find selector =
+        Dom.query_selector (Document document) selector
+        |> Option.get |> Dom.node_of_element
+      in
+      let check_highlights ~line ~name ~code =
+        check "the selection head determines the active line"
+          (Dom.same_node (child node line) (find ".cm-activeLine"));
+        let description = "Control character " ^ name in
+        let widget =
+          find
+            ("span.cm-specialChar[contenteditable=false][title='" ^ description
+           ^ "'][aria-label='" ^ description ^ "']")
+        in
+        let text = Option.get (Dom.as_text (child widget 0)) in
+        check "the replacement renders its control picture"
+          (Browser.Utf16.to_code_units (Dom.text text) = [| code |])
+      in
+      check_highlights ~line:0 ~name:"null" ~code:0x2400;
+      let changes : State.Change_set.spec =
+        Edit
+          {
+            from = 1;
+            to_ = Some 2;
+            insert = Some (String (State.Utf16.of_utf8 "\x07"));
+          }
+      in
+      dispatch view
+        (State.Transaction.spec ~changes
+           ~selection:(State.Editor_selection.single 4)
+           ());
+      check_highlights ~line:1 ~name:"bell" ~code:0x2407)
+
 let tests =
   [
     ("EditorView drawing redraws lazily", redraws_lazily);
@@ -126,6 +165,7 @@ let tests =
       block_widgets "B" );
     ( "EditorView decoration block widgets does redraw changed widgets",
       block_widgets "C" );
+    ("EditorView setup highlighting renders and updates", setup_highlighting);
   ]
 
 let run () =

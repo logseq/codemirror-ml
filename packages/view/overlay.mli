@@ -73,6 +73,12 @@ module Mounts : sig
     mount:(slot -> 'node) ->
     layout:(slot -> 'node Retained.t -> anchor_node:'node option -> unit) ->
     'node t
+
+  val create_keyed :
+    'node Retained.ops ->
+    mount:(slot -> 'node) ->
+    layout:(key:string -> slot -> 'node Retained.t -> anchor_node:'node option -> unit) ->
+    'node t
   val update : 'node t -> overlay list -> bool
   val roots : 'node t -> 'node list
   val by_id : 'node t -> string -> 'node option

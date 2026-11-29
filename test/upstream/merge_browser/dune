@@ -4,7 +4,11 @@
  (module_systems
   (es6 mjs))
  (preprocess (pps melange.ppx))
- (libraries codemirror-ml.merge_melange codemirror-ml.language_clock_melange
+ (libraries
+  codemirror-ml.codemirror
+  codemirror-ml.language_clock_melange
+  codemirror-ml.merge_melange
+  codemirror-ml.regexp.melange
   codemirror-ml.weak_identity_map_melange))
 
 (rule

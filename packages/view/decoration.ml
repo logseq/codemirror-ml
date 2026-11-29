@@ -13,10 +13,11 @@ module Widget = struct
     equal_payload : payload -> bool;
     accepts_payload : payload -> bool;
     attributes : View_attributes.t option;
+    text : Codemirror_ml_state.Utf16.t option;
   }
 
-  let make ?(estimated_height = -1.) ?(line_breaks = 0) ?attributes payload equal_payload
-      accepts_payload =
+  let make ?(estimated_height = -1.) ?(line_breaks = 0) ?attributes ?text
+      payload equal_payload accepts_payload =
     {
       identity = ref ();
       estimated_height;
@@ -25,6 +26,7 @@ module Widget = struct
       equal_payload;
       accepts_payload;
       attributes;
+      text;
     }
 
   let create ?estimated_height ?line_breaks () =
@@ -33,6 +35,7 @@ module Widget = struct
   let estimated_height t = t.estimated_height
   let line_breaks t = t.line_breaks
   let attributes t = t.attributes
+  let text t = t.text
 
   let same_family a b =
     a.identity == b.identity
@@ -58,14 +61,32 @@ module Widget = struct
   struct
     type payload += Content of Content.t
 
-    let create ?estimated_height ?line_breaks ?attributes content =
-      make ?estimated_height ?line_breaks ?attributes (Some (Content content))
+    let create ?estimated_height ?line_breaks ?attributes ?text content =
+      let attributes =
+        match (attributes, text) with
+        | None, Some _ -> Some []
+        | _ -> attributes
+      in
+      make ?estimated_height ?line_breaks ?attributes ?text (Some (Content content))
         (function Content other -> Content.equal content other | _ -> false)
         (function Content _ -> true | _ -> false)
 
     let content t =
       match t.payload with Some (Content content) -> Some content | _ -> None
   end
+
+  module Text_widget =
+    Make
+      (struct
+        type t = Codemirror_ml_state.Utf16.t * View_attributes.t
+
+        let equal (text, attrs) (other_text, other_attrs) =
+          Codemirror_ml_state.Utf16.equal text other_text && attrs = other_attrs
+      end)
+      ()
+
+  let text_widget ~attributes text =
+    Text_widget.create ~attributes ~text (text, attributes)
 end
 
 module String_map = Map.Make (String)
@@ -470,6 +491,22 @@ let set ranges =
 let map set changes =
   if State.Change_desc.is_empty changes then set
   else with_render (Range_set.map set.render changes)
+
+let replace_within set ~from ~to_ ranges =
+  check_offsets "Decoration.replace_within" ~from ~to_;
+  let add =
+    List.map
+      (fun (range : range) ->
+        State.Range.create ~from:range.from ~to_:range.to_
+          (render_value range.value))
+      ranges
+  in
+  let render =
+    Range_set.update ~add ~filter_from:from ~filter_to:to_
+      ~filter:(fun start stop _ -> start < from || stop > to_)
+      set.render
+  in
+  if render == set.render then set else with_render render
 
 let filter ?filter_from ?filter_to keep set =
   let render =

@@ -4,6 +4,8 @@ module Event = View.View_event
 module Range = Codemirror_ml_state.Selection_range
 module Overlay = View.Overlay
 module Keymap = View.Keymap
+module E = View.Editor_view
+module Pointer = View.Pointer
 module Tooltip = Core.Tooltip_surface
 
 type ('custom, 'node) tooltip_keys = ('custom, 'node) Tooltip_host.keys
@@ -96,10 +98,27 @@ let paste_payload (input : _ Input.t) transfer : View.Clipboard.paste_payload =
       if plain = None && uri_list = None then Clipboard_unavailable
       else Clipboard_data { plain; uri_list }
 
-let add_shared_event input view event = function
-  | Input.Key_down k -> Event.add Event.keyboard (keyboard k) event
+let cursor_modifiers { Input.alt; ctrl; meta; shift } : View.Rectangular_selection.modifiers =
+  { alt; control = ctrl; meta; shift }
+
+let cursor_key (key : Input.keyboard) : View.Rectangular_selection.key_event =
+  let fallback =
+    match key.key with
+    | Input.Named "Alt" -> 18
+    | _ -> 0
+  in
+  { key_code = Option.value key.legacy_code ~default:fallback; held = cursor_modifiers key.modifiers }
+
+let add_shared_event input view ~inside_content ~target_is_content ~related_in_content event = function
+  | Input.Key_down k ->
+      Event.add Event.keyboard (keyboard k) event;
+      Event.add Event.cursor_key_down (cursor_key k) event
+  | Input.Key_up k -> Event.add Event.cursor_key_up (cursor_key k) event
   | Input.Pointer (Down, p) -> Event.add Event.pointer_down (pointer p) event
-  | Input.Pointer (Move, p) -> Event.add Event.pointer_move (pointer p) event
+  | Input.Pointer (Move, p) ->
+      Event.add Event.pointer_move (pointer p) event;
+      if p.device = Mouse && inside_content () then
+        Event.add Event.cursor_pointer_move (cursor_modifiers p.modifiers) event
   | Input.Pointer (Leave, p) -> Event.add Event.pointer_leave (pointer p) event
   | Input.Before_edit { action = Insert_text; text = Some text; ranges = [range]; _ } ->
       let open Codemirror_ml_state in
@@ -108,6 +127,11 @@ let add_shared_event input view event = function
         Event.add Event.before_input text event
   | Input.Clipboard (Paste_request, transfer) ->
       Event.add Event.paste (paste_payload input transfer) event
+  | Input.Drag (Drag_over, p, _) when inside_content () ->
+      Event.add Event.drop_cursor_over (p.at.x, p.at.y) event
+  | Input.Drag (Drag_leave, _, _) ->
+      Event.add Event.drop_cursor_leave
+        (target_is_content () || not (related_in_content ())) event
   | _ -> ()
 
 let overlay_box (r : Geometry.rect) : Overlay.box =
@@ -116,7 +140,8 @@ let overlay_box (r : Geometry.rect) : Overlay.box =
 let geometry_box (r : Overlay.box) : Geometry.rect =
   { left = r.left; right = r.right; top = r.top; bottom = r.bottom }
 
-let overlays (surface : (_, _) Surface.t) (geometry : _ Geometry.t) input =
+let overlays (surface : (_, _) Surface.t) (geometry : _ Geometry.t) input
+    ~gutter_columns ~gutter_row_height =
   let handlers = ref [] in
   let focused = ref None in
   let ops : _ Overlay.Retained.ops =
@@ -175,7 +200,7 @@ let overlays (surface : (_, _) Surface.t) (geometry : _ Geometry.t) input =
     in
     surface.place node (Some box)
   in
-  let layout slot mounted ~anchor_node =
+  let layout ~key slot mounted ~anchor_node =
     let root = Overlay.Retained.root mounted in
     match slot with
     | Overlay.Tooltip anchor ->
@@ -201,13 +226,35 @@ let overlays (surface : (_, _) Surface.t) (geometry : _ Geometry.t) input =
           (geometry.viewport ())
     | Overlay.Panel _ -> ()
     | Overlay.Gutter _ ->
+        let portable =
+          List.find_opt (fun (column : Editor_gutter.column) -> column.overlay.key = key)
+            !gutter_columns
+        in
+        Option.iter (fun (column : Editor_gutter.column) ->
+               Option.iter (fun (bounds : Geometry.rect) ->
+                   let width = bounds.right -. bounds.left in
+                   let rtl =
+                     Option.exists (fun (layout : Geometry.viewport) ->
+                         layout.direction = Right_to_left) (geometry.viewport ())
+                   in
+                   let offset = if rtl then 1. -. column.offset -. column.width else column.offset in
+                   let left = bounds.left +. (offset *. width) in
+                   let right = left +. (column.width *. width) in
+                   place_client root { bounds with left; right })
+                 (Option.bind (surface.parent root) surface.rect))
+          portable;
         Overlay.Retained.iter_anchors mounted (fun node pos ->
             match geometry.caret_rect Geometry.Neutral pos, surface.rect node with
             | Some caret, Some current ->
-                place_client node { current with top = caret.top; bottom = caret.bottom }
+                let bottom =
+                  if Option.is_some portable then
+                    max caret.bottom (caret.top +. gutter_row_height pos)
+                  else caret.bottom
+                in
+                place_client node { current with top = caret.top; bottom }
             | _ -> ())
   in
-  let mounts = Overlay.Mounts.create ops ~mount ~layout in
+  let mounts = Overlay.Mounts.create_keyed ops ~mount ~layout in
   let roots =
     List.map surface.root
       [ Surface.Tooltip; Panel `Top; Panel `Bottom; Gutter `Before; Gutter `After ]
@@ -253,11 +300,66 @@ let overlays (surface : (_, _) Surface.t) (geometry : _ Geometry.t) input =
 
 let bind_with_input ?on_unhandled ?editor_node ?tooltip_keys:keys ?(keyboard_platform = Keymap.Other) ?compare_text
     ?(measure_blocks = fun _ -> []) ?covered ?scroll_into_view
+    ?(widget_target = fun _ -> None)
     ?(destroy = fun () -> ()) (native : (_, _) Host.t) ~render =
   let { Host.clock; geometry; input; surface } = native in
   let content = surface.root Surface.Content in
+  let gutter_columns = ref [] in
+  let view_ref = ref None in
+  let gutter_row_height pos =
+    Option.fold !view_ref ~none:0. ~some:(fun view ->
+        let block = E.line_block_at view pos in
+        match block.content with
+        | Composite parts ->
+            List.find_map (fun (part : View.Heightmap.block_info) ->
+                match part.content with Text _ when part.from = pos -> Some part.height
+                | _ -> None) parts
+            |> Option.value ~default:0.
+        | _ -> block.height)
+  in
   let render_overlays, overlay_event, has_overlay_focus, overlay_rect, destroy_overlays =
-    overlays surface geometry input
+    overlays surface geometry input ~gutter_columns ~gutter_row_height
+  in
+  let drop_root () = surface.root (Surface.Layer `Above) in
+  let drop_cursor = ref None in
+  let measure_drop_cursor (caret : Core.rect) : Core.rect =
+    let viewport = geometry.viewport () in
+    let parent = surface.rect (drop_root ()) in
+    let clip = Option.map (fun (vp : Geometry.viewport) -> vp.visible) viewport in
+    let parent = Option.value parent ~default:(Option.value clip ~default:{ left = 0.; top = 0.; right = 0.; bottom = 0. }) in
+    let scale = Option.fold ~none:{ Geometry.x = 1.; y = 1. }
+        ~some:(fun (vp : Geometry.viewport) -> vp.scale) viewport in
+    let left = (caret.left -. parent.left) /. scale.x in
+    let top = (caret.top -. parent.top) /. scale.y in
+    { left; right = left; top; bottom = top +. ((caret.bottom -. caret.top) /. scale.y) }
+  in
+  let draw_drop_cursor = function
+    | None ->
+        Option.iter
+          (fun marker ->
+            surface.detach marker;
+            surface.release marker)
+          !drop_cursor;
+        drop_cursor := None
+    | Some position ->
+        let marker =
+          match !drop_cursor with
+          | Some marker -> marker
+          | None ->
+              let marker = surface.create Surface.Element in
+              surface.set_attributes marker
+                [ ("class", "cm-dropCursor"); ("style", "background-color: black; pointer-events: none") ];
+              surface.insert ~parent:(drop_root ()) ~before:None marker;
+              drop_cursor := Some marker;
+              marker
+        in
+        let bounds : Geometry.rect =
+          match position with
+          | Core.Hidden -> { left = -100000.; right = -100000.; top = 0.; bottom = 0. }
+          | Core.At { left; top; bottom; _ } ->
+              { left = left -. 0.6; right = left +. 0.6; top; bottom }
+        in
+        surface.place marker (Some bounds)
   in
   let tooltip_surface, tooltip_target =
     Tooltip_host.make
@@ -265,10 +367,138 @@ let bind_with_input ?on_unhandled ?editor_node ?tooltip_keys:keys ?(keyboard_pla
       native
   in
   let listens_for_hover = ref false in
+  let listens_for_widget_click = ref false in
   let subscription = ref None in
   let disposed = ref false in
-  let view_ref = ref None in
+  let overlays = ref [] in
+  let render_with_gutters () =
+    render_overlays (List.map (fun (column : Editor_gutter.column) -> column.overlay)
+                       !gutter_columns @ !overlays)
+  in
+  let update_gutters view =
+    let next = Editor_gutter.columns view in
+    if next = [] && !gutter_columns = [] then false
+    else (
+      gutter_columns := next;
+      render_with_gutters ())
+  in
   let scroller () = List.nth_opt (geometry.scroll_targets ()) 0 in
+  let captured_pointer = ref None and pointer_timer = ref None in
+  let platform = if keyboard_platform = Keymap.Mac then Pointer.Mac else Other in
+  let pointer_layout view : Pointer.layout =
+    {
+      hit_test =
+        (fun ({ Pointer.x; y } : Pointer.point) ->
+          Option.map
+            (fun ({ Core.pos; assoc } : Core.hit) ->
+              {
+                Pointer.offset = pos;
+                assoc = (if assoc < 0 then Before else if assoc > 0 then After else Neutral);
+              })
+            (E.pos_and_side_at_coords ~precise:false view { x; y }));
+      line_bounds = (fun _ -> None);
+      scroll_bounds =
+        Option.map
+          (fun (target : _ Geometry.scroll_target) ->
+            let { Geometry.left; top; right; bottom } = target.bounds in
+            { Pointer.left; top; right; bottom })
+          (scroller ());
+    }
+  in
+  let stop_pointer () =
+    Option.iter (fun stop -> stop ()) !pointer_timer;
+    pointer_timer := None;
+    let captured = !captured_pointer in
+    captured_pointer := None;
+    Option.iter input.release_pointer captured
+  in
+  let run_pointer ?alt view event =
+    E.run_pointer ?alt view ~platform ~layout:(pointer_layout view) event
+  in
+  let rec schedule_pointer_scroll view =
+    let { Pointer.dx; dy } = E.pointer_scroll view in
+    if not (E.pointer_active view) then stop_pointer ()
+    else if dx = 0. && dy = 0. then (
+      Option.iter (fun stop -> stop ()) !pointer_timer;
+      pointer_timer := None)
+    else if Option.is_none !pointer_timer then
+      pointer_timer :=
+        Some
+          (clock.set_timeout ~delay_ms:(float_of_int Pointer.scroll_interval_ms)
+             (fun () ->
+               pointer_timer := None;
+               Option.iter (fun (target : _ Geometry.scroll_target) ->
+                   let { Pointer.dx; dy } = E.pointer_scroll view in
+                   let moved =
+                     target.scroll_by
+                       {
+                         x = (if target.scroll_x then dx /. target.scale.x else 0.);
+                         y = (if target.scroll_y then dy /. target.scale.y else 0.);
+                       }
+                   in
+                   if moved.x <> 0. || moved.y <> 0. then (
+                     E.request_measure view;
+                     ignore (run_pointer view Pointer.Scrolled);
+                     schedule_pointer_scroll view))
+                 (scroller ())))
+  in
+  let handle_pointer view (delivery : _ Input.delivery) =
+    let content_target () =
+      Option.fold ~none:true ~some:(Tooltip_host.contains surface content)
+        delivery.target
+    in
+    match delivery.event with
+    | Input.Pointer (Down, p)
+      when p.device = Mouse && p.button = Some Primary && p.modifiers.alt
+           && E.rectangular_selection_enabled view && content_target () ->
+        stop_pointer ();
+        let at = { Pointer.x = p.at.x; y = p.at.y } in
+        let range = Codemirror_ml_state.Editor_state.selection (E.state view)
+                    |> Codemirror_ml_state.Editor_selection.main in
+        let inside_primary_selection =
+          E.pos_at_coords view (point p.at)
+          |> Option.map (fun pos -> pos > Range.from range && pos < Range.to_ range)
+        in
+        let { Input.shift; meta; ctrl; _ } = p.modifiers in
+        let prevent =
+          run_pointer ~alt:true view
+            (Mouse_down
+               {
+                 at;
+                 time_ms = delivery.time_ms;
+                 button = Primary;
+                 click = (if p.click_count <= 1 then Single else if p.click_count = 2 then Double else Line);
+                 modifiers = { shift; meta; ctrl };
+                 inside_primary_selection;
+                 adds_range_override = None;
+               })
+        in
+        if E.pointer_active view then (
+          captured_pointer := Some p.pointer_id;
+          ignore (input.capture_pointer content p.pointer_id));
+        prevent
+    | Input.Pointer (phase, p) when !captured_pointer = Some p.pointer_id ->
+        let event =
+          match phase with
+          | Move ->
+              Some (Pointer.Mouse_move { at = { x = p.at.x; y = p.at.y }; any_button_down = p.buttons <> [] })
+          | Up -> Some Pointer.Mouse_up
+          | Cancel | Capture_lost -> Some Pointer.Cancel
+          | _ -> None
+        in
+        let prevent = Option.fold ~none:false ~some:(run_pointer view) event in
+        schedule_pointer_scroll view;
+        prevent
+    | Input.Drag (Drag_start, _, _) when Option.is_some !captured_pointer ->
+        run_pointer view Pointer.Host_drag_started
+    | Input.Drag ((Drag_end | Drop), _, _)
+    | Input.Focus_changed { window_focused = false; _ }
+      when Option.is_some !captured_pointer ->
+        ignore (run_pointer view Pointer.Cancel);
+        stop_pointer ();
+        false
+    | _ -> false
+  in
   let has_focus () =
     let status = input.focus () in
     status.content_focused && status.window_focused
@@ -320,6 +550,7 @@ let bind_with_input ?on_unhandled ?editor_node ?tooltip_keys:keys ?(keyboard_pla
   let bind_input view =
     if (not !disposed) && Option.is_none !subscription then (
       view_ref := Some view;
+      ignore (update_gutters view);
       subscription :=
         Some
           (input.listen (fun delivery ->
@@ -380,18 +611,49 @@ let bind_with_input ?on_unhandled ?editor_node ?tooltip_keys:keys ?(keyboard_pla
                    (event_key (name payload))
                    payload
                in
-               add_shared_event input view event payload;
+               let inside_content () =
+                 Option.fold ~none:true ~some:(Tooltip_host.contains surface content)
+                   delivery.target
+               and target_is_content () =
+                 Option.exists (surface.same content) delivery.target
+               and related_in_content () =
+                 Option.exists (Tooltip_host.contains surface content) delivery.related_target
+               in
+               add_shared_event input view ~inside_content ~target_is_content
+                 ~related_in_content event payload;
                if overlay_event delivery then
                  { Input.prevent_default = true; stop_propagation = true }
-               else
+               else (
+                 let handled = View.Editor_view.handle_event view event in
+                 let widget_click =
+                   match payload with
+                   | Input.Pointer (Up, { button = Some Primary; _ })
+                   | Input.Pointer (Up, { device = Touch; button = None; _ })
+                     when !listens_for_widget_click
+                          && not handled
+                          && not (Event.propagation_stopped event) ->
+                       Option.map (Event.create Event.widget_click)
+                         (Option.bind delivery.target widget_target)
+                   | _ -> None
+                 in
+                 let widget_handled =
+                   Option.exists (View.Editor_view.handle_event view) widget_click
+                 in
                  let prevent_default =
-                   View.Editor_view.handle_event view event
+                   handled || widget_handled
                    || ((not delivery.default_prevented)
                        && not (Event.propagation_stopped event)
-                       && Option.fold ~none:false
-                            ~some:(fun handle -> handle view payload) on_unhandled)
+                       && not (Option.exists Event.propagation_stopped widget_click)
+                       && (handle_pointer view delivery
+                           || Option.fold ~none:false
+                                ~some:(fun handle -> handle view payload) on_unhandled))
                  in
-                 { Input.prevent_default; stop_propagation = Event.propagation_stopped event })))
+                 {
+                   Input.prevent_default;
+                   stop_propagation =
+                     Event.propagation_stopped event
+                     || Option.exists Event.propagation_stopped widget_click;
+                 }))))
   in
   let line_top pos =
     Option.bind !view_ref (fun view ->
@@ -431,13 +693,17 @@ let bind_with_input ?on_unhandled ?editor_node ?tooltip_keys:keys ?(keyboard_pla
       now_ms = clock.now_ms;
       tooltip_surface = Some tooltip_surface;
       set_event_names =
-        (fun names -> listens_for_hover := List.mem Tooltip.move_name names);
+        (fun names ->
+          listens_for_hover := List.mem Tooltip.move_name names;
+          listens_for_widget_click := List.mem "click" names);
       read_layout;
       measure_blocks;
       scroll_into_view;
       adjust_scroll;
-      render;
-      render_overlays;
+      render = (fun request ->
+          let changed = render request in
+          Option.fold ~none:false ~some:update_gutters !view_ref || changed);
+      render_overlays = (fun next -> overlays := next; render_with_gutters ());
       overlay_rect;
       compare_text;
       set_attributes =
@@ -474,13 +740,19 @@ let bind_with_input ?on_unhandled ?editor_node ?tooltip_keys:keys ?(keyboard_pla
         (fun ~assoc pos ->
           Option.map rect (geometry.caret_rect (affinity assoc) pos));
       grapheme_rect = (fun pos -> Option.map rect (geometry.grapheme_rect pos));
+      measure_drop_cursor;
+      draw_drop_cursor;
       destroy =
         (fun () ->
           disposed := true;
+          stop_pointer ();
           view_ref := None;
+          overlays := [];
+          gutter_columns := [];
           Option.iter (fun stop -> stop ()) !subscription;
           subscription := None;
           destroy_overlays ();
+          draw_drop_cursor None;
           destroy ());
     }
   in
@@ -563,6 +835,7 @@ let bind_retained ?editor_node ?tooltip_keys ?widgets ?covered ?keyboard_platfor
     Option.map (fun text -> Editor_text_input.handle text native.Host.input)
       text_input
   in
+  let widget_target node = Editor_render.widget_target !renderer node in
   bind_with_input ?on_unhandled ?editor_node ?tooltip_keys ?covered ?keyboard_platform ?compare_text
-    ~measure_blocks ~destroy native
+    ~measure_blocks ~widget_target ~destroy native
     ~render

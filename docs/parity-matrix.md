@@ -115,6 +115,23 @@ implementation slices and their recorded runs.
 
 <!-- END GENERATED OCAML CASE COVERAGE -->
 
+### CodeMirror setup presets
+
+[`packages/codemirror`](../packages/codemirror) mirrors `src/codemirror.ts`
+from `codemirror` 6.0.2. The public library `codemirror-ml.codemirror`
+exports the shared `Editor_view` and typed `basic_setup` and `minimal_setup`
+extensions. The [preset specification](specs/codemirror-setup.md) records
+registration order, keymap order, and duplicate extension semantics.
+
+The upstream package has zero executable registrations. The supplemental
+[shared suite](../test/upstream/codemirror_setup/setup_cases.ml) registers
+three cases for OCaml native and Melange/Node. It covers the View alias,
+keymap grouping and precedence, repeat installation, and editor defaults.
+Separate [native retained](../test/native/codemirror_setup/retained_setup.ml)
+and [Chromium](../test/melange/codemirror_setup/browser_setup.ml) regressions
+exercise host integration and preset reconfiguration. Native rendering is
+verified with the repository's retained reference host. These tests do not
+compare pixels or exercise a native desktop toolkit.
 
 ### State core
 
@@ -1085,6 +1102,8 @@ The Merge [editor integration spec](research/codemirror-merge-ui.md) tracks
 4 decoration, 4 split, and 6 unified. Four additional Melange/Chromium
 cases exercise split geometry and revert, shared vertical scrolling, fold
 expansion and gutter toggling, and unified deleted widgets and actions.
+The split gutter case also checks that the line-number and fold columns from
+`basic_setup` stay mounted in both panes when the change gutter is toggled.
 One native retained-host case exercises mounting and releasing the unified
 block and restoring the original text. The pinned Merge package registers
 31 executable computation cases and no browser cases. The case ledger maps

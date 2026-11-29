@@ -24,6 +24,7 @@ type 'a layout = {
   base : ('a, 'a Fake_host.node) Host.t;
   shaper : Layout_shaper.t;
   insets : insets;
+  mutable gutter_width_units : int;
   scale : G.point;
   direction : G.direction;
   mutable wrapping : bool;
@@ -57,10 +58,16 @@ let validate_bounds ~scale ~insets (r : G.rect) =
   then invalid_arg "Retained_host: invalid bounds, scale or insets"
 
 let scrollport t : G.rect =
+  let available = (width t.bounds /. t.scale.x) -. t.insets.gutter_after in
+  let automatic =
+    min (available /. 2.)
+      (float_of_int t.gutter_width_units *. t.shaper.metrics.average_char_width)
+  in
+  let before = max t.insets.gutter_before automatic in
   let left, right =
     match t.direction with
-    | G.Left_to_right -> (t.insets.gutter_before, t.insets.gutter_after)
-    | Right_to_left -> (t.insets.gutter_after, t.insets.gutter_before)
+    | G.Left_to_right -> (before, t.insets.gutter_after)
+    | Right_to_left -> (t.insets.gutter_after, before)
   in
   { left = t.bounds.left +. (left *. t.scale.x);
     right = t.bounds.right -. (right *. t.scale.x);
@@ -237,6 +244,7 @@ let reflow t =
 
 let after_render t (request : View.View_host.render) tiles =
   let tab_size = State.Editor_state.tab_size request.state in
+  let gutter_width_units = Editor_gutter.width_units request.state in
   let gap_heights =
     List.filter_map
       (fun tile ->
@@ -249,10 +257,12 @@ let after_render t (request : View.View_host.render) tiles =
       tiles
   in
   if tiles != t.tiles || gap_heights <> t.gap_heights || tab_size <> t.tab_size
+     || gutter_width_units <> t.gutter_width_units
   then (
     t.tiles <- tiles;
     t.gap_heights <- gap_heights;
     t.tab_size <- tab_size;
+    t.gutter_width_units <- gutter_width_units;
     reflow t)
 
 let create ~bounds ?(scale = { G.x = 1.; y = 1. })
@@ -271,7 +281,7 @@ let create ~bounds ?(scale = { G.x = 1.; y = 1. })
       ~width
   in
   let layout =
-    { fake; flow; base; shaper; scale; insets; bounds; direction;
+    { fake; flow; base; shaper; scale; insets; gutter_width_units = 0; bounds; direction;
       wrapping = initial_wrapping;
       offset = { x = 0.; y = 0. }; alive = true; tiles = []; gap_heights = [];
       tab_size = 4 }

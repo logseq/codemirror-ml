@@ -7,6 +7,7 @@ type rect = { left : float; top : float; right : float; bottom : float }
 type direction = Left_to_right | Right_to_left
 type point = { x : float; y : float }
 type hit = { pos : int; assoc : int }
+type drop_cursor = Hidden | At of rect
 
 type motion_geometry = {
   editor_rect : rect;
@@ -177,6 +178,10 @@ type t = {
   hit_test : precise:bool -> point -> hit option;
   caret_rect : assoc:int -> int -> rect option;
   grapheme_rect : int -> rect option;
+  measure_drop_cursor : rect -> rect;
+      (** Project a client caret rectangle into the drop marker's local space. *)
+  draw_drop_cursor : drop_cursor option -> unit;
+      (** Set a measured marker, park it offscreen, or remove it. *)
   line_direction : int -> direction option;
   adjust_scroll : [ `By of float | `To_bottom ] -> bool;
       (** Return whether the host applied a scroll-anchor correction. *)
