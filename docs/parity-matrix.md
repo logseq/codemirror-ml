@@ -991,7 +991,7 @@ UTF-16 line geometry without materializing long lines.
 | `src/bidi.ts`, `src/cursor.ts`, `src/dom.ts` | `Bidi`, `Cursor`, `Scroll_target`, `Scroll_layout` | Bidirectional runs, grapheme and atomic-range motion, scroll alignment and snapshots. |
 | `src/panel.ts` | `Panel`, `Editor_panel` | Panel ordering, reuse, lifecycle and mounting in the Native and Melange editor hosts. |
 | `src/gutter.ts` | `Gutter`, Melange `Editor_gutter` | Shared marker semantics and browser gutter mounting with measured rows, fixed columns and pointer events. Native toolkit gutter mounting remains open. |
-| `src/layer.ts`, `src/draw-selection.ts` | `Layer`, `Draw_selection` | Shared ordering, marker identity and selection geometry. |
+| `src/layer.ts`, `src/draw-selection.ts` | `Layer`, `Draw_selection`, Melange `Editor_layer` | Shared ordering, marker identity and selection geometry with browser mounting and custom cursor and selection layers. Native clients supply the drawing surface. |
 | `src/tooltip.ts` | `Tooltip`, `Tooltip_manager` | Tooltip positioning, hover sources, and mounted surfaces in the Native and Melange editor hosts. |
 
 All 24 display-free cases in [`test/test-heightmap.ts`](https://code.haverbeke.berlin/codemirror/view/src/commit/139478818ccfd18b2625d3b6a7e5449087065225/test/test-heightmap.ts)
@@ -1010,7 +1010,7 @@ adaptations and 57 browser-input blockers by upstream case ID.
 
 The Melange adapter uses the existing DOM and Style_mod host, including
 scoped editor and base themes. The tooltip suites exercise hover ordering and
-cancellation, placement, portal relocation, and disposal. Native tooltip size
+cancellation, placement, portal relocation, theme updates, and disposal. Native tooltip size
 changes use toolkit invalidation. Trusted IME transactions, DOM mutation
 readback and repair, and Firefox and Safari behavior remain open. A Chromium
 adapter contract verifies the fallback for a reduced VisualViewport. Real
@@ -1019,6 +1019,9 @@ per-line text direction and inline virtual gap sizing need toolkit support.
 The pinned View test tree has no gutter case. A supplemental Chromium test
 checks gutter row virtualization, fixed columns, scaled geometry, pointer
 targeting and marker reuse and cleanup.
+A supplemental Chromium layer and selection test checks scaled geometry,
+marker identity, cursor blink, extension reconfiguration, and canceling
+pending measurement when the editor state is replaced.
 
 The bidi port detects a stalled reverse recursion with nested isolates and
 retries that line with logical isolate order. The pinned upstream algorithm
