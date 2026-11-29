@@ -53,7 +53,12 @@ let compile source flags =
       { bytecode; names })
     (compile_bytecode source flags)
 
-let prepare units = Array1.of_array int16_unsigned c_layout units
+let prepare units ~start ~length =
+  let input = Array1.create int16_unsigned c_layout length in
+  for i = 0 to length - 1 do
+    Array1.set input i units.(start + i)
+  done;
+  input
 
 let exec compiled input from =
   match exec_bytecode compiled.bytecode input from with

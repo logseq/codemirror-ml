@@ -77,5 +77,8 @@ covered, and the approval reference.
 | --- | --- | --- |
 | ECMAScript `RegExp`, used by `search/src/regexp.ts`, language modules and legacy modes | [`Codemirror_regexp`](../src/regex/README.md) | A shared typed interface for the JavaScript runtime primitive, with separate native and Melange engines. The search cursor in `search/src/regexp.ts` and the search query and replacement policy in `search/src/search.ts` retain their own upstream module boundaries. |
 
-The differential regexp tests qualify the runtime primitive and do not count as
-ported CodeMirror package tests.
+The [differential regexp tests](../test/regexp/README.md) cover the runtime
+primitive with 116 cases and 599 checks per backend. Melange matches Node 24.21.0
+on all checks. Native matches 593 checks and verifies exact alternate results
+for six checks across two cases. The CodeMirror package counts above track
+direct upstream tests.

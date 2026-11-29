@@ -12,6 +12,9 @@ module Utf16 : sig
 
   val length : t -> int
   val equal : t -> t -> bool
+
+  (** Returns a constant-time view of the code units in [[start, stop)].
+      The backend prepares only the view when it is first matched. *)
   val sub : t -> start:int -> stop:int -> t
 end
 

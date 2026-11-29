@@ -112,7 +112,11 @@ add("duplicate group names in alternatives", "(?:(?<id>a)|(?<id>b))", "gu", "aba
 });
 
 add("all replacement substitutions", "(?<first>a)(b)?", "g", "xab a!", {
-  replace: ["[$$][$&][$\u0060][$'][$1][$2][$12][$01][$0][$99][$<first>][$<missing>]"],
+  replace: [
+    "[$$][$&][$\u0060][$'][$1][$2][$12][$01][$0][$99][$<first>][$<missing>]",
+    "$<first> $$ $<missing $& $<first $1",
+    "$<missing$&> $<first> $02",
+  ],
 });
 add("longest replacement capture number", "(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)", "", "abcdefghijkl", {
   replace: ["<$10,$11,$12,$13,$01,$00,$123>"],

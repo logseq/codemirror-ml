@@ -31,8 +31,12 @@ which models scanning from the requested offset and preserves `y` for sticky
 matches. The `replace` cases cover JavaScript string substitution. CodeMirror
 search applies its own cursor bounds and replacement rules above this API.
 
-For build integration, compile the three OCaml modules in this directory as a
-test executable with `regexp_differential` as its entry point. Link the
-appropriate `Codemirror_regexp` library for each backend. Add the native
-executable to `runtest` and run the emitted Melange entry point with Node.js
-under `melange-tests`.
+Run the native driver with `dune runtest test/regexp` and the Melange driver
+with `dune build @test/regexp/melange-tests`. Both also run under the
+repository-wide aliases. Both exercise UTF-16 values sliced from a padded
+backing array so the fixtures verify view offsets and boundaries.
+
+The native driver checks exact alternate results for six checks whose
+expected Node values differ from QuickJS. The other checks use the Node
+fixtures on both backends. See the [compatibility notes](../../src/regex/README.md)
+for the two underlying differences.

@@ -1,10 +1,15 @@
 module Utf16 = struct
   type t = {
     units : int array;
+    offset : int;
+    length : int;
     prepared : Regexp_engine.input option Atomic.t;
   }
 
-  let own units = { units; prepared = Atomic.make None }
+  let view units offset length =
+    { units; offset; length; prepared = Atomic.make None }
+
+  let own units = view units 0 (Array.length units)
 
   let of_code_units units =
     let units = Array.copy units in
@@ -12,17 +17,47 @@ module Utf16 = struct
       invalid_arg "Codemirror_regexp.Utf16.of_code_units";
     own units
 
-  let to_code_units text = Array.copy text.units
-  let length text = Array.length text.units
-  let equal left right = left.units = right.units
-  let get text index = text.units.(index)
-  let sub text ~start ~stop = own (Array.sub text.units start (stop - start))
+  let to_code_units text = Array.sub text.units text.offset text.length
+  let length text = text.length
+  let get text index = text.units.(text.offset + index)
+
+  let equal left right =
+    let rec loop i =
+      i = left.length || (get left i = get right i && loop (i + 1))
+    in
+    left.length = right.length
+    && ((left.units == right.units && left.offset = right.offset) || loop 0)
+
+  let compare left right =
+    let common_length = min left.length right.length in
+    let rec loop i =
+      if i = common_length then Int.compare left.length right.length
+      else
+        let order = Int.compare (get left i) (get right i) in
+        if order = 0 then loop (i + 1) else order
+    in
+    loop 0
+
+  let sub text ~start ~stop =
+    if start < 0 || stop < start || stop > text.length then
+      invalid_arg "Codemirror_regexp.Utf16.sub";
+    if start = 0 && stop = text.length then text
+    else view text.units (text.offset + start) (stop - start)
+
+  let source_units text =
+    if text.length = Array.length text.units then text.units
+    else to_code_units text
+
+  let blit_to text start dst offset count =
+    Array.blit text.units (text.offset + start) dst offset count
 
   let prepare text =
     match Atomic.get text.prepared with
     | Some input -> input
     | None ->
-        let input = Regexp_engine.prepare text.units in
+        let input =
+          Regexp_engine.prepare text.units ~start:text.offset ~length:text.length
+        in
         ignore (Atomic.compare_and_set text.prepared None (Some input));
         input
 end
@@ -68,7 +103,7 @@ let compile ?(flags = "") source =
   match validate_flags flags with
   | Error error -> Error error
   | Ok () -> (
-      match Regexp_engine.compile source.Utf16.units flags with
+      match Regexp_engine.compile (Utf16.source_units source) flags with
       | Error message -> Error (Invalid_pattern message)
       | Ok engine ->
           Ok
@@ -145,9 +180,86 @@ let find_all ?(from = 0) regexp input =
   in
   next (max 0 from)
 
+type substitution =
+  | Literal of int * int
+  | Capture of int
+  | Named of int option
+  | Prefix
+  | Suffix
+
+module Name_map = Map.Make (Utf16)
+
+let parse_substitution matched replacement =
+  let replacement_length = Utf16.length replacement in
+  let names =
+    Option.map
+      (fun names ->
+        List.fold_left
+          (fun (index, lookup) (name, _) ->
+            (index + 1, Name_map.add name index lookup))
+          (0, Name_map.empty) names
+        |> snd)
+      matched.named
+  in
+  let named_lookup_used = ref false in
+  let has_closing_bracket = ref true in
+  let rec closing_bracket index =
+    if index = replacement_length then (
+      has_closing_bracket := false;
+      None)
+    else if Utf16.get replacement index = 0x3e then Some index
+    else closing_bracket (index + 1)
+  in
+  let digit index =
+    if index >= replacement_length then -1
+    else
+      let unit = Utf16.get replacement index in
+      if unit >= 0x30 && unit <= 0x39 then unit - 0x30 else -1
+  in
+  let add_literal start stop tokens =
+    if start < stop then Literal (start, stop) :: tokens else tokens
+  in
+  let count = capture_count matched in
+  let rec scan literal index tokens =
+    if index + 1 >= replacement_length then
+      List.rev (add_literal literal replacement_length tokens)
+    else if Utf16.get replacement index <> 0x24 then
+      scan literal (index + 1) tokens
+    else
+      let emit length token =
+        let next = index + length in
+        scan next next (token :: add_literal literal index tokens)
+      in
+      match Utf16.get replacement (index + 1) with
+      | 0x24 -> emit 2 (Literal (index, index + 1))
+      | 0x26 -> emit 2 (Capture 0)
+      | 0x60 -> emit 2 Prefix
+      | 0x27 -> emit 2 Suffix
+      | 0x3c -> (
+          match names with
+          | Some names when !has_closing_bracket -> (
+              match closing_bracket (index + 2) with
+              | None -> scan literal (index + 1) tokens
+              | Some stop ->
+                  let name = Utf16.sub replacement ~start:(index + 2) ~stop in
+                  let group = Name_map.find_opt name names in
+                  if Option.is_some group then named_lookup_used := true;
+                  emit (stop - index + 1) (Named group))
+          | _ -> scan literal (index + 1) tokens)
+      | _ ->
+          let first = digit (index + 1) in
+          let second = digit (index + 2) in
+          let both = (10 * first) + second in
+          if first >= 0 && second >= 0 && both > 0 && both <= count then
+            emit 3 (Capture both)
+          else if first > 0 && first <= count then emit 2 (Capture first)
+          else scan literal (index + 1) tokens
+  in
+  let tokens = scan 0 0 [] in
+  (tokens, !named_lookup_used)
+
 let replace regexp input replacement =
   let length = Utf16.length input in
-  let replacement_length = Utf16.length replacement in
   let segments = ref [] in
   let size = ref 0 in
   let append text start stop =
@@ -158,66 +270,27 @@ let replace regexp input replacement =
       size := !size + count;
       segments := (text, start, count) :: !segments)
   in
-  let append_substitution matched =
+  let append_substitution tokens named_lookup_used matched =
     let append_capture = function
       | None -> ()
       | Some { start; stop } -> append input start stop
     in
-    let rec closing_bracket index =
-      if index = replacement_length then None
-      else if Utf16.get replacement index = 0x3e then Some index
-      else closing_bracket (index + 1)
+    let names =
+      if named_lookup_used then
+        match matched.named with
+        | Some names -> Array.of_list names
+        | None -> raise (Execution_error "missing named capture ranges")
+      else [||]
     in
-    let digit index =
-      if index >= replacement_length then -1
-      else
-        let unit = Utf16.get replacement index in
-        if unit >= 0x30 && unit <= 0x39 then unit - 0x30 else -1
-    in
-    let rec scan literal index =
-      if index + 1 >= replacement_length then
-        append replacement literal replacement_length
-      else if Utf16.get replacement index <> 0x24 then scan literal (index + 1)
-      else
-        let emit count insert =
-          append replacement literal index;
-          insert ();
-          scan (index + count) (index + count)
-        in
-        match Utf16.get replacement (index + 1) with
-        | 0x24 -> emit 2 (fun () -> append replacement index (index + 1))
-        | 0x26 -> emit 2 (fun () -> append_capture (Some matched.whole))
-        | 0x60 -> emit 2 (fun () -> append input 0 matched.whole.start)
-        | 0x27 -> emit 2 (fun () -> append input matched.whole.stop length)
-        | 0x3c -> (
-            match matched.named with
-            | None -> scan literal (index + 1)
-            | Some names -> (
-                match closing_bracket (index + 2) with
-                | None -> scan literal (index + 1)
-                | Some stop ->
-                    let name = Utf16.sub replacement ~start:(index + 2) ~stop in
-                    let captured =
-                      List.find_opt
-                        (fun (key, _) -> Utf16.equal key name)
-                        names
-                    in
-                    emit (stop - index + 1) (fun () ->
-                        Option.iter
-                          (fun (_, captured) -> append_capture captured)
-                          captured)))
-        | _ ->
-            let first = digit (index + 1) in
-            let second = digit (index + 2) in
-            let both = (10 * first) + second in
-            let count = capture_count matched in
-            if first >= 0 && second >= 0 && both > 0 && both <= count then
-              emit 3 (fun () -> append_capture (capture matched both))
-            else if first > 0 && first <= count then
-              emit 2 (fun () -> append_capture (capture matched first))
-            else scan literal (index + 1)
-    in
-    scan 0 0
+    List.iter
+      (function
+        | Literal (start, stop) -> append replacement start stop
+        | Capture index -> append_capture (capture matched index)
+        | Named None -> ()
+        | Named (Some index) -> append_capture (snd names.(index))
+        | Prefix -> append input 0 matched.whole.start
+        | Suffix -> append input matched.whole.stop length)
+      tokens
   in
   let matches =
     if regexp.global then find_all regexp input
@@ -229,9 +302,10 @@ let replace regexp input replacement =
   match matches () with
   | Seq.Nil -> input
   | Seq.Cons (first, rest) ->
+      let tokens, named_lookup_used = parse_substitution first replacement in
       let replace_match previous matched =
         append input previous matched.whole.start;
-        append_substitution matched;
+        append_substitution tokens named_lookup_used matched;
         matched.whole.stop
       in
       let previous = Seq.fold_left replace_match (replace_match 0 first) rest in
@@ -240,7 +314,7 @@ let replace regexp input replacement =
       ignore
         (List.fold_left
            (fun offset (text, start, count) ->
-             Array.blit text.Utf16.units start result offset count;
+             Utf16.blit_to text start result offset count;
              offset + count)
            0 (List.rev !segments));
       Utf16.own result

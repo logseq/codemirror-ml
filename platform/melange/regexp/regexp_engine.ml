@@ -12,17 +12,23 @@ external named_indices :
 
 external pair_index : index_pair -> int -> int = "" [@@mel.get_index]
 
-let string_of_units units =
-  let length = Array.length units in
+let string_of_units units ~start ~length =
   (* Bound the number of arguments passed to String.fromCharCode. Joining
      chunks preserves all code units, even across a split surrogate pair. *)
   let chunk_size = 8192 in
-  if length <= chunk_size then Js.String.fromCharCodeMany units
+  let from_chunk start length =
+    let end_ = start + length in
+    let chunk =
+      if length = Array.length units then units
+      else Js.Array.slice ~start ~end_ units
+    in
+    Js.String.fromCharCodeMany chunk
+  in
+  if length <= chunk_size then from_chunk start length
   else
     Array.init (((length - 1) / chunk_size) + 1) (fun chunk ->
-        let start = chunk * chunk_size in
-        let end_ = start + min chunk_size (length - start) in
-        Js.String.fromCharCodeMany (Js.Array.slice ~start ~end_ units))
+        let offset = chunk * chunk_size in
+        from_chunk (start + offset) (min chunk_size (length - offset)))
     |> Js.Array.join ~sep:""
 
 let units_of_string string =
@@ -39,7 +45,9 @@ let compile pattern flags =
     if String.contains flags 'g' || String.contains flags 'y' then flags
     else flags ^ "g"
   in
-  try Ok (Js.Re.fromStringWithFlags (string_of_units pattern) ~flags)
+  try
+    let pattern = string_of_units pattern ~start:0 ~length:(Array.length pattern) in
+    Ok (Js.Re.fromStringWithFlags pattern ~flags)
   with Js.Exn.Error error ->
     Error (Option.value (Js.Exn.message error) ~default:"RegExp compilation failed")
 

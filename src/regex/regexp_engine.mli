@@ -2,7 +2,7 @@ type t
 type input
 
 val compile : int array -> string -> (t, string) result
-val prepare : int array -> input
+val prepare : int array -> start:int -> length:int -> input
 
 val exec :
   t ->

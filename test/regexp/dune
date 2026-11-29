@@ -1,0 +1,18 @@
+(test
+ (name regexp_differential)
+ (package codemirror-ml)
+ (modes native)
+ (action (run %{test} --native))
+ (libraries codemirror-ml.regexp.native))
+
+(melange.emit
+ (target output)
+ (alias regexp-melange-compile)
+ (module_systems commonjs)
+ (libraries codemirror-ml.regexp.melange))
+
+(rule
+ (alias melange-tests)
+ (deps (alias regexp-melange-compile))
+ (action
+  (run node %{dep:output/test/regexp/regexp_differential.js})))
