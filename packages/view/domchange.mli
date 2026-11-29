@@ -25,6 +25,18 @@ val find_diff :
 (** Finds the minimal single replacement, using the preferred position and side
     to resolve ambiguous repeated text as in CodeMirror's [findDiff]. *)
 
+val detect_edit :
+  region_start:int ->
+  old_text:text ->
+  new_text:text ->
+  main:range ->
+  type_over:bool ->
+  preference ->
+  edit option
+(** Detects a normalized replacement in a region read from the host. The
+    selection takes precedence when the prefix and suffix outside it match.
+    [type_over] allows an explicit replacement even if the text is unchanged. *)
+
 type document = {
   length : int;
   slice : from_:int -> to_:int -> text;

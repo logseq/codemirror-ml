@@ -37,6 +37,31 @@ let diff_units_and_bias () =
     (find_diff ~old_text:(ascii "x") ~new_text:(ascii "x") ~preferred_pos:0
        Start)
 
+let detect_selected_replacement () =
+  let detect ?(type_over = false) start anchor head before after =
+    detect_edit ~region_start:start ~old_text:(ascii before)
+      ~new_text:(ascii after) ~main:{ anchor; head } ~type_over Start
+  in
+  let replacement from_ to_ inserted =
+    Some { replaced = { from_; to_ }; inserted = ascii inserted }
+  in
+  List.iter
+    (fun replacement_text ->
+      check "replace a selection sharing text with its replacement"
+        (replacement 0 7 replacement_text)
+        (detect 0 0 7 "foo\nbar" replacement_text))
+    [ "f"; "r"; "fa"; "br" ];
+  check "matching outside text preserves the full reversed selection extent"
+    (replacement 11 16 "o--a")
+    (detect 10 16 11 "foo\nbar" "fo--ar");
+  check "identical host contents yield no edit" None (detect 0 1 2 "abc" "abc");
+  check "type-over yields an edit even when contents are identical"
+    (replacement 1 2 "b")
+    (detect ~type_over:true 0 1 2 "abc" "abc");
+  check "fall back to a region diff when outside text changed"
+    (replacement 10 11 "q")
+    (detect 10 11 12 "abc" "qbc")
+
 let lifecycle_and_history () =
   let active, _ = start initial in
   check "composition started but no edit" (true, false)
@@ -180,6 +205,7 @@ let () =
     (fun test -> test ())
     [
       diff_units_and_bias;
+      detect_selected_replacement;
       lifecycle_and_history;
       end_timing_and_key_routing;
       multiline_start_and_read_only;
@@ -187,4 +213,4 @@ let () =
       same_node_suppression;
       ordinary_or_atomic_insert;
     ];
-  print_endline "composition: 7 cases passed"
+  print_endline "composition and DOM change: 8 cases passed"

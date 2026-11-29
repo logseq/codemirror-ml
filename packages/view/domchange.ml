@@ -77,6 +77,51 @@ let find_diff ~old_text ~new_text ~preferred_pos preference =
 let bounds { anchor; head } = { from_ = min anchor head; to_ = max anchor head }
 let cursor pos = { anchor = pos; head = pos }
 
+let detect_edit ~region_start ~old_text ~new_text ~main ~type_over preference =
+  let main_bounds = bounds main in
+  let selection_from = main_bounds.from_ - region_start
+  and selection_to = main_bounds.to_ - region_start in
+  let old_length = Array.length old_text
+  and new_length = Array.length new_text in
+  let suffix_length = old_length - selection_to in
+  let new_selection_end = new_length - suffix_length in
+  let rec matches_at old_start new_start length =
+    length = 0
+    || old_text.(old_start) = new_text.(new_start)
+       && matches_at (old_start + 1) (new_start + 1) (length - 1)
+  in
+  if
+    selection_from < selection_to
+    && selection_from >= 0 && selection_to <= old_length
+    && selection_from <= new_length
+    && new_selection_end >= 0
+    && (type_over || old_text <> new_text)
+    && matches_at 0 0 selection_from
+    && matches_at selection_to new_selection_end suffix_length
+  then
+    Some
+      {
+        replaced = main_bounds;
+        inserted =
+          Array.sub new_text selection_from
+            (max 0 (new_selection_end - selection_from));
+      }
+  else
+    let preferred_pos =
+      match preference with Start -> selection_from | End -> selection_to
+    in
+    Option.map
+      (fun diff ->
+        {
+          replaced =
+            {
+              from_ = region_start + diff.from_;
+              to_ = region_start + diff.old_to;
+            };
+          inserted = Array.sub new_text diff.from_ (diff.new_to - diff.from_);
+        })
+      (find_diff ~old_text ~new_text ~preferred_pos preference)
+
 let plan_edit t ~document ~read_only ~ranges ~main_index ~new_main
     ~composition_span_after ~atomic_boundary edit =
   if read_only then Ignore_read_only
