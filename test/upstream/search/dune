@@ -1,0 +1,5 @@
+(test
+ (name test_search_actions)
+ (package codemirror-ml)
+ (modes native)
+ (libraries codemirror-ml.search))
