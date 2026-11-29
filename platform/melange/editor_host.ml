@@ -88,7 +88,7 @@ let sync_attributes element previous next =
 let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
     ?(position = fun ~assoc:_ _ -> None) ?(hit_test = fun ~precise:_ _ -> None)
     ?caret_rect ?(grapheme_rect = fun _ -> None)
-    ?(line_direction = fun _ -> None) ?covered ?scroll_into_view
+    ?(line_direction = fun _ -> None) ?line_at ?covered ?scroll_into_view
     ?(destroy = fun () -> ()) ~render () =
   let document = Dom.document_of_root root in
   let window = Dom.window document in
@@ -307,7 +307,7 @@ let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
   in
   let scroll_into_view =
     Option.value scroll_into_view ~default:(fun target ->
-        Editor_scroll.apply ?covered ~scroller
+        Editor_scroll.apply ?covered ?line_at ~scroller
           ~coords_at:(fun side pos ->
             Option.map
               (fun (box : Core.rect) ->
@@ -551,8 +551,10 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce () =
     Editor_render.measure_visible_line_heights !renderer ~from:range.from
       ~to_:range.to_
   in
+  let line_at pos = Editor_render.line_element !renderer ~pos in
   let host, attach =
     bind ~root ~editor ~scroller ~content ~measure_blocks ~position ~hit_test
-      ~caret_rect ~grapheme_rect ~line_direction ?covered ~destroy ~render ()
+      ~caret_rect ~grapheme_rect ~line_direction ~line_at ?covered ~destroy
+      ~render ()
   in
   { host; attach; dom_at_pos; pos_from_dom }

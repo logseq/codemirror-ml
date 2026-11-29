@@ -25,6 +25,7 @@ val bind :
   ?caret_rect:(assoc:int -> int -> View.View_host.rect option) ->
   ?grapheme_rect:(int -> View.View_host.rect option) ->
   ?line_direction:(int -> View.View_host.direction option) ->
+  ?line_at:(int -> Dom.element option) ->
   ?covered:(unit -> Dom.node View.Scroll_layout.covered list) ->
   ?scroll_into_view:
     (View.Scroll_target.t -> [ `Unavailable | `Unchanged | `Scrolled ]) ->
