@@ -162,7 +162,7 @@ let base stream state =
       | _ ->
           read_symbol stream line;
           let word = Stream.current stream in
-          let first = Text.get word 0 in
+          let first = at word 0 in
           let single ch = first = ch && Text.length word = 1 in
           if single 0x2e then (Other, None)
           else

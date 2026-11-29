@@ -194,7 +194,7 @@ let base state line pos =
   let next = at line start in
   let operators = multi_operator first next (at line (start + 1)) in
   match first with
-  | -1 -> (pos, None)
+  | -1 -> (pos, Some "variable")
   | 0x7b | 0x7d -> (start, Some "bracket")
   | 0x5b when next = 0x5d -> (start + 1, Some "keyword")
   | _ when operators > 0 -> (pos + operators, Some "operator")

@@ -12,3 +12,11 @@ electric metadata through typed keys. The same assertions run on OCaml native
 and Melange under Node. Tokenizer copies must continue independently when
 the caller reuses a line checkpoint, including nested multiline state and
 indentation contexts.
+
+Clojure and Common Lisp share immutable indentation frames between copied
+states. The upstream default copier shares mutable frames; the port keeps
+checkpoint indentation stable when either branch advances.
+
+EBNF makes progress through an embedded ECMAScript line separator in a
+string or comment. The upstream tokenizer can spin on that code unit when
+its dot expression fails to advance.

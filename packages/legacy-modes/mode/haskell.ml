@@ -371,7 +371,7 @@ let base line pos state =
   let ch = get pos and start = pos + 1 in
   let next = get start in
   match ch with
-  | -1 -> (pos, None)
+  | -1 -> (pos, Some "variable")
   | ch when white ch -> (scan line start white, None)
   | 0x7b when next = 0x2d ->
       if get (start + 1) = 0x23 then comment line (start + 2) state Pragma 1
