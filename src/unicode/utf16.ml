@@ -17,6 +17,15 @@ let get text index =
   if index < 0 || index >= text.length then invalid_arg "Utf16.get";
   unit_at text index
 
+(* From @codemirror/streamparser, src/stringstream.ts, at
+   9419d08a7c8559151f73545425e1953fb1d2e0f8. Copyright (C) 2018-2021 by
+   Marijn Haverbeke and others. See LICENSE.upstream. *)
+let is_ecmascript_whitespace = function
+  | 0x0009 | 0x000a | 0x000b | 0x000c | 0x000d | 0x0020 | 0x00a0 | 0x1680
+  | 0x2028 | 0x2029 | 0x202f | 0x205f | 0x3000 | 0xfeff ->
+      true
+  | n -> n >= 0x2000 && n <= 0x200a
+
 let sub text start len =
   if start < 0 || len < 0 || start > text.length - len then
     invalid_arg "Utf16.sub";

@@ -2,8 +2,7 @@
    21a38068286652eceb17d8e02da88cbed52f8263.
    Copyright (C) 2018-2021 by Marijn Haverbeke and others. See LICENSE. *)
 
-module Stream = Codemirror_ml_streamparser.String_stream
-module Text = Stream.Text
+module Text = Codemirror_unicode.Utf16
 module Editor_state = Codemirror_ml_state.Editor_state
 module Facet = Codemirror_ml_state.Facet
 module Doc = Codemirror_ml_state.Text
@@ -31,7 +30,7 @@ let resolve_unit = function
           index = length
           || (Text.get candidate index = whitespace && homogeneous (index + 1))
         in
-        if Stream.is_whitespace_code_unit whitespace && homogeneous 1 then
+        if Text.is_ecmascript_whitespace whitespace && homogeneous 1 then
           Ok { whitespace; length }
         else Error (Invalid_indent_unit candidate)
 
@@ -77,7 +76,7 @@ let prefix_length predicate text start =
   in
   scan start
 
-let whitespace_length text = prefix_length Stream.is_whitespace_code_unit text 0
+let whitespace_length text = prefix_length Text.is_ecmascript_whitespace text 0
 
 module Indent_context = struct
   type t = {

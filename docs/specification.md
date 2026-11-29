@@ -27,7 +27,12 @@ The binding requirements for this repository are:
 
 ### 2.1 Legacy compatibility exclusion
 
-`legacy-modes`, legacy entries in `language-data`, StreamLanguage compatibility used to host those modes, and other CodeMirror 5-era compatibility behavior are not supported product requirements. Existing implementation artifacts may remain in the repository temporarily as reference or internal infrastructure, but they must not block modern editor work, expand the test matrix, or be treated as missing functionality. The supported `language-data` scope is the modern language catalog and typed provider mechanism.
+`legacy-modes`, legacy entries in `language-data`, `streamparser`, the
+StreamLanguage driver and other CodeMirror 5-era compatibility behavior
+are outside the supported API, build and test scope. Retain the shared UTF-16
+text, ECMAScript whitespace classification and State column helpers used
+by modern languages. The supported `language-data` scope is the modern
+language catalog and typed provider mechanism.
 
 ## 3. Upstream baseline
 
@@ -105,7 +110,8 @@ For Melange, JavaScript interop may be used only behind typed OCaml interfaces w
 
 ## 4. Functional scope
 
-The full target scope is every public behavior in the upstream packages listed above:
+The target covers public behavior in the upstream packages listed above
+within the modern scope defined in section 2.1:
 
 1. **State and text core**
    - Immutable text tree and text iteration
@@ -153,7 +159,6 @@ The full target scope is every public behavior in the upstream packages listed a
    - Incremental parsing, parse contexts, scheduling, tree access
    - Syntax highlighting and highlight styles
    - Folding, indentation, bracket matching
-   - Stream parsing and legacy modes
    - Language descriptions and language data
    - Official language package integrations
 
@@ -188,7 +193,6 @@ The full target scope is every public behavior in the upstream packages listed a
 
 12. **Preset and themes**
     - The `codemirror` meta-package/basic setup behavior
-    - Stream parser compatibility exports
     - One Dark theme
     - Extension composition and ordering identical to upstream
 
@@ -267,8 +271,6 @@ packages/
   collab/           upstream @codemirror/collab collaboration/rebasing logic
   merge/            upstream @codemirror/merge diff and merge state
   lsp-client/       upstream @codemirror/lsp-client
-  streamparser/     upstream @codemirror/streamparser
-  legacy-modes/     upstream legacy mode integration
   lang-*/           upstream language packages, one directory per package
   codemirror/       upstream basic-setup preset composition
   theme-one-dark/   upstream One Dark theme data
@@ -347,7 +349,9 @@ Performance and memory use are correctness-adjacent requirements, not optional p
 
 ### 7.1 Coverage requirements
 
-Every meaningful upstream test must be represented in this repository. A test may be omitted only when all of the following are documented in `docs/parity-matrix.md`:
+Every meaningful upstream test in the supported scope must be represented
+in this repository. A test may be omitted only when all of the following
+are documented in `docs/parity-matrix.md`:
 
 - the precise upstream test name/file;
 - why it is not meaningful in OCaml or on a particular backend;
@@ -411,7 +415,6 @@ Implementation is parallelized with child Devin sessions. Work is split only alo
 - Lezer interfaces and required OCaml runtime.
 - Language abstraction, incremental parsing, highlighting.
 - Folding, indentation, bracket matching.
-- Stream parser and legacy modes.
 
 ### Phase 4 — feature packages
 
@@ -425,15 +428,13 @@ Implementation is parallelized with child Devin sessions. Work is split only alo
 
 ### Phase 5 — official language packages
 
-- Port the pinned language-data catalog with the same ordering, names, aliases,
+- Port the modern portion of the pinned language-data catalog with the same ordering, names, aliases,
   extensions, filename predicates, and loader selection. Use the language
   core's description types and matching algorithms on lossless UTF-16.
 - Construct the catalog with a host-selected asynchronous type and an optional
-  loader from a typed language request to language support. The default
-  loader wraps each legacy mode's pinned export and configuration with the
-  production StreamLanguage driver, preserving typed metadata. Hosts can
-  resolve other requests and delegate the remaining requests to this loader.
-  A missing provider returns a typed error naming its request. Loads remain
+  loader from a typed language request to language support. Hosts can use
+  the bundled modern providers or supply their own. A missing provider
+  returns a typed error naming its request. Loads remain
   lazy, share a pending operation, cache success per description, and can
   retry a recoverable failure.
 - Port or generate OCaml implementations of upstream language package integrations.
@@ -468,8 +469,8 @@ Shared foundational types are owned by the coordinator until stabilized. Childre
 
 The port is complete only when:
 
-1. every public upstream API has an OCaml typed equivalent or a documented intentional API difference;
-2. every meaningful upstream test is ported and passing;
+1. every public upstream API in scope has an OCaml typed equivalent or a documented intentional API difference;
+2. every meaningful upstream test in scope is ported and passing;
 3. behavior parity is demonstrated for native and Melange;
 4. language integrations pass parser/highlighting golden tests;
 5. core editor scenarios pass end-to-end tests on both backends;

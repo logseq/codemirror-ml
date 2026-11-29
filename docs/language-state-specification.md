@@ -64,17 +64,17 @@ compiles for native OCaml and Melange.
 ## Package composition
 
 `Codemirror_ml_language` exposes `Language`, `Parse_context`,
-`Doc_input`, `Indent`, `Fold`, `Stream_parser`, and the integrated
-`Highlight` module. The [StreamLanguage driver](specs/stream-language.md)
-uses a typed tokenizer, Lezer tree checkpoints and the parse viewport.
+`Doc_input`, `Indent`, `Fold`, and the integrated `Highlight` module.
+Indentation uses shared ECMAScript whitespace classification and the
+State column helpers.
 The native clock is selected by default. A Melange
 application includes `codemirror-ml.language_clock_melange` and
 `codemirror-ml.weak_identity_map_melange` in its `melange.emit` libraries.
 
 ## Verification
 
-Run native and Melange suites with the same pinned StreamLanguage, indent
-unit and fold-state fixtures. Use controllable partial parsers, clocks and
+Run native and Melange suites with the same pinned indent unit and
+fold-state fixtures. Use controllable partial parsers, clocks and
 scheduling callbacks to exercise syntax snapshots, fragment reuse, viewport
 invalidation, typed metadata and scheduling. A generated two-top grammar
 exercises configuration through the real LR runtime. The pinned JavaScript

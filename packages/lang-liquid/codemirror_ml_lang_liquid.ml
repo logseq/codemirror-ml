@@ -59,7 +59,7 @@ let code_at text pos =
 
 let skip_space text =
   let rec loop pos =
-    if Codemirror_ml_streamparser.String_stream.is_whitespace_code_unit
+    if Codemirror_unicode.Utf16.is_ecmascript_whitespace
          (code_at text pos)
     then loop (pos + 1)
     else pos

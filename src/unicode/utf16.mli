@@ -21,6 +21,10 @@ val get : t -> int -> int
 (** Constant-time indexed access. Raises [Invalid_argument] outside the
     sequence. *)
 
+val is_ecmascript_whitespace : int -> bool
+(** Whether a code unit matches the ECMAScript [\s] character class, including
+    line terminators and the byte order mark. *)
+
 val sub : t -> int -> int -> t
 (** [sub text start len] returns a constant-time view, sharing backing storage
     with [text]. The view can start or end inside a surrogate pair. Raises

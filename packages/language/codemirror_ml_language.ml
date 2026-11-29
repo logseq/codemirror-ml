@@ -7,4 +7,3 @@ module Indent = Indent
 module Language = Language
 module Language_description = Language.Description
 module Parse_context = Parse_context
-module Stream_parser = Stream_parser

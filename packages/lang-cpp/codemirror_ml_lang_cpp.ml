@@ -12,7 +12,7 @@ let skip_whitespace text =
   let rec skip offset =
     if
       offset < length
-      && Codemirror_ml_streamparser.String_stream.is_whitespace_code_unit
+      && Codemirror_unicode.Utf16.is_ecmascript_whitespace
            (Text.get text offset)
     then skip (offset + 1)
     else offset

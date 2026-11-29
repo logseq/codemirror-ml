@@ -75,7 +75,7 @@ let indent_on_input text =
     if pos >= length then false
     else
       let ch = Utf16.get text pos in
-      if Codemirror_ml_streamparser.String_stream.is_whitespace_code_unit ch
+      if Codemirror_unicode.Utf16.is_ecmascript_whitespace ch
       then matches (pos + 1)
       else pos + 1 = length && (ch = 0x5d || ch = 0x7d)
   in

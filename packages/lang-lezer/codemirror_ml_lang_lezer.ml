@@ -4,15 +4,14 @@
 open Codemirror_ml_language
 open Lezer_common
 
-module String_stream = Codemirror_ml_streamparser.String_stream
-module Text = String_stream.Text
+module Text = Codemirror_unicode.Utf16
 
 (* ECMAScript /^\s*\}$/ over the line prefix after input. *)
 let indent_on_input text =
   let closing = Text.length text - 1 in
   let rec whitespace index =
     index = closing
-    || (String_stream.is_whitespace_code_unit (Text.get text index)
+    || (Text.is_ecmascript_whitespace (Text.get text index)
        && whitespace (index + 1))
   in
   closing >= 0 && Text.get text closing = Char.code '}' && whitespace 0

@@ -125,7 +125,7 @@ let indent_on_input text =
     if offset = length - 1 then
       match Text.get text offset with 93 | 125 -> true | _ -> false
     else
-      Codemirror_ml_streamparser.String_stream.is_whitespace_code_unit
+      Codemirror_unicode.Utf16.is_ecmascript_whitespace
         (Text.get text offset)
       && matches (offset + 1)
   in

@@ -66,16 +66,10 @@ let render_doc_strings () =
 
 let highlight_doc_strings () =
   let module Language = Codemirror_ml_language in
-  let module Stream = Codemirror_ml_streamparser in
   let module Highlight = Codemirror_ml_lezer_highlight.Highlight in
   let language =
-    Stream.Stream_parser.create ~name:"javascript"
-      ~start_state:(fun _ -> ())
-      ~copy_state:Fun.id
-      (fun stream () ->
-        Stream.String_stream.skip_to_end stream;
-        Some "keyword")
-    |> Language.Stream_parser.define
+    Language.Language.Lr_language.language
+      Codemirror_ml_lang_javascript.javascript_language
   in
   let render_markdown ~highlight = function
     | "```javascript\nreturn\n```" ->

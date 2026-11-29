@@ -64,11 +64,11 @@ tracked separately below.
 
 > Scope note: `legacy-modes`, legacy entries in `language-data`, StreamLanguage
 > compatibility used to host those modes, and CodeMirror 5-era compatibility are
-> explicitly excluded from the supported product scope. Rows documenting existing
-> experiments are historical evidence, not remaining required work.
+> excluded from the supported product scope and required test counts. The
+> upstream inventory records the full pinned release separately.
 
 The scaffold contains native and Melange smoke tests. Coverage for the
-runtime regexp primitive, Unicode primitives, streamparser/language slices,
+runtime regexp primitive, Unicode primitives, language core,
 commands/search slices, rectangular selection, Lezer Common, Merge/Collab computation, State core, typed identity infrastructure, view input primitives, autocomplete/lint cores, runtime utility dependencies, highlighting/theme primitives, and LSP client foundations are recorded below.
 
 For each port, record the upstream tests and their corresponding OCaml tests,
@@ -231,7 +231,7 @@ and remain part of the View port.
 
 | Upstream boundary | OCaml module | Scope |
 | --- | --- | --- |
-| ECMAScript `RegExp`, used by `search/src/regexp.ts`, language modules and legacy modes | [`Codemirror_regexp`](../src/regex/README.md) | A shared typed interface for the JavaScript runtime primitive, with separate native and Melange engines. The search cursor in `search/src/regexp.ts` and the search query and replacement policy in `search/src/search.ts` retain their own upstream module boundaries. |
+| ECMAScript `RegExp`, used by `search/src/regexp.ts` and language modules | [`Codemirror_regexp`](../src/regex/README.md) | A shared typed interface for the JavaScript runtime primitive, with separate native and Melange engines. The search cursor in `search/src/regexp.ts` and the search query and replacement policy in `search/src/search.ts` retain their own upstream module boundaries. |
 
 The [differential regexp tests](../test/regexp/README.md) cover the runtime
 primitive with 126 cases and 641 checks per backend. Native and Melange match
@@ -239,16 +239,13 @@ Node 24.21.0 on all checks, including zero-width matches inside surrogate
 pairs and case-insensitive Unicode set intersection with ASCII. The CodeMirror
 package counts above track direct upstream tests.
 
-### Streamparser and language slices
+### Language core
 
 The language package exposes its State and Lezer integration through
 `Codemirror_ml_language`. Native and Melange execute the same fixtures.
 
 | Upstream source | OCaml correspondence | Native | Melange (Node) |
 | --- | --- | --- | --- |
-| `streamparser/src/stringstream.ts` | `codemirror-ml.streamparser` → `String_stream`. Its `Text` aliases the shared lossless `Utf16` type. Column counting stays here because the upstream stream counts UTF-16 units, including paired surrogates. | 8 supplemental cases pass | 8 supplemental cases pass |
-| `streamparser/src/index.ts` | The Dune package wrapper re-exports `String_stream` and `Stream_parser`. The latter holds the typed callback configuration extracted from the TypeScript entry point. | Built | Built |
-| `language/src/stream-parser.ts` | `Stream_parser` implements the generic StreamLanguage driver with packed token trees, typed tokenizer checkpoints, ranged input, viewport scheduling, and indentation replay. | 7 upstream cases and 1 supplemental case pass | Same |
 | `language/src/indent.ts` | `Indent` implements State services, Lezer strategies, range edits and input transactions. Input rules use typed UTF-16 match predicates. | 2 upstream cases and supplemental tests pass | Same |
 | `language/src/fold.ts` | `Fold` uses State effects and persistent `Range_set` values for headless fold storage and lookup. View will project these ranges to decorations. | 2 upstream cases pass | Same |
 | `language/src/language.ts` | `Language` provides State facets, immutable tree snapshots, nested language data, descriptions, and the host-facing worker. `Parse_context` holds resumable parsing and fragments. `Doc_input` adapts persistent editor text. | Supplemental tests pass, including 2 adapted ParseContext cases | Same |
@@ -257,7 +254,6 @@ The language package exposes its State and Lezer integration through
 | --- | --- | ---: | ---: |
 | `test-fold.ts` | `test_fold_state.ml` | 2/2 | 2/2 |
 | `test-syntax.ts` | `test_indent_state.ml`, `test_language_state.ml` | 2/4 direct, 2 adapted | 2/4 direct, 2 adapted |
-| `test-stream-parser.ts` | `test_stream_language.ml` | 7/7 | 7/7 |
 
 The two ParseContext cases use Common parsers and a controllable clock to
 verify document parsing, budgeted progress and fragment reuse. Their exact
@@ -275,33 +271,12 @@ Additional upstream differential runs verified 332 indentation
 configurations, 10,336 rendered strings and 40,000 DocInput chunk and read
 operations.
 
-`String_stream` takes positive integer tab sizes. Its regex and Unicode
-lowercase matcher callbacks require the corresponding host behavior for upstream
-parity. A local differential run against Streamparser 6.0.0 on Node covered
-65,536 BMP code units for indentation and whitespace and 32,000 seeded stream
-operations, with Node's regex and Unicode lowercase used as callback providers.
-Another 32,000 seeded checks verified the linear substring search and
-indentation cache on mutated lines against the same release.
-The typed tokenizer configuration requires start and copy callbacks to specify
-the OCaml state representation. The Language driver consumes its metadata and
-token-merging flag when building Lezer trees.
-
 `Language.Description` takes typed adapters for ECMAScript UTF-16 text
 operations and serialized async execution. The native and Melange tests use
 controllable async completions and verify first-match order, shared in-flight
 loads, cached success and retry after failure. `Language.Data` uses generative
 State keys. EditorState facets and Lezer mounted-language queries supply
 ordered contributions by position.
-
-Run `dune build --force @streamparser-perf` to measure repeated-prefix substring
-search, cached indentation queries, token slicing with advancing columns,
-and prepared regular expression prefixes at 8,192 and 32,768 code units.
-The benchmark checks elapsed-time and allocation
-scaling. It reports OCaml allocated bytes and Node/V8 sampled allocated bytes
-separately. Token slices are constant-time views of the existing immutable line.
-Token columns advance incrementally with start offsets. Line indentation is
-computed once per assigned line. Extra substring search space is bounded by
-the pattern length and single-unit searches use constant extra space.
 
 ### Language data
 
@@ -335,36 +310,15 @@ node test/upstream/language-data/generate_oracle.mjs "$ORACLE_WORKSPACE/language
   | diff - test/upstream/language-data/oracle_cases.ml
 ```
 
-### Legacy modes
+### Excluded compatibility coverage
 
-`Codemirror_ml_language.Stream_parser.define_legacy` installs a mode in
-EditorState through the integrated StreamLanguage driver. The raw mode
-callbacks also run independently. `indent_number` exposes the upstream
-numeric callback for modes with fractional columns or `NaN`. The editor's
-indentation services use integer columns.
-
-The [CSV ledger](../test/oracle/codemirror-legacy-mode-coverage.csv) enumerates
-all 103 pinned upstream module files, runtime exports, corresponding OCaml
-exports, status, and retained Native and Melange test evidence. A complete
-row has all runtime exports and passing fixtures sampled from the pin.
-There are 97 complete modules, five with deliberate progress fixes, and one
-partial module (Pug). Velocity and LiveScript are both complete.
-
-- The shallow copies of Clojure, Common Lisp, Cypher, C-like, D, Go, Groovy,
-  Stylus, Verilog, TL-Verilog and VHDL preserve observable changes to shared
-  state. Ceylon also shares its interpolation continuation across independently
-  started states.
-- TOML consumes U+2028 after a quote, where the pinned tokenizer hangs.
-  XQuery consumes an unfinished quoted EQName through the end of its line,
-  where the pinned tokenizer loops at end of input. EBNF, PEG.js and Spreadsheet
-  consume raw ECMAScript line terminators in tokenizer states where the
-  upstream fallback can loop.
-- Pug's JavaScript attribute probe differs on some malformed expressions.
-  For example, the port styles `b` as an attribute after `-x ** 2`,
-  while the pinned implementation keeps it in the JavaScript value.
-- A direct Brainfuck token call at end of line raises `Invalid_argument`.
-  GAS raises the same exception on `constructor` and `__proto__`, where
-  upstream fails when the stream driver consumes the non-string style.
+The seven cases from `language/test/test-stream-parser.ts` exercise the
+excluded StreamLanguage driver. The upstream inventory records their
+registration, and the coverage ledger excludes them from required parity.
+The 103 legacy mode submodules, their supplemental tests and the
+Streamparser-specific benchmarks were removed from the build. Modern
+language packages and indentation share the lossless UTF-16 whitespace
+predicate and continue to use the existing State column helpers.
 
 ### Unicode primitives
 

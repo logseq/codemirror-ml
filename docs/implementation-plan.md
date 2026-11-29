@@ -22,7 +22,7 @@ This plan operationalizes `docs/specification.md` and the detailed inventories i
 | State core | `packages/state`, `test/upstream/state` | Unicode primitives eventually | 172 upstream state cases |
 | Lezer common | `src/lezer/common` | none | 34 upstream common cases |
 | Lezer LR/highlight | `src/lezer/lr`, `src/lezer/highlight` | Lezer common | generator/LR/highlight suites |
-| Language core | `packages/language` | state core, Lezer | 13 upstream language cases plus integration fixtures |
+| Language core | `packages/language` | state core, Lezer | 6 upstream language cases plus integration fixtures |
 | View model | `packages/view` | state core | display-free heightmap and semantic view tests |
 | Melange adapter | `platform/melange` | view model | browser/DOM parity tests |
 | Native adapter | `platform/native` | view model | fake-host and real-host tests |
@@ -33,7 +33,6 @@ This plan operationalizes `docs/specification.md` and the detailed inventories i
 | Collab | `packages/collab` | state core | 24 upstream collab cases |
 | Merge | `packages/merge` | state core, language later | 31 upstream merge cases |
 | LSP client | `packages/lsp-client` | state core, feature packages | upstream LSP cases plus fake-server fixtures |
-| Streamparser/legacy modes | Out of scope for product support; existing reference code must not block modern work | none | No new legacy investment |
 | Language packages | `packages/lang-*` | language core, Lezer grammars | per-language upstream tests and parser goldens |
 | Preset/themes | `packages/codemirror` | feature packages | setup composition/order tests |
 | Lettera-like shell | separate application layer after editor core | LUI integration | cross-platform end-to-end workflows |
@@ -69,12 +68,11 @@ Ownership can be subdivided further when a workstream becomes a bottleneck, but 
 3. Language core.
 4. Autocomplete, lint, merge UI state machines.
 5. LSP client codecs and state machines.
-6. Do not invest in streamparser-hosted legacy modes; they are out of scope.
 
 ### Wave 3 — full feature surface
 
-1. Official language packages and grammars.
-2. Language-data registry.
+1. Modern official language packages and grammars.
+2. Modern language-data registry and typed providers.
 3. Basic setup/minimal setup and One Dark.
 4. Browser test suite in Chromium, Firefox, and WebKit.
 5. Native host test suite on each declared platform.

@@ -7,22 +7,6 @@ module State = Codemirror_ml_state
 module View = Codemirror_ml_view
 module Language = Codemirror_ml_language
 module Lezer = Codemirror_ml_lezer_highlight.Highlight
-module Stream = Codemirror_ml_streamparser
-
-let javascript_strings =
-  let single_quote = State.Utf16.of_utf8 "'" in
-  Stream.Stream_parser.create ~name:"javascript"
-    ~start_state:(fun _ -> ())
-    ~copy_state:Fun.id
-    (fun stream () ->
-      if Stream.String_stream.match_string stream single_quote then (
-        ignore (Stream.String_stream.skip_to stream single_quote);
-        ignore (Stream.String_stream.match_string stream single_quote);
-        Some "string")
-      else (
-        ignore (Stream.String_stream.next stream);
-        None))
-  |> Language.Stream_parser.define
 
 let hover_info () =
   let tooltip : Plugin.tooltip option ref = ref None in
@@ -44,7 +28,9 @@ let hover_info () =
         (State.Extension.group
            [
              Hover.hover_tooltips ~hover_time_ms:10 ();
-             Language.Language.extension javascript_strings;
+             Language.Language.extension
+               (Language.Language.Lr_language.language
+                  Codemirror_ml_lang_javascript.javascript_language);
            ])
       ()
   in

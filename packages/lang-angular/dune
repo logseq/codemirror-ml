@@ -11,5 +11,5 @@
   codemirror-ml.lezer_html
   codemirror-ml.lezer_lr
   codemirror-ml.state
-  codemirror-ml.streamparser)
+  codemirror-ml.unicode)
  (private_modules parser_data tokens))

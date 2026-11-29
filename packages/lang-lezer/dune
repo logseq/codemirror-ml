@@ -8,4 +8,4 @@
   codemirror-ml.lezer_grammar
   codemirror-ml.lezer_lr
   codemirror-ml.state
-  codemirror-ml.streamparser))
+  codemirror-ml.unicode))

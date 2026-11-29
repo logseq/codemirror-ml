@@ -3,12 +3,12 @@
 
 open Codemirror_ml_language
 open Lezer_common
-module Stream = Codemirror_ml_streamparser.String_stream
+module Text = Codemirror_unicode.Utf16
 
 let after_whitespace text =
-  let length = Stream.Text.length text in
+  let length = Text.length text in
   let rec skip pos =
-    if pos < length && Stream.is_whitespace_code_unit (Stream.Text.get text pos)
+    if pos < length && Text.is_ecmascript_whitespace (Text.get text pos)
     then skip (pos + 1)
     else pos
   in
@@ -16,13 +16,13 @@ let after_whitespace text =
 
 let starts_with_closing closing text =
   let pos = after_whitespace text in
-  pos < Stream.Text.length text && Stream.Text.get text pos = Char.code closing
+  pos < Text.length text && Text.get text pos = Char.code closing
 
 let indent_on_input text =
   let pos = after_whitespace text in
-  pos + 1 = Stream.Text.length text
+  pos + 1 = Text.length text
   &&
-  let code = Stream.Text.get text pos in
+  let code = Text.get text pos in
   code = Char.code '}' || code = Char.code ']'
 
 let json_language =

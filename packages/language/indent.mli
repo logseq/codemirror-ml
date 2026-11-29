@@ -1,7 +1,7 @@
 (** Indentation units, editor services, and Lezer syntax strategies. Positions
     are UTF-16 offsets. Indentation is measured in logical columns. *)
 
-module Text = Codemirror_ml_streamparser.String_stream.Text
+module Text = Codemirror_unicode.Utf16
 module Editor_state = Codemirror_ml_state.Editor_state
 module Facet = Codemirror_ml_state.Facet
 
