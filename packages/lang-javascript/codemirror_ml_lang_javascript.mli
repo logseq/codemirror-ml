@@ -2,6 +2,7 @@
 
 module Snippets = Snippets
 module Complete = Complete
+module Eslint = Eslint
 
 open Codemirror_ml_language
 open Codemirror_ml_state
@@ -34,3 +35,12 @@ val auto_close_tags :
   (Transaction.t * Transaction.t) option
 (** When a supported JSX input completes a tag, return the ordinary insertion
     followed by the close-tag transaction. Dispatch the two together. *)
+
+val es_lint :
+  ?config:'config ->
+  'config Eslint.engine ->
+  state:('view -> Editor_state.t) ->
+  dispatch:('view -> Transaction.spec -> unit) ->
+  'view ->
+  (('view, 'node) Codemirror_ml_lint.Lint.diagnostic list, Eslint.error) result
+(** Create an opt-in lint source for JavaScript-family regions. *)

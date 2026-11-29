@@ -6,6 +6,10 @@ open Codemirror_ml_language
 open Codemirror_ml_state
 open Lezer_common
 module Node = Syntax_node
+module Js = Codemirror_ml_lang_javascript
+module Completion = Codemirror_ml_autocomplete.Completion
+module Autocomplete = Codemirror_ml_autocomplete.Editor
+module Lint = Codemirror_ml_lint.Lint
 
 let expect expected actual show =
   if expected <> actual then
@@ -263,7 +267,226 @@ let syntax_cases =
 let run title f =
   try f () with exn -> failwith (title ^ ": " ^ Printexc.to_string exn)
 
-let run ~javascript ~jsx =
+let support_state ?jsx ?typescript doc =
+  create (Language.Support.extension (Js.javascript ?jsx ?typescript ())) doc
+
+let dialects_and_editor_data () =
+  let fixtures =
+    [
+      ( false, false, "const value = '🚀';",
+        {|Script(VariableDeclaration(const,VariableDefinition,Equals,String,";"))|},
+        ("String", 14, 18) );
+      ( false, true, "let n: number = 1",
+        {|Script(VariableDeclaration(let,VariableDefinition,TypeAnnotation(":",TypeName),Equals,Number))|},
+        ("TypeName", 7, 13) );
+      ( true, false, "<div>🚀</div>",
+        {|Script(ExpressionStatement(JSXElement(JSXOpenTag(JSXStartTag,JSXBuiltin(JSXIdentifier),JSXEndTag),JSXText,JSXCloseTag(JSXStartCloseTag,JSXBuiltin(JSXIdentifier),JSXEndTag))))|},
+        ("JSXText", 5, 7) );
+      ( true, true, "const x: number = <T>🚀</T>",
+        {|Script(VariableDeclaration(const,VariableDefinition,TypeAnnotation(":",TypeName),Equals,JSXElement(JSXOpenTag(JSXStartTag,JSXIdentifier,JSXEndTag),JSXText,JSXCloseTag(JSXStartCloseTag,JSXIdentifier,JSXEndTag))))|},
+        ("JSXText", 21, 23) );
+    ]
+  in
+  List.iter
+    (fun (jsx, typescript, source, shape, (node_name, from, to_)) ->
+      let state = support_state ~jsx ~typescript source in
+      let tree = tree state in
+      expect shape (Tree.to_string tree) Fun.id;
+      let node = Tree.resolve tree (from + 1) in
+      expect node_name (Node.name node) Fun.id;
+      expect from (Node.from node) string_of_int;
+      expect to_ (Node.to_ node) string_of_int)
+    fixtures;
+  let jsx = support_state ~jsx:true "<div>\n🚀\n</div>" in
+  let blocks =
+    Editor_state.language_data_at jsx Language.Data.comment_tokens 7
+    |> List.filter_map (fun (tokens : Language.Data.comment_tokens) ->
+        Option.map (fun block -> Utf16.to_utf8 block.Language.Data.opening) tokens.block)
+  in
+  expect [ "{/*"; "/*" ] blocks (String.concat ", ");
+  let brackets = Editor_state.language_data_at jsx Language.Data.close_brackets 2 in
+  let brackets = List.concat_map (fun (data : Language.Data.close_brackets) -> data.brackets) brackets in
+  expect [ "("; "["; "{"; "'"; "\""; "`" ] brackets (String.concat ", ");
+  let words = Editor_state.language_data_at jsx Language.Data.word_chars 2 in
+  expect [ "$" ] (List.map Utf16.to_utf8 words) (String.concat ", ");
+  let folds =
+    [
+      (jsx, 5, (5, 9));
+      (support_state "/* 🚀\n ok */", 5, (2, 10));
+    ]
+  in
+  List.iter
+    (fun (state, line_end, expected) ->
+      let { Fold.from; to_ } =
+        Fold.foldable state ~line_start:0 ~line_end |> require "Expected a fold"
+      in
+      expect expected (from, to_) (fun (from, to_) -> Printf.sprintf "%d-%d" from to_))
+    folds
+
+let local_completion () =
+  let context state pos activation =
+    {
+      Completion.state; pos; activation; view = None;
+      aborted = (fun () -> false);
+      on_abort = (fun ~on_doc_change:_ _ -> ());
+    }
+  in
+  let source = "let outer; function f(param) { let inner; inn" in
+  let state = support_state source in
+  let pos = String.length source in
+  let host =
+    { Autocomplete.apply_snippet = (fun _ _ _ ~from:_ ~to_:_ -> failwith "Unexpected snippet") }
+  in
+  let registered = Autocomplete.sources_at state ~pos in
+  expect 2 (List.length registered) string_of_int;
+  let snippets, local =
+    match registered with [ snippets; local ] -> (snippets, local)
+    | _ -> failwith "Expected snippet and local completion sources"
+  in
+  let read units = Utf16.of_code_units units |> Utf16.to_utf8 in
+  (match local.run host (context state pos Completion.Implicit) with
+  | Completion.Immediate (Some result) ->
+      expect 42 result.from string_of_int;
+      let labels =
+        List.map (fun item -> (read item.Completion.label, Option.map read item.kind)) result.options
+      in
+      expect
+        [ ("inner", Some "variable"); ("param", Some "variable");
+          ("outer", Some "variable"); ("f", Some "function") ]
+        labels (fun values -> String.concat ", " (List.map fst values))
+  | _ -> failwith "Expected immediate local completions");
+  let ts = support_state ~typescript:true "inter" in
+  (match snippets.run host (context ts 5 Completion.Implicit) with
+  | Completion.Immediate (Some result) -> expect 0 result.from string_of_int
+  | _ -> failwith "Expected snippet candidates for an identifier");
+  let ts_snippets = List.hd (Autocomplete.sources_at ts ~pos:5) in
+  (match ts_snippets.run host (context ts 5 Completion.Implicit) with
+  | Completion.Immediate (Some result) ->
+      let has_interface = List.exists (fun item -> read item.Completion.label = "interface") result.options in
+      expect true has_interface string_of_bool
+  | _ -> failwith "Expected TypeScript snippet candidates");
+  let member = support_state "const obj = foo.bar?.baz" in
+  let path =
+    Js.completion_path (context member 24 Completion.Implicit)
+    |> require "Expected a member-completion path"
+  in
+  expect [ "foo"; "bar" ] (List.map Utf16.to_utf8 path.path) (String.concat ".");
+  expect "baz" (Utf16.to_utf8 path.name) Fun.id;
+  let comment = support_state "let outer\n// comment" in
+  let context = context comment 20 Completion.Explicit in
+  match (snippets.run host context, Js.local_completion_source context) with
+  | Completion.Immediate None, Completion.Immediate None -> ()
+  | _ -> failwith "Comments suppress both JavaScript completion sources"
+
+let jsx_close_tags () =
+  let cases =
+    [
+      ("<div", 4, ">", Some ("<div></div>", 5, 0));
+      ("<", 1, ">", Some ("<></>", 2, 0));
+      ("<div>hello<", 11, "/", Some ("<div>hello</div>", 16, -1));
+      ("<><", 3, "/", Some ("<></>", 5, -1));
+      ("<div</div>", 4, ">", None);
+      ("<div data-x='a'>", 13, ">", None);
+      ("<Foo.Bar", 8, ">", Some ("<Foo.Bar></Foo.Bar>", 9, 0));
+    ]
+  in
+  List.iter
+    (fun (doc, pos, text, expected) ->
+      let state = support_state ~jsx:true doc in
+      let text = Utf16.of_utf8 text in
+      let default_insert () =
+        let changes =
+          Change_set.Edit { from = pos; to_ = None; insert = Some (Change_set.String text) }
+        in
+        Editor_state.update state
+          [ Transaction.spec ~changes ~selection:(Editor_selection.single (pos + 1)) () ]
+      in
+      let actual =
+        Js.auto_close_tags ~composing:false ~state ~from:pos ~to_:pos text ~default_insert
+        |> Option.map (fun (base, closing) ->
+            expect true (Transaction.start_state closing == Transaction.state base) string_of_bool;
+            expect true (Transaction.is_user_event closing "input.complete") string_of_bool;
+            let state = Transaction.state closing in
+            let doc = Editor_state.slice_doc state () |> Utf16.to_utf8 in
+            let main = Editor_selection.main (Editor_state.selection state) in
+            (doc, Selection_range.head main, Selection_range.assoc main))
+      in
+      expect expected actual (function None -> "no close tag" | Some (doc, _, _) -> doc))
+    cases
+
+let eslint_source () =
+  let module Eslint = Js.Eslint in
+  let source = "const r = '🚀';\nvar bad = r;" in
+  let default = ref None in
+  let engine =
+    {
+      Eslint.recommended_rules = (fun () -> [ "no-var" ]);
+      make_default_config = (fun config -> default := Some config; config);
+      verify = (fun doc _config ->
+        expect source (Utf16.to_utf8 doc) Fun.id;
+        [
+          {
+            Eslint.position = { line = 2; column = 5 };
+            end_position = Some { line = 2; column = 8 };
+            message = "Rename bad";
+            rule_id = Some "no-var";
+            severity = Eslint.Warning;
+            fix = Some { from = 20; to_ = 23; text = Utf16.of_utf8 "good" };
+          };
+          {
+            Eslint.position = { line = 1; column = 1 };
+            end_position = Some { line = 2; column = 1 };
+            message = "Parsing failure";
+            rule_id = None;
+            severity = Eslint.Error;
+            fix = None;
+          };
+        ]);
+    }
+  in
+  let dispatched = ref None in
+  let dispatch state spec = dispatched := Some (Editor_state.update state [ spec ]) in
+  let lint = Js.es_lint engine ~state:Fun.id ~dispatch in
+  let config = !default |> require "Expected an ESLint default configuration" in
+  expect 2019 config.ecma_version string_of_int;
+  expect Eslint.Module config.source_type (fun Eslint.Module -> "module");
+  expect [ "browser"; "node"; "es6"; "es2015"; "es2017"; "es2020" ]
+    config.environments (String.concat ", ");
+  expect [ ("no-var", Eslint.Error) ] config.rules
+    (fun rules -> String.concat ", " (List.map fst rules));
+  let state = support_state source in
+  let warning, point =
+    match lint state with
+    | Ok [ warning; point ] -> (warning, point)
+    | _ -> failwith "Expected ESLint warning and point diagnostic"
+  in
+  let show_range ({ Lint.from; to_ } : Lint.range) = Printf.sprintf "%d-%d" from to_ in
+  expect { Lint.from = 20; to_ = 23 } warning.original show_range;
+  expect (Some "eslint:no-var") warning.source (Option.value ~default:"none");
+  expect Lint.Warning warning.severity Lint.severity_name;
+  expect { Lint.from = 0; to_ = 0 } point.original show_range;
+  expect (Some "eslint") point.source (Option.value ~default:"none");
+  expect Lint.Error point.severity Lint.severity_name;
+  let fix =
+    match warning.actions with [ action ] -> action | _ -> failwith "Expected an ESLint fix"
+  in
+  let edited = edit state 0 0 "  " in
+  fix.apply edited { Lint.from = 22; to_ = 25 };
+  let fixed = !dispatched |> require "ESLint fix did not dispatch" in
+  expect true (Transaction.scroll_into_view fixed) string_of_bool;
+  expect "  const r = '🚀';\nvar good = r;"
+    (Transaction.state fixed |> fun state -> Editor_state.slice_doc state () |> Utf16.to_utf8)
+    Fun.id
+
+let supplemental_editor_cases =
+  [
+    ("JavaScript dialect trees, UTF-16 spans, language data, and folds", dialects_and_editor_data);
+    ("JavaScript production snippet and local completion sources", local_completion);
+    ("JavaScript JSX close-tag transactions", jsx_close_tags);
+    ("JavaScript ESLint UTF-16 diagnostics and mapped fixes", eslint_source);
+  ]
+
+let run_pinned ~javascript ~jsx =
   List.iter
     (fun (title, (use_jsx, code)) ->
       let language = if use_jsx then jsx else javascript in
@@ -274,7 +497,9 @@ let run ~javascript ~jsx =
     (List.length indentation_cases) (List.length syntax_cases)
 
 let () =
-  let module Js = Codemirror_ml_lang_javascript in
-  run
+  run_pinned
     ~javascript:(Language.Lr_language.language Js.javascript_language)
-    ~jsx:(Language.Support.language (Js.javascript ~jsx:true ()))
+    ~jsx:(Language.Support.language (Js.javascript ~jsx:true ()));
+  List.iter (fun (title, check) -> run title check) supplemental_editor_cases;
+  Printf.printf "JavaScript supplemental editor cases passed (%d)\n"
+    (List.length supplemental_editor_cases)
