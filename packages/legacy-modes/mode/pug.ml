@@ -4,6 +4,7 @@
 
 module Stream = Mode.Stream
 module Text = Mode.Text
+module Regexp = Codemirror_regexp
 
 let code text index =
   if index < 0 || index >= Text.length text then -1 else Text.get text index
@@ -404,6 +405,7 @@ type state = {
   mutable each : bool;
   mutable attrs : attributes option;
   mutable mixin_call_after : bool;
+  mutable regexp_line : (Text.t * Regexp.Utf16.t) option;
 }
 
 let start_state indent_unit =
@@ -416,6 +418,7 @@ let start_state indent_unit =
     each = false;
     attrs = None;
     mixin_call_after = false;
+    regexp_line = None;
   }
 
 let copy_state state =
@@ -423,6 +426,7 @@ let copy_state state =
     state with
     js = Javascript.javascript.copy_state state.js;
     mixin_call_after = false;
+    regexp_line = None;
   }
 
 (* A delegated null style and a zero-width retry both stop rule selection. *)
@@ -432,8 +436,26 @@ let style name = Token (Some name)
 let javascript stream state = Javascript.javascript.token stream state.js
 let re = Mode.regexp ~flags:"y"
 
-let matches ?consume pattern stream =
-  Option.is_some (Mode.match_regexp ?consume pattern stream)
+(* Sticky matching keeps the original UTF-16 input available for every rule on
+   the line, including attribute-boundary retries. *)
+let match_pattern ?(consume = true) pattern stream state =
+  let line = Stream.string stream in
+  let input =
+    match state.regexp_line with
+    | Some (previous, input) when previous == line -> input
+    | _ ->
+        let input = Regexp.Utf16.of_code_units (Text.to_code_units line) in
+        state.regexp_line <- Some (line, input);
+        input
+  in
+  let matched, stop =
+    Regexp.exec ~last_index:(Stream.pos stream) pattern input
+  in
+  if consume && Option.is_some matched then Stream.set_pos stream stop;
+  matched
+
+let matches ?consume pattern stream state =
+  Option.is_some (match_pattern ?consume pattern stream state)
 
 let rest_of_line stream state =
   if Stream.sol stream then state.rest <- No_rest;
@@ -483,7 +505,7 @@ let each_continued stream state =
       Stream.set_pos stream (scan (pos + 1));
       style "variable"
 
-let attr_name = re "^[^=,\\)!]+"
+let attr_name = re "[^=,\\)!]+"
 
 let fresh_attributes =
   { nest = []; reading_name = true; value = Attribute_value.start }
@@ -509,7 +531,7 @@ let rec attrs_continued stream state =
             | close :: rest when close = unit -> rest
             | _ -> nest
           in
-          if attrs.reading_name && matches attr_name stream then (
+          if attrs.reading_name && matches attr_name stream state then (
             let reading_name =
               if peek stream = 61 || peek stream = 33 then (
                 state.js <- Javascript.javascript.start_state 2;
@@ -565,10 +587,10 @@ let arguments stream state =
       if unit = 41 then state.arguments <- Arguments (depth - 1);
       Token (javascript stream state)
 
-let named_attribute = re "^\\( *[-\\w]+ *="
+let named_attribute = re "\\( *[-\\w]+ *="
 
 let start_arguments stream state =
-  if not (matches ~consume:false named_attribute stream) then
+  if not (matches ~consume:false named_attribute stream state) then
     state.arguments <- Arguments 0
 
 let call_arguments stream state =
@@ -591,13 +613,13 @@ let continuations =
 
 let directive =
   re
-    {|^(?:(doctype *[^\n]*)|(block\b *(?:(?:prepend|append)\b)?)|(yield|default)\b|(when)\b|(case|mixin|if|unless|else if|else|while)\b|(extends?|include)\b|(append|prepend)\b|((?:- *)?(?:each|for))\b)|}
+    {|(?:(doctype *[^\n]*)|(block\b *(?:(?:prepend|append)\b)?)|(yield|default)\b|(when)\b|(case|mixin|if|unless|else if|else|while)\b|(extends?|include)\b|(append|prepend)\b|((?:- *)?(?:each|for))\b)|}
 
 let directive stream state =
-  match Mode.match_regexp directive stream with
+  match match_pattern directive stream state with
   | None -> Pass
-  | Some groups ->
-      let has index = Option.is_some groups.(index) in
+  | Some matched ->
+      let has index = Option.is_some (Regexp.capture matched index) in
       if has 1 then style "meta"
       else (
         if has 2 || has 7 then state.rest <- Variable_rest;
@@ -607,16 +629,16 @@ let directive stream state =
         if has 8 then state.each <- true;
         style "keyword")
 
-let tag = re {|^\w(?:[-:\w]*\w)?/?|}
-let filter = re {|^:[\w-]+|}
-let comment = re {|^ *//-?[^\n]*|}
-let code_marker = re {|^(?:!?=|-)|}
-let id = re {|^#[\w-]+|}
-let class_name = re {|^\.[\w-]+|}
-let pipe_text = re {|^(?:\| ?| )[^\n]+|}
-let colon = re {|^: *|}
-let mixin = re {|^\+[-\w]+|}
-let attribute_block = re {|^&attributes\b|}
+let tag = re {|\w(?:[-:\w]*\w)?/?|}
+let filter = re {|:[\w-]+|}
+let comment = re {| *//-?[^\n]*|}
+let code_marker = re {|(?:!?=|-)|}
+let id = re {|#[\w-]+|}
+let class_name = re {|\.[\w-]+|}
+let pipe_text = re {|(?:\| ?| )[^\n]+|}
+let colon = re {|: *|}
+let mixin = re {|\+[-\w]+|}
+let attribute_block = re {|&attributes\b|}
 let interpolation_start = Mode.text "#{"
 let dynamic_mixin = Mode.text "+#{"
 
@@ -627,7 +649,7 @@ let start_interpolation stream state =
   else Pass
 
 let call stream state =
-  if matches mixin stream then (
+  if matches mixin stream state then (
     start_arguments stream state;
     style "variable")
   else if Stream.match_string ~consume:false stream dynamic_mixin then (
@@ -637,7 +659,7 @@ let call stream state =
   else Pass
 
 let code_marker stream state =
-  if matches code_marker stream then (
+  if matches code_marker stream state then (
     state.script_line <- Whole_line;
     style "punctuation")
   else Pass
@@ -658,30 +680,34 @@ let rule stream state =
       match unit with
       | 35 -> (
           match start_interpolation stream state with
-          | Pass when matches id stream -> style "builtin"
+          | Pass when matches id stream state -> style "builtin"
           | result -> result)
       | 43 -> call stream state
-      | n when ascii_word n && matches tag stream -> style "tag"
-      | 58 when matches filter stream -> style "atom"
+      | n when ascii_word n && matches tag stream state -> style "tag"
+      | 58 when matches filter stream state -> style "atom"
       | 33 | 45 | 61 -> code_marker stream state
-      | 46 when matches class_name stream -> style "className"
+      | 46 when matches class_name stream state -> style "className"
       | 40 -> attributes stream state
-      | 38 when matches attribute_block stream ->
+      | 38 when matches attribute_block stream state ->
           state.arguments <- Arguments 0;
           style "keyword"
       | _ when Stream.sol stream && Stream.eat_space stream -> style "indent"
-      | (32 | 124) when matches pipe_text stream -> style "string"
+      | (32 | 124) when matches pipe_text stream state -> style "string"
       | 60 ->
           Stream.skip_to_end stream;
           style "string"
-      | (32 | 47) when matches comment stream -> style "comment"
-      | 58 when matches colon stream -> style "colon"
+      | (32 | 47) when matches comment stream state -> style "comment"
+      | 58 when matches colon stream state -> style "colon"
       | 46 ->
           advance stream;
           style "dot"
       | _ -> Pass)
 
 let token stream state =
+  (match state.regexp_line with
+  | Some (previous, _) when previous != Stream.string stream ->
+      state.regexp_line <- None
+  | _ -> ());
   let rec next = function
     | continuation :: rest -> (
         match continuation stream state with
