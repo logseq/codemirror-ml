@@ -1,1 +1,1 @@
-include module type of struct include State_core.Editor_state end
+include module type of State_core.Editor_state
