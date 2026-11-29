@@ -78,6 +78,7 @@ function evaluate(operation, str, units) {
   const norm = () => hex(utf16.to_code_units(normalize.nfkd(text)))
   if (operation === "N") return norm()
   if (operation === "C") return [norm(), hex(utf16.to_code_units(casing.to_lowercase(text))),
+    hex(utf16.to_code_units(casing.to_uppercase(text))),
     foldedHex(str.codePointAt(0), casing.simple_case_fold)].join("/")
   return navigation(str.length,
     (pos, forward, ext) => grapheme.find_cluster_break(forward, ext, text, pos),
@@ -110,6 +111,7 @@ function check(operation, input, expected) {
 
 function checkCase(input) {
   check("C", input, [hex(unitsOf(input.normalize("NFKD"))), hex(unitsOf(input.toLowerCase())),
+    hex(unitsOf(input.toUpperCase())),
     foldedHex(input.codePointAt(0), cp => simpleFold.get(cp) ?? cp)].join("/"))
 }
 
@@ -140,7 +142,11 @@ function random() {
   seed ^= seed << 5
   return seed >>> 0
 }
-const mixed = ["", "AΣ'Σ́A", "\u0345Σ", "AΣ\udc00B", "A\ud800Σ", "🇦🇧🇨🇩🇪", "\t́X"]
+const mixed = [
+  "", "AΣ'Σ́A", "\u0345Σ", "AΣ\udc00B", "A\ud800Σ", "🇦🇧🇨🇩🇪", "\t́X",
+  "Straße ﬃ", "iıİi\u0307", "ΐ\u0345σς",
+  "\ud801ß\u{16ebb}\udc28\u{10428}\udc00",
+]
 for (let i = 0; i < 4096; i++) {
   mixed.push(String.fromCodePoint(...Array.from(
     { length: random() % 25 }, () => alphabet[random() % alphabet.length])))

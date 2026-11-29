@@ -2,6 +2,23 @@
 open Codemirror_ml_state
 
 type placement = Above | Below
+type order_key = unit ref
+
+let order : (order_key, order_key list) Facet.t = Facet.define_list ()
+let order_key () : order_key = ref ()
+let register_order key = Facet.of_ order key
+let same_order_key (left : order_key) right = left == right
+
+let order_changed before after =
+  Editor_state.facet before order != Editor_state.facet after order
+
+let order_index state key =
+  let rec find index = function
+    | [] -> index
+    | head :: tail ->
+        if same_order_key head key then index else find (index + 1) tail
+  in
+  find 0 (Editor_state.facet state order)
 
 let z_index placement ~index =
   (match placement with Above -> 150 | Below -> -1) - index

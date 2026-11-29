@@ -290,8 +290,8 @@ let shift_range delta range =
     Range.range
       ~anchor:(Range.anchor range + delta)
       ~assoc:(Range.assoc range) ?bidi_level:(Range.bidi_level range)
-      ?goal_column:(Range.goal_column range)
       (Range.head range + delta)
+    |> Range.copy_goal_column ~from:range
 
 let compose_ranges state selection proposals =
   let local range = function
@@ -360,11 +360,12 @@ let compose_ranges state selection proposals =
           incr index;
           { Editor.range; changes = Option.map snd edit; effects = [] })
 
-let apply_edit ?(handle = fun _ ~default:_ -> false) t ~state ~now_ms ~new_main
-    ~composition_span_after ~atomic_boundary edit =
+let apply_edit ?(handle = fun _ ~default:_ -> false) ?(update_input = ignore) t
+    ~state ~now_ms ~new_main ~composition_span_after ~atomic_boundary edit =
   if Editor.read_only state then (t, None)
   else
     let input = ref (fst (Input.reduce t Input.Record_change)) in
+    update_input !input;
     let default =
       lazy
         (let selection = Editor.selection state in
@@ -395,6 +396,7 @@ let apply_edit ?(handle = fun _ ~default:_ -> false) t ~state ~now_ms ~new_main
          in
          let next, origin = Input.classify_default_insert !input ~now_ms in
          input := next;
+         update_input next;
          Editor.update state
            [
              spec;

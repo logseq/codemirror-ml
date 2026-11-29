@@ -1,0 +1,106 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CodeMirror Melange goto-line contract</title>
+<script type="importmap">
+  {
+    "imports": {
+      "codemirror-ml.melange/": "./output/node_modules/codemirror-ml.melange/",
+      "codemirror-ml.regexp/": "./output/node_modules/codemirror-ml.regexp/",
+      "codemirror-ml.regexp.melange/": "./output/node_modules/codemirror-ml.regexp.melange/",
+      "codemirror-ml.search/": "./output/node_modules/codemirror-ml.search/",
+      "codemirror-ml.state/": "./output/node_modules/codemirror-ml.state/",
+      "codemirror-ml.style-mod/": "./output/node_modules/codemirror-ml.style-mod/",
+      "codemirror-ml.typed_key/": "./output/node_modules/codemirror-ml.typed_key/",
+      "codemirror-ml.unicode/": "./output/node_modules/codemirror-ml.unicode/",
+      "codemirror-ml.view/": "./output/node_modules/codemirror-ml.view/",
+      "codemirror-ml.w3c-keyname/": "./output/node_modules/codemirror-ml.w3c-keyname/",
+      "melange/": "./output/node_modules/melange/",
+      "melange.js/": "./output/node_modules/melange.js/"
+    }
+  }
+</script>
+<body>
+<button id="outside">Outside</button>
+<div id="editor"><div id="scroller"><div id="content"></div></div></div>
+<script type="module">
+  const result = "codemirror-ml browser host result"
+  const select = selector => document.querySelector(selector)
+  const dialog = () => select(".cm-panels-bottom .cm-goto-line.cm-dialog")
+  const field = () => select(".cm-goto-line input[name=line]")
+  const drain = () => new Promise(resolve => setTimeout(resolve, 0))
+  const check = (condition, message) => {
+    if (!condition) throw new Error(message)
+  }
+
+  try {
+    const { create, open_dialog, head, destroy } =
+      await import("./output/test/upstream/goto_line/browser/browser_goto_line.mjs")
+    const view = create()
+    try {
+      check(open_dialog(view), "opening goto-line returns handled")
+      const panel = dialog()
+      const input = field()
+      const form = panel.querySelector("form")
+      check(document.activeElement === input && input.value === "2"
+        && input.selectionStart === 0 && input.selectionEnd === 1, "opening selects the current line")
+      check(input.labels[0].textContent === "Jump to: "
+        && form.querySelector("button[type=submit]").textContent === "jump", "dialog uses localized form labels")
+
+      input.value = "3:2"
+      input.dispatchEvent(new InputEvent("input", { bubbles: true }))
+      select("#outside").focus()
+      check(open_dialog(view), "reopening goto-line returns handled")
+      check(field() === input && document.activeElement === input && input.selectionStart === 0
+        && input.selectionEnd === 3, "reopening selects edited text and retains the input")
+
+      input.value = "+1:1"
+      form.requestSubmit()
+      check(document.activeElement === select("#content") && panel.isConnected && head(view) === 5,
+        "submission restores editor focus before processing the result")
+      input.value = "4:0"
+      await drain()
+      check(dialog() === null && head(view) === 12,
+        `native form submit reads the live value in the result microtask (head ${head(view)}, value ${input.value})`)
+
+      open_dialog(view)
+      field().value = "2:1"
+      const enter = new KeyboardEvent("keydown", {
+        key: "Enter", keyCode: 13, bubbles: true, cancelable: true
+      })
+      check(!field().dispatchEvent(enter), "Enter prevents the form key's default behavior")
+      await drain()
+      check(dialog() === null && head(view) === 4,
+        "Enter reads the live field and uses its UTF-16 column")
+
+      open_dialog(view)
+      field().value = "1:0"
+      const nameOnly = new KeyboardEvent("keydown", {
+        key: "Escape", bubbles: true, cancelable: true
+      })
+      check(field().dispatchEvent(nameOnly), "a name-only synthetic Escape leaves the form open")
+      const escape = new KeyboardEvent("keydown", {
+        key: "Escape", keyCode: 27, bubbles: true, cancelable: true, isComposing: true
+      })
+      check(!field().dispatchEvent(escape), "Escape prevents the form key's default behavior")
+      await drain()
+      check(dialog() === null && head(view) === 4 && document.activeElement === select("#content"),
+        "Escape dismisses the form and preserves selection")
+
+      open_dialog(view)
+      const close = dialog().querySelector(".cm-dialog-close")
+      check(close.form === null && close.getAttribute("aria-label") === "dismiss"
+        && close.textContent === "×", "the close icon sits outside the form and has a localized name")
+      select("#outside").focus()
+      close.click()
+      await drain()
+      check(dialog() === null && head(view) === 4 && document.activeElement === select("#outside"),
+        "closing from outside the dialog preserves outside focus")
+    } finally {
+      destroy(view)
+    }
+    console.log(result, "passed", "Melange goto-line browser contract passed")
+  } catch (error) {
+    console.log(result, "failed", [error?.cause?._1, error?.stack].filter(Boolean).join("\n")
+      || JSON.stringify(error) || String(error))
+  }
+</script>

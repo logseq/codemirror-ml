@@ -611,9 +611,6 @@ let history_field =
     ~to_json:(fun value _ -> to_json value)
     ~from_json:(fun json _ -> of_json json) ()
 
-let history ?(config = default_config) () =
-  Extension.group [ State_field.extension history_field; Facet.of_ history_config config ]
-
 let command direction mode ~state ~dispatch =
   match Production.plan direction mode ~read_only:(Editor_state.read_only state)
           ~selection:(Editor_state.selection state) (Editor_state.field_opt state history_field) with
@@ -633,6 +630,28 @@ let command direction mode ~state ~dispatch =
 
 let undo = command Undo Changes_only
 let redo = command Redo Changes_only
+
+let history ?(config = default_config) () =
+  let module View = Codemirror_ml_view in
+  let open View.Editor_view in
+  let history_input view event =
+    let run command =
+      View.View_event.prevent_default event;
+      command ~state:(state view) ~dispatch:(fun tr ->
+          ignore (dispatch view tr))
+    in
+    match View.View_event.get history_input event with
+    | Some `Undo -> run undo
+    | Some `Redo -> run redo
+    | None -> false
+  in
+  Extension.group
+    [
+      State_field.extension history_field;
+      Facet.of_ history_config config;
+      event_handlers [ ("beforeinput", history_input) ];
+    ]
+
 let undo_selection = command Undo Selection_first
 let redo_selection = command Redo Selection_first
 let undo_depth state = Production.depth Undo (Editor_state.field_opt state history_field)

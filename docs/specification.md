@@ -15,7 +15,7 @@ This is a clean OCaml implementation informed by the MIT-licensed upstream proje
 
 The binding requirements for this repository are:
 
-- Port all CodeMirror functionality.
+- Port all modern CodeMirror functionality. Legacy compatibility packages and CodeMirror 5-era historical baggage are explicitly out of scope.
 - Behavior must be exactly the same as upstream CodeMirror.
 - All meaningful upstream tests must be covered by ported tests.
 - Support both Melange and native targets.
@@ -23,6 +23,11 @@ The binding requirements for this repository are:
 - Use OCaml type-system and ecosystem best practices.
 - Maximize parallel Devin child sessions for implementation and verification.
 - A later application shell may provide a simple Lettera-like editing experience using LUI and `codemirror-ml`; it is not an Obsidian clone.
+
+
+### 2.1 Legacy compatibility exclusion
+
+`legacy-modes`, legacy entries in `language-data`, StreamLanguage compatibility used to host those modes, and other CodeMirror 5-era compatibility behavior are not supported product requirements. Existing implementation artifacts may remain in the repository temporarily as reference or internal infrastructure, but they must not block modern editor work, expand the test matrix, or be treated as missing functionality. The supported `language-data` scope is the modern language catalog and typed provider mechanism.
 
 ## 3. Upstream baseline
 
@@ -424,10 +429,13 @@ Implementation is parallelized with child Devin sessions. Work is split only alo
   extensions, filename predicates, and loader selection. Use the language
   core's description types and matching algorithms on lossless UTF-16.
 - Construct the catalog with a host-selected asynchronous type and an optional
-  loader from a typed language request to language support. The catalog is
-  usable for discovery without a resolver. A missing provider returns a typed
-  error naming its request. Loads remain lazy, share a pending operation, cache
-  success per description, and can retry a recoverable failure.
+  loader from a typed language request to language support. The default
+  loader wraps each legacy mode's pinned export and configuration with the
+  production StreamLanguage driver, preserving typed metadata. Hosts can
+  resolve other requests and delegate the remaining requests to this loader.
+  A missing provider returns a typed error naming its request. Loads remain
+  lazy, share a pending operation, cache success per description, and can
+  retry a recoverable failure.
 - Port or generate OCaml implementations of upstream language package integrations.
 - Implement or port required Lezer grammars.
 - Port language tests and parser golden tests.

@@ -4,8 +4,6 @@
 type stylesheet
 type sheet_constructor
 type ('key, 'value) weak_map
-type decoder
-type decoder_options
 
 external weak_map : unit -> ('key, 'value) weak_map = "WeakMap" [@@mel.new]
 external weak_get : ('key, 'value) weak_map -> 'key -> 'value option = "get"
@@ -22,35 +20,15 @@ external stylesheet_constructor : Dom.window -> sheet_constructor option = "CSSS
 [@@mel.get] [@@mel.return nullable]
 external create_stylesheet : sheet_constructor -> unit array -> stylesheet = "construct"
 [@@mel.scope "Reflect"]
-external insert_rule : stylesheet -> Js.String.t -> int -> unit = "insertRule" [@@mel.send]
+external insert_rule : stylesheet -> Js.String.t -> int -> unit = "insertRule"
+[@@mel.send]
 
-external text_content : Dom.element -> Js.String.t -> unit = "textContent" [@@mel.set]
-external get_attribute : Dom.element -> string -> Js.String.t option =
-  "getAttribute"
+external text_content : Dom.element -> Js.String.t -> unit = "textContent"
+[@@mel.set]
+
+external get_attribute : Dom.element -> string -> Js.String.t option
+  = "getAttribute"
 [@@mel.send] [@@mel.return null_to_opt]
-
-module Bytes_array = Js.Typed_array.Uint8Array
-
-external decoder_options : ignoreBOM:bool -> decoder_options = "" [@@mel.obj]
-external text_decoder : string -> decoder_options -> decoder = "TextDecoder" [@@mel.new]
-external decode : decoder -> Bytes_array.t -> Js.String.t = "decode" [@@mel.send]
-external allocate_bytes : int -> Bytes_array.t = "Uint8Array" [@@mel.new]
-
-let decoder = lazy (text_decoder "utf-8" (decoder_options ~ignoreBOM:true))
-
-let unicode_css css =
-  (* Melange strings store OCaml bytes. ASCII already has the browser representation. *)
-  let length = String.length css in
-  let rec ascii index =
-    index = length || (Char.code css.[index] < 128 && ascii (index + 1))
-  in
-  if ascii 0 then css
-  else (
-    let bytes = allocate_bytes length in
-    for index = 0 to length - 1 do
-      Bytes_array.unsafe_set bytes index (Char.code css.[index])
-    done;
-    decode (Lazy.force decoder) bytes)
 
 type sink = Tag of Dom.element | Sheet of stylesheet
 type style_set = { sink : sink; registry : Style_mod.Registry.registry }
@@ -120,14 +98,17 @@ let mount root ?nonce modules =
           Dom.set_attribute element "nonce" value
       | _ -> ());
       let update = Style_mod.Registry.mount style_set.registry modules in
-      Option.iter (fun css -> text_content element (unicode_css css)) update.css_text;
+      Option.iter
+        (fun css -> text_content element (Utf16.decode_utf8 css))
+        update.css_text;
       let node = Dom.node_of_element element in
       let target = tag_target root root_node in
       if not (Option.fold ~none:false ~some:(Dom.same_node target) (Dom.parent node)) then
         Dom.insert_before target node ~before:(Dom.first_child target)
   | Sheet sheet ->
       Style_mod.Registry.insert_rules style_set.registry modules
-        ~insert_rule:(fun ~index rule -> insert_rule sheet (unicode_css rule) index);
+        ~insert_rule:(fun ~index rule ->
+          insert_rule sheet (Utf16.decode_utf8 rule) index);
       let sheets =
         match current_sheets root_node with
         | Some sheets -> sheets

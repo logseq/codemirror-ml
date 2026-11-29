@@ -1,0 +1,5 @@
+(test
+ (name run_native_hover)
+ (package codemirror-ml)
+ (modes native)
+ (libraries tooltip_cases codemirror-ml.native))

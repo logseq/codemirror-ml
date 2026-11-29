@@ -34,6 +34,7 @@ val update :
   ?changes:Codemirror_ml_state.Change_desc.t ->
   ?block_wrappers:Codemirror_ml_view.Tile.Block_wrapper.set list ->
   ?allow_block:(int -> bool) ->
+  ?composition:int * int * Dom.node ->
   doc:Codemirror_ml_state.Text.t ->
   ranges:(int * int) list ->
   decorations:Codemirror_ml_view.Decoration.set list ->
@@ -52,6 +53,9 @@ val pos_from_dom : t -> Dom.point -> int option
     descendant uses the nearest retained ancestor. Outside points return [None].
 *)
 
+val widget_at : t -> Dom.node -> int option
+(** Start position of the nearest retained widget ancestor. *)
+
 val coords_at_pos :
   t -> ?rtl:bool -> pos:int -> side:int -> unit -> Geometry.rect option
 (** Read the rectangle at the requested side. With [rtl], flatten text and
@@ -60,7 +64,25 @@ val coords_at_pos :
 val coords_for_char : t -> pos:int -> Geometry.rect option
 (** Measure the grapheme starting at [pos] when it is represented by text. *)
 
+val hit_test :
+  t ->
+  viewport:Codemirror_ml_view.View_host.range ->
+  precise:bool ->
+  line_order:
+    (int ->
+    Codemirror_ml_state.Text.line_bounds
+    * Codemirror_ml_view.Bidi.direction
+    * Codemirror_ml_view.Bidi.span array) ->
+  Codemirror_ml_view.View_host.point ->
+  Codemirror_ml_view.View_host.hit option
+(** Resolve a viewport point against rendered glyphs and block boxes. Virtual
+    gaps have no measured hit. Rendered lines outside the main viewport leave
+    the estimate to the view model. *)
+
 val line_element : t -> pos:int -> Dom.element option
+
+val block_element : t -> pos:int -> Dom.element option
+(** The rendered line or block widget for a document position. *)
 
 val measure_visible_line_heights :
   t -> from:int -> to_:int -> Codemirror_ml_view.Heightmap.measurement list
@@ -70,6 +92,48 @@ val measure_visible_line_heights :
 val set_gap_heights : t -> height:(from:int -> to_:int -> float) -> unit
 (** Apply the host's layout estimates to virtual gaps, without reading layout.
     Call in the write phase, after [update], when estimates change. *)
+
+val restore_dom : t -> unit
+(** Repair pending browser changes against the current retained rendering. Run
+    inside the mutation observer's write exclusion. [update] also repairs dirty
+    retained nodes against the newly supplied document. *)
+
+module Mutation : sig
+  (** Retained coordinates and invalidation for the native DOM reader. *)
+
+  type retained = {
+    parent : Dom.node;
+    from : int;
+    to_ : int;
+    break_after : bool;
+    content : Codemirror_ml_view.Tile.content;
+  }
+
+  type bounds = {
+    from : int;
+    to_ : int;
+    before : Dom.node option;
+    after : Dom.node option;
+  }
+
+  val root : t -> Dom.node
+  val length : t -> int option
+  val is_current : t -> Codemirror_ml_state.Text.t -> bool
+
+  val retained : t -> Dom.node -> retained option
+  (** The last rendering, including nodes temporarily detached by the browser.
+  *)
+
+  val bounds : t -> from:int -> to_:int -> bounds option
+  (** Expand an old-document mutation interval to intact DOM anchors. The
+      anchors themselves are excluded from the read. *)
+
+  val dirty_children : t -> Dom.node -> unit
+  val dirty_text : t -> Dom.node -> unit
+
+  val dirty_attribute :
+    t -> Dom.node -> name:string -> namespace:string option -> unit
+end
 
 val destroy : t -> unit
 (** Idempotently clear rendered children and release mounted widgets. *)

@@ -1,0 +1,22 @@
+(test
+ (name search_view_cases)
+ (package codemirror-ml)
+ (modes native)
+ (modules search_view_cases)
+ (libraries codemirror-ml.search codemirror-ml.regexp.native))
+
+(rule
+ (target run_melange.ml)
+ (action (copy search_view_cases.ml %{target})))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (module_systems commonjs)
+ (modules run_melange)
+ (libraries codemirror-ml.search codemirror-ml.regexp.melange))
+
+(rule
+ (alias melange-tests)
+ (deps (alias melange-compile))
+ (action (run node %{dep:output/test/upstream/search_view/run_melange.js})))

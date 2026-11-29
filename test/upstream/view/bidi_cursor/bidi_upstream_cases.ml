@@ -10,30 +10,6 @@ module Utf16 = State.Utf16
 
 let line text = State.Text.line (State.Text.of_lines [ Utf16.of_utf8 text ]) 1
 
-let cases =
-  [
-    "codemirror";
-    "كودالمرآة";
-    "codeمرآة";
-    "الشفرةmirror";
-    "codeمرآةabc";
-    "كود1234المرآة";
-    "كودabcالمرآة";
-    "كو,";
-    "code123مرآة157abc";
-    "  foo  ";
-    "  مرآة  ";
-    "ab12-34%م";
-    "م1234%bc";
-    "ر12:34ر";
-    "xyאהxyאהxyאהxyאהxyאהxyאהxyאה";
-    "ab مرآة10 cde 20مرآة!";
-    "(ء)و)";
-    "(([^ء-ي]|^)و)";
-    "ء(و)";
-    "[foo(barء)]";
-  ]
-
 let motion direction forward text =
   let line = line text in
   let limit = State.Text.line_length line in
@@ -91,6 +67,117 @@ let misplaced_non_joiner () =
   in
   scan (Range.cursor 0) true 1;
   scan (Range.cursor (State.Text.line_length line)) false 1
+
+(* Strip the title's fixed prefix and suffix to keep a single literal copy of
+   each registered fixture, including any leading or trailing spaces. *)
+let check_motion (direction : Bidi.direction) ~forward title =
+  let prefix =
+    match direction with Ltr -> "bidi LTR motion " | Rtl -> "bidi RTL motion "
+  in
+  let suffix = if forward then " forward" else " backward" in
+  let start = String.length prefix in
+  let length = String.length title - start - String.length suffix in
+  motion direction forward (String.sub title start length)
+
+let motion_cases =
+  [
+    ("bidi LTR motion codemirror forward", check_motion Ltr ~forward:true);
+    ("bidi LTR motion codemirror backward", check_motion Ltr ~forward:false);
+    ("bidi LTR motion كودالمرآة forward", check_motion Ltr ~forward:true);
+    ("bidi LTR motion كودالمرآة backward", check_motion Ltr ~forward:false);
+    ("bidi LTR motion codeمرآة forward", check_motion Ltr ~forward:true);
+    ("bidi LTR motion codeمرآة backward", check_motion Ltr ~forward:false);
+    ("bidi LTR motion الشفرةmirror forward", check_motion Ltr ~forward:true);
+    ("bidi LTR motion الشفرةmirror backward", check_motion Ltr ~forward:false);
+    ("bidi LTR motion codeمرآةabc forward", check_motion Ltr ~forward:true);
+    ("bidi LTR motion codeمرآةabc backward", check_motion Ltr ~forward:false);
+    ("bidi LTR motion كود1234المرآة forward", check_motion Ltr ~forward:true);
+    ("bidi LTR motion كود1234المرآة backward", check_motion Ltr ~forward:false);
+    ("bidi LTR motion كودabcالمرآة forward", check_motion Ltr ~forward:true);
+    ("bidi LTR motion كودabcالمرآة backward", check_motion Ltr ~forward:false);
+    ("bidi LTR motion كو, forward", check_motion Ltr ~forward:true);
+    ("bidi LTR motion كو, backward", check_motion Ltr ~forward:false);
+    ("bidi LTR motion code123مرآة157abc forward", check_motion Ltr ~forward:true);
+    ( "bidi LTR motion code123مرآة157abc backward",
+      check_motion Ltr ~forward:false );
+    ("bidi LTR motion   foo   forward", check_motion Ltr ~forward:true);
+    ("bidi LTR motion   foo   backward", check_motion Ltr ~forward:false);
+    ("bidi LTR motion   مرآة   forward", check_motion Ltr ~forward:true);
+    ("bidi LTR motion   مرآة   backward", check_motion Ltr ~forward:false);
+    ("bidi LTR motion ab12-34%م forward", check_motion Ltr ~forward:true);
+    ("bidi LTR motion ab12-34%م backward", check_motion Ltr ~forward:false);
+    ("bidi LTR motion م1234%bc forward", check_motion Ltr ~forward:true);
+    ("bidi LTR motion م1234%bc backward", check_motion Ltr ~forward:false);
+    ("bidi LTR motion ر12:34ر forward", check_motion Ltr ~forward:true);
+    ("bidi LTR motion ر12:34ر backward", check_motion Ltr ~forward:false);
+    ( "bidi LTR motion xyאהxyאהxyאהxyאהxyאהxyאהxyאה forward",
+      check_motion Ltr ~forward:true );
+    ( "bidi LTR motion xyאהxyאהxyאהxyאהxyאהxyאהxyאה backward",
+      check_motion Ltr ~forward:false );
+    ( "bidi LTR motion ab مرآة10 cde 20مرآة! forward",
+      check_motion Ltr ~forward:true );
+    ( "bidi LTR motion ab مرآة10 cde 20مرآة! backward",
+      check_motion Ltr ~forward:false );
+    ("bidi LTR motion (ء)و) forward", check_motion Ltr ~forward:true);
+    ("bidi LTR motion (ء)و) backward", check_motion Ltr ~forward:false);
+    ("bidi LTR motion (([^ء-ي]|^)و) forward", check_motion Ltr ~forward:true);
+    ("bidi LTR motion (([^ء-ي]|^)و) backward", check_motion Ltr ~forward:false);
+    ("bidi LTR motion ء(و) forward", check_motion Ltr ~forward:true);
+    ("bidi LTR motion ء(و) backward", check_motion Ltr ~forward:false);
+    ("bidi LTR motion [foo(barء)] forward", check_motion Ltr ~forward:true);
+    ("bidi LTR motion [foo(barء)] backward", check_motion Ltr ~forward:false);
+    ("bidi LTR motion handles extending characters", fun _ -> extending ());
+    ( "bidi LTR motion handles a misplaced non-joiner without going in a loop",
+      fun _ -> misplaced_non_joiner () );
+    ("bidi RTL motion codemirror forward", check_motion Rtl ~forward:true);
+    ("bidi RTL motion codemirror backward", check_motion Rtl ~forward:false);
+    ("bidi RTL motion كودالمرآة forward", check_motion Rtl ~forward:true);
+    ("bidi RTL motion كودالمرآة backward", check_motion Rtl ~forward:false);
+    ("bidi RTL motion codeمرآة forward", check_motion Rtl ~forward:true);
+    ("bidi RTL motion codeمرآة backward", check_motion Rtl ~forward:false);
+    ("bidi RTL motion الشفرةmirror forward", check_motion Rtl ~forward:true);
+    ("bidi RTL motion الشفرةmirror backward", check_motion Rtl ~forward:false);
+    ("bidi RTL motion codeمرآةabc forward", check_motion Rtl ~forward:true);
+    ("bidi RTL motion codeمرآةabc backward", check_motion Rtl ~forward:false);
+    ("bidi RTL motion كود1234المرآة forward", check_motion Rtl ~forward:true);
+    ("bidi RTL motion كود1234المرآة backward", check_motion Rtl ~forward:false);
+    ("bidi RTL motion كودabcالمرآة forward", check_motion Rtl ~forward:true);
+    ("bidi RTL motion كودabcالمرآة backward", check_motion Rtl ~forward:false);
+    ("bidi RTL motion كو, forward", check_motion Rtl ~forward:true);
+    ("bidi RTL motion كو, backward", check_motion Rtl ~forward:false);
+    ("bidi RTL motion code123مرآة157abc forward", check_motion Rtl ~forward:true);
+    ( "bidi RTL motion code123مرآة157abc backward",
+      check_motion Rtl ~forward:false );
+    ("bidi RTL motion   foo   forward", check_motion Rtl ~forward:true);
+    ("bidi RTL motion   foo   backward", check_motion Rtl ~forward:false);
+    ("bidi RTL motion   مرآة   forward", check_motion Rtl ~forward:true);
+    ("bidi RTL motion   مرآة   backward", check_motion Rtl ~forward:false);
+    ("bidi RTL motion ab12-34%م forward", check_motion Rtl ~forward:true);
+    ("bidi RTL motion ab12-34%م backward", check_motion Rtl ~forward:false);
+    ("bidi RTL motion م1234%bc forward", check_motion Rtl ~forward:true);
+    ("bidi RTL motion م1234%bc backward", check_motion Rtl ~forward:false);
+    ("bidi RTL motion ر12:34ر forward", check_motion Rtl ~forward:true);
+    ("bidi RTL motion ر12:34ر backward", check_motion Rtl ~forward:false);
+    ( "bidi RTL motion xyאהxyאהxyאהxyאהxyאהxyאהxyאה forward",
+      check_motion Rtl ~forward:true );
+    ( "bidi RTL motion xyאהxyאהxyאהxyאהxyאהxyאהxyאה backward",
+      check_motion Rtl ~forward:false );
+    ( "bidi RTL motion ab مرآة10 cde 20مرآة! forward",
+      check_motion Rtl ~forward:true );
+    ( "bidi RTL motion ab مرآة10 cde 20مرآة! backward",
+      check_motion Rtl ~forward:false );
+    ("bidi RTL motion (ء)و) forward", check_motion Rtl ~forward:true);
+    ("bidi RTL motion (ء)و) backward", check_motion Rtl ~forward:false);
+    ("bidi RTL motion (([^ء-ي]|^)و) forward", check_motion Rtl ~forward:true);
+    ("bidi RTL motion (([^ء-ي]|^)و) backward", check_motion Rtl ~forward:false);
+    ("bidi RTL motion ء(و) forward", check_motion Rtl ~forward:true);
+    ("bidi RTL motion ء(و) backward", check_motion Rtl ~forward:false);
+    ("bidi RTL motion [foo(barء)] forward", check_motion Rtl ~forward:true);
+    ("bidi RTL motion [foo(barء)] backward", check_motion Rtl ~forward:false);
+    ("bidi RTL motion handles extending characters", fun _ -> extending ());
+    ( "bidi RTL motion handles a misplaced non-joiner without going in a loop",
+      fun _ -> misplaced_non_joiner () );
+  ]
 
 let class_of_mark mark =
   match Decoration.bidi_isolate mark with
@@ -212,22 +299,8 @@ let test name f = try f () with Failure error -> failwith (name ^ ": " ^ error)
 
 let run () =
   List.iter
-    (fun (context, direction) ->
-      let prefix = "bidi / " ^ context ^ " motion / " in
-      List.iter
-        (fun text ->
-          List.iter
-            (fun (forward, suffix) ->
-              test
-                (prefix ^ text ^ suffix)
-                (fun () -> motion direction forward text))
-            [ (true, " forward"); (false, " backward") ])
-        cases;
-      test (prefix ^ "handles extending characters") extending;
-      test
-        (prefix ^ "handles a misplaced non-joiner without going in a loop")
-        misplaced_non_joiner)
-    [ ("LTR", Bidi.Ltr); ("RTL", Bidi.Rtl) ];
+    (fun (title, check) -> test title (fun () -> check title))
+    motion_cases;
   List.iter
     (fun (name, text, direction, marks, expected) ->
       isolates name text direction marks expected)

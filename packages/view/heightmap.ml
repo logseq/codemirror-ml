@@ -111,6 +111,16 @@ and block_content =
   | Widget_range of Decoration.Widget.t option
   | Composite of block_info list
 
+let rec map_block_heights map block =
+  let top = map block.top in
+  let height = map (block.top +. block.height) -. top in
+  let content =
+    match block.content with
+    | Composite blocks -> Composite (List.map (map_block_heights map) blocks)
+    | content -> content
+  in
+  { block with top; height; content }
+
 let block_end (block : block_info) = block.from + block.length
 let block_bottom (block : block_info) = block.top +. block.height
 

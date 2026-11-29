@@ -1,0 +1,53 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CodeMirror Melange mobile visual viewport reveal</title>
+<script type="importmap">
+  {
+    "imports": {
+      "codemirror-ml.melange/": "./output/node_modules/codemirror-ml.melange/",
+      "codemirror-ml.state/": "./output/node_modules/codemirror-ml.state/",
+      "codemirror-ml.style-mod/": "./output/node_modules/codemirror-ml.style-mod/",
+      "codemirror-ml.typed_key/": "./output/node_modules/codemirror-ml.typed_key/",
+      "codemirror-ml.unicode/": "./output/node_modules/codemirror-ml.unicode/",
+      "codemirror-ml.view/": "./output/node_modules/codemirror-ml.view/",
+      "codemirror-ml.w3c-keyname/": "./output/node_modules/codemirror-ml.w3c-keyname/",
+      "melange/": "./output/node_modules/melange/",
+      "melange.js/": "./output/node_modules/melange.js/"
+    }
+  }
+</script>
+<div id="fixture" style="position: fixed; top: 200px; width: 300px; overflow: hidden; scrollbar-width: none">
+  <div id="editor" style="width: 450px; height: 100px">
+    <div id="scroller" style="width: 200px; scrollbar-width: none">
+      <div id="content"></div>
+    </div>
+  </div>
+</div>
+<script type="module">
+  const result = "codemirror-ml browser host result"
+  const fixture = document.getElementById("fixture")
+  const scroller = document.getElementById("scroller")
+  // Emulate an occluding mobile keyboard and the native reveal's scroll effects.
+  Object.defineProperty(window.visualViewport, "height", {
+    get: () => fixture.dataset.obscured ? 150 : window.innerHeight
+  })
+  const nativeReveal = Element.prototype.scrollIntoView
+  Element.prototype.scrollIntoView = function(options) {
+    if (!fixture.dataset.obscured || !this.textContent.startsWith("target ") ||
+        !this.classList.contains("cm-line") || options?.block !== "nearest")
+      throw new Error("Unexpected native scrollIntoView target or alignment")
+    nativeReveal.call(this, options)
+    scroller.scrollTop = 25
+    scroller.scrollLeft = 45
+    fixture.scrollLeft = 65
+    if (scroller.scrollLeft !== 45 || fixture.scrollLeft !== 65)
+      throw new Error("The fixture must have two horizontally scrollable ancestors")
+  }
+  try {
+    const { run } = await import("./output/test/upstream/view/mobile_visual_viewport/mobile_reveal.mjs")
+    run()
+    console.log(result, "passed", "Melange mobile visual viewport reveal passed")
+  } catch (error) {
+    console.log(result, "failed", error?.stack || String(error))
+  }
+</script>

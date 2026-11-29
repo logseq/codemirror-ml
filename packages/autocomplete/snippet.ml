@@ -685,3 +685,272 @@ let update active ~effects ~changes ~selection =
       match active, selection with
       | Some state, Some selection when not (selection_inside state selection) -> None
       | _ -> active
+
+module State = Codemirror_ml_state
+module Editor_state = State.Editor_state
+module Transaction = State.Transaction
+module Effect = State.State_effect
+module Selection = State.Editor_selection
+module Range = State.Selection_range
+module View = Codemirror_ml_view
+module Editor_view = View.Editor_view
+module Decoration = View.Decoration
+module Keymap = View.Keymap
+module Indent = Codemirror_ml_language.Indent
+
+let position_mapper changes =
+  let ranges =
+    lazy
+      (let edits = ref [] in
+       State.Change_desc.iter_changed_ranges changes ~individual:true
+         (fun from_a to_a from_b _ -> edits := (from_a, to_a, from_b) :: !edits);
+       Array.of_list (List.rev !edits))
+  in
+  fun pos ~assoc ~mode:Track_del ->
+    let ranges = Lazy.force ranges in
+    let count = Array.length ranges in
+    (* Seek the first edit that can own this position. At the left side of an
+       insertion, a before-associated endpoint stays before the inserted text. *)
+    let rec seek low high =
+      if low = high then low
+      else
+        let mid = (low + high) / 2 in
+        let from_a, to_a, _ = ranges.(mid) in
+        if to_a < pos || (to_a = pos && (assoc = After || from_a <> to_a)) then
+          seek (mid + 1) high
+        else seek low mid
+    in
+    let i = seek 0 count in
+    if i = count then
+      Some
+        (pos
+        + State.Change_desc.new_length changes
+        - State.Change_desc.length changes)
+    else
+      let from_a, _, from_b = ranges.(i) in
+      if pos <= from_a then Some (pos + from_b - from_a) else None
+
+let set_active =
+  Effect.define
+    ~map:(fun value changes ->
+      Some (map_effect (position_mapper changes) value))
+    ()
+
+module Field_marker = Decoration.Widget.Make (Unit) ()
+
+let field_position_class = "cm-snippetFieldPosition"
+
+let field_marker =
+  Decoration.widget
+    (Field_marker.create ~attributes:[ ("class", field_position_class) ] ())
+
+let field_mark = Decoration.mark ~class_name:"cm-snippetField" ()
+
+let decorate active =
+  List.map
+    (fun { from; to_; _ } ->
+      let decoration = if from = to_ then field_marker else field_mark in
+      Decoration.range decoration ~from ~to_)
+    (active_ranges active)
+  |> Decoration.set
+
+let snippet_state =
+  State.State_field.define
+    ~create:(fun _ -> None)
+    ~update:(fun current tr ->
+      let effects =
+        List.filter_map (Effect.get set_active) (Transaction.effects tr)
+      in
+      let changes =
+        if Transaction.doc_changed tr then
+          Some
+            (position_mapper (State.Change_set.desc (Transaction.changes tr)))
+        else None
+      in
+      let selection =
+        Option.map
+          (fun sel ->
+            List.map
+              (fun range ->
+                { anchor = Range.anchor range; head = Range.head range })
+              (Selection.ranges sel))
+          (Transaction.selection tr)
+      in
+      match update (Option.map fst current) ~effects ~changes ~selection with
+      | None -> None
+      | Some active -> (
+          match current with
+          | Some (previous, _) when previous == active -> current
+          | Some (previous, deco)
+            when active_ranges previous == active_ranges active ->
+              Some (active, deco)
+          | _ -> Some (active, decorate active)))
+    ~provide:(fun field ->
+      State.Facet.from_map Editor_view.decorations field (fun active ->
+          Editor_view.Static
+            (Option.fold ~none:Decoration.none ~some:snd active)))
+    ()
+
+let active_snippet state =
+  Option.bind (Editor_state.field_opt state snippet_state) (Option.map fst)
+
+let editor_selection =
+  Option.map (fun ranges ->
+      Selection.create
+        (List.map (fun { anchor; head } -> Range.range ~anchor head) ranges))
+
+let snippet_effects = function
+  | None -> []
+  | Some value -> [ Effect.of_ set_active value ]
+
+let dispatch_action state dispatch = function
+  | None -> false
+  | Some { selection; snippet_effect; scroll_into_view } ->
+      dispatch
+        (Editor_state.update state
+           [
+             Transaction.spec
+               ?selection:(editor_selection selection)
+               ~effects:(snippet_effects snippet_effect)
+               ~scroll_into_view ();
+           ]);
+      true
+
+let run action ~state ~dispatch =
+  dispatch_action state dispatch (action (active_snippet state))
+
+let next_snippet_field = run next_field
+let prev_snippet_field = run prev_field
+let clear_snippet = run clear
+let has_next_snippet_field state = has_next_field (active_snippet state)
+let has_prev_snippet_field state = has_prev_field (active_snippet state)
+
+let default_snippet_keymap =
+  let shortcut key = Result.get_ok (Keymap.parse_shortcut key) in
+  [
+    Keymap.state_binding ~key:(shortcut "Tab")
+      ~run:(Keymap.state_command next_snippet_field)
+      ~shift:(Keymap.state_command prev_snippet_field)
+      ();
+    Keymap.state_binding ~key:(shortcut "Escape")
+      ~run:(Keymap.state_command clear_snippet)
+      ();
+  ]
+
+let snippet_keymap =
+  State.Facet.define
+    ~combine:(function
+      | bindings :: _ -> bindings | [] -> default_snippet_keymap)
+    ()
+
+let select_by_pointer view event =
+  let state = Editor_view.state view in
+  match
+    ( active_snippet state,
+      View.View_event.get View.View_event.pointer_down event )
+  with
+  | (Some _ as active), Some { x; y; _ } ->
+      let pos = Editor_view.pos_at_coords view { x; y } in
+      dispatch_action state
+        (fun tr -> ignore (Editor_view.dispatch view tr))
+        (pointer_select active pos)
+  | _ -> false
+
+let snippet_extension =
+  State.Extension.group
+    [
+      State.State_field.extension snippet_state;
+      State.Precedence.highest
+        (State.Facet.compute Keymap.keymap
+           [ State.Facet.dependency snippet_keymap ]
+           (fun state -> Editor_state.facet state snippet_keymap));
+      Editor_view.event_handlers [ ("pointerdown", select_by_pointer) ];
+    ]
+
+(* Only read the indentation, including when the insertion line is a large,
+   fragmented rope line. *)
+let line_indent doc at =
+  let ({ from; to_; _ } : State.Text.line_bounds) =
+    State.Text.line_bounds_at doc at
+  in
+  let rec scan pos reversed =
+    if pos >= to_ then Array.of_list (List.rev reversed)
+    else
+      let start, chunk = State.Text.chunk_at doc pos in
+      let limit = min to_ (start + State.Utf16.length chunk) in
+      let rec in_chunk pos reversed =
+        if pos >= limit then scan pos reversed
+        else
+          let unit = State.Utf16.get chunk (pos - start) in
+          if is_whitespace unit then in_chunk (pos + 1) (unit :: reversed)
+          else Array.of_list (List.rev reversed)
+      in
+      in_chunk pos reversed
+  in
+  scan from []
+
+let apply_template ?picked_completion template ~state ~completion ~from ~to_ =
+  let line_text, indent_unit =
+    match template with
+    | _ :: _ :: _ ->
+        ( line_indent (Editor_state.doc state) from,
+          State.Utf16.to_code_units
+            (Indent.state_indent_string state
+               ~columns:(Indent.get_state_indent_unit state)) )
+    | _ -> ([||], [||])
+  in
+  let main = Selection.main (Editor_state.selection state) in
+  let { replacement; dispatch; install_snippet; picked_completion = completion }
+      =
+    start template ~at:from ~to_ ~line_text ~indent_unit
+      ~main:{ anchor = Range.anchor main; head = Range.head main }
+      ~installed:(Option.is_some (Editor_state.field_opt state snippet_state))
+      ~completion
+  in
+  let annotations =
+    match (completion, picked_completion) with
+    | Some value, Some key -> [ State.Annotation.of_ key value ]
+    | _ -> []
+  in
+  let user_event = Option.map (fun _ -> "input.complete") completion in
+  let effects = snippet_effects dispatch.snippet_effect in
+  let effects =
+    if install_snippet then
+      effects @ [ Effect.of_ Effect.append_config snippet_extension ]
+    else effects
+  in
+  let inserted =
+    State.Text.of_lines (List.map State.Utf16.of_code_units replacement.insert)
+  in
+  let changes =
+    State.Change_set.Edit
+      {
+        from = replacement.replace_from;
+        to_ = Some replacement.replace_to;
+        insert = Some (Text inserted);
+      }
+  in
+  Editor_state.update state
+    [
+      Transaction.spec ~changes
+        ?selection:(editor_selection dispatch.selection)
+        ~effects ~annotations ?user_event
+        ~scroll_into_view:dispatch.scroll_into_view ();
+    ]
+
+let snippet ?picked_completion template =
+  let template = parse template in
+  fun view completion ~from ~to_ ->
+    let state = Editor_view.state view in
+    let tr =
+      apply_template ?picked_completion template ~state ~completion ~from ~to_
+    in
+    ignore (Editor_view.dispatch view tr)
+
+let snippet_completion ~picked_completion template completion =
+  let apply = snippet ~picked_completion template in
+  {
+    completion with
+    Completion.apply =
+      Custom (fun view picked ~from ~to_ -> apply view (Some picked) ~from ~to_);
+  }

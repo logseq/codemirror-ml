@@ -21,9 +21,7 @@ type legacy_mode = private {
   export : string;
 }
 (** The submodule of [@codemirror/legacy-modes/mode/] and its named
-    stream parser export. Convert the parser with
-    [Codemirror_ml_language.Stream_parser.define] and wrap it with
-    [Codemirror_ml_language.Language.Support.create]. *)
+    stream parser export. *)
 
 type request =
   | Angular
@@ -73,9 +71,13 @@ module Make (Async : Codemirror_ml_language.Language_description.Async) : sig
       operations. Serialize access and completion callbacks per description as
       specified by [Description.load]. *)
 
+  val default_loader : 'error loader
+  (** Build production StreamLanguage support for legacy requests. Modern
+      requests return [Error (Unavailable request)]. A custom resolver can
+      delegate requests it does not provide to this function. *)
+
   val languages : ?load:'error loader -> unit -> 'error description list
   (** Create an independent ordered catalog with empty support caches. The
-      loader is called only when a description is loaded. The default returns
-      [Error (Unavailable request)]. Reuse the returned list for subsequent
-      lookups and loads. *)
+      loader is called only when a description is loaded and defaults to
+      [default_loader]. Reuse the returned list for subsequent lookups and loads. *)
 end
