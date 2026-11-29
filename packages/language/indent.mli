@@ -45,6 +45,9 @@ module Indent_context : sig
   val state : t -> Editor_state.t
   val unit : t -> int
 
+  val indentation_override : t -> (int -> int option) option
+  (** The caller's original per-line override, when configured. *)
+
   val line_at : ?bias:bias -> t -> int -> line
   (** Bias defaults to [After] and selects a side at the simulated break. A
       simulated double break exposes an empty line from either side. *)
