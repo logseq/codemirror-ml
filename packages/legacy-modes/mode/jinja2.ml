@@ -257,8 +257,13 @@ let token stream state =
   then state.context <- Text;
   style
 
+let block_comment_line = Codemirror_ml_state.Typed_key.create ()
+
 let jinja2 =
-  let language_data = Mode.data ~line:"##" ~block:("{#", "#}") [] in
+  let open Codemirror_ml_state.Editor_state.Language_data in
+  let language_data =
+    Mode.data ~block:("{#", "#}") [ Value (block_comment_line, "##") ]
+  in
   Mode.Parser.create ~name:"jinja2" ~language_data ~start_state
     ~copy_state:(fun state -> { state with context = state.context })
     token
