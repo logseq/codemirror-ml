@@ -1,7 +1,8 @@
 (* Ported from Lezer Common 1.5.7, tree.ts. See LICENSE. *)
 type t = {
+  identity_hash : int;
   type_ : Node_type.t;
-  children : (int * child) array;
+  children : (int * child) Child_slots.t;
   length : int;
   props : Node_prop.tree_scope Node_prop.store;
   resolved : syntax_node option Atomic.t;
@@ -41,9 +42,11 @@ type mount = {
 }
 
 let mounted = Node_prop.create_tree ()
+let next_identity = Atomic.make 0
 
-let make_owned type_ children length props =
+let make_with_slots type_ children length props =
   {
+    identity_hash = Atomic.fetch_and_add next_identity 1;
     type_;
     children;
     length;
@@ -53,14 +56,16 @@ let make_owned type_ children length props =
   }
 
 let make ?(props = []) type_ children ~length =
-  make_owned type_ (Array.copy children) length (Node_prop.of_bindings props)
+  make_with_slots type_ (Child_slots.of_array children) length
+    (Node_prop.of_bindings props)
 
 let empty = make Node_type.none [||] ~length:0
+let identity_hash t = t.identity_hash
 let length t = t.length
 let node_type t = t.type_
-let children t = Array.copy t.children
-let child_count t = Array.length t.children
-let child t index = t.children.(index)
+let children t = Child_slots.to_array t.children
+let child_count t = Child_slots.length t.children
+let child t index = Child_slots.get t.children index
 
 let prop : type scope a. t -> (scope, a) Node_prop.t -> a option =
  fun t key ->
@@ -72,14 +77,14 @@ let prop_values t = Node_prop.bindings t.props
 
 let with_prop t key value =
   let props = Node_prop.set (Node_prop.bind key value) t.props in
-  make_owned t.type_ t.children t.length props
+  make_with_slots t.type_ t.children t.length props
 
 let rec to_string t =
   match prop t mounted with
   | Some { tree; overlay = None; _ } -> to_string tree
   | _ ->
       let contents =
-        Array.fold_left
+        Child_slots.fold_left
           (fun out (_, child) ->
             let str =
               match child with
@@ -185,7 +190,7 @@ let top_at t start = Tree_node { storage = t; start; slot = 0; up = None }
 let top_node t = top_at t 0
 
 let rec has_child tree =
-  Array.exists
+  Child_slots.exists
     (function
       | _, Buffer _ -> true
       | _, Node child ->
@@ -200,8 +205,7 @@ type found =
   | In_buffer of buffer_context * int
 
 let rec tree_child owner parent i dir pos boundary mode =
-  let children = parent.storage.children in
-  if i < 0 || i >= Array.length children then
+  if i < 0 || i >= child_count parent.storage then
     if has mode anonymous || not (Node_type.is_anonymous parent.storage.type_)
     then Missing
     else
@@ -215,7 +219,7 @@ let rec tree_child owner parent i dir pos boundary mode =
           tree_child up p next dir pos boundary mode
       | _ -> Missing
   else
-    let offset, child = children.(i) in
+    let offset, child = child parent.storage i in
     let start = parent.start + offset in
     let repeat () =
       tree_child owner parent (i + delta dir) dir pos boundary mode
@@ -895,6 +899,56 @@ module Syntax_node = struct
     | [] -> None
 end
 
+module Node_weak_map = struct
+  type tree = t
+
+  type 'a t = {
+    trees : (tree, 'a) Weak_identity_map.t;
+    buffers : (Tree_buffer.t, (int, 'a) Hashtbl.t) Weak_identity_map.t;
+  }
+
+  let create () =
+    {
+      trees = Weak_identity_map.create ~hash:identity_hash ();
+      buffers = Weak_identity_map.create ~hash:Tree_buffer.identity_hash ();
+    }
+
+  let set_buffer map buffer index value =
+    let values =
+      match Weak_identity_map.get map.buffers buffer with
+      | Some values -> values
+      | None ->
+          let values = Hashtbl.create 4 in
+          Weak_identity_map.set map.buffers buffer values;
+          values
+    in
+    Hashtbl.replace values index value
+
+  let get_buffer map buffer index =
+    Option.bind (Weak_identity_map.get map.buffers buffer) (fun values ->
+        Hashtbl.find_opt values index)
+
+  let set map node value =
+    match node with
+    | Tree_node n -> Weak_identity_map.set map.trees n.storage value
+    | Buffer_node n -> set_buffer map n.context.buffer n.index value
+
+  let get map node =
+    match node with
+    | Tree_node n -> Weak_identity_map.get map.trees n.storage
+    | Buffer_node n -> get_buffer map n.context.buffer n.index
+
+  let cursor_set map (cursor : cursor) value =
+    match cursor.position with
+    | Packed packed -> set_buffer map packed.context.buffer packed.index value
+    | Materialized node -> set map node value
+
+  let cursor_get map (cursor : cursor) =
+    match cursor.position with
+    | Packed packed -> get_buffer map packed.context.buffer packed.index
+    | Materialized node -> get map node
+end
+
 module Slots = Map.Make (Int)
 
 type rewrites = { edits : (t -> t) list; below : rewrites Slots.t }
@@ -937,23 +991,26 @@ let rewrite_nodes root updates =
     List.fold_right (fun edit node -> edit node) edits.edits node
   in
   let rec update edits old =
+    let children =
+      Slots.fold
+        (fun i edits children ->
+          let offset, child = Child_slots.get children i in
+          match child with
+          | Node child ->
+              let next = update edits child in
+              if next == child then children
+              else Child_slots.set children i (offset, Node next)
+          | Buffer b ->
+              let next =
+                split edits b ~start:0 ~stop:(Tree_buffer.size b) ~offset:0
+                  ~length:(Tree_buffer.length b) Node_type.none
+              in
+              Child_slots.set children i (offset, Node next))
+        edits.below old.children
+    in
     let node =
-      if Slots.is_empty edits.below then old
-      else
-        let children = Array.copy old.children in
-        Slots.iter
-          (fun i edits ->
-            let offset, child = children.(i) in
-            let next =
-              match child with
-              | Node child -> update edits child
-              | Buffer b ->
-                  split edits b ~start:0 ~stop:(Tree_buffer.size b) ~offset:0
-                    ~length:(Tree_buffer.length b) Node_type.none
-            in
-            children.(i) <- (offset, Node next))
-          edits.below;
-        make_owned old.type_ children old.length old.props
+      if children == old.children then old
+      else make_with_slots old.type_ children old.length old.props
     in
     finish edits node
   and split edits b ~start ~stop ~offset ~length type_ =
@@ -994,6 +1051,6 @@ let rewrite_nodes root updates =
     let children =
       add_buffer children after stop |> List.rev |> Array.of_list
     in
-    finish edits (make_owned type_ children length Node_prop.empty)
+    finish edits (make type_ children ~length)
   in
   update edits root

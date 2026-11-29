@@ -51,7 +51,7 @@ module Tree_sizes = Hashtbl.Make (struct
   type t = Tree.t
 
   let equal a b = a == b
-  let hash = Hashtbl.hash
+  let hash = Tree.identity_hash
 end)
 
 let make_node_size () =

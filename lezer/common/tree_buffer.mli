@@ -9,6 +9,9 @@ val make : Node_set.t -> int array -> length:int -> t
     for valid preorder structure and type IDs in the node set. *)
 
 val length : t -> int
+val identity_hash : t -> int
+(** Stable hash for physically keyed tables. Compare keys with [(==)]. *)
+
 val size : t -> int
 val get : t -> int -> int
 val node_set : t -> Node_set.t

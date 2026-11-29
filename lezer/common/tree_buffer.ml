@@ -1,12 +1,17 @@
 (* Ported from Lezer Common 1.5.7, tree.ts. See LICENSE. *)
-type t = { data : bytes; length : int; set : Node_set.t }
+type t = { data : bytes; length : int; set : Node_set.t; identity_hash : int }
+
+let next_identity = Atomic.make 0
+let create data length set =
+  { data; length; set; identity_hash = Atomic.fetch_and_add next_identity 1 }
 
 let make set records ~length =
   let data = Bytes.create (2 * Array.length records) in
   Array.iteri (fun i value -> Bytes.set_uint16_le data (2 * i) value) records;
-  { data; length; set }
+  create data length set
 
 let length t = t.length
+let identity_hash t = t.identity_hash
 let size t = Bytes.length t.data / 2
 let node_set t = t.set
 let get t i = Bytes.get_uint16_le t.data (2 * i)
@@ -18,7 +23,7 @@ let end_index t i = get t (i + 3)
 let slice t ~start ~stop ~offset =
   let data = Bytes.create (2 * (stop - start)) in
   let rec copy i length =
-    if i = stop then { data; length; set = t.set }
+    if i = stop then create data length t.set
     else
       let j = 2 * (i - start) in
       let finish = (to_ t i - offset) land 0xffff in
