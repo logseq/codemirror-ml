@@ -1037,10 +1037,10 @@ The retained benchmark (`dune build @view-retained-perf-native` and
 `@view-retained-perf-melange`) alternates one-code-unit edits and selection
 marks on a 20,000-line document with 40,000 syntax marks, two 300-line
 windows and one block wrapper. In 120 updates on macOS arm64, native took
-3.19 ms and allocated 16.66 MB incrementally, and took 660.74 ms and
+3.87 ms and allocated 16.66 MB incrementally, and took 603.99 ms and
 allocated 971.76 MB when rebuilding the visible plan. Melange on Node 24
-took 21.28 ms and sampled 55.46 MB incrementally, and took 1,520.29 ms
-and sampled 3.93 GB for rebuilding. The last update shares 593 top-level
+took 21.01 ms and sampled 54.20 MB incrementally, and took 1,036.57 ms
+and sampled 3.97 GB for rebuilding. The last update shares 593 top-level
 tiles incrementally and zero in the rebuild on both runtimes. These
 measurements use the same integer host. Chromium DOM identity is tested
 separately.
