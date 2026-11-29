@@ -21,6 +21,7 @@ type input = {
   ranges : (int * int) list;
   decorations : Decoration.set list;
   wrappers : Tile.Block_wrapper.set list;
+  plain : bool;
 }
 
 type 'node t = {
@@ -293,15 +294,89 @@ let clear t =
 
 let same_input (a : input) (b : input) =
   a.doc == b.doc && a.ranges = b.ranges
-  && List.equal ( == ) a.decorations b.decorations
-  && List.equal ( == ) a.wrappers b.wrappers
+  && ((a.plain && b.plain)
+     || List.equal ( == ) a.decorations b.decorations
+        && List.equal ( == ) a.wrappers b.wrappers)
+
+type 'node work = {
+  before_rev : 'node Tile.t list;
+  replaced : 'node Tile.t list;
+  after : 'node Tile.t list;
+  plans : Tile.plan list;
+}
+
+(* With no decoration spans or wrappers, every physical line break resets the
+   window builder. Splice at unchanged breaks so the prefix and suffix keep
+   their complete line subtrees. Absolute tile positions limit suffix reuse
+   to edits that leave the suffix unshifted. *)
+let plain_update previous input edits tiles =
+  match (previous, input.ranges, Array.length edits) with
+  | ( Some { plain = true; ranges = [ (old_from, old_to) ]; _ },
+      [ (from, to_) ],
+      n )
+    when input.plain && from = old_from && n > 0 ->
+      let first = edits.(0) and last = edits.(n - 1) in
+      if first.from_a < from || last.to_a > old_to || last.to_b > to_ then None
+      else
+        let rec prefix before_rev start = function
+          | tile :: rest
+            when Tile.break_after tile && Tile.to_ tile < first.from_a ->
+              prefix (tile :: before_rev) (Tile.to_ tile + 1) rest
+          | rest -> (before_rev, start, rest)
+        in
+        let leading, old_window =
+          match tiles with
+          | tile :: rest when Tile.from tile < from -> ([ tile ], rest)
+          | _ -> ([], tiles)
+        in
+        let before_rev, start, rest = prefix leading from old_window in
+        let rec suffix replaced_rev = function
+          | tile :: _ as after
+            when Tile.from tile > last.to_a && Tile.to_ tile <= old_to ->
+              (List.rev replaced_rev, after)
+          | tile :: rest -> suffix (tile :: replaced_rev) rest
+          | [] -> (rest, [])
+        in
+        let replaced, after =
+          if old_to = to_ && last.to_a = last.to_b then suffix [] rest
+          else (rest, [])
+        in
+        if start = from && after = [] then None
+        else
+          let stop =
+            match after with tile :: _ -> Tile.from tile | [] -> to_
+          in
+          let trailing_line = after = [] in
+          let plans =
+            Build_tile.window ~trailing_line ~doc:input.doc ~decorations:[]
+              ~from:start ~to_:stop ()
+          in
+          let plans =
+            if trailing_line then
+              plans @ Build_tile.gap ~from:to_ ~to_:(Text.length input.doc)
+            else plans
+          in
+          Some { before_rev; replaced; after; plans }
+  | _ -> None
+
+let index_retained host handles =
+  let rec index tile =
+    Hashtbl.add handles (host.key (Tile.handle tile)) tile;
+    List.iter index (Tile.children tile)
+  in
+  List.iter index
 
 let update t ?changes ?(block_wrappers = []) ?allow_block ~doc ~ranges
     ~decorations () =
   if t.busy || t.destroyed then invalid_arg "Doc_view.update: unavailable view";
   let length = Text.length doc in
   let ranges = Build_tile.normalize ~length ranges in
-  let input = { doc; ranges; decorations; wrappers = block_wrappers } in
+  (* Decoration constructors canonicalize empty sets to [Decoration.none]. *)
+  let plain =
+    List.for_all (fun set -> set == Decoration.none) decorations
+    && List.for_all State.Range_set.is_empty block_wrappers
+  in
+  let input = { doc; ranges; decorations; wrappers = block_wrappers; plain } in
   (match (t.previous, changes) with
   | Some before, Some changes
     when Change_desc.length changes <> Text.length before.doc
@@ -309,22 +384,32 @@ let update t ?changes ?(block_wrappers = []) ?allow_block ~doc ~ranges
       invalid_arg "Doc_view.update: change lengths do not match the documents"
   | _ -> ());
   if
-    Option.is_some allow_block
+    (Option.is_some allow_block && not plain)
     || not (Option.fold ~none:false ~some:(same_input input) t.previous)
   then (
     t.busy <- true;
     protect
       ~finally:(fun () -> t.busy <- false)
       (fun () ->
-        let plans =
-          Build_tile.build ~block_wrappers ?allow_block ~doc ~decorations
-            ~ranges ()
+        let edits = edits changes in
+        let work =
+          match plain_update t.previous input edits t.tiles with
+          | Some work -> work
+          | None ->
+              let plans =
+                Build_tile.build ~block_wrappers ?allow_block ~doc ~decorations
+                  ~ranges ()
+              in
+              { before_rev = []; replaced = t.tiles; after = []; plans }
         in
-        let pool = candidates (edits changes) t.tiles in
+        let pool = candidates edits work.replaced in
         let handles = Hashtbl.create (Hashtbl.length t.handles) in
+        index_retained t.host handles work.before_rev;
+        index_retained t.host handles work.after;
         let next =
           try
-            let next = sync t pool handles plans in
+            let dirty = sync t pool handles work.plans in
+            let next = List.rev_append work.before_rev (dirty @ work.after) in
             if not (equal_children t.host t.tiles next) then
               t.host.set_children t.root (List.map Tile.handle next);
             next
@@ -332,7 +417,7 @@ let update t ?changes ?(block_wrappers = []) ?allow_block ~doc ~ranges
             (try clear t with _ -> ());
             raise exn
         in
-        let removed = dropped_widgets t t.tiles (Hashtbl.mem handles) in
+        let removed = dropped_widgets t work.replaced (Hashtbl.mem handles) in
         t.tiles <- next;
         t.index <- Doc_view_index.build next;
         t.handles <- handles;
