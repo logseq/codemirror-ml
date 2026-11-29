@@ -1,0 +1,6 @@
+(library
+ (name codemirror_regexp_melange)
+ (public_name codemirror-ml.regexp.melange)
+ (implements codemirror-ml.regexp)
+ (modes melange)
+ (preprocess (pps melange.ppx)))
