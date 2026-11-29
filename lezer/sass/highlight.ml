@@ -9,7 +9,7 @@ let css_highlighting =
   let selectors =
     [
       ( "AtKeyword import charset namespace keyframes media supports include \
-         +         mixin use forward extend at-root",
+         mixin use forward extend at-root",
         definition_keyword );
       ("Keyword selector", keyword);
       ("ControlKeyword", control_keyword);
