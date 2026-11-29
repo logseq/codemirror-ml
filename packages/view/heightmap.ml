@@ -725,7 +725,11 @@ let update_heights map oracle force cursor =
             update right (offset + left.length + break_length brk)
           in
           if left == new_left && right == new_right then map
-          else balanced new_left brk new_right
+          else
+            let result = balanced new_left brk new_right in
+            if Option.is_some measured then
+              track_height map.height result.height;
+            result
       | Gap _ -> (
           match measured with
           | None -> estimate_gap map offset
