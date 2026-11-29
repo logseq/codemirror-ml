@@ -1,0 +1,10 @@
+(library
+ (name codemirror_ml_lang_python)
+ (public_name codemirror-ml.lang-python)
+ (modes native byte melange)
+ (private_modules complete syntax)
+ (libraries
+  codemirror-ml.autocomplete
+  codemirror-ml.language
+  codemirror-ml.lezer_common
+  codemirror-ml.state))
