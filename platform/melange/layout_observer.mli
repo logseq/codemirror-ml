@@ -7,5 +7,6 @@ val observe :
   (unit -> unit) ->
   unit ->
   unit
-(** Schedule work when either observed box changes or the editor intersects the
-    viewport. The return value disconnects all subscriptions. *)
+(** Schedule work on attachment, resizing, intersection changes, and scrolls
+    outside the editor scroller. The return value disconnects all subscriptions.
+*)

@@ -38,10 +38,12 @@ let rec eventually ?(attempts = 30) label f =
     delay 20
     |> Js.Promise.then_ (fun _ -> eventually ~attempts:(attempts - 1) label f)
 
-let with_editor ?(attached = true) ?shadow ?widgets ?extensions ~doc fn =
+let with_editor ?(attached = true) ?outer_style ?shadow ?widgets ?extensions
+    ~doc fn =
   let document = get (Dom.global_document ()) in
   let body = Dom.node_of_element (get (Dom.body document)) in
   let outer = Dom.create_element document "div" in
+  Option.iter (Dom.set_attribute outer "style") outer_style;
   let outer_node = Dom.node_of_element outer in
   Dom.append_child body outer_node;
   let root, parent =
@@ -425,6 +427,29 @@ let nested_wrapper_padding =
             "second nested block adds previous lower and current upper padding"
             (near (gap (List.nth blocks 2)) 4.)) )
 
+let ancestor_scroll () =
+  with_editor
+    ~outer_style:
+      "position: absolute; top: 0; width: 500px; height: 45px; overflow: auto"
+    ~doc:(String.concat "" (List.init 500 (fun _ -> "a\n")))
+    (fun ~document:_ ~root:_ ~editor ~content:_ ~parent ~view ~binding ->
+      Dom.set_attribute editor "style" "height: 350px";
+      E.measure view;
+      let layout = get (binding.Browser.Editor_host.host.read_layout ()) in
+      let outer = element parent in
+      let height = layout.viewport.bottom -. layout.viewport.top in
+      check
+        ("viewport is clipped by the outer scroller: " ^ string_of_float height)
+        (height > 0. && height <= 45.);
+      delay 50
+      |> Js.Promise.then_ (fun _ ->
+          let initial = E.document_top view in
+          Dom.set_scroll_top outer 250.;
+          eventually "outer scroller updates the retained viewport" (fun () ->
+              let bounds = get (binding.host.read_layout ()) in
+              bounds.document_origin.y < initial -. 200.
+              && near (E.document_top view) bounds.document_origin.y)))
+
 let run () =
   List.fold_left
     (fun work (_, run) -> work |> Js.Promise.then_ (fun () -> run ()))
@@ -439,4 +464,6 @@ let run () =
       replaced_selection;
       wrapper_padding;
       nested_wrapper_padding;
+      ( "external scroller clips the viewport and drives measurement",
+        ancestor_scroll );
     ]

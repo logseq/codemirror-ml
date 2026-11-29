@@ -44,6 +44,11 @@ external client_height : Dom.element -> float = "clientHeight" [@@mel.get]
 external client_left : Dom.element -> float = "clientLeft" [@@mel.get]
 external client_top : Dom.element -> float = "clientTop" [@@mel.get]
 external scroll_height : Dom.element -> float = "scrollHeight" [@@mel.get]
+external scroll_width : Dom.element -> float = "scrollWidth" [@@mel.get]
+
+external offset_parent : Dom.element -> Dom.element option = "offsetParent"
+[@@mel.get] [@@mel.return null_to_opt]
+
 external is_connected : Dom.node -> bool = "isConnected" [@@mel.get]
 
 type token_list
@@ -74,6 +79,68 @@ let view_rect box : Core.rect =
     right = Geometry.right box;
     bottom = Geometry.bottom box;
   }
+
+let ratio measured offset =
+  if measured > 0. && offset > 0. then measured /. offset else 1.
+
+let client_box element : Core.rect =
+  let box = view_rect (Geometry.element_box element) in
+  let sx = ratio (box.right -. box.left) (offset_width element)
+  and sy = ratio (box.bottom -. box.top) (offset_height element) in
+  let left = box.left +. (client_left element *. sx)
+  and top = box.top +. (client_top element *. sy) in
+  {
+    left;
+    top;
+    right = left +. (client_width element *. sx);
+    bottom = top +. (client_height element *. sy);
+  }
+
+(* Adapted from visiblePixelRange in @codemirror/view src/viewstate.ts.
+   MIT, Marijn Haverbeke and contributors. *)
+let visible_box window document scroller =
+  let scroll = client_box scroller in
+  let viewport : Core.rect =
+    {
+      left = max 0. scroll.left;
+      right = min (inner_width window) scroll.right;
+      top = max 0. scroll.top;
+      bottom = min (inner_height window) scroll.bottom;
+    }
+  in
+  let body = Option.map Dom.node_of_element (Dom.body document) in
+  let rec clip (bounds : Core.rect) = function
+    | None -> bounds
+    | Some node when Option.exists (Dom.same_node node) body -> bounds
+    | Some node -> (
+        match Dom.as_element node with
+        | None -> clip bounds (Dom.composed_parent node)
+        | Some element ->
+            let style = computed_style window element in
+            let bounds : Core.rect =
+              if
+                property style "overflow" <> "visible"
+                && (scroll_height element > client_height element
+                   || scroll_width element > client_width element)
+              then
+                let ancestor = client_box element in
+                {
+                  left = max bounds.left ancestor.left;
+                  right = min bounds.right ancestor.right;
+                  top = max bounds.top ancestor.top;
+                  bottom = min bounds.bottom ancestor.bottom;
+                }
+              else bounds
+            in
+            let parent =
+              match property style "position" with
+              | "absolute" | "fixed" ->
+                  Option.map Dom.node_of_element (offset_parent element)
+              | _ -> Dom.composed_parent node
+            in
+            clip bounds parent)
+  in
+  clip viewport (Dom.composed_parent (Dom.node_of_element scroller))
 
 let sync_attributes element previous next =
   List.iter
@@ -200,38 +267,13 @@ let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
     match (window, Dom.parent node) with
     | Some window, Some _ when is_connected node ->
         let content_box = view_rect (Geometry.element_box content) in
-        let scroll_box = view_rect (Geometry.element_box scroller) in
-        let ratio measured offset =
-          if measured > 0. && offset > 0. then measured /. offset else 1.
-        in
         let sx =
           ratio (content_box.right -. content_box.left) (offset_width content)
         in
         let sy =
           ratio (content_box.bottom -. content_box.top) (offset_height content)
         in
-        let scroll_sx =
-          ratio (scroll_box.right -. scroll_box.left) (offset_width scroller)
-        in
-        let scroll_sy =
-          ratio (scroll_box.bottom -. scroll_box.top) (offset_height scroller)
-        in
-        let scroll_left =
-          scroll_box.left +. (client_left scroller *. scroll_sx)
-        in
-        let scroll_top = scroll_box.top +. (client_top scroller *. scroll_sy) in
-        let viewport : Core.rect =
-          {
-            left = max 0. scroll_left;
-            top = max 0. scroll_top;
-            right =
-              min (inner_width window)
-                (scroll_left +. (client_width scroller *. scroll_sx));
-            bottom =
-              min (inner_height window)
-                (scroll_top +. (client_height scroller *. scroll_sy));
-          }
-        in
+        let viewport = visible_box window document scroller in
         let css = computed_style window content in
         let padding name = px (property css name) 0. in
         let font_size = px (property css "font-size") 14. in

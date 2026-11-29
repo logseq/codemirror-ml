@@ -34,6 +34,9 @@ val node_of_target : event_target -> node option
 val as_element : node -> element option
 val as_text : node -> text option
 val parent : node -> node option
+val composed_parent : node -> node option
+(** Follow assigned slots, DOM parents, and shadow hosts. *)
+
 val first_child : node -> node option
 val next_sibling : node -> node option
 val previous_sibling : node -> node option
