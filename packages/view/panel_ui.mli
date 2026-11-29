@@ -18,6 +18,7 @@ type event =
   | Click of string
   | Submit
   | Key of string option * Keymap.event
+      (** The optional name identifies a text field receiving the key. *)
 
 type t = {
   id : string;

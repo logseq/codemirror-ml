@@ -231,8 +231,8 @@ let target_field panel event =
   Option.bind (Option.bind (Input.target event) Dom.node_of_target) (fun target ->
       List.find_map
         (fun control ->
-          match control.field with
-          | Some (name, field) when Dom.contains (node field) target -> Some name
+          match (control.key, control.field) with
+          | Text _, Some (name, field) when Dom.contains (node field) target -> Some name
           | _ -> None)
         panel.controls)
 
@@ -253,24 +253,39 @@ let make_panel t model =
   let panel =
     { root; body; field_id = (fun name -> prefix ^ name); form; model; controls = []; listeners = [] }
   in
+  let submit () =
+    read_form panel;
+    ignore (emit panel Submit)
+  in
   let keydown raw =
-    if not (Input.default_prevented raw || Input.is_composing raw) then (
+    if form then (
+      (* View's dialog handler reads the legacy codes even for a composing or
+         already-cancelled event. A name-only synthetic key does not submit. *)
+      match Input.key_code raw with
+      | 13 ->
+          Input.prevent_default raw;
+          submit ()
+      | 27 ->
+          Input.prevent_default raw;
+          let event = Key_event.normalize t.keys raw in
+          let event = { event with key = View.Keymap.key_of_name "Escape" } in
+          ignore (emit panel (Key (target_field panel raw, event)))
+      | _ -> ())
+    else if not (Input.default_prevented raw || Input.is_composing raw) then (
       let event = Key_event.normalize t.keys raw in
       (match (panel.model.scope, t.view ()) with
       | Some scope, Some view ->
           Key_event.apply (View.Editor_view.run_scope_handlers ~scope view event) raw
       | _ -> ());
-      if not (Input.default_prevented raw) then (
-        if form && View.Keymap.key_name event.key = "Enter" then read_form panel;
-        if emit panel (Key (target_field panel raw, event)) then Input.prevent_default raw))
+      if not (Input.default_prevented raw) && emit panel (Key (target_field panel raw, event))
+      then Input.prevent_default raw)
   in
   panel.listeners <-
     listen body Input.keydown keydown
     :: (if form then
           [ listen body (Input.plain "submit") (fun event ->
                 Input.prevent_default event;
-                read_form panel;
-                ignore (emit panel Submit)) ]
+                submit ()) ]
         else []);
   panel
 

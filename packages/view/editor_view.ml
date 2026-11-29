@@ -497,7 +497,7 @@ and update_plugins t update =
   let styles = Editor_state.facet t.state style_modules in
   if t.current_styles != styles then (
     t.current_styles <- styles;
-    if styles <> [] then t.host.mount_styles styles);
+    if styles <> [] then t.host.mount_styles (List.rev styles));
   configure_events t
 
 and notify t update =
