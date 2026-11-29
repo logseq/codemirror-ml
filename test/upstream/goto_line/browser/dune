@@ -1,0 +1,17 @@
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (module_systems
+  (es6 mjs))
+ (libraries
+  codemirror-ml.melange
+  codemirror-ml.search
+  codemirror-ml.regexp.melange))
+
+(rule
+ (alias melange-browser-tests)
+ (deps
+  (env_var CHROME_BIN)
+  (alias melange-compile))
+ (action
+  (run node %{dep:../../../melange/run_browser.cjs} %{dep:browser_goto_line.html})))

@@ -1,0 +1,17 @@
+(copy_files ../webtest_commands_cases.ml)
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (module_systems (es6 mjs))
+ (libraries
+  codemirror-ml.commands
+  codemirror-ml.language_clock_melange
+  codemirror-ml.melange
+  codemirror-ml.weak_identity_map_melange))
+
+(rule
+ (alias melange-browser-tests)
+ (deps (env_var CHROME_BIN) (alias melange-compile))
+ (action
+  (run node %{dep:../../../melange/run_browser.cjs} %{dep:browser_commands.html})))

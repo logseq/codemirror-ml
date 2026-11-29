@@ -18,8 +18,8 @@ val window :
     precedence order and optionally rejects block effects from source ranks.
     Synthetic [Tile.Break] and [Tile.Buffer] leaves let an editable host
     implement caret behavior without encoding platform nodes in the tree. Set
-    [trailing_line] to [false] when [to_] is a physical line start already
-    covered by a retained suffix. *)
+    [trailing_line] to [false] when [to_] immediately follows a rendered line
+    break and the next group owns the line and any points at that boundary. *)
 
 val gap : from:int -> to_:int -> Tile.plan list
 (** Emit a gap tile when the interval is nonempty. *)

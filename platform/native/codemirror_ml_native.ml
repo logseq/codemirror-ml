@@ -6,6 +6,7 @@ module Input = Input
 module Surface = Surface
 module Host = Host
 module Editor_host = Editor_host
+module Editor_panel = Editor_panel
 module Editor_render = Editor_render
 module Fake_host = Fake_host
 module Layout_shaper = Layout_shaper

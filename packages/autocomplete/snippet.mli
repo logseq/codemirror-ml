@@ -120,3 +120,48 @@ val update :
     then invalidate if any explicitly selected range is outside every
     occurrence of the current field. Supply [None] for omitted selections,
     including when the host only maps its previous selection. *)
+
+(** Editor integration. The annotation key is shared with the completion
+    controller so custom snippet callbacks publish the picked candidate. *)
+
+val apply_template :
+  ?picked_completion:'completion Codemirror_ml_state.Annotation.key ->
+  template ->
+  state:Codemirror_ml_state.Editor_state.t ->
+  completion:'completion option ->
+  from:int ->
+  to_:int ->
+  Codemirror_ml_state.Transaction.t
+
+val snippet :
+  ?picked_completion:
+    (Codemirror_ml_view.Editor_view.t, 'node) Completion.t
+    Codemirror_ml_state.Annotation.key ->
+  text ->
+  Codemirror_ml_view.Editor_view.t ->
+  (Codemirror_ml_view.Editor_view.t, 'node) Completion.t option ->
+  from:int ->
+  to_:int ->
+  unit
+(** Preparse a template and return an application callback. Use [None] as the
+    candidate for programmatic insertion. *)
+
+val snippet_completion :
+  picked_completion:
+    (Codemirror_ml_view.Editor_view.t, 'node) Completion.t
+    Codemirror_ml_state.Annotation.key ->
+  text ->
+  (Codemirror_ml_view.Editor_view.t, 'node) Completion.t ->
+  (Codemirror_ml_view.Editor_view.t, 'node) Completion.t
+
+val active_snippet : Codemirror_ml_state.Editor_state.t -> active option
+val has_next_snippet_field : Codemirror_ml_state.Editor_state.t -> bool
+val has_prev_snippet_field : Codemirror_ml_state.Editor_state.t -> bool
+val next_snippet_field : Codemirror_ml_state.Editor_state.command
+val prev_snippet_field : Codemirror_ml_state.Editor_state.command
+val clear_snippet : Codemirror_ml_state.Editor_state.command
+
+val snippet_keymap :
+  ( Codemirror_ml_view.Keymap.state_binding list,
+    Codemirror_ml_view.Keymap.state_binding list )
+  Codemirror_ml_state.Facet.t

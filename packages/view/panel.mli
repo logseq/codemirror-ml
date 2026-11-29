@@ -48,3 +48,43 @@ val covered_margins :
   bottom:'owner surface option ->
   'owner Scroll_layout.covered option
 (** Only panel groups inside the editor occlude its scrollable viewport. *)
+
+module type Backend = sig
+  type node
+  type host
+
+  val same : host -> node -> node -> bool
+
+  val sync :
+    host ->
+    placement ->
+    container:node option ->
+    previous:node list ->
+    node list ->
+    unit
+  (** Reconcile one mounted group in facet order. An empty desired group removes
+      its previously mounted nodes. *)
+end
+
+module Make (Backend : Backend) : sig
+  type panel = {
+    dom : Backend.node;
+    top : bool;
+    mount : unit -> unit;
+    update : Editor_view.update -> unit;
+    destroy : unit -> unit;
+  }
+
+  type nonrec constructor = (Editor_view.t, panel) constructor
+
+  val define : (Editor_view.t -> panel) -> constructor
+
+  val show_panel :
+    (constructor option, constructor option list) Codemirror_ml_state.Facet.t
+
+  val panels :
+    (Backend.node config, Backend.node config) Codemirror_ml_state.Facet.t
+
+  val extension : Backend.host -> Codemirror_ml_state.Extension.t
+  val get_panel : Editor_view.t -> constructor -> panel option
+end

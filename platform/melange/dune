@@ -1,6 +1,7 @@
 (library
  (name codemirror_ml_melange)
  (public_name codemirror-ml.melange)
+ (private_modules editor_coordinates)
  (modes melange)
  (preprocess (pps melange.ppx))
- (libraries codemirror-ml.view codemirror-ml.style-mod))
+ (libraries codemirror-ml.view codemirror-ml.style-mod codemirror-ml.w3c-keyname))

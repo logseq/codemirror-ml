@@ -84,13 +84,17 @@ type 'a comparator = {
 
 val compare :
   ?min_point_size:int ->
+  ?equal_value:('a Range_value.t -> 'a Range_value.t -> bool) ->
   old_sets:'a t list ->
   new_sets:'a t list ->
   text_diff:Change_desc.t ->
   'a comparator ->
   unit
 (** Compare coverage across the unchanged portions of [text_diff] and report
-    differences in new-document coordinates. *)
+    differences in new-document coordinates. [equal_value] defaults to
+    [Range_value.equal]. It must consider each value equal to itself, as
+    physically shared chunks may be skipped. [bound_change] also reports changed
+    point boundaries under equal coverage. *)
 
 val equal : ?from:int -> ?to_:int -> 'a t list -> 'a t list -> bool
 (** CodeMirror's point-span equivalence for two groups of sets. *)

@@ -9,8 +9,8 @@
         "file": "test/upstream/language-data/test_language_data.ml",
         "binding": "cases"
       },
-      "scope": "The pinned package registers no upstream tests. The shared contract suite verifies all 143 catalog rows and typed requests, all declared names and extensions, all 8 filename predicates, fuzzy discovery, and deferred loading, caching and retry with a fixture.",
-      "gap": "Bundled parser installation is verified in a separate suite."
+      "scope": "The pinned package registers no upstream tests. The two shared contract cases verify all 143 catalog rows and typed requests, discovery, deferred loading and retry, all 110 production legacy smoke trees and language names, 11 EditorState trees and comment metadata samples, second-line indentation for 8 multiline samples, and typed unavailability for all 33 modern descriptions.",
+      "gap": "The 33 modern descriptions across 21 language packages still need providers. The typed API represents JSON-LD's null comment configuration as absence. Other legacy tokenizer and parser deviations are tracked in the Legacy modes parity matrix and the legacy mode coverage ledger."
     },
     {
       "package": "lang-java",
@@ -308,8 +308,15 @@
             "cm6:5ce2cedf95057791134e7e81baa879a0dbd8a9e61c376ea33e83e8671590bc00",
             "cm6:2c19f42242dd2c511e224110d0fe8e2d649d461c1985b2e7c736d5517b041393"
           ],
-          "status": "blocked",
-          "reason": "The remaining cases use live browser offsetLeft values as the bidi reference."
+          "status": "covered",
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/upstream/view/bidi_browser/browser_bidi.ml",
+            "binding": "cases",
+            "key": "title"
+          }
         },
         {
           "cases": [
@@ -514,26 +521,185 @@
             "key": "title",
             "name": "resolves auto isolates as a whole"
           }
+        },
+        {
+          "cases": [
+            "cm6:7d1415f40c3c2586659fe8bcbba8586f223163ebe1bc16ede22b462e15b2ee8c",
+            "cm6:139970756de96e0b694598529a9c3dc70f2f3f04af5c200ef2bbdb54eb5833d1",
+            "cm6:58ceb640d680bf2be6a9e67c8c9bd92d581f6496172e8e4858275110caecc682",
+            "cm6:5c104e7cf9959c7b6035c447c9fc3ec43115a454602a2914e7a41410e0151419",
+            "cm6:38a400c0a66e240121bfd43be64ea7f5e1f05db7fb0226e6eb2fa437efa1891a",
+            "cm6:0155446f4c039022317f74c88db89201ee49dea1f84cf8d484f360b2db03c7d1",
+            "cm6:b604f71e255690b65c359e67ff88423bc62ee48e31a47d0d346592c27d7aab3b",
+            "cm6:4b96c95ca390499337bb4a0035f172c8da8c652066beab0e09b8e109e164efd0",
+            "cm6:b892af0ebf4a0947a2352d36b57eb9ed187a0b465e2aa8dde32cd5016e211abc",
+            "cm6:ad015b6fb0a39aa6d095199f1c5f5d5ed3f6edebc1b4d881fa9130370ee7ab55",
+            "cm6:e3f98ee8dac6eb2a65ae7091e78be92af934e33dcdf04c400e67a61d7b0f979b",
+            "cm6:ed4023518595498ef9f05c388533b07da92179c6a9e394ae74c7a5bda229db2d",
+            "cm6:2a143e44cf26a040ff2c62ac3ee1d227ace2196c42c08f240e7b69854ff0d13c",
+            "cm6:906dc70f4447043070fbe5b73d82a5be1610b396373b2b53543fed9a7956daef",
+            "cm6:ebf7babcaa57fbea265c81594641953a7c9ffe26366aee7d05b4f3307b80cc1f",
+            "cm6:6af5ebe2e9bc5ec2d55a82a0aed86012c343f9ba88d410c835913d3e2eba0321",
+            "cm6:b5436370b7a972da13d39cf1bd6b33fa6c8edb71e50f5f79e9ef8726e2f87794",
+            "cm6:6f9f2a59303454a75d09f210e47b1c999a9ad12e31c9d8780492e63e156cf424",
+            "cm6:d3f43efe5304755eefb7bb355939f0664286dfb8620f7b08a722315241608c15",
+            "cm6:8005650a73f0bfcb3d1a51890b8cfe35d73ec915e8317c2ddfa79229be82a618",
+            "cm6:c4340e38afa1e1ea999021832aa6ddfc95a099b4e09d1272f998b79af4382623",
+            "cm6:ef3974d882235a76d392191f5391446acf96affa5ddf13b98673aaa49a861b3b",
+            "cm6:0802035aa28adabfbc6cf9e3cd10199585f28d0f7d62046ad7215f328fe0f935",
+            "cm6:d8c74cf0f4870d711f6ccc2bfe81570fc79bbdd3cdb3e36d6267c6968a821365",
+            "cm6:15ef652c6848c3f8ffbe99e47cf5098573ab2b9f63866a776ea515a0455803c6",
+            "cm6:963f7d37f4ddcd887c6e95cc2bd8f99977955200f34dcb81b7cca84a465b7f79",
+            "cm6:6254b60fde5714c637597590dd16a6cd69dc209ff8d85cf0cab1a05e828e811b",
+            "cm6:2c41f06797a7165606dbd56fa7b1b60fd204ba87d5d7ada43c56ad47d064313c",
+            "cm6:04df33884c4dc9e4eb4bd7f9ff321e5bb1991828ec6132284369d3f9d4f88ee8",
+            "cm6:dfb9d51668333c950af4a99281cf0ca939a42164df775b7f3f6203d0b67b0c31",
+            "cm6:bb149a45621917965d2d842cd495fa55ccd1054cc550401736e27bf6b4732145",
+            "cm6:98a174e5f48574387b921141dc9dd1f6623567891d0c3293dcdadccc09fdc6d9",
+            "cm6:9992f72a5fa81dde34d73f9d6172e07db9c0b2111c10b05324c128a4c7c69243",
+            "cm6:ba2e1634a40ed0d18513163ff1e9e6ee8f2ad51fe78e5575df0ba28ce24cc1f9",
+            "cm6:1440150162d88a8f777554abfe284b7244812898750c278815bb84cc6ba76fb1",
+            "cm6:a165b13f01edd04f60393fedcfd3235782cb409c3a00e45860bbaa982097a330",
+            "cm6:5db47c7c3609bd9c943870955bb4f178f72c3dea2cf00c3ba82204d9d374c5ec",
+            "cm6:b218af1d4b49b8749775978bb37a1ce73e08ca3ab9a0c4e2bc930716b9bcbe5d",
+            "cm6:83945a912e1dcfd85dfc7470fe58ce7fd8fc25147373658eda9ad5f58b5e3133",
+            "cm6:4bae0e71d6e9bc726a653b8e2954a4ef91c0173b98b373bd9e15552fe3cb402c",
+            "cm6:57d5c9c93e52836eb1889d3540a5fc264268949ca08fdb1038912c47041656cf",
+            "cm6:b571ace09ad7f68a41391cc181349463309b9ffef4f6fa9ebf859eee3b7d5f76",
+            "cm6:ad5f923a9fcb287f013abbd58e1d5e8cdaa6983a258a7be5aef0389d10b88468",
+            "cm6:0a68a24da447f731ed319ba4ed13d2a352d87afdbe38d97789c7457fdde5ebee",
+            "cm6:5d1367ed9b32d3423baa50c3aafc0c0a6409cb01983765156b8ed146e95e58a7",
+            "cm6:6a63d5ba0bedd56a15fab6a9c67fba729c532861b4461d2733287d4abd9ec5c3",
+            "cm6:8b0edf9e5444f887384b1c5d99794ac2a14b082e82924bb262791bd9ee7bbf04",
+            "cm6:997cc92ed9ac03706b67c56ac561e435b64065d353fe6ccd188b0d6ee04626f4",
+            "cm6:5d5a172f9bd23c1f88b69a1135916667e363c1892ab75d7cdd244e1b507516f1",
+            "cm6:4fd0a0ae6499c5347fd188bb7ec5251fc0341564a2ed6af2ade420f84621d9b3",
+            "cm6:8ed982e454f997004498b0b3195deb81792df5f3502d094fe15265b9c783d718",
+            "cm6:d0cfb3b2642edea397b748ad020181c64f632388531e395b8baf5d0b304e6e0d",
+            "cm6:3a15741535a70cbffe0ddaaa1140e9c5fa00bc97f06460a935e1d185a784346a",
+            "cm6:4d0f06650848438b6443c8f9facfdf5da9e3bf33859c677566c5e51b3dca41b9",
+            "cm6:57e9a75a2544baf2a62de03373b8d703ed31a4b54e4544418f0eed52bf60b0d6",
+            "cm6:0589fc3747a64a784eb75fa35f095b371a84cbd3fcb0bb20d0597aebe23e6fbc",
+            "cm6:52fbf95c5e94a56e2951e4d1a683c381206a99954034d0f9a43b84e084a6a4c1",
+            "cm6:d151334c6aafe593495ad915143d5e376adfecc13dcfa99512e3f140146c5bcc",
+            "cm6:592b2b6041a500b4208b856e6328d23e46c36d0ecb719c9a4425d7ecfd75656d",
+            "cm6:697e68592f95fcb3f5943d0749bdb6b668a7fd8baa02dc761550b687fa1ba3ab",
+            "cm6:f41e47249143f444904cbee14bdfa5458a25f34de1dfaf9fbc970405e674a139",
+            "cm6:c35623f00c95071ba1b42b257414e015d024a04c5cfbfc94aa8458c569077ad4",
+            "cm6:c5fa9c32898a69abb500f10d4c123f8de1e271c90218bdffd15311b3db8227ea",
+            "cm6:e1390ff987f26d9a4ecb2dd350063a022bd1ba45546997e4883fa3fcac8c4cc3",
+            "cm6:5d8f46b61383c8a8880cdf27b724a411d9b11917b9c9c96b07c7be47257b95db",
+            "cm6:936ff55e69d2705afadddd9ef5998c9ad707bf8cd91c0a145cf3be585ae203a9",
+            "cm6:fc693e97e3b4e3b7c3e4a292b5ab55b3f6db88bec785cbdaedd4cd091270d92b",
+            "cm6:fa94e7644b3c2db304d1570ef1dbf9602bc2a01a3085ade60f446be09c2dd436",
+            "cm6:bdadd3092ea862bcf2206669961d6c5c6357af8b853a5730702a6af23335f13a",
+            "cm6:dff1428a89c9522872acfa48596c425b7a550d410bc09eaf8fcd4a541d1f6753",
+            "cm6:b1c6501870372b69e5154154cc8a3b19e65ebbcd8ecda17c398cb2b64b052e87",
+            "cm6:0ca56753d61c3eedd18a0cdfeb330955dc9023f5be901e91eac581000bfea329",
+            "cm6:4c42cb31a42b8bb0c8e036d9a305783da6b0a926b3a91c1f6788bf5c3d5d6284",
+            "cm6:e8e48226b16aba914bcfdd6565de1d280f7009b001b8ce54b92e8767b0be821c",
+            "cm6:4d6df26e69f9b951da265cd582b93cf7224726684e3f0acd4994bfa0379e807c",
+            "cm6:42d86f5f7eb2932066e4ca0300da2af2bb7cb8c584e8eb6f6070252eee694726",
+            "cm6:e85fdd4b0d423a697316ae45fbe9f4e818d333aee6ee37a2a18afed51854b6ef",
+            "cm6:2e1bc94447d9036fea7980957b60d8da86cff1eda44b7267e5eae4283796ac03",
+            "cm6:9fc3f17a88e2d9a06f60d259d62d7e415491085f7a985a2c4bb47a53705e6451",
+            "cm6:5aac8bf1d62b157889600acaaea2a93179ea0ad471fdf4553fa3c81c9d7b7c78",
+            "cm6:c29b94aba01b7374912d15ef6117bcf941f1265aabe30e3cfff41c1e76631110",
+            "cm6:d2bd538b34fc56cc5bc54754423f80bb0869e21eb58d11627f07599e21e310fd",
+            "cm6:67cb39dc461da7e85d45e8eeffa7e01eac898aab9b225a14320efe4a6e3ceace",
+            "cm6:42e602ac2355b7e29d237cba8a60f80968efa0f360638ffc7d230eb19db2e479"
+          ],
+          "status": "adapted",
+          "reason": "Exercises the shared visual motion algorithm and grapheme fixtures without browser cursor events or layout.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/bidi_cursor/bidi_upstream_cases.ml",
+            "binding": "motion_cases",
+            "key": "title"
+          }
         }
-      ],
-      "review": {
-        "reason": "Executable adapted registrations use imperative or parameterized test runners. The exact upstream-title mapping is recorded in docs/view-web-case-coverage.md.",
-        "files": [
-          "test/upstream/view/bidi_cursor/bidi_upstream_cases.ml"
-        ]
-      }
+      ]
     },
     {
       "package": "view",
       "path": "test/webtest-composition.ts",
       "commit": "139478818ccfd18b2625d3b6a7e5449087065225",
-      "claims": [],
-      "review": {
-        "reason": "The display-free input fixtures combine parts of browser cases. Identify the exact upstream IDs, a named fixture for each distinct adaptation, its retained assertions, and the missing browser behavior.",
-        "files": [
-          "test/upstream/view_input/input_composition_test.ml"
-        ]
-      }
+      "claims": [
+        {
+          "cases": [
+            "cm6:f74a656cef29ce2a418635e86021e365d8c488813b811762dd0dfbb1bbd7b67b",
+            "cm6:6a7f06c95b9e97215feea65d9d447c699a611bf07cbafa18ffd76f02216f8164",
+            "cm6:be50ebf7b66819666d0aa75fc3c4c571994a0338051be9f0eaef77da90e3a32c",
+            "cm6:1648318241325c061dd9ab1c0f4b6813ba763115ac62fa2d73b3c2be01e747b2",
+            "cm6:2007e711a3806db2f8b6d40b1a3c6cc63138ecaee17720200449d43a6ddf07bf",
+            "cm6:4b192aa77e17fe8125fa9b23087bd2ee4fa856d5bc61ddc69adf0276a101479c",
+            "cm6:b553e84444c252c7a1824d2b1ba62e23f84824d7fd9db04b4c86e805be985858",
+            "cm6:f38c966579bf6d81d91853a4ed256eae4ecc430c7437b868fe65344d7414a992",
+            "cm6:c25a9cba1c9a3f5342db49da1530fe3c4f1ff048fa00a6a8da7c8970bb2be271",
+            "cm6:34c1e2bc683068d931388b4f06998be8d10d92ee4a8b9de6632aab0221c558f1",
+            "cm6:b7ab1960e441745d44c66f210b3eb2e911777237e0a489b3a4797a9b0f2e43bb",
+            "cm6:0c4e9e14a25cd4b478feaf42a4c5bec5984dbbf950f0e6569fa86c7911b704ee",
+            "cm6:2c6d11f9b83a6d655c32d2b664b7a1f82159188cb3e6ab781ec5e193044e4198",
+            "cm6:e25c6daad92d5dcc4768494b25221fd58280a28b94782ef9302c2a86c862e3b9",
+            "cm6:260838e8b988aee58e04e001b9ad5ee7126c83714f24f2770c05f41afea9cdbf"
+          ],
+          "status": "adapted",
+          "reason": "Uses synthetic CompositionEvents and real Chromium text/selection mutations against retained EditorView. Chromium selection and applicable native text identity are asserted.",
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/melange/browser_editor_input.ml",
+            "binding": "composition_cases",
+            "key": "title"
+          }
+        },
+        {
+          "cases": [
+            "cm6:510da7ceeb0e76cfd31cb3046a373d9b59e198cc81554a7887e74df75abab2af",
+            "cm6:5dc3d3e33acd0a075da492bb8298e5658af75a4cde61dcef8112d1f6ca8d18a6",
+            "cm6:5e45bfe82bbb9205500601c74f9c2ba9e8cbbb20def940d992c48447a558c63b",
+            "cm6:e4f18cb2cef1a5f9e97645b590b9e889c34f925239cb43d984b13179c425ecf6"
+          ],
+          "status": "adapted",
+          "reason": "Checks continued composition and final State with normalized input and mapped offsets from the fake host. Native DOM parent identity through line changes is pending.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/editor_input/editor_input_cases.ml",
+            "binding": "external_change_cases",
+            "key": "line"
+          }
+        },
+        {
+          "cases": [
+            "cm6:f8efd9d2dc5f572b083112b2268060c6a0b76ea4c7e98467eefbf8294913506c",
+            "cm6:563440ea2c5bf43d397af2daa36f495d39e41d92c5e7831586dea870e8997047",
+            "cm6:c649ad3f9fd5a345cf8edfaeb65234322ec211944d673912ee998a31b4e230a9",
+            "cm6:2b33d271e4d11292c9741388c9ed7603f547eb37a7122f8af804768b57a0a068",
+            "cm6:1bb485d04ea91c60c69728bf2fe321021bf937d9575335074142302482e6dc56",
+            "cm6:0e472e5bc577a161de3c2b75084918447f2953a254e6e2d914fe21bf6b51224c",
+            "cm6:62900b3be6feaf306069779989ef5f7e3dea9310283f30556a6e04c2b49c7722"
+          ],
+          "status": "blocked",
+          "reason": "Requires preservation of the active native composition text and its ancestor chain across mark, token, or widget boundaries."
+        },
+        {
+          "cases": [
+            "cm6:068c70683b4f410e00c03387c3c5e2498c8fe68009d60391bea5be6a6d883d91",
+            "cm6:2c6b4392b4217c63cfbb8c05684f07ab6b32963ac892d7a11f7646547e7218a0",
+            "cm6:af629d20ee33b13851b1d035283ebaccb3df1e9dd92daee22f288b05b5aa9f2e",
+            "cm6:15d7c6f9cd2d377a94ed3bdafbc48a653f3f2a713e45c7289fdf1f51721f9c4c"
+          ],
+          "status": "blocked",
+          "reason": "Requires retaining the browser-created wrapper or moved text ancestors through composition updates."
+        }
+      ]
     },
     {
       "package": "view",
@@ -573,8 +739,15 @@
             "cm6:cb2e6716510e97b479714f2cdaefe7ca55b7e12796253923fe8c460d1a9fb895",
             "cm6:3dd50d97b1113d084b6ee0f77579226290b7048efc60da101511b4efea43cd24"
           ],
-          "status": "blocked",
-          "reason": "Requires glyph boxes, browser hit testing, wrapping, bidi layout, or inline widget measurements. The hidden-panel fixture also needs browser panel mounting."
+          "status": "covered",
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/upstream/view/browser_coordinates/browser_coordinates.ml",
+            "binding": "coordinates",
+            "key": "title"
+          }
         },
         {
           "cases": [
@@ -602,8 +775,15 @@
             "cm6:869a0d07e608dd55be3b939040db21cd2c1a8b6b6170a71bf32600eb8d571ade",
             "cm6:b75fe872dab56422fa298f481cd841f03aef8135cd39ab25bec4aa41ef1c400c"
           ],
-          "status": "blocked",
-          "reason": "Requires computed editor and per-line CSS direction."
+          "status": "covered",
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/upstream/view/browser_coordinates/browser_coordinates.ml",
+            "binding": "directions",
+            "key": "title"
+          }
         }
       ]
     },
@@ -611,29 +791,70 @@
       "package": "view",
       "path": "test/webtest-domchange.ts",
       "commit": "139478818ccfd18b2625d3b6a7e5449087065225",
-      "claims": [],
-      "review": {
-        "reason": "The display-free input fixtures combine parts of browser cases. Identify the exact upstream IDs, a named fixture for each distinct adaptation, its retained assertions, and the missing browser behavior.",
-        "files": [
-          "test/upstream/view_input/input_composition_test.ml"
-        ]
-      }
+      "claims": [
+        {
+          "cases": [
+            "cm6:c346b038585520ec121fec23a1f503e7c90dedf7b096cae9a3daa51e5f44dc72",
+            "cm6:5954971458013f4dee9b2a34a8afb8aa899f27156011dd488b18fa2f6a4213e9",
+            "cm6:3c1f740c6b969c5fff612133a3fcfe27b7c51240d3c37ec2d8374aff2e207409",
+            "cm6:e1a6d4ff5f4ae1bbd64ef66f1bfdf375a4e5e6bbbb50481e669873b9318c8b6d",
+            "cm6:3877d19e3f3d10c823d129b597374527c2b96b2da0e48d20dd0238023b70a214",
+            "cm6:ac0c1aa83f0a13de9a0ca53a31ea9844a5d32a120827a6555dc546281d532b6a",
+            "cm6:2576d8bd93d5b7e63e5d7310515a528c225cca8a3afbf9b3c8d1301edd21ea0d",
+            "cm6:33289f7cf38401ffaba08ed123a9f93a72d08b2a5e8a2b3fdf4fffc0e1c3d1fa",
+            "cm6:d2d02600b4cabbda6c854d7274129f828fabfb4be2918f658336d5f4bcb85500",
+            "cm6:77887c4e2d514475580307abb54d867e5bf2a64033f883f41f04fd32a817b4fc",
+            "cm6:67b5c7aab0b5d6215e8479de31368aff3478d7e40b050ad92d507626bd1c187c",
+            "cm6:8c900d99576ccb9dbfe2b5ea82756a3b157dc950cb108cc16484092034b959fb",
+            "cm6:8e42aa167f83ecb3ee5f0fd4bf031010f72968391ce27cf122b796cb42913882",
+            "cm6:833bc1edbe09f7b141e0da564bb4d57925e46e931d989c84efc03951a9f95abf",
+            "cm6:2db1c77248961ca99cfc2580982710a8006fee0bc1c071666f24c9e3b770ef2b",
+            "cm6:d272395bb6ca1c336a3d293ed5887e2b363ae8afcbe6f1c833891d5959d3e25c",
+            "cm6:5830a3394ea3abe5b325ae216c6f1851ade7bdad12926a4e0572d0279dd7cbdb",
+            "cm6:eb919573fa16b3bce75993419fa1a838ca877b418dabe4c35d0777c2f8ae07e5",
+            "cm6:005b613cc8f886e978eeb814988646295d801b71c0cfc0cdf5968cc12f3b14de",
+            "cm6:d64c6b8632fb8a238c38b6fed1ebb5698003bf6b3537df13df094fe47385c723"
+          ],
+          "status": "adapted",
+          "reason": "Uses real Chromium DOM mutations and retained EditorView listeners, with synthetic input where needed.",
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/melange/browser_editor_input.ml",
+            "binding": "dom_cases",
+            "key": "title"
+          }
+        },
+        {
+          "cases": [
+            "cm6:f48e3e70a901b05de8a08b456126497389dddadb364a63f0e12f008ab31ebb61",
+            "cm6:10b7ff1a2054e05ed7676545184401628529be10971e1c4954e768f878167a79",
+            "cm6:292d48a3ae7a05402844d317577bf2cd91c1e073a4500f722f863b08b6553ab7",
+            "cm6:1368a784ebe00b648cf84cb2ff13e998917c26e8e9711d90e99bb9f254b11b09",
+            "cm6:31b5aa73119e3ad13beb7ce40e7c2906171d9de43518668a8148f590ce68fdd1",
+            "cm6:3c7566806349ab29b924d341e5ff134df7d1eb42e77238aa941467e867dc7913",
+            "cm6:429980b38feefbd494c63a1ec85230b11e2da5a7b5170f40890703d69cd50738"
+          ],
+          "status": "adapted",
+          "reason": "Uses real Chromium mutations, reader and renderer with the shared State transaction adapter. This fixture drives the adapter directly.",
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/melange/browser_dom_reader.ml",
+            "binding": "cases",
+            "key": "title",
+            "prefix": "DOM changes "
+          }
+        }
+      ]
     },
     {
       "package": "view",
       "path": "test/webtest-draw-decoration.ts",
       "commit": "139478818ccfd18b2625d3b6a7e5449087065225",
       "claims": [
-        {
-          "cases": [
-            "cm6:c63ea82477876b4e0dfce78b4c5300d21717c78dd372e4a5c94bf9714978c2df",
-            "cm6:7c7ea0b4000d0d6838d1e46c80ce8e1223e181181bb6ee5bfcaf9924507c522b",
-            "cm6:1fb8056675762ef8cda52f35fd5191ea50daa34bfb1490ff847744a12dc9e6e5",
-            "cm6:025b7acf91f756601f95e9a02d5eb7adbddf70d0c6be27e1458e7ea40e1f4b35"
-          ],
-          "status": "blocked",
-          "reason": "The remaining cases use live browser selection points or measure CSS wrapper padding."
-        },
         {
           "cases": [
             "cm6:5b09b05abf125d1ce200e02864e6fdc8b96ed069ac07a05b125495c354813aee"
@@ -650,15 +871,297 @@
             "key": "title",
             "name": "properly updates the viewport gap when changes fall inside it"
           }
+        },
+        {
+          "cases": [
+            "cm6:c63ea82477876b4e0dfce78b4c5300d21717c78dd372e4a5c94bf9714978c2df"
+          ],
+          "status": "covered",
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "widget_side",
+            "key": "title"
+          }
+        },
+        {
+          "cases": [
+            "cm6:7c7ea0b4000d0d6838d1e46c80ce8e1223e181181bb6ee5bfcaf9924507c522b"
+          ],
+          "status": "covered",
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "replaced_selection",
+            "key": "title"
+          }
+        },
+        {
+          "cases": [
+            "cm6:1fb8056675762ef8cda52f35fd5191ea50daa34bfb1490ff847744a12dc9e6e5"
+          ],
+          "status": "covered",
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "wrapper_padding",
+            "key": "title"
+          }
+        },
+        {
+          "cases": [
+            "cm6:025b7acf91f756601f95e9a02d5eb7adbddf70d0c6be27e1458e7ea40e1f4b35"
+          ],
+          "status": "covered",
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "nested_wrapper_padding",
+            "key": "title"
+          }
+        },
+        {
+          "status": "covered",
+          "cases": [
+            "cm6:04dea405e8c845f5494b385507def6059af2ae28bce1bb1c7246aa667c45104d",
+            "cm6:07c7ee1d0bc3b306427a5b642885254b2230f7e8a329ad67f28f3f7663c54ed4"
+          ],
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/upstream/view/retained/browser/retained_browser.ml",
+            "binding": "tests",
+            "key": "title"
+          }
+        },
+        {
+          "cases": [
+            "cm6:6906a361edfbebc6ca26082d4a513a6fcb09bd37520672839eee8242c3ede410",
+            "cm6:f211aaa3ed5175c384682bd617b861a18a480d54691644da6718adbe8d6bc81e",
+            "cm6:3085b6d22b5d42b6006c9b7c1de74569ca787379808d9fb556c26a75ea4f0285",
+            "cm6:f64c12dc0574c48d266e50e6fee17a6247bdde5e48777220ef04f327d5a7cf37",
+            "cm6:d34b05d3381b5fa8cd17f7819fa89791ea1ff8251bffe070908fec366634190e",
+            "cm6:749b920005730dfe62ed28dd44e52f40461b0ba1d0273c191402d7e9221a2226",
+            "cm6:14a774fecc8283fbd2a564c2bdc200281a08e5305da1da08eb3c015f59c50127",
+            "cm6:425b2711f5a197fb855cb71a81719ab8d3bd1f4ffe4fda6691fcf268a72fa631",
+            "cm6:021526be7a43d42f4889f639371d9eeab4bc56cc0b54ef07c7005f8127f2881e",
+            "cm6:1b3148b8fa206bff6c594a529e9d52ce016d3b414c300e1ec4b0dcac1fbb943e",
+            "cm6:f68ce43d60631e8fb8093827a63d3c058d496b007ade560423eb3db47266af06",
+            "cm6:6f7d525b5152a84a2dfa19a7210657fd012cbde84279ff695f47c4c7efc8631e",
+            "cm6:0395458546b2ab54ea91a19f104322c7560f5ed0c41648c589e3b315432bd953",
+            "cm6:d1ffa3eaf8017f8d4932846b5e74df906bf60cdadd2b4e2c7d662523ecb01190",
+            "cm6:91b197f294475cd75a3dfd322d3fec021efad1c5285a3922a2db3d712d15f371",
+            "cm6:183661caf69aaec465cc5765e6452e55509506c9ed99b7ed55cb1628d127e054",
+            "cm6:d496b86e7c705c63e500ff8f12c290e59305b51b144fe9eb41e1f847382f76bc",
+            "cm6:1cd90566782317edd4814c22fc0404adae59e11edb2c355f1d9230e1958950e9"
+          ],
+          "status": "adapted",
+          "reason": "Checks retained rendering with portable host nodes and explicit geometry in place of browser DOM and layout.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/doc_view/test_draw_decoration.ml",
+            "binding": "mark_tests",
+            "key": "title",
+            "prefix": "EditorView decoration "
+          }
+        },
+        {
+          "cases": [
+            "cm6:f1329dccba52ff33bbe932c94a9d69a83c503665621d04c75bc0aadce430101a"
+          ],
+          "status": "adapted",
+          "reason": "Checks retained rendering with portable host nodes and explicit geometry in place of browser DOM and layout.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/doc_view/test_draw_decoration.ml",
+            "binding": "random_mark_tests",
+            "key": "title",
+            "prefix": "EditorView decoration "
+          }
+        },
+        {
+          "cases": [
+            "cm6:39e3c19ca8961a89178fe13482fc9c8c57ffe04dacdbd173ba678704191669f9",
+            "cm6:b24c336f9709b2ee601d316824c87a0e1754a1bb3161fad0e993636b130630e5",
+            "cm6:b579df4c6766237439d22f98052ea36637445d118d319a656dac509b1edbb012",
+            "cm6:b3afb36049dc10113438cae3f4dcb9bdfa15b7b68f0199dd80900831e3ac5f0b",
+            "cm6:2786f0399091349139fc54f5b44af47b22d96d6fd22bbeab29e170db84d6a22e",
+            "cm6:b81f652381321258785e0ea8f35335da5ba4b0c39a5611cf7c43b97e047643f5",
+            "cm6:9858879752605bd0161aeddd472c08497ab39852bb33b204dab8442de30b3e7e",
+            "cm6:dd2e6fda10774c5025533dcb4e8035c2c49f82cb7551b741cfbb9c12f00b7833",
+            "cm6:1ecc49b64e4818c4083f1c5b4a51892737a477c1ba9bd76d8c3a37f5277b8d9b",
+            "cm6:abd4620a3c9d6f1d9bbbf8452d8c6022f1087c32fd18dcfb13f0007e00cd2ab7",
+            "cm6:7d6cb4c3b220daa79a4dfe80b02f939fdc811df443dece477d073ae5996538d2",
+            "cm6:d27148a9152f0b9c670c6749c700666730c17c925e576dfb72485843a5417ff6",
+            "cm6:4bb7109acff5290c06f04c9dd0fbcd05be2f294cb990722a8601ea502a10c39c",
+            "cm6:81e47e3cf211153507568de326619336d5649980a9e807877ee12dcc20ec75f3",
+            "cm6:182d582321cd1f5857cb33a44de2e7cd8841e1965c2f11c994a07c9073c70742",
+            "cm6:609ae3a544fee61da855f7982612d1b58143fdcaa4bf87632d58eebb6319b7f1",
+            "cm6:93dcc6aaa72ce6aa27b2272e7ed5fa437c66f334530eef856c6f1060062bb1af",
+            "cm6:83d769887cae5f1ffd9126f563bf3400756364565baaaaa11a12f4d0fd4709cc",
+            "cm6:d6adce080c0f512b3612f3f45de5d51c38662ca7ca93b40fcd80fb64ef8d32dd",
+            "cm6:a77ba2bc0e4a86a58ad1d6cc2f715d3fe75a4023936eeb2340d47ebae90a1cb1",
+            "cm6:acc2628cfca1e20ad0c284da2175cdfa224eb15541a8a05d62f0f20079d2960b",
+            "cm6:d450881884b02c970ec1a118a01037d23eead95f9e0a02636504f2f04ffd42df",
+            "cm6:a36dc69c612489a7b36ae3764b861c792c4de54003ceb524dfba7b24fb2a9f7b",
+            "cm6:88d5ad717d358ead743586f4d6609bda3d5b8aaa49661fc7beb57a52e04d4495",
+            "cm6:7e1aefc927ae7329620f211c790d4e97c25f2915d7bac24ff84800747d30ae52"
+          ],
+          "status": "adapted",
+          "reason": "Checks retained rendering with portable host nodes and explicit geometry in place of browser DOM and layout.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/doc_view/test_draw_decoration.ml",
+            "binding": "widget_tests",
+            "key": "title",
+            "prefix": "EditorView decoration widget "
+          }
+        },
+        {
+          "cases": [
+            "cm6:58aa72d95577179524b8f751149c948164126afe7c10f10747c921b8a257553c",
+            "cm6:2dcbb2022640d8aef56972c5103ca58aacc1a964972fe406f6face01197fb988",
+            "cm6:1fd1b5de95f712394fc1565c06e67096ae9d63e629cb7b17ad2ebebcaff46ce5"
+          ],
+          "status": "adapted",
+          "reason": "Checks retained rendering with portable host nodes and explicit geometry in place of browser DOM and layout.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/doc_view/test_draw_decoration.ml",
+            "binding": "mixed_widget_tests",
+            "key": "title",
+            "prefix": "EditorView decoration widget "
+          }
+        },
+        {
+          "cases": [
+            "cm6:a7377c99b361c793e8116e7f0965d9244ca43aaaeebd8068402922c7bdb54e82",
+            "cm6:add1f43e8d9265218981c4878a54e9688794ee3f2648dde940599a0c6ac08bde",
+            "cm6:a53c9ced1b0a7fd6815c13568eb8466f51e6df84d9e60ad1016cd851a7b6509d",
+            "cm6:606fbac237da63071cc837442a9562fdf2f9024a11c3a0e17e035011bfaa8362",
+            "cm6:0adfa769251a2e747f5aa5902aa61be28c5b22439f398be3708329e6edec98fa",
+            "cm6:197032f6d297b1741b539fe03f0b21143ebe783b08636be3804bf9e675b7b324",
+            "cm6:e6e4ce6bd355cd52e567cd46dad4d5c2470764391e8fa07a4aefe2fbdc198ea4",
+            "cm6:9797dffd6cb6023bc4df93e71d0ed8cd68f8895f72ca623d7aa47c1db94e3894",
+            "cm6:08791e475081d170469b982b3f930df359141dbe341fa7f3484f24429c9ef37d",
+            "cm6:daf2d51a1195cea2e4ea6d638ea2b71486defa463f3635e30de9ae4f55759a65",
+            "cm6:adf2b19963a95148855ccb8b49edd9a432c6813dde68d8b41a00e8cbbd5a60e4",
+            "cm6:93c795d655bf949a4b83be7db3570af0124bcfec1dcb67a7f4e5d7cee2857c52"
+          ],
+          "status": "adapted",
+          "reason": "Checks retained rendering with portable host nodes and explicit geometry in place of browser DOM and layout.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/doc_view/test_draw_decoration.ml",
+            "binding": "replacement_tests",
+            "key": "title",
+            "prefix": "EditorView decoration replaced "
+          }
+        },
+        {
+          "cases": [
+            "cm6:7da8ddbb6df4228b45110e0044fb1553226b78e1d99d2f5a9a6c356fdacb5ae0",
+            "cm6:49eedeffb118ae74d1b8cfe031d57abdb6dd54ca2abf2c465ccbf332cb648c85",
+            "cm6:6e057dc6ea25149108af3e986a4df4459a6f85f2538b84113e0e1ed0420a22cf",
+            "cm6:47caf2ade6c0ffe932ffd0e3c1d0e70d029606b91e1a3d43e396535ef228683e",
+            "cm6:7b4b4e728d348986200efa995fee7938844647546446cc334b26dc30c43839b0",
+            "cm6:39825b76903c9bad848caf0dae4dd4eb4d3a3635b432f2b161a938be78373047"
+          ],
+          "status": "adapted",
+          "reason": "Checks retained rendering with portable host nodes and explicit geometry in place of browser DOM and layout.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/doc_view/test_draw_decoration.ml",
+            "binding": "line_tests",
+            "key": "title",
+            "prefix": "EditorView decoration line attributes "
+          }
+        },
+        {
+          "cases": [
+            "cm6:600468b6066e05b558843c34fa9d684e1386a37d2923968bc700cca417e604a3",
+            "cm6:eb74bf228d251617b3eb7498dde74fb4fe9fe9bda3408dc3ebcf8ae6fd3095e3",
+            "cm6:ad4d4437d03440698577e886c4668ac569ac418c4981e49f34838d6d92637c87",
+            "cm6:e6ebd1d35214abdfe550d99bd6735ecb28def2d90e8050aeaf4d94a0f95f8b78",
+            "cm6:405d0598fda8c80b203a40ff1d6d8ff0f98f182019238bd84ad087672f2706c9",
+            "cm6:a8b6643dcb3d50e3f31fc512a779e636c84d7554981829e461020857755058f1",
+            "cm6:924ee50682363cb14c7cb57140b58bf1800dfb1d73fad71648c10dec77f3bbfc",
+            "cm6:13f5b2781d9bec2ccaef598e9166b3a7b5ec9dc8253166580385bedd4e255159",
+            "cm6:384274d8f84c8daf423b2bafba1202d0b9c827e0b84842e5f4ec0e0be9d47cfc",
+            "cm6:e7ce5dd280bc99acb3d3c8b7ceb6c328306d364161fcdfc7f7ad660147e915ef",
+            "cm6:09f29010b738f23a0f6e64b3d90ed02c30ab2203c2d9015f9efeb9fff2941085",
+            "cm6:2f18fab4b503e51fc124688e87c6c23c0d1d5fd5614cabf9e7ca165daef2bb8e",
+            "cm6:74c6316aba5dd8cdca991d589bf02e91abc99e30d7c322b95033a304d8443194",
+            "cm6:9ca2a1b38b30bcc4f6205196bbb38732d707872f5a579f5f5d1eff8e27677f22",
+            "cm6:b02a15ce9e9ed832f79273a566b00865873491fddb6c5039908fc66106dfba62"
+          ],
+          "status": "adapted",
+          "reason": "Checks retained rendering with portable host nodes and explicit geometry in place of browser DOM and layout.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/doc_view/test_draw_decoration.ml",
+            "binding": "block_tests",
+            "key": "title",
+            "prefix": "EditorView decoration block widgets "
+          }
+        },
+        {
+          "cases": [
+            "cm6:b3f5abe5742e709156d2f66a4e1ec8c69c537930aa2c075cce9d4cd672720acd",
+            "cm6:905a394a7fca9882dd655053516fe1e3d33dc45b7a430b7cbcb46e5d15c10570",
+            "cm6:fa2f7a4dfadfa495ee0e5ae74b0ae43ba7fad7d8bbfadf93b9837f874f2e88d7",
+            "cm6:6cdb0d0db923d0098402c1b4e291a5903a20a3fafaba560469ea4841546c1755",
+            "cm6:c4abee822dbe7f2b46fa56a0096d6a754455990bb2d0b96055bc73743bd08b7a",
+            "cm6:9b182592aea7fb3f92937ad709f9b2ac464368002317ae397dfc844c4614ab01",
+            "cm6:dd901619eb489a31599ffba438a76a45a3ed968e0b9dfd9308d939861d2a3e48",
+            "cm6:ea64c1c7af59c4f2535a72fcf1e600ef1ae4dc0c54acd07b3e4ae51988409d35",
+            "cm6:cd36ccb41a8bc3a2fef95b8d46569b4671ae222df568fc99cad1775c975f6306",
+            "cm6:6891d3e23737ee83cfcb8107fdf8b438255460911d7da83ce05b1cd9020f306a"
+          ],
+          "status": "adapted",
+          "reason": "Checks retained rendering with portable host nodes and explicit geometry in place of browser DOM and layout.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/doc_view/test_draw_decoration.ml",
+            "binding": "wrapper_tests",
+            "key": "title",
+            "prefix": "EditorView decoration block wrappers "
+          }
         }
-      ],
-      "review": {
-        "reason": "Executable adapted registrations use imperative or parameterized test runners. The exact upstream-title mapping is recorded in docs/view-web-case-coverage.md.",
-        "files": [
-          "test/upstream/view/doc_view/test_draw_decoration.ml",
-          "test/upstream/view/viewport_state/upstream_cases.ml"
-        ]
-      }
+      ]
     },
     {
       "package": "view",
@@ -667,204 +1170,252 @@
       "claims": [
         {
           "cases": [
-            "cm6:61fa46b10aed8e83c297d0debff895ca58571c42937b452161ba52997cdb1813",
-            "cm6:d2898d472a75743791ca36989b6e1900e38b14fed4e721f365f890b98f296e96"
-          ],
-          "status": "blocked",
-          "reason": "The remaining cases require late DOM attachment observation, shadow-root theme realization, or browser notification of widget size changes."
-        },
-        {
-          "cases": [
             "cm6:292da0ad4cd4f2a1e5feb7c30fa19047ebaf3207434d1b4404be6952fa1dfb79"
           ],
-          "status": "adapted",
-          "reason": "Supplies deterministic viewport geometry and measurements to View_state.",
+          "status": "covered",
           "targets": [
-            "native",
-            "melange-node"
+            "melange-browser"
           ],
           "registration": {
-            "file": "test/upstream/view/viewport_state/upstream_cases.ml",
-            "binding": "tests",
-            "key": "title",
-            "name": "only draws visible content"
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "only_visible",
+            "key": "title"
           }
         },
         {
           "cases": [
             "cm6:c2248d27b5b49c4e6c6eb57fc1dfb43be58af11ca6b7a4ce1f853835b7740e9f"
           ],
-          "status": "adapted",
-          "reason": "Supplies deterministic viewport geometry and measurements to View_state.",
+          "status": "covered",
           "targets": [
-            "native",
-            "melange-node"
+            "melange-browser"
           ],
           "registration": {
-            "file": "test/upstream/view/viewport_state/upstream_cases.ml",
-            "binding": "tests",
-            "key": "title",
-            "name": "scrolls the selection into view when asked"
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "selection_scroll",
+            "key": "title"
           }
         },
         {
           "cases": [
             "cm6:edf39ab9168b34f2d77696381c2d9195216d0da4c889bee011726ff0ab2ee4a1"
           ],
-          "status": "adapted",
-          "reason": "Supplies deterministic viewport geometry and measurements to View_state.",
+          "status": "covered",
           "targets": [
-            "native",
-            "melange-node"
+            "melange-browser"
           ],
           "registration": {
-            "file": "test/upstream/view/viewport_state/upstream_cases.ml",
-            "binding": "tests",
-            "key": "title",
-            "name": "can scroll ranges into view"
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "range_scroll",
+            "key": "title"
           }
         },
         {
           "cases": [
             "cm6:53158b5f74c88da14afd274dc806b45aaadbf6622a65c140f66740dd8202dd00"
           ],
-          "status": "adapted",
-          "reason": "Supplies deterministic viewport geometry and measurements to View_state.",
+          "status": "covered",
           "targets": [
-            "native",
-            "melange-node"
+            "melange-browser"
           ],
           "registration": {
-            "file": "test/upstream/view/viewport_state/upstream_cases.ml",
-            "binding": "tests",
-            "key": "title",
-            "name": "keeps a drawn area around selection ends"
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "selection_windows",
+            "key": "title"
           }
         },
         {
           "cases": [
             "cm6:5c6d9d83f911f6b4886c2df9bb74ff6fc0b8fcf81517792c993e6a5c993b0029"
           ],
-          "status": "adapted",
-          "reason": "Supplies deterministic viewport geometry and measurements to View_state.",
+          "status": "covered",
           "targets": [
-            "native",
-            "melange-node"
+            "melange-browser"
           ],
           "registration": {
-            "file": "test/upstream/view/viewport_state/upstream_cases.ml",
-            "binding": "tests",
-            "key": "title",
-            "name": "hides parts of long lines that are horizontally out of view"
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "horizontal_line_gap",
+            "key": "title"
           }
         },
         {
           "cases": [
             "cm6:3fda07bfc6854cffd70f57670efc2dbaaa819809ce5586fcaa4ec5cef6eb8416"
           ],
-          "status": "adapted",
-          "reason": "Supplies deterministic viewport geometry and measurements to View_state.",
+          "status": "covered",
           "targets": [
-            "native",
-            "melange-node"
+            "melange-browser"
           ],
           "registration": {
-            "file": "test/upstream/view/viewport_state/upstream_cases.ml",
-            "binding": "tests",
-            "key": "title",
-            "name": "stabilizes the scroll position in the middle"
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "anchor_middle",
+            "key": "title"
           }
         },
         {
           "cases": [
             "cm6:06f2ff238111c330f0d1e4d6dea11e7ad997eb938b0eb851316e4c31651bbf05"
           ],
-          "status": "adapted",
-          "reason": "Supplies deterministic viewport geometry and measurements to View_state.",
+          "status": "covered",
           "targets": [
-            "native",
-            "melange-node"
+            "melange-browser"
           ],
           "registration": {
-            "file": "test/upstream/view/viewport_state/upstream_cases.ml",
-            "binding": "tests",
-            "key": "title",
-            "name": "stabilizes the scroll position at the end"
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "anchor_bottom",
+            "key": "title"
           }
         },
         {
           "cases": [
             "cm6:ad2a60c7ed6e8d50c4e692706c28387177b14d3a51c6d033c764b2e16297d122"
           ],
-          "status": "adapted",
-          "reason": "Supplies deterministic viewport geometry and measurements to View_state.",
+          "status": "covered",
           "targets": [
-            "native",
-            "melange-node"
+            "melange-browser"
           ],
           "registration": {
-            "file": "test/upstream/view/viewport_state/upstream_cases.ml",
-            "binding": "tests",
-            "key": "title",
-            "name": "doesn't overcompensate scroll position for poorly estimated height"
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "anchor_estimated_widget",
+            "key": "title"
           }
         },
         {
           "cases": [
             "cm6:960b2ce726cf4a21f6bf60692a0872f740d9670bf7531d182c0a194a88d5f790"
           ],
-          "status": "adapted",
-          "reason": "Supplies deterministic viewport geometry and measurements to View_state.",
+          "status": "covered",
           "targets": [
-            "native",
-            "melange-node"
+            "melange-browser"
           ],
           "registration": {
-            "file": "test/upstream/view/viewport_state/upstream_cases.ml",
-            "binding": "tests",
-            "key": "title",
-            "name": "hides parts of long lines that are vertically out of view"
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "vertical_line_gap",
+            "key": "title"
+          }
+        },
+        {
+          "cases": [
+            "cm6:61fa46b10aed8e83c297d0debff895ca58571c42937b452161ba52997cdb1813"
+          ],
+          "status": "covered",
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "detached",
+            "key": "title"
+          }
+        },
+        {
+          "cases": [
+            "cm6:d2898d472a75743791ca36989b6e1900e38b14fed4e721f365f890b98f296e96"
+          ],
+          "status": "covered",
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "shadow_root",
+            "key": "title"
           }
         },
         {
           "cases": [
             "cm6:10057ef6ce33365ed4df58c05d893772bea0499078d2231fe9b7d0e27292b765"
           ],
+          "status": "covered",
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "resized_widget",
+            "key": "title"
+          }
+        },
+        {
+          "status": "covered",
+          "cases": [
+            "cm6:8cb4474a1287300b8093831afa842dc73474f6e502e419076fc8537d7d63ad08"
+          ],
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/upstream/view/retained/browser/retained_browser.ml",
+            "binding": "tests",
+            "key": "title"
+          }
+        },
+        {
+          "cases": [
+            "cm6:1bfc266bd4893334dc3b3d94c08964e7679d4677ff94cea6bb3395e60d03a77e",
+            "cm6:f8057992e395c562d8cc8bbcee4a85abeed5180fba76a8133ea68efac5cb310d",
+            "cm6:3a458c211bd79d658e9b96bd8bd805c9aae296059b5e7ae196e4dd30e3437c7d",
+            "cm6:2bc14ac825a1c5cc1044faa944d507ddaa1cc94169579a50a0fba4a7dbe706bc",
+            "cm6:f1e8fd2bd7463563959da2fffd16a52f2436746b9a732af6c56389ccc2dc2839",
+            "cm6:e3e24b712e9cea522290816bf1ce14db38e66a88bcfba6f0a6f061a670d13992",
+            "cm6:6b433c485a4247b7a0f09cec03a5971e252cce3a56ddb940c2b2d06358111cf6",
+            "cm6:fce56c1c17a6624a8c91052f654b35ef0b2594e2ca2df03f9ff0798544b36779",
+            "cm6:631c1e9e49b9c4dec54a88a2be3e8fdb775e0096505af227ba6141316f1072a9",
+            "cm6:cd97a1864f7c21c8ddfa1a47f5211db387a893d642067d1909f0909c8befb574",
+            "cm6:576aaf67ec89347efce47e1f724b69f06dc97bdc37831ddc6973a6b46c04fca5",
+            "cm6:179b3f4a2aa2f93ad17a395206131cfdff1d224b189f0c89f31f5386b36fabed",
+            "cm6:2777fce20c8859034905c1c970c1225d4ca78ecf17d7568f82946f8ad955e5d4"
+          ],
           "status": "adapted",
-          "reason": "Supplies deterministic viewport geometry and measurements to View_state.",
+          "reason": "Checks retained rendering with portable host nodes and explicit geometry in place of browser DOM and layout.",
           "targets": [
             "native",
             "melange-node"
           ],
           "registration": {
-            "file": "test/upstream/view/viewport_state/upstream_cases.ml",
-            "binding": "tests",
+            "file": "test/upstream/view/doc_view/test_draw.ml",
+            "binding": "drawing_tests",
             "key": "title",
-            "name": "updates height info when a widget changes size"
+            "prefix": "EditorView drawing "
+          }
+        },
+        {
+          "cases": [
+            "cm6:e63e649a290e135aa8fa6d888c2a5cb9d8a4202d27046da0b666a3d524bd7725"
+          ],
+          "status": "adapted",
+          "reason": "Exercises the shared EditorView contract with deterministic host callbacks in place of browser events and DOM.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/editor_core/editor_core_cases.ml",
+            "binding": "drawing_attributes",
+            "key": "title"
           }
         }
-      ],
-      "review": {
-        "reason": "Executable adapted registrations use imperative or parameterized test runners. The exact upstream-title mapping is recorded in docs/view-web-case-coverage.md.",
-        "files": [
-          "test/upstream/view/doc_view/test_draw.ml",
-          "test/upstream/view/viewport_state/upstream_cases.ml",
-          "test/upstream/view/surfaces/upstream_scroll_cases.ml",
-          "test/upstream/view/editor_core/editor_core_cases.ml"
-        ]
-      }
+      ]
     },
     {
       "package": "view",
       "path": "test/webtest-events.ts",
       "commit": "139478818ccfd18b2625d3b6a7e5449087065225",
-      "claims": [],
-      "review": {
-        "reason": "Executable adapted registrations use imperative or parameterized test runners. The exact upstream-title mapping is recorded in docs/view-web-case-coverage.md.",
-        "files": [
-          "test/upstream/view/editor_core/editor_core_cases.ml"
-        ]
-      }
+      "claims": [
+        {
+          "cases": "all",
+          "status": "adapted",
+          "reason": "Uses Chromium event dispatch through retained EditorView. Plugin handler binding uses the typed plugin value.",
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/melange/browser_editor_input.ml",
+            "binding": "event_cases",
+            "key": "title"
+          }
+        }
+      ]
     },
     {
       "package": "view",
@@ -887,15 +1438,28 @@
             "key": "title",
             "name": "calls update when the viewport changes"
           }
+        },
+        {
+          "cases": [
+            "cm6:f31efea4484db34e002300717637de29b6de58a9e043216d55bec92d81ac558c",
+            "cm6:024efb528b0cd3e0edfa563849f1cfdf78c113b5540e998928c9adfb03b1f6b5",
+            "cm6:d1f0ab8cc096788c768ecd19b44f64bfc779d5fffbb55a231f84446645e61f18",
+            "cm6:3e8030b6494c28e0fa14b4600fe8b63f573ffd296637c13fe398bbdc38482ecb",
+            "cm6:f814c2d35fc2f09e7a64a85580e959b8b1e42efcc9077846fe4d6934e914e6cc"
+          ],
+          "status": "adapted",
+          "reason": "Exercises the shared EditorView contract with deterministic host callbacks in place of browser events and DOM.",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/editor_core/editor_core_cases.ml",
+            "binding": "extension_cases",
+            "key": "title"
+          }
         }
-      ],
-      "review": {
-        "reason": "Executable adapted registrations use imperative or parameterized test runners. The exact upstream-title mapping is recorded in docs/view-web-case-coverage.md.",
-        "files": [
-          "test/upstream/view/editor_core/editor_core_cases.ml",
-          "test/upstream/view/viewport_state/upstream_cases.ml"
-        ]
-      }
+      ]
     },
     {
       "package": "view",
@@ -909,8 +1473,17 @@
             "cm6:0c7d195fd188f7a9246c3518fcb7906ffe000ed643d03207b3d234c4823ec001",
             "cm6:57d0cb8e4882e50ec413f00b023ccc3975eaf4a064704fad799320a33d596b89"
           ],
-          "status": "blocked",
-          "reason": "Requires the hover tooltip extension and tooltip host mounting."
+          "status": "covered",
+          "targets": [
+            "native",
+            "melange-node",
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/upstream/view/tooltip/tooltip_cases.ml",
+            "binding": "cases",
+            "key": "title"
+          }
         }
       ]
     },
@@ -921,11 +1494,31 @@
       "claims": [
         {
           "cases": [
-            "cm6:024d5f2104f4ffe8cb536010512e0f29cdfa1c2f92124ed0604a6327d39a2c3b",
+            "cm6:024d5f2104f4ffe8cb536010512e0f29cdfa1c2f92124ed0604a6327d39a2c3b"
+          ],
+          "status": "covered",
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "read_dom_selection",
+            "key": "title"
+          }
+        },
+        {
+          "cases": [
             "cm6:c0596a8922618c8a8046cb515871a0a006a3f2d4bc24a9af2ab9dd04d3cfe60b"
           ],
-          "status": "blocked",
-          "reason": "Requires reading and writing a live DOM Range through the input adapter."
+          "status": "covered",
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "write_dom_selection",
+            "key": "title"
+          }
         }
       ]
     },
@@ -937,7 +1530,10 @@
         {
           "cases": "all",
           "status": "covered",
-          "targets": ["native", "melange-node"],
+          "targets": [
+            "native",
+            "melange-node"
+          ],
           "registration": {
             "file": "test/upstream/language/test_fold_state.ml",
             "binding": "upstream_cases",
@@ -954,7 +1550,10 @@
         {
           "cases": "all",
           "status": "covered",
-          "targets": ["native", "melange-node"],
+          "targets": [
+            "native",
+            "melange-node"
+          ],
           "registration": {
             "file": "test/upstream/language/test_stream_language.ml",
             "binding": "upstream_cases",
@@ -975,7 +1574,10 @@
           ],
           "status": "adapted",
           "reason": "Lezer Common parsers and a controllable clock preserve assertions about ParseContext completion, progress across a time budget, and fragment reuse through edits. The exact syntax tree and LR wall-clock path require the generated JavaScript grammar.",
-          "targets": ["native", "melange-node"],
+          "targets": [
+            "native",
+            "melange-node"
+          ],
           "registration": {
             "file": "test/upstream/language/test_language_state.ml",
             "binding": "adapted_upstream_cases",
@@ -988,7 +1590,10 @@
             "cm6:6e8a94c5eca786da28b49f0bfb11a1bb6628ca7102582ef68e913fb04f83573e"
           ],
           "status": "covered",
-          "targets": ["native", "melange-node"],
+          "targets": [
+            "native",
+            "melange-node"
+          ],
           "registration": {
             "file": "test/upstream/language/test_indent_state.ml",
             "binding": "upstream_cases",
@@ -1237,8 +1842,15 @@
       "claims": [
         {
           "cases": "all",
-          "status": "blocked",
-          "reason": "EditorView command execution, keyboard events and the browser runner are pending."
+          "status": "covered",
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/upstream/commands_view/webtest_commands_cases.ml",
+            "binding": "cases",
+            "key": "line"
+          }
         }
       ]
     },
@@ -1503,8 +2115,18 @@
       "claims": [
         {
           "cases": "all",
-          "status": "blocked",
-          "reason": "One Mocha registration contains 38 scenarios. The current isolated completion and snippet fixtures cover portions of it. Scheduler, dialog and browser integration are still required for the full registration."
+          "status": "adapted",
+          "targets": [
+            "native",
+            "melange-node",
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/upstream/autocomplete/test_registration.ml",
+            "binding": "registration",
+            "key": "title"
+          },
+          "reason": "The registration runs all 38 named scenarios. A controllable EditorView clock replaces wall-clock waits, and Chrome verifies both upstream DOM observations. See codemirror-autocomplete-scenario-coverage.json for named evidence."
         }
       ]
     },
@@ -1521,12 +2143,12 @@
             "melange-node"
           ],
           "registration": {
-            "file": "test/upstream/lint/test_diagnostic.ml",
+            "file": "test/upstream/lint/test_editor.ml",
             "binding": "upstream_cases",
             "key": "title",
             "prefix": "lint "
           },
-          "reason": "The diagnostic assertions run against the isolated diagnostic model. The fixture exercises marker segments and a simulated renderer for decoration assertions without an EditorView."
+          "reason": "The OCaml state field and transaction API exercise the same diagnostic assertions. The decoration cases directly inspect the typed decoration set and preserve ranges, severity and point widget projections."
         }
       ]
     },

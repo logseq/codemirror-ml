@@ -1,0 +1,20 @@
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (module_systems (es6 mjs))
+ (preprocess (pps melange.ppx))
+ (libraries
+  autocomplete_fixtures
+  codemirror-ml.lint
+  codemirror-ml.melange
+  codemirror-ml.regexp.melange
+  codemirror-ml.language_clock_melange
+  codemirror-ml.weak_identity_map_melange))
+
+(rule
+ (alias melange-browser-tests)
+ (deps
+  (env_var CHROME_BIN)
+  (alias melange-compile))
+ (action
+  (run node %{dep:../run_browser.cjs} %{dep:browser_editor.html})))

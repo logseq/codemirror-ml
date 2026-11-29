@@ -164,33 +164,46 @@ let main_span state = range_span (Editor_selection.main (Editor_state.selection 
 let slice_doc state { Search_text.from; to_ } =
   Editor_state.slice_doc state ~from ~to_ () |> Search_text.of_utf16
 
-let default_query state =
+let default_query ?fallback state =
   let { Search_text.from; to_ } = main_span state in
   let selection =
     if to_ - from > 100 then Utf16.empty
     else Editor_state.slice_doc state ~from ~to_ ()
   in
-  let config = Editor_state.facet state config_facet in
-  let get field = Option.value (Config.get config field) ~default:false in
-  let literal = get literal_field in
-  query ~case_sensitive:(get case_sensitive_field) ~literal
-    ~regexp:(get regexp_field) ~whole_word:(get whole_word_field)
-    (if literal then selection else escaped_newlines selection)
+  match fallback with
+  | Some query when Utf16.length selection = 0 -> query
+  | _ ->
+    let config = Editor_state.facet state config_facet in
+    let get field from_query =
+      match fallback with
+      | Some spec -> from_query spec
+      | None -> Option.value (Config.get config field) ~default:false
+    in
+    let literal = get literal_field (fun spec -> spec.Search_core.literal) in
+    query
+      ~case_sensitive:(get case_sensitive_field (fun spec -> spec.case_sensitive))
+      ~literal ~regexp:(get regexp_field (fun spec -> spec.regexp))
+      ~whole_word:(get whole_word_field (fun spec -> spec.whole_word))
+      (if literal then selection else escaped_newlines selection)
 
 let set_search_query = State_effect.define ()
+let toggle_panel = State_effect.define ()
 
-type field_value = { query : query; valid : bool }
+type field_value = { query : query; valid : bool; panel_open : bool }
 
-let field_value query = { query; valid = valid query }
+let field_value ~panel_open query = { query; valid = valid query; panel_open }
 
 let field =
-  State_field.define ~create:(fun state -> field_value (default_query state))
+  State_field.define ~create:(fun state -> field_value ~panel_open:false (default_query state))
     ~update:(fun value transaction ->
       List.fold_left
         (fun value item ->
           match State_effect.get set_search_query item with
-          | None -> value
-          | Some query -> field_value query)
+          | Some query -> field_value ~panel_open:value.panel_open query
+          | None ->
+            match State_effect.get toggle_panel item with
+            | Some panel_open -> { value with panel_open }
+            | None -> value)
         value (Transaction.effects transaction))
     ()
 
@@ -204,6 +217,30 @@ let get_search_query state =
   match Editor_state.field_opt state field with
   | None -> default_query state
   | Some value -> value.query
+
+let installed state = Editor_state.field_opt state field
+let search_panel_open state =
+  match installed state with Some value -> value.panel_open | None -> false
+
+let highlight_margin = 250
+
+let iter_highlight_matches state spec ~from ~to_ add =
+  let margin =
+    if spec.Search_core.regexp then highlight_margin else Search_text.length spec.unquoted
+  in
+  let from = max 0 (from - margin) in
+  let to_ = min (Text.length (Editor_state.doc state)) (to_ + margin) in
+  match get_cursor ~from ~to_ state spec with
+  | Error _ -> ()
+  | Ok next ->
+    let rec scan () =
+      match next () with
+      | None -> ()
+      | Some (String { span; _ } | Regexp { span; _ }) ->
+        add span;
+        scan ()
+    in
+    scan ()
 
 let selection_of_span { Search_text.from; to_ } = Editor_selection.single ~head:to_ from
 let range_of_span { Search_text.from; to_ } = Selection_range.range ~anchor:from to_
@@ -224,22 +261,28 @@ let find env (spec : query) direction selection =
 
 let with_query command ~state ~dispatch =
   match Editor_state.field_opt state field with
-  | Some { query; valid = true } -> command (environment state) query ~state ~dispatch
+  | Some { query; valid = true; _ } -> command (environment state) query ~state ~dispatch
   | _ -> false
 
 let dispatch_spec state dispatch spec =
   dispatch (Editor_state.update state [ spec ]);
   true
 
-let navigate direction =
+let navigate ?effects direction =
   with_query (fun env spec ~state ~dispatch ->
       let { Search_text.from; to_ } = main_span state in
       let pos = if direction = Search_core.Forward then to_ else from in
       match find env spec direction { from = pos; to_ = pos } with
       | Ok (Some found) ->
-          let selection = selection_of_span (span_of_match found) in
+          let span = span_of_match found in
+          let selection = selection_of_span span in
+          let scroll_into_view, effects =
+            match effects with
+            | Some make -> false, make span (Editor_selection.main selection)
+            | None -> true, []
+          in
           dispatch_spec state dispatch
-            (Transaction.spec ~selection ~scroll_into_view:true ~user_event:"select.search" ())
+            (Transaction.spec ~selection ~effects ~scroll_into_view ~user_event:"select.search" ())
       | Ok None | Error _ -> false)
 
 let find_next = navigate Search_core.Forward
@@ -286,7 +329,7 @@ let select_selection_matches ~state ~dispatch =
       dispatch_spec state dispatch
         (Transaction.spec ~selection ~user_event:"select.search.matches" ())
 
-let select_next_occurrence ~state ~dispatch =
+let select_next_occurrence_with_scroll ?scroll ~state ~dispatch () =
   let doc = Search_text.of_document (Editor_state.doc state) in
   let selection = Editor_state.selection state in
   let selections = List.map selection_range (Editor_selection.ranges selection) in
@@ -305,7 +348,15 @@ let select_next_occurrence ~state ~dispatch =
       else dispatch_spec state dispatch (Transaction.spec ~selection:selection' ())
   | Append_secondary span ->
       let selection = Editor_selection.add_range selection ~main:false (range_of_span span) in
-      dispatch_spec state dispatch (Transaction.spec ~selection ~scroll_into_view:true ())
+      let scroll_into_view, effects =
+        match scroll with
+        | Some make -> false, [ make span.to_ ]
+        | None -> true, []
+      in
+      dispatch_spec state dispatch (Transaction.spec ~selection ~scroll_into_view ~effects ())
+
+let select_next_occurrence ~state ~dispatch =
+  select_next_occurrence_with_scroll ~state ~dispatch ()
 
 let replacement (spec : query) =
   let unquoted = lazy (Search_core.unquote ~literal:spec.literal spec.replace) in
@@ -317,7 +368,7 @@ let replacement (spec : query) =
 let change_spec { Search_actions.span = { from; to_ }; insert } =
   Change.Set.Edit { from; to_ = Some to_; insert = Some (String insert) }
 
-let replace_next =
+let replace_next_with_effects ?effects () =
   with_query (fun env spec ~state ~dispatch ->
       let next_match span =
         match find env spec Search_core.Forward span with
@@ -331,16 +382,27 @@ let replace_next =
           let changes =
             Editor_state.changes state (Change.Set.Specs (List.map change_spec (Option.to_list edit)))
           in
-          let selection =
+          let next =
             Option.map
-              (fun span -> Editor_selection.map (selection_of_span span) (Change.Set.desc changes))
+              (fun span ->
+                span, Editor_selection.map (selection_of_span span) (Change.Set.desc changes))
               next
           in
+          let scroll_into_view, effects =
+            match effects with
+            | Some make ->
+              let edit = Option.map (fun edit -> edit.Search_actions.span) edit in
+              false, make edit (Option.map (fun (span, sel) -> span, Editor_selection.main sel) next)
+            | None -> Option.is_some next, []
+          in
+          let selection = Option.map snd next in
           dispatch_spec state dispatch
             (Transaction.spec ~changes:(Change.Set.Set changes) ?selection
-               ~scroll_into_view:(Option.is_some next) ~user_event:"input.replace" ()))
+               ~scroll_into_view ~effects ~user_event:"input.replace" ()))
 
-let replace_all =
+let replace_next = replace_next_with_effects ()
+
+let replace_all_with_effects ?effects () =
   with_query (fun env spec ~state ~dispatch ->
       if Editor_state.read_only state then false
       else
@@ -353,5 +415,10 @@ let replace_all =
             | [] -> false
             | edits ->
                 let changes = Change.Set.Specs (List.map change_spec edits) in
+                let effects =
+                  match effects with None -> [] | Some make -> make (List.length edits)
+                in
                 dispatch_spec state dispatch
-                  (Transaction.spec ~changes ~user_event:"input.replace.all" ()))
+                  (Transaction.spec ~changes ~effects ~user_event:"input.replace.all" ()))
+
+let replace_all = replace_all_with_effects ()

@@ -2,6 +2,9 @@
 
 module View = Codemirror_ml_view
 
+val tooltip_content : Dom.element -> View.Tooltip.Surface.content
+val tooltip_parent : Dom.element -> View.Tooltip.Surface.payload
+
 type event =
   | Plain of [ `Plain ] Input.event
   | Keyboard of [ `Keyboard ] Input.event
@@ -19,12 +22,16 @@ val bind :
   editor:Dom.element ->
   scroller:Dom.element ->
   content:Dom.element ->
+  ?nonce:Js.String.t ->
   ?measure_blocks:(View.View_host.range -> View.Heightmap.measurement list) ->
   ?position:(assoc:int -> int -> Dom.point option) ->
+  ?pos_from_dom:(Dom.point -> int option) ->
   ?hit_test:(precise:bool -> View.View_host.point -> View.View_host.hit option) ->
   ?caret_rect:(assoc:int -> int -> View.View_host.rect option) ->
   ?grapheme_rect:(int -> View.View_host.rect option) ->
   ?line_direction:(int -> View.View_host.direction option) ->
+  ?line_at:(int -> Dom.element option) ->
+  ?hover_widget_at:(Dom.node -> int option) ->
   ?covered:(unit -> Dom.node View.Scroll_layout.covered list) ->
   ?scroll_into_view:
     (View.Scroll_target.t -> [ `Unavailable | `Unchanged | `Scrolled ]) ->
@@ -50,8 +57,9 @@ val bind_retained :
   ?widgets:Editor_render.widget_host ->
   ?covered:(unit -> Dom.node View.Scroll_layout.covered list) ->
   ?nonce:Js.String.t ->
+  ?edit_context:Editor_edit_context.enable ->
   unit ->
   retained
-(** Attach the retained renderer, base styles, geometry, and input observation
-    to an existing editor tree. Pass [host] to [Editor_view.create] and then
-    call [attach] with the view. *)
+(** Attach the retained renderer, base styles, layers, gutter extensions,
+    geometry, and input observation to an existing editor tree. Pass [host] to
+    [Editor_view.create] and then call [attach] with the view. *)

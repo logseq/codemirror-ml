@@ -6,8 +6,12 @@ type 'kind name
 type subscription
 
 val listen :
-  ?capture:bool -> ?passive:bool ->
-  Dom.event_target -> 'kind name -> ('kind event -> unit) -> subscription
+  ?capture:bool ->
+  ?passive:bool ->
+  Dom.event_target ->
+  'kind name ->
+  ('kind event -> unit) ->
+  subscription
 
 val remove : subscription -> unit
 (** Remove the exact registration. Repeated removal is safe. *)
@@ -15,8 +19,13 @@ val remove : subscription -> unit
 val keydown : [ `Keyboard ] name
 val keyup : [ `Keyboard ] name
 val mousedown : [ `Mouse ] name
+val click : [ `Mouse ] name
 val mousemove : [ `Mouse ] name
+val mouseleave : [ `Mouse ] name
 val mouseup : [ `Mouse ] name
+val pointerdown : [ `Mouse ] name
+val pointermove : [ `Mouse ] name
+val pointerleave : [ `Mouse ] name
 val touchstart : [ `Touch ] name
 val touchmove : [ `Touch ] name
 val touchend : [ `Touch ] name
@@ -40,7 +49,6 @@ val dragover : [ `Drag ] name
 val dragleave : [ `Drag ] name
 val drop : [ `Drag ] name
 val plain : string -> [ `Plain ] name
-
 val target : 'kind event -> Dom.event_target option
 val default_prevented : 'kind event -> bool
 val prevent_default : 'kind event -> unit
@@ -69,7 +77,6 @@ val touch_count : touches -> int
 val touch_at : touches -> int -> touch option
 val touch_x : touch -> float
 val touch_y : touch -> float
-
 val input_type : [ `Text_input ] event -> string
 val input_data : [ `Text_input ] event -> Utf16.t option
 val target_ranges : [ `Text_input ] event -> Dom.dom_range array
@@ -81,6 +88,7 @@ type file
 
 val clipboard_data : [ `Clipboard ] event -> transfer option
 val drag_data : [ `Drag ] event -> transfer option
+val input_transfer : [ `Text_input ] event -> transfer option
 val get_data : transfer -> mime:string -> Utf16.t
 val set_data : transfer -> mime:string -> Utf16.t -> unit
 val allow_copy_move : transfer -> unit

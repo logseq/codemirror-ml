@@ -217,6 +217,12 @@ val syntax_tree : Codemirror_ml_state.Editor_state.t -> Lezer_common.Tree.t
 (** The immutable tree snapshot published by this editor state. Returns the
     empty tree when no language is installed. *)
 
+val bracket_matching_handle :
+  (Lezer_common.Node_prop.type_scope,
+   Lezer_common.Tree.Syntax_node.t -> Lezer_common.Tree.Syntax_node.t option)
+  Lezer_common.Node_prop.t
+(** Select the part of a syntax node that acts as a bracket token. *)
+
 val parse_context : Codemirror_ml_state.Editor_state.t -> Parse_context.t option
 (** The mutable parse context for parser or editor-host integration. *)
 

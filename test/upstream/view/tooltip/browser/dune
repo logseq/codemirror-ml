@@ -1,0 +1,13 @@
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (modules browser_hover)
+ (module_systems (es6 mjs))
+ (preprocess (pps melange.ppx))
+ (libraries tooltip_cases codemirror-ml.melange))
+
+(rule
+ (alias melange-browser-tests)
+ (deps (env_var CHROME_BIN) (alias melange-compile))
+ (action
+  (run node %{dep:../../../../melange/run_browser.cjs} %{dep:browser_hover.html})))

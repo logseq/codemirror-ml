@@ -28,6 +28,17 @@ val indent_unit : Utf16.t -> (Extension.t, Command_pure_edit.indentation_error) 
     spaces, or uses the highest-precedence configured unit. Indentation
     commands require a positive state tab size. *)
 
+val indentation_width : Editor_state.t -> int
+val selected_line_spans : Editor_state.t -> Command_pure_edit.span list
+
+val delete_group_with :
+  skip_atomic:(forward:bool -> int -> int) ->
+  announce_view:(string -> State_effect.t) option ->
+  forward:bool ->
+  Editor_state.command
+(** Run group deletion with the host's atomic endpoint handling and optional
+    announcement effect. The State-level announcement is still emitted. *)
+
 val announce : string State_effect.key
 (** Group deletion of a nonempty selection emits a localized announcement.
     Hosts with accessibility support can consume this effect. *)
@@ -42,6 +53,9 @@ val select_doc_start : Editor_state.command
 val select_doc_end : Editor_state.command
 val select_all : Editor_state.command
 val select_line : Editor_state.command
+val cursor_matching_bracket : Editor_state.command
+val select_matching_bracket : Editor_state.command
+val select_parent_syntax : Editor_state.command
 val simplify_selection : Editor_state.command
 val delete_group_backward : Editor_state.command
 val delete_group_forward : Editor_state.command
@@ -62,6 +76,6 @@ val indent_less : Editor_state.command
 val insert_tab : Editor_state.command
 
 val find : Command_descriptor.t -> Editor_state.command option
-(** Resolve a descriptor to an implemented non-history state command,
-    including the comment commands. History, view, and state commands that
-    require bracket matching or a syntax tree return [None]. *)
+(** Resolve a descriptor to an implemented non-history state command, including
+    the comment and syntax commands. History and view-only commands return
+    [None]. *)

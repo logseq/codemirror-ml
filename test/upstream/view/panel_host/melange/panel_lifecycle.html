@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CodeMirror Melange browser panel lifecycle</title>
+<script type="importmap">
+  {
+    "imports": {
+      "codemirror-ml.melange/": "./output/node_modules/codemirror-ml.melange/",
+      "codemirror-ml.state/": "./output/node_modules/codemirror-ml.state/",
+      "codemirror-ml.style-mod/": "./output/node_modules/codemirror-ml.style-mod/",
+      "codemirror-ml.typed_key/": "./output/node_modules/codemirror-ml.typed_key/",
+      "codemirror-ml.unicode/": "./output/node_modules/codemirror-ml.unicode/",
+      "codemirror-ml.view/": "./output/node_modules/codemirror-ml.view/",
+      "codemirror-ml.w3c-keyname/": "./output/node_modules/codemirror-ml.w3c-keyname/",
+      "melange/": "./output/node_modules/melange/",
+      "melange.js/": "./output/node_modules/melange.js/"
+    }
+  }
+</script>
+<div id="editor"><div id="scroller"><div id="content"></div></div></div>
+<div id="external"></div>
+<script type="module">
+  const result = "codemirror-ml browser host result"
+  try {
+    const { run } = await import("./output/test/upstream/view/panel_host/melange/panel_lifecycle.mjs")
+    run()
+    console.log(result, "passed", "Melange editor panel lifecycle passed")
+  } catch (error) {
+    console.log(result, "failed", error?.stack || String(error))
+  }
+</script>

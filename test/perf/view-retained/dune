@@ -1,0 +1,36 @@
+(library
+ (name view_retained_perf)
+ (modules workload)
+ (modes native melange)
+ (libraries codemirror-ml.state codemirror-ml.view))
+
+(executable
+ (name native_main)
+ (modules native_main)
+ (modes native)
+ (libraries view_retained_perf unix))
+
+(rule
+ (alias view-retained-perf-native)
+ (action
+  (progn
+   (run %{exe:native_main.exe} incremental)
+   (run %{exe:native_main.exe} full))))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (modules node_main)
+ (module_systems commonjs)
+ (libraries view_retained_perf))
+
+(rule
+ (alias view-retained-perf-melange)
+ (deps
+  (alias melange-compile))
+ (action
+  (progn
+   (run node --expose-gc %{dep:run_node.cjs}
+    %{dep:output/test/perf/view-retained/node_main.js} incremental)
+   (run node --expose-gc %{dep:run_node.cjs}
+    %{dep:output/test/perf/view-retained/node_main.js} full))))

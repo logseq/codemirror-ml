@@ -5,7 +5,10 @@
  (libraries
   codemirror-ml.language_data
   codemirror-ml.language
-  codemirror-ml.streamparser
+  codemirror-ml.legacy-modes
+  codemirror-ml.lezer_common
+  codemirror-ml.regexp.native
+  codemirror-ml.state
   codemirror-ml.unicode))
 
 (alias
@@ -20,7 +23,10 @@
  (libraries
   codemirror-ml.language_data
   codemirror-ml.language
-  codemirror-ml.streamparser
+  codemirror-ml.legacy-modes
+  codemirror-ml.lezer_common
+  codemirror-ml.regexp.melange
+  codemirror-ml.state
   codemirror-ml.unicode
   codemirror-ml.language_clock_melange
   codemirror-ml.weak_identity_map_melange))

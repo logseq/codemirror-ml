@@ -84,7 +84,7 @@ let route =
   | Legacy_asn1 -> "legacy-modes/mode/asn1:asn1({})"
 
 let check_catalog () =
-  let catalog = Catalog.languages () in
+  let catalog = Catalog.languages ~load:(fun request -> Async.return (Error (Unavailable request))) () in
   let check_row (label, aliases, extensions, has_filename, expected_route) d =
     eq "catalog ordering and names" label (name d);
     eq (label ^ " aliases") aliases (List.map utf8 (D.aliases d));
@@ -146,35 +146,37 @@ let check_catalog () =
     (name_of (D.match_filename catalog filename))
 
 let check_loading () =
-  let open Codemirror_ml_language in
-  let module Tokenizer = Codemirror_ml_streamparser.Stream_parser in
-  let tokenizer =
-    Tokenizer.create ~start_state:(fun _ -> ()) ~copy_state:Fun.id
-      (fun stream () ->
-        Stream_parser.String_stream.skip_to_end stream;
-        None)
-  in
-  let support = Language.Support.create (Stream_parser.define tokenizer) in
   let failure, reject = Async.pending () and success, resolve = Async.pending () in
   let attempts = ref 0 in
+  let observed = ref None in
   let load request =
-    eq "request dispatched for .tsx" (Javascript Tsx) request;
-    incr attempts;
-    if !attempts = 1 then failure else success
+    match request with
+    | Legacy { module_name = "clike"; export = "csharp" } ->
+        observed := Some request;
+        incr attempts;
+        if !attempts = 1 then failure else success
+    | _ -> Catalog.default_loader request
   in
   let catalog = Catalog.languages ~load () in
-  let find catalog = Option.get (D.match_filename catalog (text "file.tsx")) in
+  let find catalog = Option.get (D.match_filename catalog (text "file.cs")) in
   let d = find catalog in
+  eq "extension discovers C#" "C#" (name d);
   eq "discovery keeps loading lazy" 0 !attempts;
   let first = D.load d in
   check "in-flight failure is shared" (D.load d == first);
-  let error = Failed { request = Javascript Tsx; cause = "temporary" } in
+  let request = Option.get !observed in
+  let error = Failed { request; cause = "temporary" } in
   reject (Error error);
   eq "typed error reaches caller" (Async.Done (Error error)) !first;
   check "failed load leaves support empty" (Option.is_none (D.support d));
   let second = D.load d in
   check "retry creates a new in-flight load" (second != first);
   check "in-flight retry is shared" (D.load d == second);
+  let support =
+    match !(Catalog.default_loader request) with
+    | Async.Done (Ok support) -> support
+    | _ -> failwith "default loader did not resolve the delegated C# request"
+  in
   resolve (Ok support);
   check "successful operation is retained" (D.load d == second);
   check "success returns the supplied support"
@@ -184,11 +186,90 @@ let check_loading () =
     (Option.is_none (D.support (find (Catalog.languages ~load ()))));
   eq "one provider invocation per attempt" 2 !attempts
 
+let check_legacy_providers () =
+  let open Codemirror_ml_language in
+  let module State = Codemirror_ml_state in
+  let module Mode = Codemirror_ml_legacy_modes.Mode in
+  let module Tree = Lezer_common.Tree in
+  let catalog = Catalog.languages () in
+  let find label =
+    Option.get (D.match_language_name ~fuzzy:false catalog (text label))
+  in
+  let smoke = Oracle_cases.legacy_smoke in
+  let doc = text Oracle_cases.legacy_smoke_doc in
+  let input = Lezer_common.Input.of_text doc in
+  let failures =
+    List.filter_map
+      (fun d ->
+        let label = name d in
+        let load = D.load d in
+        let message =
+          match List.find_opt (fun (name, _, _) -> name = label) smoke, !load with
+          | Some (_, expected_name, expected_tree), Async.Done (Ok support) ->
+              let language = Language.Support.language support in
+              let tree = Lezer_common.Parser.parse (Language.parser language) input in
+              check (label ^ " successful load is cached") (D.load d == load);
+              check (label ^ " support is published") (Option.get (D.support d) == support);
+              check (label ^ " exact name resolves to loaded description") (find label == d);
+              eq (label ^ " parses the full input") (Utf16.length doc) (Tree.length tree);
+              let actual_name = Language.name language and actual_tree = Tree.to_string tree in
+              if (expected_name, expected_tree) = (actual_name, actual_tree) then None
+              else Some (Printf.sprintf "expected (%S, %s), got (%S, %s)"
+                           expected_name expected_tree actual_name actual_tree)
+          | None, Async.Done (Error (Unavailable request)) ->
+              check (label ^ " is a modern request")
+                (match request with Legacy _ | Legacy_asn1 -> false | _ -> true);
+              check (label ^ " unavailable allows retry") (D.load d != load);
+              check (label ^ " remains unloaded") (Option.is_none (D.support d));
+              None
+          | _ -> Some "unexpected load result"
+        in
+        Option.map (fun message -> label ^ ": " ^ message) message)
+      catalog
+  in
+  if failures <> [] then failwith (String.concat "\n" failures);
+
+  let get_support label = Option.get (D.support (find label)) in
+  check "Verilog descriptions sharing a route have independent support caches"
+    (get_support "SystemVerilog" != get_support "Verilog");
+
+  List.iter
+    (fun (label, doc, tree, indent, comments) ->
+      let support =
+        match !(D.load (find label)) with
+        | Async.Done (Ok support) -> support
+        | _ -> failwith (label ^ " missing support")
+      in
+      let state =
+        State.Editor_state.create
+          ~extensions:(Language.Support.extension support)
+          ~doc:(State.Change_set.String (text doc)) ()
+      in
+      eq (label ^ " editor tree") tree (Tree.to_string (Language.syntax_tree state));
+      let document = State.Editor_state.doc state in
+      let actual_indent =
+        if State.Text.lines document = 1 then None
+        else
+          let line = State.Text.line document 2 in
+          Indent.get_indentation_at state line.from
+      in
+      eq (label ^ " second-line indentation") indent actual_indent;
+      let actual_comments =
+        State.Editor_state.language_data_at state Mode.comment_tokens 0
+        |> List.map (fun (tokens : Mode.comment_tokens) ->
+               (tokens.line, Option.map
+                  (fun (block : Mode.block_comment) -> (block.open_, block.close))
+                  tokens.block))
+      in
+      eq (label ^ " typed comment metadata") (Option.to_list comments) actual_comments)
+    Oracle_cases.legacy_details
+
 let cases =
   [
     ("pinned catalog metadata, discovery and load contracts", fun () ->
       check_catalog ();
       check_loading ());
+    ("production legacy language providers", check_legacy_providers);
   ]
 
 let () =

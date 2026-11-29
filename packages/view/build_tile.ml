@@ -322,23 +322,28 @@ let window ?(block_wrappers = []) ?(allow_block = fun _ -> true)
     final_point := false;
     render_text b doc ~from ~to_ ~marks ~open_start
   in
-  let point ~from ~to_ deco ~marks ~open_start ~rank =
-    match Decoration.kind deco with
-    | Decoration.Line -> add_line_attrs b deco
-    | Decoration.Widget | Decoration.Replace ->
-        if not (allow_block rank) then (
-          if Decoration.is_block deco then
-            invalid_arg "Block decorations may not be specified via plugins";
-          if to_ > from && Text.lines (Text.slice doc ~from ~to_ ()) > 1 then
-            invalid_arg
-              "Decorations that replace line breaks may not be specified via \
-               plugins");
-        final_point := true;
-        (* A replacement crossing the left edge still has a tile in this
+  let point ~from:point_from ~to_:point_to deco ~marks ~open_start ~rank =
+    if trailing_line || point_from < to_ then
+      match Decoration.kind deco with
+      | Decoration.Line -> add_line_attrs b deco
+      | Decoration.Widget | Decoration.Replace ->
+          if not (allow_block rank) then (
+            if Decoration.is_block deco then
+              invalid_arg "Block decorations may not be specified via plugins";
+            if
+              point_to > point_from
+              && Text.lines (Text.slice doc ~from:point_from ~to_:point_to ())
+                 > 1
+            then
+              invalid_arg
+                "Decorations that replace line breaks may not be specified via \
+                 plugins");
+          final_point := true;
+          (* A replacement crossing the left edge still has a tile in this
            window, independent of any other rendered interval. *)
-        add_widget b deco to_ marks (min open_start (List.length marks));
-        b.pending_attrs <- base_attrs
-    | Decoration.Mark -> assert false
+          add_widget b deco point_to marks (min open_start (List.length marks));
+          b.pending_attrs <- base_attrs
+      | Decoration.Mark -> assert false
   in
   let open_end =
     Decoration.iter_render_spans decorations ~from ~to_ ~span ~point

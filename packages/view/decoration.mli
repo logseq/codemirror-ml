@@ -9,6 +9,9 @@ module Widget : sig
 
   val estimated_height : t -> float
   val line_breaks : t -> int
+  val attributes : t -> View_attributes.t option
+  (** Attributes for the default noneditable host element, when provided by
+      the widget family. *)
   val equal : t -> t -> bool
 
   val same_family : t -> t -> bool
@@ -25,7 +28,10 @@ module Widget : sig
         val equal : t -> t -> bool
       end)
       () : sig
-    val create : ?estimated_height:float -> ?line_breaks:int -> Content.t -> t
+    val create :
+      ?estimated_height:float -> ?line_breaks:int ->
+      ?attributes:View_attributes.t -> Content.t -> t
+    (** Supply the same attributes for equal widget-family contents. *)
     val content : t -> Content.t option
   end
 end

@@ -61,6 +61,12 @@ tracked separately below.
 
 ## Port coverage
 
+
+> Scope note: `legacy-modes`, legacy entries in `language-data`, StreamLanguage
+> compatibility used to host those modes, and CodeMirror 5-era compatibility are
+> explicitly excluded from the supported product scope. Rows documenting existing
+> experiments are historical evidence, not remaining required work.
+
 The scaffold contains native and Melange smoke tests. Coverage for the
 runtime regexp primitive, Unicode primitives, streamparser/language slices,
 commands/search slices, rectangular selection, Lezer Common, Merge/Collab computation, State core, typed identity infrastructure, view input primitives, autocomplete/lint cores, runtime utility dependencies, highlighting/theme primitives, and LSP client foundations are recorded below.
@@ -86,11 +92,11 @@ implementation slices and their recorded runs.
 | Upstream workspace | Covered | Adapted | Blocked | Missing |
 | --- | ---: | ---: | ---: | ---: |
 | state | 172 | 0 | 0 | 0 |
-| view | 25 | 24 | 84 | 260 |
+| view | 122 | 260 | 11 | 0 |
 | language | 11 | 2 | 0 | 0 |
-| commands | 95 | 48 | 57 | 0 |
+| commands | 152 | 48 | 0 | 0 |
 | search | 49 | 0 | 0 | 0 |
-| autocomplete | 0 | 0 | 1 | 0 |
+| autocomplete | 0 | 1 | 0 | 0 |
 | lint | 0 | 7 | 0 | 0 |
 | collab | 0 | 8 | 15 | 1 |
 | merge | 0 | 17 | 0 | 14 |
@@ -105,7 +111,7 @@ implementation slices and their recorded runs.
 | lang-liquid | 0 | 0 | 0 | 26 |
 | lang-less | 0 | 0 | 0 | 21 |
 | lang-jinja | 0 | 0 | 0 | 37 |
-| **Total** | 352 | 106 | 170 | 571 |
+| **Total** | 506 | 343 | 39 | 311 |
 
 <!-- END GENERATED OCAML CASE COVERAGE -->
 
@@ -292,28 +298,37 @@ upstream case flags, anchors, and line terminator rules. The catalog shares
 immutable metadata and allocates independent load state per construction.
 Filename and name matching retain upstream declaration-order scans.
 
-| Catalog entries | Provider needed for successful loads |
+| Catalog entries | Default provider status |
 | --- | --- |
-| 33 modern descriptions | The corresponding 22 `lang-*` packages. C and C++ both use the C++ factory. JavaScript has default, JSX, TypeScript and TSX modes. Sass has indented and SCSS modes. SQL uses eight dialects. |
-| 110 legacy descriptions | The named stream mode exports in `legacy-modes`. ASN.1 requires calling the factory with default configuration before wrapping the stream parser. |
+| 33 modern descriptions | Typed `Unavailable` for 32 requests across 21 `lang-*` packages. Integration of modern providers is pending. |
+| 110 legacy descriptions | Production `Stream_parser.define_legacy` for 106 requests across 94 mode subpaths. ASN.1 calls the factory with default configuration before wrapping the stream parser. Requests for configured modes select the configured exports. |
 
 All 143 entries can be discovered now. A native or Melange host instantiates
-`Make (Async)` and can pass a resolver for any of the 138 distinct requests to
-`languages ~load ()`. Hosts can also use
-`codemirror-ml.language_data.builtin` to load the bundled Java, JSON and WAST
-support directly. The bundled catalog accepts a fallback resolver for
-remaining modern languages and named legacy modes. The shared suite uses
-a stream-backed support fixture to verify deferred execution, shared
-pending loads, cached success and retry after a recoverable error. A separate
-bundled suite loads the production parsers into editor states and checks their
-roots and UTF-16 lengths.
+`Make (Async)` and can pass its own resolver to `languages ~load ()`. The
+resolver can delegate to `default_loader` for any request. Reuse the
+constructed catalog to retain per-description load caches. The host's async
+implementation controls completion timing. The catalog links the legacy
+mode library through the selected native or Melange regexp backend. The
+support wrapper is built on the first load of a description and retains
+the typed language metadata.
 
-The pinned release registers zero upstream Node and zero browser cases. One
-local contract suite runs on native and Melange/Node. It checks all 143
+The pinned release registers zero upstream Node and zero browser cases.
+Two local contract cases run on native and Melange/Node. They check all 143
 ordered rows and their loader requests, all 182 distinct name/alias keys,
 all 224 distinct declared extensions, all eight filename predicates and
-fuzzy matching. Regenerate the fixture using the ESM build of the pinned
-upstream oracle workspace:
+fuzzy matching. The production case checks 110 complete smoke parses
+against the upstream language names and trees, 11 representative
+EditorState trees and comment metadata, second-line indentation for the
+eight multiline samples, the 33 typed unavailable modern descriptions,
+and load caching. The resolver contract
+exercises shared pending loads and retry after a recoverable error by
+delegating to the production provider. Existing legacy tokenizer
+differences are recorded in the Legacy modes section below. In the typed
+metadata API, JSON-LD's absent comment configuration is an empty list.
+Upstream returns a list containing one null value for that key.
+
+Regenerate the fixture using the ESM builds in the pinned upstream oracle
+workspace:
 
 ```sh
 node test/upstream/language-data/generate_oracle.mjs "$ORACLE_WORKSPACE/language-data" \
@@ -383,7 +398,7 @@ for the reproducible commands and performance measurements.
 | Commands `test-commands.ts` | 61/61 | 61/61 | [48 direct State tests and 13 with an injected indentation service](../test/upstream/commands_state/test_commands_state.ml) |
 | Commands `test-history.ts` | 47/47 | 47/47 | [Production State history traces, including the State field JSON round trip](../test/upstream/commands/test_history.ml) |
 | Commands `test-comment.ts` | 35/35 | 35/35 | [34 cases across paired delimiters and one with injected mixed-language data](../test/upstream/commands_state/test_commands_state.ml) |
-| Commands `webtest-commands.ts` | 0/57 | 0/57 | View, keyboard, and browser execution are pending. |
+| Commands `webtest-commands.ts` | 41/57 | 41/57 | [57/57 in Chromium](../test/upstream/commands_view/browser/browser_commands.ml). The fake host skips 14 layout/widget cases and 2 locale-dependent segmentation cases. |
 | Search `test-cursor.ts` | 29/29 | 29/29 | [String cursor on the State rope](../test/upstream/search/test_search_core.ml), [production regexp cursor](../test/upstream/search/test_regexp_upstream.ml) |
 | Search `test-query.ts` | 16/16 | 16/16 | [String queries](../test/upstream/search/test_search_core.ml) and [regexp queries](../test/upstream/search/test_regexp_upstream.ml) against production State |
 | Search `test-selection-match.ts` | 4/4 | 4/4 | [Selection-match transactions](../test/upstream/search/test_search_actions.ml) |
@@ -397,8 +412,11 @@ Upstream carries the original numeric index into selection creation.
 History also runs ten supplemental behavior cases and nine production State
 integration cases per backend. These cover resolved transaction filters and
 extenders, typed effect inversion, replay, JSON rebasing, and lone surrogate
-round trips. The History extension uses the existing State clock or an
-explicit `Transaction.time` annotation for time-based grouping.
+round trips. The [Chromium history bridge test](../test/melange/browser_commands_search.ml)
+verifies that undo and redo cancel the browser default before dispatch, and
+that empty history still cancels the native event. The History extension uses
+the existing State clock or an explicit `Transaction.time` annotation for
+time-based grouping.
 The [history benchmark](../test/perf/history/bench.ml) checks trimming and
 full undo/redo in a one-million-unit document.
 
@@ -411,6 +429,14 @@ engine resource ceilings and the remaining parser differences.
 Both targets run four
 [production search integration cases](../test/upstream/search/test_search_state.ml),
 five source-derived regexp cursor policy groups, and a regexp navigation trace.
+They also run four [Search View integration groups](../test/upstream/search_view/search_view_cases.ml)
+and [24 goto-line parser rows and a dialog lifecycle test](../test/upstream/goto_line/goto_line_cases.ml).
+Chromium exercises the [default Search panel](../test/melange/browser_commands_search.ml)
+and [goto-line form](../test/upstream/goto_line/browser/browser_goto_line.html),
+including retained input, query commits on change and key release, scoped key
+bindings, and programmatic submission with a value change between submission
+and the result microtask. Search
+6.7.3 registers no upstream browser or goto-line cases.
 
 The view release has zero named rectangular-selection or crosshair cases. The
 [source-derived suite](../test/upstream/view/rectangular_selection/test_rectangular_selection.ml)
@@ -423,8 +449,11 @@ fallback ranges for the state layer to validate.
 - `commands.ts` maps to `Command_descriptor`, `Command_pure_edit`, and
   `Command_state`. The first two modules hold command identity, keymap order,
   and edit planners. `Command_state` builds production State transactions
-  and resolves 36 commands, including those from `Comment`, which maps to
+  and resolves logical commands, including those from `Comment`, which maps to
   `comment.ts` and reads comment tokens through language data.
+  `Command_view` implements visual commands and the default, standard, Emacs,
+  and History bindings. `Command_syntax` uses active Language syntax and
+  bracket services.
   `history.ts` maps to `History`. Its typed State field, configuration and
   effect-inversion facets, and replay annotations use `History.Make` with the
   production change and effect algebra. The State field uses State's JSON
@@ -434,10 +463,11 @@ fallback ranges for the state layer to validate.
 - Search `cursor.ts` maps to `Search_cursor`. `regexp.ts` maps to
   `Regexp_cursor` and `Search_regexp`, separating portable cursor progression
   from the typed engine contract. `search.ts` maps to `Search_core`,
-  `Search_actions`, and `Search_state`. The split separates query semantics
-  and planning from the typed State field, query effect, and commands.
+  `Search_actions`, `Search_state`, and `Search_view`. The split separates
+  query semantics, State transactions, and retained View integration.
   `selection-match.ts` maps to `Selection_match` and the State selection
-  commands in `Search_state`. `Search_text` exposes a bounded UTF-16 reader
+  commands in `Search_state`, with visible match decorations in `Search_view`.
+  `goto-line.ts` maps to `Goto_line`. `Search_text` exposes a bounded UTF-16 reader
   over shared chunks of the production `Text` rope with indexed physical line
   bounds. Regexp cursors retain the line or multiline subject needed for
   assertions and captures. The [search benchmark](../test/perf/search/search_workloads.ml)
@@ -448,16 +478,15 @@ fallback ranges for the state layer to validate.
 
 #### Integration contracts
 
-- Actual syntax-aware indentation and mixed-language parser data require
-  language integration. Three State commands still require syntax services:
-  `cursorMatchingBracket`, `selectMatchingBracket`, and `selectParentSyntax`.
-  View dependencies include visual motion and selection, line wrapping,
-  atomic ranges, keyboard dispatch, and the browser `beforeinput` bridge for
-  history.
-- Connect search panels, custom view scroll effects, announcements, highlighting,
-  and `goto-line.ts` through the view. Match navigation and replacement already
-  dispatch State scroll requests when advancing to a match. Supply rectangle
-  pointer hit tests and crosshair styling from each host.
+- Syntax-aware commands use an active language where installed. The original
+  language-specific State fixtures still use injected language services.
+  Locale-dependent segmentation is supplied by the host. Melange uses
+  Chromium's `Intl.Segmenter`; native hosts without a segmenter use the
+  character-category fallback.
+- Search custom panels use the typed `Panel_ui` control and event contract.
+  Upstream custom panels accept arbitrary DOM nodes and lifecycle callbacks,
+  which the typed control model does not expose. Supply rectangle pointer hit
+  tests and crosshair styling from each host.
 
 ### View input and State transactions
 
@@ -465,8 +494,8 @@ The shared modules are in `codemirror-ml.view` and exported by
 `Codemirror_ml_view`. The source comparisons used
 [view HEAD 8a90c7f](https://code.haverbeke.berlin/codemirror/view/commit/8a90c7f7cd110aab365568221c37a3faa12794b8)
 and the release revisions above. The differences in the inspected view input
-files between HEAD and the release affect Android selection handling, which
-still needs a host implementation.
+files between HEAD and the release affect Android selection handling. The
+browser adapter targets the release behavior.
 
 | Upstream module | Shared OCaml module | Responsibility |
 | --- | --- | --- |
@@ -496,7 +525,19 @@ comparison of this adapter against the State reference matched 9,972
 composition transactions and 4,000 replace-selection transactions. The
 committed suites exercise representative cases from those comparisons.
 
-#### Integration
+#### Retained browser integration
+
+`Editor_view` owns the input state, pointer gesture, chord identity and
+selection origin. The Melange `Editor_host` wires the browser event listeners
+to those controllers and maps committed changes into the transfer and
+EditContext adapters.
+
+| Upstream source | Melange modules | Host responsibility |
+| --- | --- | --- |
+| `domobserver.ts`, `domchange.ts` | `Dom_reader`, `Editor_host` | Observe browser mutations, read affected text and selection windows in UTF-16, and send edits through `Domchange` and `Editor_view`. Renderer writes are ignored by the observer. |
+| `input.ts`, `docview.ts`, `buildtile.ts` | `Editor_host`, `Editor_render` and shared `Doc_view` | Route beforeinput, keyboard, composition and pointer events. Retain the active native text node where it fits the rendered text run and parent. Synchronize selection while respecting focus, composition and Android deferral. |
+| `input.ts` clipboard and dragging | `Editor_transfer` | Interpret clipboard and drag payloads, maintain active drag source mapping, and pass synchronous and asynchronous transfer results through State transactions. |
+| `editcontext.ts`, Android behavior in `domobserver.ts` | `Editor_edit_context`, `Editor_mobile` | Keep a bounded native EditContext text window and selection synchronized, publish geometry and composition formatting, and defer selection writes while Chrome Android owns the selection gesture. |
 
 Create one keymap context per host environment and one identity per editor.
 Resolve `Keymap.state_map` at the start of each key event. Keep command handles
@@ -508,18 +549,31 @@ declining command) so the next callback sees updated State. Use
 `stop_propagation` independently. The typed shortcut parser rejects empty
 segments.
 
-| Remaining owner | Required integration and verification |
+The [View case inventory](view-web-case-coverage.md) maps the pinned release
+titles to each fixture. Chromium adaptations exercise 27 DOM-change scenarios
+(20 also through the retained host listeners), all seven view event scenarios
+and 15 composition scenarios. The native and Melange/Node fake host exercises
+the State portion of 18 DOM-change and 16 composition scenarios, including
+four composition scenarios that still need browser assertions. Transfer and
+EditContext have supplemental Chromium tests. These adapters have no dedicated
+cases in the pinned View suite.
+
+| Area | Remaining integration and verification |
 | --- | --- |
-| EditorView lifecycle | Own a stable input state, chord context and pointer gesture per view. Dispatch from the snapshot each transaction was built against and execute focus, scroll and event-cancellation directives in upstream order. Resolve handler precedence, editable state, selection origin and atomic ranges from the live view. Feed committed transaction batches to the pointer gesture. Connect custom `mouseSelectionStyle`, view commands and the production history extension to live events and verify the user-facing undo behavior. |
-| Browser DOM and rendering | Read localized mutation bounds using the DOM observer and tile tree. Normalize DOM text and selection points together (structural breaks are one U+FFFF unit, including CRLF/custom separators) and reconcile the observed selection and permitted edits with rendered content, widgets, decoration boundaries and collapsed nodes. Track focus and selection timestamps, provide hit testing, word/visual-line bounds, text-direction and atoms, and run the display-dependent DOM, gesture, focus and scrolling fixtures. |
-| Browser/mobile input | Schedule observer flushes and delayed refresh; wire EditContext, native composition ranges and decorations, and browser IME cancellation on external edits. Handle platform-specific synthetic Enter/Backspace/Delete routes (Android/iOS), Chrome duplicate Shift-Enter/wrapped-line artifacts, double-space period correction, cross-line widget normalization, Safari/Android event ordering and Android selection handles. Verify with real keyboard, touch and IME events. |
-| Browser/native transport | Send and receive platform clipboard or drag data, supply fallback capture and asynchronous file reads, update the active drag session through document changes, and execute focus/scroll directives. Normalize native toolkit key, pointer, selection and text events and provide platform-specific layout synchronizations. |
+| EditorView lifecycle | Custom `mouseSelectionStyle`, browser-level undo through production history and the remaining display-dependent pointer and scroll scenarios. |
+| Browser DOM and rendering | Eleven composition cases require better native node and ancestor retention across decoration, widget and wrapper changes. Reproduced selection loss in Chromium when a highlight appears over active plain text or when composing across the edge of a highlighted word. Four State-tested cases still need native node retention across line splits. Virtual-gap select-all normalization, touch-specific wrapped cursor association and renderer-driven draggable-widget lookup are pending. |
+| Browser/mobile input | Device verification of Android selection handles, system IME and soft-keyboard behavior. Safari and Firefox event timing, legacy fallback behavior and browser-specific autocorrect and wrapped-line cases need dedicated environments. |
+| Browser/native transport | Trusted OS clipboard and drag events, and native toolkit delivery of normalized input to the shared editor host. |
 
 #### Native throughput and allocation
 
 Run `opam exec -- dune exec bench/view_input/view_input_bench.exe`. The
 benchmark preconstructs input snapshots and reports one operation or complete
 chord per measurement. These sample results use arm64 macOS and OCaml 5.5.0.
+The retained-host integration rerun measured 8,744 B per localized DOM edit
+and State transaction in a 4,096-unit line and 10,632 B in a 4,000,000-unit
+line. This benchmark measures the native transaction path. Chromium DOM reads
+and browser allocations are outside the benchmark.
 
 | Workload | Operations/s | Allocated bytes/op |
 | --- | ---: | ---: |
@@ -554,57 +608,59 @@ catch-all list per scope. Pending chords retain a compiled prefix node and
 replay their path when the compiled map changes. Host text extraction and
 JavaScript allocation are outside the benchmark.
 
-### Autocomplete core
+### Autocomplete
 
-`codemirror-ml.autocomplete` mirrors the upstream source modules. The core
-logic remains in the same source modules as upstream. Extensions, effects
-and View code will be wired to those modules during editor integration.
-
-| Upstream source | OCaml module | Core coverage and remaining integration |
+| Upstream source | OCaml module in `Codemirror_ml_autocomplete` | Editor integration |
 | --- | --- | --- |
-| `completion.ts` | `Codemirror_ml_autocomplete.Completion` | Completion, context and result types, static-list source, commit-character precedence, insertion plan. Syntax-tree source gates, general regex context helpers, source identity caching and transaction effects require editor integration. |
-| `filter.ts` | `Codemirror_ml_autocomplete.Filter` | Strict and fuzzy matching, scores and UTF-16 highlight spans. |
-| `state.ts` | `Codemirror_ml_autocomplete.State` | Per-source range and result updates, ranking, section order, deduplication and application dispatch. Completion field publication, dialog state and extension wiring remain. |
-| `snippet.ts` | `Codemirror_ml_autocomplete.Snippet` | Parsing, insertion, linked selection, field navigation, pointer hit testing and tracked range mapping. The host installs extensions and renders fields. |
-| Language source integration | `Codemirror_ml_autocomplete.Editor` | Typed language-data contributions, UTF-16 editor document slices, and a host adapter for applying snippet completions. |
-| `config.ts`, `view.ts`, `tooltip.ts`, `theme.ts`, `word.ts`, `closebrackets.ts`, `index.ts` | Pending | Facets, completion commands and scheduling, UI, word completion, bracket closing and package exports. |
+| `completion.ts` | `Completion` | Typed source, context and result contracts, static lists, syntax-tree gates, regexp helpers and picked annotations. |
+| `filter.ts` | `Filter` | Strict and fuzzy matching, scores and UTF-16 highlight spans. |
+| `state.ts`, `config.ts` | `State`, `Config` | Field publication and replay, range tracking, ranking, selection and config facets. |
+| `view.ts` | `View` | Queries, cancellation, stale-result rejection, keymaps, commit characters and application. |
+| `tooltip.ts`, `theme.ts` | `Tooltip`, `Theme` | Windowed listbox, ARIA, retained rows, selected-row reveal, sections and measured completion info. |
+| `snippet.ts` | `Snippet` | Parser, transaction effects, linked fields, decorations, pointer selection and command navigation. |
+| `word.ts`, `closebrackets.ts` | `Word`, `Closebrackets` | Bounded document word completion, text-input pairing and paired Backspace command. |
+| `index.ts` | `Codemirror_ml_autocomplete` | Dune's library namespace exposes the typed modules. |
 
-The 38 upstream scenarios run inside a single Mocha case. The shared OCaml
-fixtures in `test/upstream/autocomplete/test_completion.ml` adapt 31 bodies
-covering ranking, source and result updates, static lists and application.
-`test/upstream/autocomplete/test_snippet.ml` adapts the upstream snippet
-case for selecting the first field and using `${0}` as the final stop. The
-native and Melange runners use the same fixtures. [Pinned upstream test](https://code.haverbeke.berlin/codemirror/autocomplete/src/commit/5e4c57ab8d0bfd0a8428c6c129741f4a47faa8fc/test/webtest-autocomplete.ts)
+One upstream Mocha registration contains 38 named scenarios. All 38 run
+through EditorView in native OCaml, Melange/Node and Melange/Chrome, using a
+controllable clock for deterministic asynchronous cases. Chrome also checks
+both upstream DOM observations directly: the selected option's text after
+refinement (line 240) and tooltip identity across an edit before the completion
+range (line 286). The pinned final-stop scenario (line 423) also runs against
+the snippet reducer. The scenario ledger records exact upstream titles,
+lines and fixture links. [Pinned upstream test](https://code.haverbeke.berlin/codemirror/autocomplete/src/commit/5e4c57ab8d0bfd0a8428c6c129741f4a47faa8fc/test/webtest-autocomplete.ts) · [Scenario ledger](../test/oracle/codemirror-autocomplete-scenario-coverage.json)
 
-Supplemental coverage includes nine completion fixtures and eleven snippet
+Supplemental coverage includes eight completion fixtures and eleven snippet
 fixtures. `test_completion_match.ml` adds 32 matcher fixture groups with
 88 candidate checks. Eight of those groups isolate matcher behavior from
 scenarios already counted above. The remaining 24 cover strict matching,
 case folding, score boundaries, UTF-16 spans and matcher reuse.
 
-| Pending upstream scenario | Required integration |
-| --- | --- |
-| will eagerly populate the result list when a source is slow | Independently publish completed and pending query results in the view plugin. |
-| resets selection after refinement | Reconcile the current dialog selection and assert rendered ARIA selection. |
-| adjust completions when changes happen during query | Schedule and publish a slow query across transactions. The core fixture checks typing replay and reranking of a mapped result. |
-| doesn't cancel completions when deleting before they finish | Keep a pending query across Backspace and requery when needed. The core fixture checks that replay requests a fresh span-less result. |
-| preserves the dialog on irrelevant changes | Preserve tooltip DOM identity across an unrelated transaction. |
-| calls abort handlers | Deliver abort callbacks and expose the aborted flag from the scheduler. |
+The shared Unicode library provides full-string case conversion for UTF-16
+matching, including isolated surrogates. Melange uses JavaScript
+`localeCompare`; native hosts can provide a matching comparator and
+otherwise use case-folded UTF-16 ordering. State supplies transaction
+classification, biased position mapping, range composition, line-separator
+normalization, picked annotations and snippet selections.
 
-Shared adapter contracts use UTF-16 code units, including isolated
-surrogates. The host provides ECMAScript full-string case conversion for
-matching and a locale comparator over completion sort labels. It also
-supplies transaction classification, biased position mapping and range
-composition, line-separator normalization, picked annotations, and snippet
-selection normalization. Completion matching and snippet editing can use
-these same contracts in a native view or a browser view.
+The retained Chrome fixture also verifies measured keyboard paging, mouse
+application, bracket insertion and Backspace, and closing on focus loss.
+The list window uses explicit clickable overflow rows. Upstream uses CSS
+pseudo-elements and hit-tests list padding against row bounds. Completion
+info and tooltip placement use shared host geometry. Cross-engine styling,
+clipping, IME and touch input have no live coverage here. Native selected-row
+reveal requires a scrollable overlay surface and the current native adapter
+does not scroll it.
 
 The completion reducer preserves ready-state identity when an unrelated
 edit leaves the range and mapped result unchanged. The `needs_rerank`
 predicate mirrors upstream invalidation using result identity, range
 touches, selection and publication. Ranking uses linear temporary storage
 for stable sorting and compaction. Ordered section indices bound lookup
-cost even when names share long prefixes. Multi-range application shares
+cost even when names share long prefixes. Tooltip rendering caches the
+rendered window and avoids reconciling its rows on unrelated transactions.
+Word completion scans at most 50,000 UTF-16 units and keeps at most 2,000
+unique words. Multi-range application shares
 the converted payload and reads the main prefix at most once. Literal
 matching uses a linear substring search and the upstream approximate scan
 limit. Snippet mapping shares unchanged ranges, and checks explicit
@@ -626,30 +682,32 @@ prefix slices and one converted 1,024-unit payload for 256 edits on a
 virtual ten-million-unit document.
 
 On arm64 macOS with OCaml 5.5.0 and Node 24.21.0, ranking 8,000 candidates
-produced about 383 operations/s and 2.69 MB of native GC allocation per
-operation, and 153 operations/s in Melange. The native strict same-prefix
-workload allocated 88 bytes per candidate. Parsing and instantiating 4,000
-same-name nested fields took about 1.1 ms and allocated 5.6 MB per operation
-on native. That workload took about 63 ms before lazy coordinate shifts.
+produced about 401 operations/s and 2.69 MB of native GC allocation per
+operation, and 187 operations/s in Melange. Application across 256 cursors
+produced 54,523 native and 28,842 Melange operations/s. The native strict
+same-prefix workload allocated 88 bytes per candidate. These measurements
+exercise computation outside host rendering and async scheduling.
 
-### Lint core
+### Lint
 
-| Upstream source | OCaml module | Core coverage and remaining integration |
+| Upstream source | OCaml modules in `Codemirror_ml_lint` | Responsibilities |
 | --- | --- | --- |
-| `lint/src/lint.ts` | `Codemirror_ml_lint.Lint` | Diagnostic identity, severity, actions, content marker segmentation and mapping, traversal, position resolution and navigation. Linter scheduling, gutter, panel, tooltips, commands and decorations in View remain pending. |
+| `lint/src/lint.ts` | `Lint`, `Lint_core`, `Lint_editor`, `Lint_style` | Public exports, persistent diagnostic storage and mapping, typed editor integration and style rules. The split lets the diagnostic model run without a view. |
 
-Both native and Melange run all seven isolated upstream diagnostic cases
-and ten supplemental cases in `test/upstream/lint/test_diagnostic.ml`.
-The supplemental cases exercise diagnostic identity, overlap seams and
-same-position ordering, position mapping for actions, points and clipped
-ranges, UTF-16 offsets, navigation and a localized-edit work bound.
-[Pinned upstream test](https://code.haverbeke.berlin/codemirror/lint/src/commit/f71583124fa13052d0ac1c5ead5813448a429353/test/test-lint.ts)
+All seven pinned Node cases run on native and Melange/Node. The editor
+fixtures test the production lint state field and typed decoration set.
+The pure diagnostic runner additionally runs the seven original
+adaptations and ten supplemental checks. Deterministic host fixtures cover
+panel, hover, gutter and scheduling behavior. The Chrome fixture covers
+inline range and point markers, gutter hover, panel focus and keyboard
+navigation, action dispatch and focus restoration. There is no live native
+UI or mobile browser coverage. [Pinned upstream test](https://code.haverbeke.berlin/codemirror/lint/src/commit/f71583124fa13052d0ac1c5ead5813448a429353/test/test-lint.ts) · [Retained browser fixtures](../test/melange/autocomplete_lint/browser_editor.ml)
 
-The document adapter supplies the length and logical line-break lookup.
-The change adapter implements biased `Simple` and `TrackDel` position
-mappings and `touchesRange` classifications. The host dispatches actions
-using the resolved current range and renders diagnostic decorations. The
-typed constructor returns `Invalid_range` for negative or inverted bounds.
+Editor integration includes timed and cancellable sources, batched publication,
+stale-result rejection, configurable filters, navigation and actions at the
+latest resolved diagnostic range. The State adapter supplies biased
+`Simple` and `TrackDel` mappings and logical line-break lookup. The typed
+constructor returns `Invalid_range` for negative or inverted bounds.
 Publication handles endpoints beyond the current document length.
 
 Position mapping shares untouched subtrees and applies a constant offset to
@@ -657,6 +715,9 @@ uniformly shifted subtrees. Ordered traversal tracks active identities with
 scratch storage proportional to the maximum simultaneous membership. Dense
 publication still stores each marker's membership and rendering can generate
 many distinct segments. Action lookup by identity can scan the marker set.
+The local-insertion benchmark uses 504 position mappings and 9 range
+queries at 4,096 markers, and 508 mappings and 17 queries at 32,768 markers.
+These measurements cover persistent diagnostic storage and mapping.
 
 Run `dune exec test/perf/lint/native_runner.exe`,
 `dune build @lint-melange-perf` and `dune build @lint-melange-allocation` to
@@ -1097,7 +1158,10 @@ UTF-16 line geometry without materializing long lines.
 | `src/viewstate.ts` | `View_state`, `View_layout` | Viewports, visible ranges, selection windows, sparse heights, virtual line gaps, and scroll anchoring. |
 | `src/docview.ts`, `src/buildtile.ts`, `src/tile.ts` | `Doc_view`, `Build_tile`, `Tile`, `Doc_view_index` | Retained rendering windows and UTF-16 tile resolution. Native and Melange each provide an `Editor_render` and an `Editor_host`. |
 | `src/bidi.ts`, `src/cursor.ts`, `src/dom.ts` | `Bidi`, `Cursor`, `Scroll_target`, `Scroll_layout` | Bidirectional runs, grapheme and atomic-range motion, scroll alignment and snapshots. |
-| `src/panel.ts`, `src/gutter.ts`, `src/layer.ts`, `src/draw-selection.ts` | `Panel`, `Gutter`, `Layer`, `Draw_selection` | Shared semantic ordering, identity and selection geometry. Platform mounting and interaction are pending. |
+| `src/panel.ts` | `Panel`, `Editor_panel` | Panel ordering, reuse, lifecycle and mounting in the Native and Melange editor hosts. |
+| `src/gutter.ts` | `Gutter`, Melange `Editor_gutter` | Shared marker semantics and browser gutter mounting with measured rows, fixed columns and pointer events. Native toolkit gutter mounting remains open. |
+| `src/layer.ts`, `src/draw-selection.ts` | `Layer`, `Draw_selection`, Melange `Editor_layer` | Shared ordering, marker identity and selection geometry with browser mounting and custom cursor and selection layers. Native clients supply the drawing surface. |
+| `src/tooltip.ts` | `Tooltip`, `Tooltip_manager` | Tooltip positioning, hover sources, and mounted surfaces in the Native and Melange editor hosts. |
 
 All 24 display-free cases in [`test/test-heightmap.ts`](https://code.haverbeke.berlin/codemirror/view/src/commit/139478818ccfd18b2625d3b6a7e5449087065225/test/test-heightmap.ts)
 have counterparts in [`test_height_map.ml`](../test/upstream/view/test_height_map.ml).
@@ -1105,24 +1169,63 @@ All 24 cases (118 assertions) passed on native OCaml and on Melange with Node,
 along with nine supplemental invariants, via `dune runtest` and
 `dune build @melange-tests`.
 
-Of the 369 pinned View web cases, 227 have deterministic adaptations on both
-backends and one runs through the retained EditorView and its Chromium host.
-141 remain open, comprising 80 browser behavior cases, 57 browser-input
-adapter cases and four hover-tooltip cases. The [exact case inventory](view-web-case-coverage.md)
-records each upstream title, source line, status and corresponding suite.
-The generated OCaml coverage table above recognizes literal test registrations.
-The case inventory also credits verified imperative and parameterized suites.
+Of the 369 pinned View web cases, 98 run directly in Chromium and 260
+have adaptations. The adaptations include 19 composition cases and 27
+DOM-change cases exercised with synthetic Chromium input or a deterministic
+host. The 11 blocked composition cases require native IME node retention
+through decoration, widget, or browser-created wrapper changes. The
+[exact case inventory](view-web-case-coverage.md) records each upstream title,
+source line, status and corresponding suite. The generated OCaml coverage
+table counts the 98 direct Chromium cases and 24 HeightMap cases together as
+122 covered View cases.
 
-The Melange adapter uses the existing DOM and Style_mod host. Trusted IME
-transactions, DOM mutation readback and repair, browser selection readback,
-mobile VisualViewport scroll fallback, and Firefox and Safari behavior remain
-open. Native geometry depends on the toolkit host. Per-line native text
-direction and inline virtual gap sizing need toolkit support.
+The Melange adapter uses the existing DOM and Style_mod host, including
+scoped editor and base themes. The tooltip suites exercise hover ordering and
+cancellation, placement, portal relocation, theme updates, and disposal. Native
+tooltip size changes use toolkit invalidation. Chromium fixtures cover DOM
+mutation readback and repair with synthetic input. Trusted IME transactions
+and Firefox and Safari behavior remain open. A Chromium adapter contract
+verifies the fallback for a reduced VisualViewport. Real
+mobile pinch and on-screen keyboard scenarios remain unverified. Native
+per-line text direction and inline virtual gap sizing need toolkit support.
+The pinned View test tree has no gutter case. A supplemental Chromium test
+checks gutter row virtualization, fixed columns, scaled geometry, pointer
+targeting and marker reuse and cleanup.
+A supplemental Chromium layer and selection test checks scaled geometry,
+marker identity, cursor blink, extension reconfiguration, and canceling
+pending measurement when the editor state is replaced.
 
-An edit within one undecorated render window reuses unaffected line subtrees
-where UTF-16 offsets stay stable. Shifted tiles can retain host handles. Other
-window shapes and decorated updates still build the visible plan, and
-reconciliation still rebuilds the position and handle indexes.
+The bidi port detects a stalled reverse recursion with nested isolates and
+retries that line with logical isolate order. The pinned upstream algorithm
+failed to terminate on one of 20,000 differential samples. The port matched
+all 19,999 returning samples and has a regression for the stalled input.
+
+Document edits, decoration differences, and changed wrapper scopes narrow
+reconstruction to impacted render intervals. Decorated lines and separate
+render windows retain their unaffected subtrees at stable UTF-16 positions.
+Retained subtrees keep their block, leaf and handle entries. The top-level
+index still composes entries for the visible plan, and a shifted tile can
+reuse its host handle after reconstruction. Unsafe crossing boundaries fall
+back to rebuilding their containing scope.
+
+The retained benchmark (`dune build @view-retained-perf-native` and
+`@view-retained-perf-melange`) alternates one-code-unit edits and selection
+marks on a 20,000-line document with 40,000 syntax marks, two 300-line
+windows and one block wrapper. In 120 updates on macOS arm64, native took
+3.87 ms and allocated 16.66 MB incrementally, and took 603.99 ms and
+allocated 971.76 MB when rebuilding the visible plan. Melange on Node 24
+took 21.01 ms and sampled 54.20 MB incrementally, and took 1,036.57 ms
+and sampled 3.97 GB for rebuilding. The last update shares 593 top-level
+tiles incrementally and zero in the rebuild on both runtimes. These
+measurements use the same integer host. Chromium DOM identity is tested
+separately.
+
+A standalone Chromium 154 coordinate probe used the first 64 positions and
+ran 12,000 hit-test and caret-rectangle pairs per batch after a 5,000-pair
+warm-up. Three batches yielded medians of 243.2 ms on 120 short lines,
+1,123.5 ms on a 16K-unit line, and 1,120.3 ms on a 1M-unit line. Post-GC
+heap deltas were +75,504, +45,148 and +2,396 bytes respectively. The probe
+measured the rendered window and did not collect an upstream baseline.
 
 The [View performance suite](../test/perf/view/README.md) separates
 throughput from allocation reporting and shares its workloads between native

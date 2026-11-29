@@ -17,6 +17,8 @@ val extension :
 
 val config : Codemirror_ml_state.Editor_state.t -> config
 val enabled : Codemirror_ml_state.Editor_state.t -> bool
+val cursor_order : Layer.order_key
+val background_order : Layer.order_key
 
 type blink = Initial | Blink | Blink_again
 

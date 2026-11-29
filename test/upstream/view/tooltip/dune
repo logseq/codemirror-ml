@@ -1,0 +1,5 @@
+(library
+ (name tooltip_cases)
+ (modules tooltip_cases)
+ (modes native melange)
+ (libraries codemirror-ml.view))
