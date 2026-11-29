@@ -1,0 +1,26 @@
+(test
+ (name legacy_eiffel_cases)
+ (package codemirror-ml)
+ (modes native)
+ (libraries
+  codemirror-ml.legacy-modes
+  codemirror-ml.regexp.native
+  codemirror-ml.state))
+
+(melange.emit
+ (target eiffel_output)
+ (alias melange-compile)
+ (module_systems commonjs)
+ (libraries
+  codemirror-ml.legacy-modes
+  codemirror-ml.regexp.melange
+  codemirror-ml.state))
+
+(rule
+ (alias melange-tests)
+ (deps
+  (alias melange-compile))
+ (action
+  (run
+   node
+   %{dep:eiffel_output/test/upstream/legacy_small/eiffel/legacy_eiffel_cases.js})))
