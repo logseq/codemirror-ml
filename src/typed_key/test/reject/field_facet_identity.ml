@@ -1,5 +1,5 @@
-open Codemirror_ml_state_typed_key.Facet
+open Codemirror_ml_state
 
-let field : int State_field.t = State_field.create ()
-let facet : int Key.t = Key.create ()
-let rejected = State_field.same field facet
+let field = State_field.define ~create:(fun _ -> "") ~update:(fun v _ -> v) ()
+let facet : (int, int list) Facet.t = Facet.define_list ()
+let rejected = Facet.from facet field

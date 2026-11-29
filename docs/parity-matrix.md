@@ -129,25 +129,24 @@ RangeSet builder inputs are rejected according to the documented sorted input
 contract. RangeSet updates and mapping spills can still visit many layers
 when ranges overlap heavily.
 
-## Typed identity spike
+## Typed identity
 
-| Upstream source module | OCaml spike module | Identity coverage |
+| Upstream source module | OCaml package modules | Identity coverage |
 | --- | --- | --- |
-| [`state/src/transaction.ts`](https://code.haverbeke.berlin/codemirror/state/src/commit/651084c8a322b3a19b2bb3e00eee7d4a61d641af/src/transaction.ts) | `Codemirror_ml_state_typed_key.Transaction` | State effect and annotation types |
-| [`state/src/facet.ts`](https://code.haverbeke.berlin/codemirror/state/src/commit/651084c8a322b3a19b2bb3e00eee7d4a61d641af/src/facet.ts) | `Codemirror_ml_state_typed_key.Facet` | Facet output, state field and compartment types |
-| [`view/src/extension.ts`](https://code.haverbeke.berlin/codemirror/view/src/commit/139478818ccfd18b2625d3b6a7e5449087065225/src/extension.ts) | `Codemirror_ml_view_typed_key.Extension` | View plugin definition identity and instance value type |
+| [`state/src/transaction.ts`](https://code.haverbeke.berlin/codemirror/state/src/commit/651084c8a322b3a19b2bb3e00eee7d4a61d641af/src/transaction.ts) | `Codemirror_ml_state.Transaction`, `State_effect`, `Annotation` | State effect and annotation types |
+| [`state/src/facet.ts`](https://code.haverbeke.berlin/codemirror/state/src/commit/651084c8a322b3a19b2bb3e00eee7d4a61d641af/src/facet.ts) | `Codemirror_ml_state.Facet`, `State_field`, `Compartment` | Facet, state field and compartment types |
+| [`view/src/extension.ts`](https://code.haverbeke.berlin/codemirror/view/src/commit/139478818ccfd18b2625d3b6a7e5449087065225/src/extension.ts) | `Codemirror_ml_view.Extension.View_plugin` | Plugin definition identity and typed instance values |
 
-The spike extracts a shared OCaml `Codemirror_ml_typed_key` primitive used by
-both packages. Upstream relies on JavaScript identities. The OCaml primitive
-provides a type-equality witness so each source module can recover its own
-heterogeneous values without a cast. The State and View libraries can absorb
-their corresponding modules as the full port lands.
+Both packages use the shared OCaml `Codemirror_ml_typed_key` primitive for
+heterogeneous values. A physical key identity check guards the type witness,
+including when independently loaded Melange bundles mint the same numeric UID
+and constructor tag.
 
-The State port owns facet input and output capabilities and extension ordering.
-The View port owns per-editor plugin lookup and lifecycle in `Editorview`.
-Coverage consists of one shared positive identity and typed-recovery suite
-covering six families and five compile-fail fixtures on both Native OCaml and
-Melange. Upstream conformance cases ported by this spike: zero.
+Native OCaml and Melange run shared State witness and View plugin projection
+checks and five compile-fail fixtures against the published packages. A Node
+regression test verifies identity isolation across bundled copies of both
+packages. Full per-editor plugin lookup and lifecycle will live in `Editorview`
+and remain part of the View port.
 
 ## JavaScript runtime primitive
 

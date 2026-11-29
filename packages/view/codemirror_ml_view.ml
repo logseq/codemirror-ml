@@ -7,3 +7,4 @@ module Clipboard = Clipboard
 module Decoration = Decoration
 module Heightmap = Heightmap
 module Theme = Theme
+module Extension = Extension
