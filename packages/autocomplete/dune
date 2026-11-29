@@ -1,4 +1,11 @@
 (library
  (name codemirror_ml_autocomplete)
  (public_name codemirror-ml.autocomplete)
- (modes native byte melange))
+ (modes native byte melange)
+ (libraries
+  codemirror-ml.state
+  codemirror-ml.view
+  codemirror-ml.language
+  codemirror-ml.lezer_common
+  codemirror-ml.unicode
+  codemirror-ml.regexp))
