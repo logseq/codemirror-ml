@@ -1,0 +1,4 @@
+(executable
+ (name view_input_bench)
+ (modes native)
+ (libraries codemirror-ml.view unix))

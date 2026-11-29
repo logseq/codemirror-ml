@@ -1,0 +1,28 @@
+(test
+ (name input_composition_test)
+ (modules input_composition_test)
+ (modes native)
+ (libraries codemirror-ml.view))
+
+(test
+ (name input_keymap_test)
+ (modules input_keymap_test)
+ (modes native)
+ (libraries codemirror-ml.view))
+
+(test
+ (name input_pointer_test)
+ (modules input_pointer_test)
+ (modes native)
+ (libraries codemirror-ml.view))
+
+(test
+ (name input_clipboard_test)
+ (modules input_clipboard_test)
+ (modes native)
+ (libraries codemirror-ml.view))
+
+(alias
+ (name native-tests)
+ (deps
+  (alias runtest)))
