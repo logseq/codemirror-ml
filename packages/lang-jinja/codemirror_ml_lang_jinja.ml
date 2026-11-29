@@ -7,6 +7,8 @@ open Lezer_common
 module State = Codemirror_ml_state
 module Completion = Codemirror_ml_autocomplete.Completion
 module Autocomplete = Codemirror_ml_autocomplete.Editor
+module Closebrackets = Codemirror_ml_autocomplete.Closebrackets
+module View = Codemirror_ml_view
 module Utf16 = State.Utf16
 module Highlight = Codemirror_ml_lezer_highlight.Highlight
 
@@ -185,30 +187,6 @@ let make_jinja base =
   in
   Language.Lr_language.configure ~name:"jinja" ~wrap tag_language
 
-let support_for lang ?(config = default_provider) base =
-  let open Language in
-  let base_data =
-    Data.set Data.close_brackets
-      { brackets = [ "{" ]; before = None; string_prefixes = [] }
-      Data.empty
-  in
-  let source =
-    { Autocomplete.run = (fun host -> jinja_completion_source ~config:(config.config host) ()) }
-  in
-  let jinja_data = Data.set Autocomplete.language_data source Data.empty in
-  Support.create lang
-    ~support:
-      (State.Extension.group
-         [
-           Support.support base;
-           State.Facet.of_ (data lang) jinja_data;
-           State.Facet.of_ (data (Support.language base)) base_data;
-         ])
-
-let jinja_with_base ?config ~base () =
-  let language = Language.Lr_language.language (make_jinja (Language.Support.language base)) in
-  support_for language ?config base
-
 let close_percent_brace state ~from ~to_ text =
   let open State in
   if
@@ -231,3 +209,44 @@ let close_percent_brace state ~from ~to_ text =
       (Editor_state.update state
          [ change; Transaction.spec ~scroll_into_view:true ~user_event:"input.type" () ])
   else None
+
+let handle_percent_brace view (edit : View.Domchange.edit) ~default:_ =
+  if State.Text.length edit.inserted <> 1 then false
+  else
+    let state = View.Editor_view.state view in
+    let { View.Domchange.from_; to_ } = edit.replaced in
+    match close_percent_brace state ~from:from_ ~to_ (State.Text.to_string edit.inserted) with
+    | None -> false
+    | Some transaction -> Result.is_ok (View.Editor_view.dispatch view transaction)
+
+let default_base = Codemirror_ml_lang_html.html ()
+let default_base_language = Language.Support.language default_base
+let jinja_language = make_jinja default_base_language
+
+let jinja ?(config = default_provider) ?(base = default_base) () =
+  let open Language in
+  let base_language = Support.language base in
+  let lr_language =
+    if base_language == default_base_language then jinja_language else make_jinja base_language
+  in
+  let lang = Lr_language.language lr_language in
+  let base_data =
+    Data.set Closebrackets.language_data
+      { brackets = Some [ Utf16.of_utf8 "{" ]; before = None; string_prefixes = None }
+      Data.empty
+  in
+  let source =
+    { Autocomplete.run = (fun host -> jinja_completion_source ~config:(config.config host) ()) }
+  in
+  let jinja_data = Data.set Autocomplete.language_data source Data.empty in
+  Support.create lang
+    ~support:
+      (State.Extension.group
+         [
+           Support.support base;
+           State.Facet.of_ (data lang) jinja_data;
+           State.Facet.of_ (data base_language) base_data;
+           State.Facet.of_ View.Editor_view.input_handler handle_percent_brace;
+         ])
+
+let jinja_with_base ?config ~base () = jinja ?config ~base ()

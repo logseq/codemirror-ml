@@ -10,6 +10,8 @@ module Language = Codemirror_ml_language.Language
 module Fold = Codemirror_ml_language.Fold
 module Indent = Codemirror_ml_language.Indent
 module Highlight = Codemirror_ml_lezer_highlight.Highlight
+module Closebrackets = Codemirror_ml_autocomplete.Closebrackets
+module View = Codemirror_ml_view
 module Utf16 = State.Utf16
 
 let check_equal name expected actual =
@@ -25,7 +27,7 @@ let check_tree name tree ~expected_tree ~expected_positions =
       true);
   check_equal (name ^ " UTF-16 spans") expected_positions (Buffer.contents positions)
 
-let parser = Language.Lr_language.parser Jinja.tag_language
+let parser = Language.Lr_language.parser Jinja.jinja_language
 let input text = Input.of_text (Input.Text.of_utf8 text)
 
 let check_examples () =
@@ -40,15 +42,18 @@ let check_examples () =
 
 let base = Codemirror_ml_lang_json.json ()
 
-let editor ?selection ?config doc =
+let editor_with ?selection support doc =
   State.Editor_state.create ?selection ~doc:(State.Change_set.String (Utf16.of_utf8 doc))
     ~extensions:
       (State.Extension.group
          [
            State.Facet.of_ Language.parse_clock (fun () -> 0.);
-           Language.Support.extension (Jinja.jinja_with_base ?config ~base ());
+           Language.Support.extension support;
          ])
     ()
+
+let editor ?selection ?config doc =
+  editor_with ?selection (Jinja.jinja_with_base ?config ~base ()) doc
 
 let completion ~config marked =
   let pos = String.index marked '@' in
@@ -56,7 +61,9 @@ let completion ~config marked =
     String.sub marked 0 pos
     ^ String.sub marked (pos + 1) (String.length marked - pos - 1)
   in
-  let state = editor ~selection:(State.Editor_selection.single pos) ?config doc in
+  let state =
+    editor_with ~selection:(State.Editor_selection.single pos) (Jinja.jinja ?config ()) doc
+  in
   match Autocomplete.sources_at state ~pos with
   | source :: _ ->
       let context =
@@ -159,14 +166,35 @@ let mixed_regions () =
   let node_name_at pos = Syntax_node.name (Tree.resolve_inner tree pos) in
   check_equal "Custom base number node" "Number" (node_name_at 18);
   check_equal "Jinja variable node" "VariableName" (node_name_at 9);
-  let brackets = Language.Data.close_brackets in
-  (match State.Editor_state.language_data_at state brackets 18 with
-  | { Language.Data.brackets = [ "{" ]; _ } :: _ -> ()
+  let brackets = State.Editor_state.language_data_at state Closebrackets.language_data 18 in
+  (match brackets with
+  | { Closebrackets.brackets = Some [ bracket ]; _ } :: _
+    when Utf16.equal bracket (Utf16.of_utf8 "{") -> ()
   | _ -> failwith "Expected custom base brace metadata");
   let name = Tree.resolve_inner tree 9 in
   match Highlight.get_style_tags name with
   | Some { tags = [ tag ]; _ } when Highlight.Tag.equal tag Highlight.Tags.variable_name -> ()
   | _ -> failwith "Expected Jinja variable highlight tag"
+
+let default_html_overlay () =
+  let doc = "😀<div id=\"greeting\">{{ name }}</div>{% raw %}<i>{{raw}}</i>{% endraw %}" in
+  let support = Jinja.jinja () in
+  if Language.Support.language support != Language.Lr_language.language Jinja.jinja_language
+  then failwith "Expected the shared default Jinja language";
+  let state = editor_with support doc in
+  let tree = Language.syntax_tree state in
+  check_tree "Jinja with default HTML" tree
+    ~expected_tree:{|Template(Text,Interpolation("{{",VariableName,"}}"),Text,RawStatement(Tag("{%",raw,"%}"),RawText,EndTag("{%",endraw,"%}")))|}
+    ~expected_positions:"0:72 0:21 21:31 21:23 24:28 29:31 31:37 37:72 37:46 37:39 40:43 44:46 46:60 60:72 60:62 63:69 70:72";
+  match Tree.prop tree Tree.mounted with
+  | Some { tree = html; overlay = Some [ { Range.from = 0; to_ = 21 };
+      { from = 31; to_ = 37 }; { from = 46; to_ = 60 } ]; _ } ->
+      check_equal "Mounted HTML"
+        "Document(Text,Element(OpenTag(StartTag,TagName,Attribute(AttributeName,Is,AttributeValue),EndTag),CloseTag(StartCloseTag,TagName,EndTag)),Element(OpenTag(StartTag,TagName,EndTag),Text,CloseTag(StartCloseTag,TagName,EndTag)))"
+        (Tree.to_string html);
+      if Autocomplete.sources_at state ~pos:12 = [] then
+        failwith "Expected HTML completion data in the mounted region"
+  | _ -> failwith "Expected the HTML overlay on text and raw text"
 
 let statement_metadata () =
   let state =
@@ -190,21 +218,38 @@ let statement_metadata () =
   | [] -> failwith "Expected Jinja indent-on-input language data"
 
 let percent_brace () =
+  let module Editor_view = View.Editor_view in
   let state = editor ~selection:(State.Editor_selection.single 1) "{}" in
-  match Jinja.close_percent_brace state ~from:1 ~to_:1 (Utf16.of_utf8 "%") with
-  | None -> failwith "Expected percent-brace transaction"
-  | Some tr ->
-      let state = State.Transaction.state tr in
+  let dispatched = ref [] in
+  let view =
+    Editor_view.create ~state ~dispatch_transactions:(fun transactions view ->
+        dispatched := transactions;
+        Editor_view.update view transactions) ()
+  in
+  let edit =
+    { View.Domchange.replaced = { from_ = 1; to_ = 1 };
+      inserted = State.Text.of_string (Utf16.of_utf8 "%") }
+  in
+  let outcome =
+    Editor_view.apply_input_edit view ~composition_span_after:None
+      ~new_main:(Some (State.Selection_range.cursor 2)) edit
+  in
+  let state = Editor_view.state view in
+  if Editor_view.destroy view <> Ok () then failwith "Expected view cleanup";
+  match (outcome, !dispatched) with
+  | Editor_view.Handled, [ tr ] ->
       check_equal "Paired percent signs" "{%%}" (State.Editor_state.slice_doc state () |> Utf16.to_utf8);
       if State.Selection_range.head (State.Editor_selection.main (State.Editor_state.selection state)) <> 2
          || not (State.Transaction.scroll_into_view tr)
          || not (State.Transaction.is_user_event tr "input.type")
       then failwith "Expected cursor between percent signs and typed input transaction"
+  | _ -> failwith "Expected percent-brace input to dispatch one transaction"
 
 let supplemental_cases =
   [
     ("UTF-16 raw text and incremental member recovery", edited_recovery);
     ("Custom base overlays, language data and Jinja highlighting", mixed_regions);
+    ("Default HTML overlay spans and language data", default_html_overlay);
     ("Statement folding, indentation and input triggers", statement_metadata);
     ("Percent-brace input transaction", percent_brace);
   ]

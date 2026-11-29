@@ -8,6 +8,9 @@ val make_jinja :
   unit Codemirror_ml_language.Language.Lr_language.t
 (** Overlay the given base language's parser over template text and raw text. *)
 
+val jinja_language : unit Codemirror_ml_language.Language.Lr_language.t
+(** Jinja with the default HTML parser embedded in template text. *)
+
 module Completion = Codemirror_ml_autocomplete.Completion
 module State = Codemirror_ml_state
 module Autocomplete = Codemirror_ml_autocomplete.Editor
@@ -36,14 +39,23 @@ type completion_config_provider = {
 (** Supply completion options for the active editor host. A provider that
     only creates label-based options can ignore its host argument. *)
 
+val jinja :
+  ?config:completion_config_provider ->
+  ?base:Codemirror_ml_language.Language.Support.t ->
+  unit ->
+  Codemirror_ml_language.Language.Support.t
+(** Install Jinja over HTML by default. A supplied base keeps its support
+    extensions. In base regions, bracket completion pairs opening braces.
+    Inserting a percent sign between braces through editor input pairs the
+    percent signs. Jinja completions are available through
+    [Autocomplete.sources_at]. *)
+
 val jinja_with_base :
   ?config:completion_config_provider ->
   base:Codemirror_ml_language.Language.Support.t ->
   unit ->
   Codemirror_ml_language.Language.Support.t
-(** Install Jinja over an explicit base language, keeping its support
-    extensions and enabling brace completion in its regions. The Jinja
-    completion source is available through [Autocomplete.sources_at]. *)
+(** Install Jinja over an explicit base language. *)
 
 val close_percent_brace :
   State.Editor_state.t ->
