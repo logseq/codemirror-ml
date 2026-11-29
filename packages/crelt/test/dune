@@ -1,0 +1,23 @@
+(test
+ (name test_crelt)
+ (package codemirror-ml)
+ (modes native)
+ (libraries codemirror-ml.crelt))
+
+(alias
+ (name native-tests)
+ (deps
+  (alias runtest)))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (module_systems commonjs)
+ (libraries codemirror-ml.crelt))
+
+(rule
+ (alias melange-tests)
+ (deps
+  (alias melange-compile))
+ (action
+  (run node %{dep:output/packages/crelt/test/test_crelt.js})))
