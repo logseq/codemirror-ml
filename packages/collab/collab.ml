@@ -40,34 +40,41 @@ module Make (Ops : Operations) = struct
           when String.equal update.client_id accepted.client_id -> (
             match intervening with
             | None -> collect remaining None rest
-            | Some desc ->
-                let* mapped =
+            | Some desc -> (
+                match
                   Ops.map_desc ~before:true desc
                     ~over:(Ops.describe update.changes)
-                in
-                collect remaining (Some mapped) rest)
+                with
+                | Ok mapped -> collect remaining (Some mapped) rest
+                | Error _ as error -> error))
         | _ -> (
             match intervening with
             | None -> collect submitted (Some accepted.desc) rest
-            | Some desc ->
-                let* composed = Ops.compose_desc desc accepted.desc in
-                collect submitted (Some composed) rest))
+            | Some desc -> (
+                match Ops.compose_desc desc accepted.desc with
+                | Ok composed -> collect submitted (Some composed) rest
+                | Error _ as error -> error)))
 
   let rec remap acc intervening = function
     | [] -> Ok (List.rev acc)
-    | update :: rest ->
-        let* changes = Ops.map_changes update.changes ~over:intervening in
-        let* intervening =
-          Ops.map_desc ~before:true intervening
-            ~over:(Ops.describe update.changes)
+    | update :: rest -> (
+        let mapped =
+          let* changes = Ops.map_changes update.changes ~over:intervening in
+          let* intervening =
+            Ops.map_desc ~before:true intervening
+              ~over:(Ops.describe update.changes)
+          in
+          let effects =
+            Option.map
+              (List.filter_map (fun value ->
+                   Ops.map_effect value ~over:intervening))
+              update.effects
+          in
+          Ok ({ update with changes; effects }, intervening)
         in
-        let effects =
-          Option.map
-            (List.filter_map (fun value ->
-                 Ops.map_effect value ~over:intervening))
-            update.effects
-        in
-        remap ({ update with changes; effects } :: acc) intervening rest
+        match mapped with
+        | Ok (update, intervening) -> remap (update :: acc) intervening rest
+        | Error _ as error -> error)
 
   let rebase_updates submitted ~over =
     match (submitted, over) with
