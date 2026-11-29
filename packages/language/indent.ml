@@ -436,10 +436,10 @@ let input_filter tr =
     | rules -> (
         let doc = Transaction.new_doc tr in
         let head = main_head (Transaction.new_selection tr) in
-        let line = Doc.line_at doc head in
-        if head - line.from > dont_indent_beyond then unchanged
+        let line_start = (Doc.line_bounds_at doc head).from in
+        if head - line_start > dont_indent_beyond then unchanged
         else
-          let prefix = Doc.slice_string doc ~from:line.from ~to_:head () in
+          let prefix = Doc.slice_string doc ~from:line_start ~to_:head () in
           if not (List.exists (fun rule -> rule prefix) rules) then unchanged
           else
             let state = Transaction.state tr in
