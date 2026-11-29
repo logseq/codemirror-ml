@@ -56,6 +56,25 @@ let bounded_windows () =
   count before !(editor.created);
   count writes !(editor.writes)
 
+let local_edit_retains_tiles () =
+  let editor = simple "alpha\nmiddle\nomega" [] in
+  let first = List.hd (Doc_view.tiles editor.view) in
+  let last = List.nth (Doc_view.tiles editor.view) 2 in
+  update ~edits:[ edit 7 8 (Some "I") ] editor;
+  eq "alpha\nmIddle\nomega" (displayed_text editor);
+  let lookup pos =
+    (Option.get (Doc_view.resolve_block editor.view ~pos ~side:1)).tile
+  in
+  check "retained prefix in position index" (lookup 0 == first);
+  check "retained suffix in position index" (lookup 13 == last);
+  check "retained suffix in handle index"
+    (Option.get (Doc_view.find_handle editor.view (Tile.handle last)) == last);
+  update ~edits:[ edit 8 8 (Some "\nnew\n") ] editor;
+  eq "alpha\nmI\nnew\nddle\nomega" (displayed_text editor);
+  check "retained prefix after a line split" (lookup 0 == first);
+  check "suffix handle moved to the new position"
+    (Tile.handle (lookup 18) == Tile.handle last)
+
 let disposal_order () =
   let editor = simple "abc" [ point (Updatable.create "red") 1; w 2 "q" ] in
   update_set editor [ point (Updatable.create "blue") 1; w 2 "q" ];
@@ -74,4 +93,6 @@ let disposal_order () =
 let run () =
   case "UTF-16 tiles, affinity, and handle lookup" utf16_lookup;
   case "render work stays in visible windows" bounded_windows;
+  case "local edits retain unaffected logical line tiles"
+    local_edit_retains_tiles;
   case "widget lifetime follows the retained host tree" disposal_order

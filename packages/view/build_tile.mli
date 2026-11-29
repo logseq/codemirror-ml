@@ -7,6 +7,7 @@ val normalize : length:int -> (int * int) list -> (int * int) list
 val window :
   ?block_wrappers:Tile.Block_wrapper.set list ->
   ?allow_block:(int -> bool) ->
+  ?trailing_line:bool ->
   doc:Codemirror_ml_state.Text.t ->
   decorations:Decoration.set list ->
   from:int ->
@@ -16,7 +17,12 @@ val window :
 (** Build an inclusive-boundary window. The caller supplies decorations in
     precedence order and optionally rejects block effects from source ranks.
     Synthetic [Tile.Break] and [Tile.Buffer] leaves let an editable host
-    implement caret behavior without encoding platform nodes in the tree. *)
+    implement caret behavior without encoding platform nodes in the tree. Set
+    [trailing_line] to [false] when [to_] is a physical line start already
+    covered by a retained suffix. *)
+
+val gap : from:int -> to_:int -> Tile.plan list
+(** Emit a gap tile when the interval is nonempty. *)
 
 val build :
   ?block_wrappers:Tile.Block_wrapper.set list ->

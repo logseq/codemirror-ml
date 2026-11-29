@@ -299,8 +299,8 @@ let render_text b doc ~from ~to_ ~marks ~open_start =
   in
   render open_start
 
-let window ?(block_wrappers = []) ?(allow_block = fun _ -> true) ~doc
-    ~decorations ~from ~to_ () =
+let window ?(block_wrappers = []) ?(allow_block = fun _ -> true)
+    ?(trailing_line = true) ~doc ~decorations ~from ~to_ () =
   if from < 0 || to_ < from || to_ > Text.length doc then
     invalid_arg "Build_tile.window: invalid render window";
   let root = draft (Tile.Gap 0) from to_ in
@@ -350,23 +350,27 @@ let window ?(block_wrappers = []) ?(allow_block = fun _ -> true) ~doc
     | Some { content = Tile.Widget { block = true; _ }; _ } -> true
     | _ -> false
   in
-  if not covered_to_end then ensure_uncovered_line b;
+  if trailing_line && not covered_to_end then ensure_uncovered_line b;
   end_line b;
   List.rev_map freeze root.reverse_children
+
+let gap ~from ~to_ : Tile.plan list =
+  if from < to_ then
+    [
+      {
+        content = Gap (to_ - from);
+        from;
+        to_;
+        break_after = false;
+        children = [];
+      };
+    ]
+  else []
 
 let build ?block_wrappers ?allow_block ~doc ~decorations ~ranges () =
   let length = Text.length doc in
   let ranges = normalize ~length ranges in
-  let gap from to_ : Tile.plan =
-    {
-      content = Gap (to_ - from);
-      from;
-      to_;
-      break_after = false;
-      children = [];
-    }
-  in
-  let add_gap from to_ rev = if from < to_ then gap from to_ :: rev else rev in
+  let add_gap from to_ rev = List.rev_append (gap ~from ~to_) rev in
   let rec build_from pos rev = function
     | [] -> List.rev (add_gap pos length rev)
     | (from, to_) :: rest ->
