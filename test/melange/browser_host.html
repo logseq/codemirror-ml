@@ -4,13 +4,26 @@
 <script type="importmap">
   {
     "imports": {
+      "codemirror-ml.commands/": "./output/node_modules/codemirror-ml.commands/",
+      "codemirror-ml.language/": "./output/node_modules/codemirror-ml.language/",
+      "codemirror-ml.language_clock_melange/": "./output/node_modules/codemirror-ml.language_clock_melange/",
+      "codemirror-ml.lezer_common/": "./output/node_modules/codemirror-ml.lezer_common/",
+      "codemirror-ml.lezer_highlight/": "./output/node_modules/codemirror-ml.lezer_highlight/",
+      "codemirror-ml.lezer_lr/": "./output/node_modules/codemirror-ml.lezer_lr/",
       "codemirror-ml.melange/": "./output/node_modules/codemirror-ml.melange/",
+      "codemirror-ml.regexp/": "./output/node_modules/codemirror-ml.regexp/",
+      "codemirror-ml.regexp.melange/": "./output/node_modules/codemirror-ml.regexp.melange/",
+      "codemirror-ml.search/": "./output/node_modules/codemirror-ml.search/",
       "codemirror-ml.state/": "./output/node_modules/codemirror-ml.state/",
+      "codemirror-ml.streamparser/": "./output/node_modules/codemirror-ml.streamparser/",
       "codemirror-ml.style-mod/": "./output/node_modules/codemirror-ml.style-mod/",
       "codemirror-ml.typed_key/": "./output/node_modules/codemirror-ml.typed_key/",
       "codemirror-ml.unicode/": "./output/node_modules/codemirror-ml.unicode/",
       "codemirror-ml.view/": "./output/node_modules/codemirror-ml.view/",
+      "codemirror-ml.w3c-keyname/": "./output/node_modules/codemirror-ml.w3c-keyname/",
+      "codemirror-ml.weak_identity_map_melange/": "./output/node_modules/codemirror-ml.weak_identity_map_melange/",
       "melange/": "./output/node_modules/melange/",
+      "melange.__private__.melange_mini_stdlib/": "./output/node_modules/melange.__private__.melange_mini_stdlib/",
       "melange.js/": "./output/node_modules/melange.js/"
     }
   }
@@ -28,6 +41,11 @@
     runEditorRender()
     const { run: runEditorInput } = await import("./output/test/melange/browser_editor_input.mjs")
     await runEditorInput()
+    const { run: runPanels } = await import("./output/test/melange/browser_panels.mjs")
+    runPanels()
+    const { history, search } = await import("./output/test/melange/browser_commands_search.mjs")
+    search()
+    history()
     result.dataset.status = "passed"
     result.textContent = "codemirror-ml Melange browser host contract passed"
   } catch (error) {

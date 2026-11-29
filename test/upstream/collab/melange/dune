@@ -2,7 +2,10 @@
  (target output)
  (alias melange-compile)
  (module_systems commonjs)
- (libraries collab_fixtures))
+ (libraries
+  collab_fixtures
+  codemirror-ml.language_clock_melange
+  codemirror-ml.weak_identity_map_melange))
 
 (rule
  (alias melange-tests)

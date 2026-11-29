@@ -124,6 +124,25 @@ type state_event_command =
 
 type state_binding
 
+type context_value =
+  | Context : 'a Codemirror_ml_state.Typed_key.t * 'a -> context_value
+
+val context_binding :
+  'a Codemirror_ml_state.Typed_key.t ->
+  ?key:shortcut ->
+  ?mac:shortcut ->
+  ?windows:shortcut ->
+  ?linux:shortcut ->
+  ?run:('a -> bool) ->
+  ?shift:('a -> bool) ->
+  ?any:('a -> event -> command_outcome) ->
+  ?scopes:scope list ->
+  ?prevent_default:bool ->
+  ?stop_propagation:bool ->
+  unit ->
+  state_binding
+(** A binding that receives a typed host context at dispatch time. *)
+
 val state_binding :
   ?key:shortcut ->
   ?mac:shortcut ->
@@ -163,6 +182,7 @@ val dispatch_state :
   now_ms:float ->
   editor:editor_id ->
   ?scope:scope ->
+  ?context_value:context_value ->
   event ->
   state:(unit -> Codemirror_ml_state.Editor_state.t) ->
   dispatch_transaction:(Codemirror_ml_state.Transaction.t -> unit) ->

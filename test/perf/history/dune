@@ -20,7 +20,10 @@
  (modules node_main)
  (module_systems commonjs)
  (preprocess (pps melange.ppx))
- (libraries history_perf))
+ (libraries
+  history_perf
+  codemirror-ml.language_clock_melange
+  codemirror-ml.weak_identity_map_melange))
 
 (rule
  (alias history-perf-melange)

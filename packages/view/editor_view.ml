@@ -29,6 +29,7 @@ type t = {
   report_exception : string -> exn -> unit;
   dispatch_override : (Edit.t list -> t -> (unit, update_error) result) option;
   plugins : t View_plugin.registry;
+  keymap_editor : Keymap.editor_id;
   measurements : t Measure.queue;
   mutable state : Editor_state.t;
   mutable layout : View_layout.t;
@@ -44,16 +45,19 @@ type t = {
   mutable input : Input.t;
   mutable pointer : Pointer.t;
   mutable selection_origin : (Domchange.selection_origin * float) option;
-  keyboard_id : Keymap.editor_id;
   mutable input_update : t input_update -> unit;
   mutable tab_mode : tab_mode;
   mutable scroll_target : Scroll_target.t option;
   mutable attributes : (View_attributes.t * View_attributes.t) option;
   mutable event_names : string list;
+  mutable current_panels : Panel_ui.t list;
+  mutable current_styles : Style_mod.t list;
 }
 
 type view = t
 type update = t View_update.t
+type command = t -> bool
+type key_binding = Keymap.state_binding
 
 type attributes =
   | Static_attributes of View_attributes.t
@@ -81,6 +85,17 @@ let input_started t = Input.started t.input
 let input_ready t = (not t.destroyed) && t.phase = Idle
 let observe_input_updates t notify = t.input_update <- notify
 let scroll_target t = t.scroll_target
+let current_panels t = t.current_panels
+
+let panel_has_focus ?field t id =
+  (not t.destroyed) && t.host.panel_has_focus ~field id
+
+let focus_panel t id focus =
+  if not t.destroyed then t.host.focus_panel id focus
+
+let defer t callback =
+  if not t.destroyed then
+    t.host.defer (fun () -> if not t.destroyed then callback ())
 
 let take_scroll_target t =
   let target = t.scroll_target in
@@ -97,6 +112,17 @@ let input_handler :
   Facet.define_list ()
 
 let exception_sink : (exn -> unit, _) Facet.t = Facet.define_list ()
+let panels : (t -> Panel_ui.t option, _) Facet.t = Facet.define_list ()
+let panel_mount_focus : (string * Panel_ui.focus, _) Facet.t = Facet.define_list ()
+let style_modules : (Style_mod.t, _) Facet.t = Facet.define_list ()
+let announce : State.Utf16.t State.State_effect.key = State.State_effect.define ()
+let history_input : [ `Undo | `Redo ] View_event.key =
+  View_event.define "beforeinput"
+
+let keymap = Keymap.keymap
+let keymap_key : t State.Typed_key.t = State.Typed_key.create ()
+let key_binding = Keymap.context_binding keymap_key
+let keymap_context = Keymap.create_context ()
 
 let focus_change_effect :
     (Editor_state.t -> bool -> State.State_effect.t option, _) Facet.t =
@@ -217,7 +243,7 @@ let event_observers observers =
 let configure_events t =
   let names =
     List.sort_uniq String.compare
-      ("blur" :: "focus" :: "scroll" :: View_plugin.event_names t.plugins)
+      ("blur" :: "focus" :: "scroll" :: "keydown" :: View_plugin.event_names t.plugins)
   in
   if t.event_names <> names then (
     t.host.set_event_names names;
@@ -231,6 +257,48 @@ let reset_input t =
   t.pointer <- Pointer.initial;
   t.composing <- false;
   t.selection_origin <- None
+
+let sync_panels t =
+  let previous = t.current_panels in
+  let sources = Editor_state.facet t.state panels in
+  let next =
+    List.filter_map
+      (fun source ->
+        try source t
+        with exn ->
+          report t "panel" exn;
+          None)
+      sources
+    |> List.stable_sort (fun (a : Panel_ui.t) (b : Panel_ui.t) ->
+           Int.compare a.position b.position)
+  in
+  let changed =
+    not (List.equal
+      (fun (a : Panel_ui.t) (b : Panel_ui.t) ->
+        a.id = b.id && a.class_name = b.class_name && a.top = b.top
+        && a.controls = b.controls)
+      previous next)
+  in
+  if not (List.equal ( == ) previous next) then (
+    t.host.sync_panels next;
+    t.current_panels <- next;
+    let focus_requests = Editor_state.facet t.state panel_mount_focus in
+    List.iter
+      (fun (id, focus) ->
+        let has_id (panel : Panel_ui.t) = panel.id = id in
+        if List.exists has_id next && not (List.exists has_id previous) then
+          t.host.focus_panel id focus)
+      focus_requests);
+  changed
+
+let publish_announcements t transactions =
+  let messages =
+    List.concat_map
+      (fun tr ->
+        List.filter_map (State.State_effect.get announce) (Edit.effects tr))
+      transactions
+  in
+  if messages <> [] then t.host.announce messages
 
 let static_decoration_sources state = Editor_state.facet state decorations
 
@@ -424,10 +492,12 @@ and update t transactions =
                   update_plugins t (Some update);
                 let redrawn = render t ~changes:(Some changes) in
                 let attrs_changed = update_attributes t in
+                let panels_changed = sync_panels t in
+                publish_announcements t transactions;
                 t.host.set_selection (main_selection state);
                 ( update,
                   redrawn,
-                  redrawn || attrs_changed || Option.is_some target,
+                  redrawn || attrs_changed || panels_changed || Option.is_some target,
                   focus_transaction ))
           in
           if should_measure then schedule t;
@@ -457,6 +527,10 @@ and update_plugins t update =
   View_plugin.synchronize t.plugins
     (Editor_state.facet t.state plugin_sources)
     ~update ~report:(report t) t;
+  let styles = Editor_state.facet t.state style_modules in
+  if t.current_styles != styles then (
+    t.current_styles <- styles;
+    if styles <> [] then t.host.mount_styles (List.rev styles));
   configure_events t
 
 and notify t update =
@@ -534,6 +608,7 @@ and set_state t state =
         update_plugins t None;
         ignore (render t ~changes:None);
         ignore (update_attributes t);
+        ignore (sync_panels t);
         t.host.set_selection (main_selection state));
     if focused then t.host.focus ();
     schedule t;
@@ -589,6 +664,7 @@ and measure t =
               else (
                 update_plugins t (Some update);
                 ignore (update_attributes t);
+                ignore (sync_panels t);
                 let redrawn = render t ~changes:(Some changes) in
                 if redrawn then
                   View_plugin.doc_view_update t.plugins ~report:(report t) t;
@@ -675,6 +751,7 @@ let create ?state ?doc ?selection ?extensions ?scroll_to ?dispatch_transactions
       report_exception;
       dispatch_override = dispatch_transactions;
       plugins = View_plugin.create ();
+      keymap_editor = Keymap.create_editor_id ();
       measurements = Measure.create ();
       state;
       layout;
@@ -690,18 +767,20 @@ let create ?state ?doc ?selection ?extensions ?scroll_to ?dispatch_transactions
       input = Input.initial;
       pointer = Pointer.initial;
       selection_origin = None;
-      keyboard_id = Keymap.create_editor_id ();
       input_update = ignore;
       tab_mode = Disabled;
       scroll_target;
       attributes = None;
       event_names = [];
+      current_panels = [];
+      current_styles = [];
     }
   in
   with_phase t Updating (fun () ->
       update_plugins t None;
       ignore (render t ~changes:None);
       ignore (update_attributes t);
+      ignore (sync_panels t);
       t.host.set_selection (main_selection state));
   schedule t;
   t
@@ -717,6 +796,8 @@ let destroy t =
         cancel_frame t;
         Measure.clear t.measurements;
         View_plugin.destroy t.plugins ~report:(report t);
+        if t.current_panels <> [] then t.host.sync_panels [];
+        t.current_panels <- [];
         t.host.destroy ());
     Ok ())
 
@@ -776,6 +857,38 @@ let set_tab_focus_mode t = function
   | `For_ms duration ->
       if t.tab_mode <> Enabled then
         t.tab_mode <- Until (t.host.now_ms () +. duration)
+
+let unhandled_key : Keymap.dispatch_result =
+  { handled = false; prevent_default = false; stop_propagation = false }
+
+let run_scope_handlers ?scope t event =
+  if t.destroyed || t.phase <> Idle then unhandled_key
+  else
+    match Keymap.state_map ~platform:t.host.keymap_platform t.state with
+    | Error (Prefix_conflict prefix) ->
+        report t "keymap" (Invalid_argument ("conflicting prefix " ^ prefix));
+        unhandled_key
+    | Ok map -> (
+        try
+          Keymap.dispatch_state map keymap_context ~now_ms:(t.host.now_ms ())
+            ~editor:t.keymap_editor ?scope ~context_value:(Keymap.Context (keymap_key, t))
+            event ~state:(fun () -> t.state)
+            ~dispatch_transaction:(fun tr -> ignore (dispatch t tr))
+        with exn ->
+          report t "keymap" exn;
+          unhandled_key)
+
+let handle_keydown t (event : Keymap.event) =
+  let name = Keymap.key_name event.key in
+  if t.composing || (name = "Tab" && tab_focus_mode t) then unhandled_key
+  else (
+    (match t.tab_mode with
+    | Until _ when name <> "Escape" && not event.is_modifier -> t.tab_mode <- Disabled
+    | _ -> ());
+    let result = run_scope_handlers t event in
+    if name = "Escape" && not result.prevent_default then
+      set_tab_focus_mode t (`For_ms 2_000.);
+    result)
 
 let read_measured t =
   match t.phase with
@@ -857,11 +970,21 @@ let line_order t (line : State.Text.line) =
 
 let bidi_spans t line = Array.copy (snd (line_order t line))
 
+let cursor_atoms t =
+  List.map (fun source -> source t) (Editor_state.facet t.state atomic_ranges)
+
 let skip_atoms t ~old_pos next =
-  let ranges =
-    List.map (fun source -> source t) (Editor_state.facet t.state atomic_ranges)
-  in
-  Cursor.skip_atoms ranges ~old_pos next
+  Cursor.skip_atoms (cursor_atoms t) ~old_pos next
+
+let skip_atomic_for_deletion t ~forward pos =
+  let pos = ref pos in
+  List.iter
+    (fun (Atomic_ranges ranges) ->
+      State.Range_set.between ranges ~from:!pos ~to_:!pos (fun from to_ _ ->
+          if from < !pos && !pos < to_ then pos := if forward then to_ else from;
+          true))
+    (cursor_atoms t);
+  !pos
 
 let observe_selection_origin t origin =
   t.selection_origin <- Some (origin, t.host.now_ms ())
@@ -913,21 +1036,6 @@ let route_input_key t ~safari_desktop ~synthetic =
   in
   t.input <- input;
   route
-
-let run_input_key t ~platform ~context event =
-  match Keymap.state_map ~platform t.state with
-  | Error (Keymap.Prefix_conflict key) ->
-      report t "keymap compilation" (Invalid_argument key);
-      {
-        Keymap.handled = false;
-        prevent_default = false;
-        stop_propagation = false;
-      }
-  | Ok map ->
-      Keymap.dispatch_state map context ~now_ms:(t.host.now_ms ())
-        ~editor:t.keyboard_id event
-        ~state:(fun () -> t.state)
-        ~dispatch_transaction:(fun tr -> ignore (dispatch t tr))
 
 let observe_input_selection t range =
   let current = Editor_state.selection t.state in
@@ -1026,19 +1134,27 @@ let move_by_group t ~start ~forward =
     ~line_order:(line_order t) ~start ~forward
   |> skip_atoms t ~old_pos:start
 
-let move_to_line_boundary t ~start ~forward =
-  let block = line_block_at t (State.Selection_range.head start) in
-  Cursor.line_boundary ~from:block.from
-    ~to_:(View_state.block_end block)
-    ~forward
-  |> skip_atoms t ~old_pos:start
-
 let length t = State.Text.length (Editor_state.doc t.state)
 
 let coords_at_pos ?(assoc = 1) t pos =
   read_measured t;
   if t.destroyed || pos < 0 || pos > length t then None
-  else t.host.caret_rect ~assoc pos
+  else
+    let line = State.Text.line_at (Editor_state.doc t.state) pos in
+    let direction, order = line_order t line in
+    let span = order.(Bidi.find_span order ~index:(pos - line.from) ~level:None ~assoc) in
+    let span_direction = Bidi.direction_of_span span in
+    let pos, assoc =
+      if span_direction = direction || line.from = line.to_ then (pos, assoc)
+      else if pos = line.from && assoc < 0 then (line.from + span.to_, -1)
+      else if pos = line.to_ && assoc > 0 then (line.from + span.from, 1)
+      else (pos, assoc)
+    in
+    Option.map
+      (fun (rect : View_host.rect) ->
+        let x = if (assoc < 0) = (span_direction = Bidi.Rtl) then rect.left else rect.right in
+        { rect with left = x; right = x })
+      (t.host.caret_rect ~assoc pos)
 
 let coords_for_char t pos =
   read_measured t;
@@ -1059,3 +1175,243 @@ let pos_at_coords ?precise t point =
   Option.map
     (fun hit -> hit.View_host.pos)
     (pos_and_side_at_coords ?precise t point)
+
+(* Cursor geometry adapted from CodeMirror View 6.44.2 (MIT, see LICENSE). *)
+let default_line_height t = (View_layout.metrics t.layout).line_height
+let wrapping t = (View_layout.metrics t.layout).line_wrapping
+
+let document_top t =
+  match View_layout.sample t.layout with
+  | Some sample -> sample.document_origin.y
+  | None -> 0.
+
+let motion_geometry t =
+  read_measured t;
+  match t.host.motion_geometry () with
+  | Some geometry -> geometry
+  | None ->
+      let editor_rect, content_rect, scroll_client_height =
+        match View_layout.sample t.layout with
+        | Some sample ->
+            let top =
+              sample.document_origin.y -. (sample.padding_top *. sample.scale.y)
+            in
+            let left = sample.document_origin.x in
+            ( sample.viewport,
+              ({
+                 left;
+                 top;
+                 right = left +. (sample.content_width *. sample.scale.x);
+                 bottom =
+                   top
+                   +. (sample.content_height +. sample.padding_top
+                     +. sample.padding_bottom)
+                      *. sample.scale.y;
+               }
+                : View_host.rect),
+              sample.editor_size.y )
+        | None ->
+            let rect : View_host.rect =
+              {
+                left = 0.;
+                right = infinity;
+                top = 0.;
+                bottom = View_layout.document_height t.layout;
+              }
+            in
+            (rect, rect, rect.bottom)
+      in
+      {
+        editor_rect;
+        content_rect;
+        scroll_rect = editor_rect;
+        scroll_client_height;
+        scroll_height = content_rect.bottom -. content_rect.top;
+        window_inner_height = editor_rect.bottom -. editor_rect.top;
+      }
+
+let word_boundaries t text = t.host.word_boundaries text
+
+type scroll_margins = { top : float; bottom : float }
+
+let scroll_margins : (t -> scroll_margins option, _) Facet.t =
+  Facet.define_list ()
+
+let block_at t pos side =
+  let line = line_block_at t pos in
+  match line.content with
+  | Composite blocks ->
+      let rec find best = function
+        | [] -> best
+        | (block : View_state.block_info) :: _ when block.from > pos -> best
+        | block :: rest ->
+            let to_ = View_state.block_end block in
+            if to_ < pos then find best rest
+            else if block.from < pos && pos < to_ then Some block
+            else
+              let best =
+                match (block.content, best) with
+                | _, None -> Some block
+                | Text _, Some previous -> (
+                    match previous.View_state.content with
+                    | Text _
+                      when not
+                             (if side < 0 then block.from < pos else to_ > pos)
+                      ->
+                        best
+                    | _ -> Some block)
+                | _ -> best
+              in
+              find best rest
+      in
+      Option.value (find None blocks) ~default:line
+  | _ -> line
+
+let move_to_line_boundary ?(include_wrap = true) t ~start ~forward =
+  let module Range = State.Selection_range in
+  let pos = Range.head start and assoc = Range.assoc start in
+  let block = block_at t pos (if assoc = 0 then -1 else assoc) in
+  let wrapped =
+    match block.content with
+    | Text line_breaks when include_wrap && (wrapping t || line_breaks > 0) ->
+        let pos = if assoc < 0 && pos > block.from then pos - 1 else pos in
+        Option.bind (coords_at_pos t pos) (fun coords ->
+            let editor = (motion_geometry t).editor_rect in
+            let rtl = text_direction_at t block.from = Bidi.Rtl in
+            let x =
+              if forward <> rtl then editor.right -. 1. else editor.left +. 1.
+            in
+            let y = (coords.top +. coords.bottom) /. 2. in
+            Option.map
+              (fun (hit : View_host.hit) ->
+                Range.cursor ~assoc:hit.assoc hit.pos)
+              (pos_and_side_at_coords t { x; y }))
+    | _ -> None
+  in
+  match wrapped with
+  | Some cursor -> cursor
+  | None ->
+      Cursor.line_boundary ~from:block.from
+        ~to_:(View_state.block_end block)
+        ~forward
+
+let vertical_hit t ~content ~document_top ~forward (point : View_host.point) =
+  let metrics = View_layout.metrics t.layout in
+  let doc_height = View_layout.document_height t.layout in
+  let visible = viewport t in
+  let estimate (block : View_state.block_info) ~to_ ~offscreen y : View_host.hit =
+    let x = point.x -. content.View_host.left in
+    let column =
+      if offscreen && Option.is_some (View_layout.sample t.layout) then
+        x *. metrics.char_width
+      else x /. metrics.char_width
+    in
+    let wrap_offset =
+      if metrics.line_wrapping && block.height > metrics.line_height *. 1.5 then
+        let padding = (metrics.line_height -. metrics.text_height) *. 0.5 in
+        Float.floor ((y -. block.top -. padding) /. metrics.text_height)
+        *. metrics.line_length
+      else 0.
+    in
+    let column =
+      min (float_of_int max_int /. 2.)
+        (max 0. (Float.floor (column +. 0.5) +. wrap_offset))
+      |> int_of_float
+    in
+    let text =
+      State.Text.slice_string (Editor_state.doc t.state) ~from:block.from ~to_ ()
+    in
+    let offset =
+      State.Column.find_column ~tab_size:(Editor_state.tab_size t.state) ~column
+        text
+      |> Option.value ~default:block.length
+    in
+    { pos = block.from + offset; assoc = (if offset = 0 then 1 else -1) }
+  in
+  let half_text = max 0.5 (metrics.text_height /. 2.) in
+  let rec scan y : View_host.hit =
+    if y < 0. then { pos = 0; assoc = 1 }
+    else if y > doc_height then { pos = length t; assoc = -1 }
+    else
+      let block = View_layout.element_at_height t.layout y in
+      let to_ = View_state.block_end block in
+      let next () =
+        scan (if forward then View_state.block_bottom block +. half_text
+              else block.top -. half_text)
+      in
+      let offscreen = visible.from >= to_ || visible.to_ <= block.from in
+      match block.content with
+      | Text _ -> (
+          let client_y = y +. document_top in
+          let beyond_viewport =
+            if forward then block.from > visible.to_ else to_ < visible.from
+          in
+          let in_padding =
+            (not beyond_viewport)
+            && Option.exists
+                 (fun (rect : View_host.rect) ->
+                   if forward then rect.bottom < client_y else rect.top > client_y)
+                 (t.host.caret_rect ~assoc:(if forward then -1 else 1)
+                    (if forward then to_ else block.from))
+          in
+          if in_padding then next ()
+          else if offscreen then estimate block ~to_ ~offscreen y
+          else
+            match t.host.hit_test ~precise:false { point with y = client_y } with
+            | Some hit when hit.pos >= block.from && hit.pos <= to_ -> hit
+            | _ -> estimate block ~to_ ~offscreen y)
+      | _ -> next ()
+  in
+  scan (point.y -. document_top)
+
+let move_vertically ?distance t ~start ~forward =
+  let module Range = State.Selection_range in
+  let pos = Range.head start and assoc = Range.assoc start in
+  let next =
+    if pos = if forward then length t else 0 then Range.cursor ~assoc pos
+    else
+      let { View_host.content_rect = content; _ } = motion_geometry t in
+      let document_top = document_top t in
+      let metrics = View_layout.metrics t.layout in
+      let caret_assoc =
+        if assoc <> 0 then assoc
+        else if if Range.is_empty start then forward else Range.from start = pos
+        then 1
+        else -1
+      in
+      let goal, start_y =
+        match coords_at_pos ~assoc:caret_assoc t pos with
+        | Some rect ->
+            ( rect.left -. content.left,
+              if forward then rect.bottom else rect.top )
+        | None ->
+            let block = line_block_at t pos in
+            ( min
+                (content.right -. content.left)
+                (metrics.char_width *. float_of_int (pos - block.from)),
+              document_top
+              +. if forward then View_state.block_bottom block else block.top )
+      in
+      let goal = Option.value (Range.goal_column_px start) ~default:goal in
+      let half_text = max 1. (Float.floor (metrics.text_height /. 2.)) in
+      let distance = Option.value distance ~default:half_text in
+      let direction = if forward then 1. else -1. in
+      let rec scan distance =
+        let y = start_y +. (direction *. distance) in
+        let hit =
+          vertical_hit t ~content ~document_top ~forward
+            { x = content.left +. goal; y }
+        in
+        if if forward then y > content.bottom else y < content.top then
+          Range.cursor ~assoc:hit.assoc hit.pos
+        else
+          match coords_at_pos ~assoc:hit.assoc t hit.pos with
+          | Some rect
+            when let mid = (rect.top +. rect.bottom) /. 2. in
+                 if forward then mid <= start_y else mid >= start_y ->
+              scan (distance +. half_text)
+          | _ -> Range.cursor ~assoc:hit.assoc ~goal_column_px:goal hit.pos
+      in
+      scan distance
+  in
+  skip_atoms t ~old_pos:start next

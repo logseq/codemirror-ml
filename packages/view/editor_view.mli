@@ -5,6 +5,8 @@ module State = Codemirror_ml_state
 type t
 type view = t
 type update = t View_update.t
+type command = t -> bool
+type key_binding = Keymap.state_binding
 
 type attributes =
   | Static_attributes of View_attributes.t
@@ -25,6 +27,39 @@ type update_error = Update_in_progress | Transaction_start_mismatch of int
 
 val update_listener : (update -> unit, (update -> unit) list) State.Facet.t
 val exception_sink : (exn -> unit, (exn -> unit) list) State.Facet.t
+val announce : State.Utf16.t State.State_effect.key
+val history_input : [ `Undo | `Redo ] View_event.key
+(** Hosts add the typed history intent to a [beforeinput] event. *)
+
+val panels : (t -> Panel_ui.t option, (t -> Panel_ui.t option) list) State.Facet.t
+val panel_mount_focus :
+  (string * Panel_ui.focus, (string * Panel_ui.focus) list) State.Facet.t
+(** Focus requests by panel ID, applied on mount before update listeners. *)
+
+val style_modules : (Style_mod.t, Style_mod.t list) State.Facet.t
+val current_panels : t -> Panel_ui.t list
+val panel_has_focus : ?field:string -> t -> string -> bool
+val focus_panel : t -> string -> Panel_ui.focus -> unit
+val defer : t -> (unit -> unit) -> unit
+(** Run after the current host callback while the view is alive. *)
+
+val keymap : (key_binding list, Keymap.state_keymaps) State.Facet.t
+
+val key_binding :
+  ?key:Keymap.shortcut ->
+  ?mac:Keymap.shortcut ->
+  ?windows:Keymap.shortcut ->
+  ?linux:Keymap.shortcut ->
+  ?run:command ->
+  ?shift:command ->
+  ?any:(t -> Keymap.event -> Keymap.command_outcome) ->
+  ?scopes:Keymap.scope list ->
+  ?prevent_default:bool ->
+  ?stop_propagation:bool ->
+  unit -> key_binding
+
+val run_scope_handlers : ?scope:Keymap.scope -> t -> Keymap.event -> Keymap.dispatch_result
+val handle_keydown : t -> Keymap.event -> Keymap.dispatch_result
 
 val focus_change_effect :
   ( State.Editor_state.t -> bool -> State.State_effect.t option,
@@ -158,13 +193,6 @@ val end_direct_composition : t -> unit
 val route_input_key :
   t -> safari_desktop:bool -> synthetic:bool -> Input.key_route
 
-val run_input_key :
-  t ->
-  platform:Keymap.platform ->
-  context:Keymap.context ->
-  Keymap.event ->
-  Keymap.dispatch_result
-
 val observe_selection_origin : t -> Domchange.selection_origin -> unit
 val observe_input_selection : t -> State.Selection_range.t -> input_result
 
@@ -228,5 +256,33 @@ val move_by_group :
   t -> start:State.Selection_range.t -> forward:bool -> State.Selection_range.t
 
 val move_to_line_boundary :
-  t -> start:State.Selection_range.t -> forward:bool -> State.Selection_range.t
-(** The start or end of a logical line block. *)
+  ?include_wrap:bool ->
+  t ->
+  start:State.Selection_range.t ->
+  forward:bool ->
+  State.Selection_range.t
+(** The next wrap boundary, or the start or end of the current line block. Set
+    [include_wrap] to false to always use the block boundary. *)
+
+val move_vertically :
+  ?distance:float ->
+  t ->
+  start:State.Selection_range.t ->
+  forward:bool ->
+  State.Selection_range.t
+(** Move by a visual line or by the given client-pixel distance, retaining the
+    horizontal pixel goal across repeated movements. *)
+
+val skip_atomic_for_deletion : t -> forward:bool -> int -> int
+(** Expand a deletion endpoint across overlapping atomic ranges. *)
+
+val default_line_height : t -> float
+val wrapping : t -> bool
+val document_top : t -> float
+val motion_geometry : t -> View_host.motion_geometry
+val word_boundaries : t -> State.Utf16.t -> int list option
+
+type scroll_margins = { top : float; bottom : float }
+
+val scroll_margins :
+  (t -> scroll_margins option, (t -> scroll_margins option) list) State.Facet.t

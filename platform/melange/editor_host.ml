@@ -69,6 +69,23 @@ external client_top : Dom.element -> float = "clientTop" [@@mel.get]
 external scroll_height : Dom.element -> float = "scrollHeight" [@@mel.get]
 external is_connected : Dom.node -> bool = "isConnected" [@@mel.get]
 
+let create_word_segmenter : unit -> (Js.String.t -> int array) option =
+  [%mel.raw {|() => {
+    if (typeof Intl === "undefined" || !Intl.Segmenter) return undefined
+    const segmenter = new Intl.Segmenter(undefined, { granularity: "word" })
+    return text => Array.from(segmenter.segment(text), segment => segment.index)
+  }|}]
+
+let word_segmenter = lazy (create_word_segmenter ())
+
+let word_boundaries text =
+  Option.map
+    (fun segment ->
+      Codemirror_ml_state.Utf16.to_code_units text
+      |> Utf16.of_code_units |> Result.get_ok |> Utf16.to_js_string
+      |> segment |> Array.to_list)
+    (Lazy.force word_segmenter)
+
 type token_list
 
 external class_list : Dom.element -> token_list = "classList" [@@mel.get]
@@ -119,13 +136,14 @@ type input_events = {
   before_selection_write : Dom.node option -> unit;
 }
 
-let bind_host ~root ~editor ~scroller ~content ?input_events
+let bind_host ~root ~editor ~scroller ~content ?input_events ?nonce
     ?(measure_blocks = fun _ -> []) ?(position = fun ~assoc:_ _ -> None)
     ?(hit_test = fun ~precise:_ _ -> None) ?caret_rect
     ?(grapheme_rect = fun _ -> None) ?(line_direction = fun _ -> None) ?covered
     ?scroll_into_view ?(destroy = fun () -> ()) ~render () =
   let document = Dom.document_of_root root in
   let window = Dom.window document in
+  let keys = Key_event.detect window in
   let scratch = lazy (Geometry.scratch document) in
   let node = Dom.node_of_element content in
   let content_target = Dom.target_of_node node in
@@ -142,6 +160,7 @@ let bind_host ~root ~editor ~scroller ~content ?input_events
   let subscriptions = Hashtbl.create 12 in
   let disposed = ref false in
   let view = ref None in
+  let panels = Panel_dom.create ~root ~editor ~scroller ~keys ~view:(fun () -> !view) in
   let names = ref [] in
   let has_focus () =
     Dom.has_focus document
@@ -185,7 +204,17 @@ let bind_host ~root ~editor ~scroller ~content ?input_events
           let event =
             Event.create
               ~default_prevented:(Input.default_prevented raw)
+              ~on_prevent_default:(fun () -> Input.prevent_default raw)
               (event_key name) payload
+          in
+          let event =
+            match payload with
+            | Text_input input when name = "beforeinput" -> (
+                match Input.input_type input with
+                | "historyUndo" -> Event.with_payload E.history_input `Undo event
+                | "historyRedo" -> Event.with_payload E.history_input `Redo event
+                | _ -> event)
+            | _ -> event
           in
           if
             ((not outside_pointer) && E.handle_event view event)
@@ -195,6 +224,11 @@ let bind_host ~root ~editor ~scroller ~content ?input_events
                    && input.handle view name payload)
                  input_events
           then Input.prevent_default raw
+          else
+            match payload with
+            | Keyboard raw when name = "keydown" && not (Input.is_composing raw) ->
+                Key_event.apply (E.handle_keydown view (Key_event.normalize keys raw)) raw
+            | _ -> ()
   in
   let subscribe name =
     let target = event_target name in
@@ -442,7 +476,25 @@ let bind_host ~root ~editor ~scroller ~content ?input_events
               fun () -> cancel_frame window id);
       defer;
       now_ms;
+      keymap_platform = Key_event.platform keys;
+      sync_panels = Panel_dom.sync panels;
+      panel_has_focus = Panel_dom.has_focus panels;
+      focus_panel = Panel_dom.focus panels;
+      announce = Panel_dom.announce panels;
+      mount_styles = (fun styles -> Style_mod_dom.mount root ?nonce styles);
       read_layout;
+      motion_geometry =
+        (fun () ->
+          Option.map (fun window ->
+            {
+              Core.editor_rect = view_rect (Geometry.element_box editor);
+              content_rect = view_rect (Geometry.element_box content);
+              scroll_rect = view_rect (Geometry.element_box scroller);
+              scroll_client_height = client_height scroller;
+              scroll_height = scroll_height scroller;
+              window_inner_height = inner_height window;
+            }) window);
+      word_boundaries;
       measure_blocks;
       render;
       set_attributes =
@@ -479,6 +531,7 @@ let bind_host ~root ~editor ~scroller ~content ?input_events
             (fun _ subscription -> Input.remove subscription)
             subscriptions;
           Hashtbl.clear subscriptions;
+          Panel_dom.destroy panels;
           destroy ());
     }
   in
@@ -489,11 +542,11 @@ let bind_host ~root ~editor ~scroller ~content ?input_events
   in
   (host, bind_view, set_selection)
 
-let bind ~root ~editor ~scroller ~content ?measure_blocks ?position ?hit_test
+let bind ~root ~editor ~scroller ~content ?nonce ?measure_blocks ?position ?hit_test
     ?caret_rect ?grapheme_rect ?line_direction ?covered ?scroll_into_view
     ?destroy ~render () =
   let host, attach, _ =
-    bind_host ~root ~editor ~scroller ~content ?measure_blocks ?position
+    bind_host ~root ~editor ~scroller ~content ?nonce ?measure_blocks ?position
       ?hit_test ?caret_rect ?grapheme_rect ?line_direction ?covered
       ?scroll_into_view ?destroy ~render ()
   in
@@ -521,6 +574,50 @@ let base_style =
                 ("flex-direction", "column");
               ];
             rule ".cm-editor.cm-focused" [ ("outline", "1px dotted #212121") ];
+            rule ".cm-editor .cm-panels"
+              [
+                ("box-sizing", "border-box"); ("position", "sticky");
+                ("left", "0"); ("right", "0"); ("z-index", "300");
+                ("background-color", "#f5f5f5"); ("color", "black");
+              ];
+            rule ".cm-editor .cm-panels-top"
+              [ ("top", "0"); ("border-bottom", "1px solid #ddd") ];
+            rule ".cm-editor .cm-panels-bottom"
+              [ ("bottom", "0"); ("border-top", "1px solid #ddd") ];
+            rule ".cm-editor.cm-dark .cm-panels"
+              [ ("background-color", "#333338"); ("color", "white"); ("border", "0") ];
+            rule ".cm-editor .cm-dialog"
+              [ ("padding", "2px 19px 4px 6px"); ("position", "relative") ];
+            rule ".cm-editor .cm-dialog label" [ ("font-size", "80%") ];
+            rule ".cm-editor .cm-dialog-close"
+              [
+                ("position", "absolute"); ("top", "3px"); ("right", "4px");
+                ("background-color", "inherit"); ("border", "none");
+                ("font", "inherit"); ("font-size", "14px"); ("padding", "0");
+              ];
+            rule ".cm-editor .cm-button"
+              [
+                ("vertical-align", "middle"); ("color", "inherit");
+                ("font-size", "70%"); ("padding", ".2em 1em");
+                ("border-radius", "1px"); ("background-image", "linear-gradient(#eff1f5, #d9d9df)");
+                ("border", "1px solid #888");
+              ];
+            rule ".cm-editor .cm-button:active"
+              [ ("background-image", "linear-gradient(#b4b4b4, #d0d3d6)") ];
+            rule ".cm-editor.cm-dark .cm-button"
+              [ ("background-image", "linear-gradient(#393939, #111)") ];
+            rule ".cm-editor.cm-dark .cm-button:active"
+              [ ("background-image", "linear-gradient(#111, #333)") ];
+            rule ".cm-editor .cm-textfield"
+              [
+                ("vertical-align", "middle"); ("color", "inherit");
+                ("font-size", "70%"); ("border", "1px solid silver");
+                ("padding", ".2em .5em"); ("background-color", "white");
+              ];
+            rule ".cm-editor.cm-dark .cm-textfield"
+              [ ("border", "1px solid #555"); ("background-color", "inherit") ];
+            rule ".cm-announced"
+              [ ("position", "fixed"); ("top", "-10000px") ];
             rule ".cm-editor > .cm-scroller"
               [
                 ("display", "flex !important");
@@ -615,97 +712,6 @@ external has_descendant : Dom.element -> string -> Dom.element option
   = "querySelector"
 [@@mel.send] [@@mel.return null_to_opt]
 
-(* The layout fallbacks match w3c-keyname's US keyboard tables. The actual
-   KeyboardEvent key takes precedence on layouts that report it correctly. *)
-let base_key code =
-  if code >= 65 && code <= 90 then Some (String.make 1 (Char.chr (code + 32)))
-  else if code >= 48 && code <= 57 then Some (string_of_int (code - 48))
-  else if code >= 96 && code <= 105 then Some (string_of_int (code - 96))
-  else if code >= 112 && code <= 135 then Some ("F" ^ string_of_int (code - 111))
-  else
-    List.assoc_opt code
-      [
-        (8, "Backspace");
-        (9, "Tab");
-        (10, "Enter");
-        (12, "NumLock");
-        (13, "Enter");
-        (16, "Shift");
-        (17, "Control");
-        (18, "Alt");
-        (20, "CapsLock");
-        (27, "Escape");
-        (32, " ");
-        (33, "PageUp");
-        (34, "PageDown");
-        (35, "End");
-        (36, "Home");
-        (37, "ArrowLeft");
-        (38, "ArrowUp");
-        (39, "ArrowRight");
-        (40, "ArrowDown");
-        (44, "PrintScreen");
-        (45, "Insert");
-        (46, "Delete");
-        (59, ";");
-        (61, "=");
-        (91, "Meta");
-        (92, "Meta");
-        (106, "*");
-        (107, "+");
-        (108, ",");
-        (109, "-");
-        (110, ".");
-        (111, "/");
-        (144, "NumLock");
-        (145, "ScrollLock");
-        (160, "Shift");
-        (161, "Shift");
-        (162, "Control");
-        (163, "Control");
-        (164, "Alt");
-        (165, "Alt");
-        (173, "-");
-        (186, ";");
-        (187, "=");
-        (188, ",");
-        (189, "-");
-        (190, ".");
-        (191, "/");
-        (192, "`");
-        (219, "[");
-        (220, "\\");
-        (221, "]");
-        (222, "'");
-      ]
-
-let shifted_key code base =
-  if code >= 65 && code <= 90 then Some (String.make 1 (Char.chr code))
-  else if code >= 48 && code <= 57 then
-    Some (String.make 1 ")!@#$%^&*(".[code - 48])
-  else
-    match
-      List.assoc_opt code
-        [
-          (59, ":");
-          (61, "+");
-          (173, "_");
-          (186, ":");
-          (187, "+");
-          (188, "<");
-          (189, "_");
-          (190, ">");
-          (191, "?");
-          (192, "~");
-          (219, "{");
-          (220, "|");
-          (221, "}");
-          (222, "\"");
-        ]
-    with
-    | Some _ as found -> found
-    | None -> base
-
 type browser = {
   platform : View.Keymap.platform;
   chrome : bool;
@@ -745,43 +751,6 @@ let browser : unit -> browser =
       ios;
     }
 
-let keyboard_event browser raw : View.Keymap.event =
-  let open View.Keymap in
-  let code = Input.key_code raw in
-  let base = base_key code in
-  let shifted = shifted_key code base in
-  let { Input.alt; ctrl; meta; shift } = Input.modifiers raw in
-  let from_event = Utf16.to_js_string (Input.key raw) in
-  let fallback =
-    from_event = "Unidentified"
-    || from_event = ""
-    || (browser.platform = Mac && meta && shift && not (ctrl || alt))
-  in
-  let key =
-    (if fallback then
-       Option.value ~default:from_event (if shift then shifted else base)
-     else from_event)
-    |> function
-    | "Esc" -> "Escape"
-    | "Del" -> "Delete"
-    | "Up" -> "ArrowUp"
-    | "Down" -> "ArrowDown"
-    | "Left" -> "ArrowLeft"
-    | "Right" -> "ArrowRight"
-    | key -> key
-  in
-  {
-    key = key_of_name key;
-    modifiers = { alt; ctrl; meta; shift };
-    base_key = Option.map key_of_name base;
-    shifted_key = Option.map key_of_name shifted;
-    is_modifier =
-      List.mem code [ 16; 17; 18; 20; 91; 92; 224 ]
-      || List.mem key [ "Shift"; "Control"; "Alt"; "CapsLock"; "Meta"; "OS" ];
-  }
-
-let chord_context = lazy (View.Keymap.create_context ())
-
 type retained = {
   host : Core.t;
   attach : E.t -> unit;
@@ -798,6 +767,7 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce
   add_class (class_list scroller) "cm-scroller";
   let document = Dom.document_of_root root in
   let window = Dom.window document in
+  let keys = Key_event.detect window in
   let make_renderer () = Editor_render.create ?widgets ~root:content () in
   let renderer = ref (make_renderer ()) in
   let browser = browser () in
@@ -887,16 +857,22 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce
   let dom_at_pos ~pos ~side = Editor_render.dom_at_pos !renderer ~pos ~side in
   let pos_from_dom point = Editor_render.pos_from_dom !renderer point in
   let position ~assoc pos = dom_at_pos ~pos ~side:assoc in
+  let caret_rect ~assoc pos =
+    Option.map view_rect
+      (Editor_render.coords_at_pos !renderer ~pos ~side:assoc ())
+  in
   let hit_test ~precise:_ (p : Core.point) =
     Option.bind (caret_at document p.x p.y) (fun point ->
         Option.map
           (fun pos ->
-            { Core.pos; assoc = (if point.offset > 0 then -1 else 1) })
+            let assoc =
+              match (caret_rect ~assoc:(-1) pos, caret_rect ~assoc:1 pos) with
+              | Some before, Some after when before.bottom <= after.top ->
+                  if p.y >= (before.bottom +. after.top) /. 2. then 1 else -1
+              | _ -> if point.offset > 0 then -1 else 1
+            in
+            { Core.pos; assoc })
           (pos_from_dom point))
-  in
-  let caret_rect ~assoc pos =
-    Option.map view_rect
-      (Editor_render.coords_at_pos !renderer ~pos ~side:assoc ())
   in
   let grapheme_rect pos =
     Option.map view_rect (Editor_render.coords_for_char !renderer ~pos)
@@ -1252,7 +1228,7 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce
         | View.Input.Ignore_for_composition -> false
         | Dispatch when name = "keydown" ->
             if not (Input.is_composing raw) then end_composition view;
-            let keyboard = keyboard_event browser raw in
+            let keyboard = Key_event.normalize keys raw in
             if
               E.route_tab_key view
                 ~tab:(keyboard.key = View.Keymap.key_of_name "Tab")
@@ -1307,19 +1283,9 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce
       !transfer
   in
   let handle view name = function
-    | Keyboard raw when name = "keydown" ->
+    | Keyboard _ when name = "keydown" ->
         E.observe_selection_origin view View.Domchange.Keyboard;
-        let event = keyboard_event browser raw in
-        if
-          event.key = View.Keymap.key_of_name "Escape"
-          && not (E.tab_focus_mode view)
-        then E.set_tab_focus_mode view (`For_ms 2000.);
-        let result =
-          E.run_input_key view ~platform:browser.platform
-            ~context:(Lazy.force chord_context) event
-        in
-        if result.stop_propagation then Input.stop_propagation raw;
-        result.prevent_default
+        false
     | Text_input raw when name = "beforeinput" ->
         if not (Input.is_composing raw) then end_composition view;
         let kind = Input.input_type raw in
@@ -1469,7 +1435,7 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce
     }
   in
   let host, attach, write_selection =
-    bind_host ~root ~editor ~scroller ~content ~input_events ~measure_blocks
+    bind_host ~root ~editor ~scroller ~content ~input_events ?nonce ~measure_blocks
       ~position ~hit_test ~caret_rect ~grapheme_rect ~line_direction ?covered
       ~destroy ~render ()
   in

@@ -17,6 +17,7 @@ module View_host = View_host
 module Scroll_target = Scroll_target
 module Scroll_layout = Scroll_layout
 module Panel = Panel
+module Panel_ui = Panel_ui
 module Gutter = Gutter
 module Layer = Layer
 module Draw_selection = Draw_selection

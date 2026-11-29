@@ -6,6 +6,20 @@ The shared OCaml library runs on native and Melange. The platform libraries
 translate their existing typed surface, geometry, scheduling and input
 interfaces into the shared view's callbacks.
 
+## Host interaction
+
+- Run browser input preparation and composition routing before delivering
+  content events to view plugins. Run built-in editing behavior only for
+  events that remain uncanceled. Use one scoped keymap dispatcher for content
+  shortcuts, panel controls, and synthetic browser editing keys. Browser
+  undo and redo events expose typed history payloads on the same cancelable
+  event delivered to input plugins.
+- Retain panel controls, completion and lint overlays, and document widgets
+  by typed identity. Route browser overlay actions alongside document input
+  and preserve selection and composition during unrelated presentation
+  updates. Native overlay and widget patches use the existing retained
+  surface lifecycle, including cleanup on configuration changes and disposal.
+
 ## Editor lifecycle
 
 - A view owns one current immutable `Editor_state.t`. A construction state

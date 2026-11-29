@@ -8,6 +8,16 @@ type direction = Left_to_right | Right_to_left
 type point = { x : float; y : float }
 type hit = { pos : int; assoc : int }
 
+type motion_geometry = {
+  editor_rect : rect;
+  content_rect : rect;
+  scroll_rect : rect;
+  scroll_client_height : float;
+  scroll_height : float;
+  window_inner_height : float;
+}
+(** Unclipped client rectangles and heights for cursor and page motion. *)
+
 type layout = {
   viewport : rect;  (** Clipped visible rectangle in client space. *)
   document_origin : point;  (** Client origin of the first document line. *)
@@ -56,7 +66,17 @@ type t = {
   defer : (unit -> unit) -> unit;
       (** Schedule after the current host callback. *)
   now_ms : unit -> float;
+  keymap_platform : Keymap.platform;
+  sync_panels : Panel_ui.t list -> unit;
+  panel_has_focus : field:string option -> string -> bool;
+  focus_panel : string -> Panel_ui.focus -> unit;
+  announce : Codemirror_ml_state.Utf16.t list -> unit;
+  mount_styles : Style_mod.t list -> unit;
   read_layout : unit -> layout option;
+  motion_geometry : unit -> motion_geometry option;
+  word_boundaries : Codemirror_ml_state.Utf16.t -> int list option;
+      (** Optional locale-aware word segmentation, returning the UTF-16 start
+          offset of each segment, including zero for nonempty input. *)
   measure_blocks : range -> Heightmap.measurement list;
       (** Measure the currently mounted blocks in the specified render viewport.
           Return an empty list when the host has no new measurements. *)

@@ -290,8 +290,8 @@ let shift_range delta range =
     Range.range
       ~anchor:(Range.anchor range + delta)
       ~assoc:(Range.assoc range) ?bidi_level:(Range.bidi_level range)
-      ?goal_column:(Range.goal_column range)
       (Range.head range + delta)
+    |> Range.copy_goal_column ~from:range
 
 let compose_ranges state selection proposals =
   let local range = function
