@@ -1,0 +1,302 @@
+(* Ported from @codemirror/legacy-modes at cee55a6909d5497a48960d19ed7d53ce8e5d59a7.
+   Copyright (C) 2018-2021 by Marijn Haverbeke and others. See LICENSE. *)
+
+module Stream = Mode.Stream
+module Text = Mode.Text
+
+type quote = Double | Bar
+type lexer = Base | Quoted of quote | Comment | Expr_comment
+type bracket = Paren | Square
+type context = { bracket : bracket; indent : int }
+
+type state = {
+  mutable lexer : lexer;
+  mutable stack : context list;
+  mutable indentation : int;
+  mutable commented : int option;
+  mutable quoted : int option;
+}
+
+module Words = Hashtbl.Make (struct
+  type t = Text.t
+
+  let equal = Text.equal
+
+  let hash word =
+    let length = Text.length word in
+    let hash = ref length in
+    for i = 0 to min 11 (length - 1) do
+      hash := !hash * 33 lxor Text.get word i
+    done;
+    !hash
+end)
+
+let keywords =
+  String.split_on_char ' '
+    {|λ case-lambda call/cc class cond-expand define-class define-values exit-handler field import inherit init-field interface let*-values let-values let/ec mixin opt-lambda override protect provide public rename require require-for-syntax syntax syntax-case syntax-error unit/sig unless when with-syntax and begin call-with-current-continuation call-with-input-file call-with-output-file case cond define define-syntax define-macro defmacro delay do dynamic-wind else for-each if lambda let let* let-syntax letrec letrec-syntax map or syntax-rules abs acos angle append apply asin assoc assq assv atan boolean? caar cadr call-with-input-file call-with-output-file call-with-values car cdddar cddddr cdr ceiling char->integer char-alphabetic? char-ci<=? char-ci<? char-ci=? char-ci>=? char-ci>? char-downcase char-lower-case? char-numeric? char-ready? char-upcase char-upper-case? char-whitespace? char<=? char<? char=? char>=? char>? char? close-input-port close-output-port complex? cons cos current-input-port current-output-port denominator display eof-object? eq? equal? eqv? eval even? exact->inexact exact? exp expt #f floor force gcd imag-part inexact->exact inexact? input-port? integer->char integer? interaction-environment lcm length list list->string list->vector list-ref list-tail list? load log magnitude make-polar make-rectangular make-string make-vector max member memq memv min modulo negative? newline not null-environment null? number->string number? numerator odd? open-input-file open-output-file output-port? pair? peek-char port? positive? procedure? quasiquote quote quotient rational? rationalize read read-char real-part real? remainder reverse round scheme-report-environment set! set-car! set-cdr! sin sqrt string string->list string->number string->symbol string-append string-ci<=? string-ci<? string-ci=? string-ci>=? string-ci>? string-copy string-fill! string-length string-ref string-set! string<=? string<? string=? string>=? string>? string? substring symbol->string symbol? #t tan transcript-off transcript-on truncate values vector vector->list vector-fill! vector-length vector-ref vector-set! with-input-from-file with-output-to-file write write-char zero?|}
+
+let indent_keys =
+  String.split_on_char ' '
+    {|define let letrec let* lambda define-macro defmacro let-syntax letrec-syntax let-values let*-values define-syntax syntax-rules define-values when unless|}
+
+let binary =
+  Mode.regexp ~flags:"i"
+    {|^(?:[-+]i|[-+][01]+#*(?:\/[01]+#*)?i|[-+]?[01]+#*(?:\/[01]+#*)?@[-+]?[01]+#*(?:\/[01]+#*)?|[-+]?[01]+#*(?:\/[01]+#*)?[-+](?:[01]+#*(?:\/[01]+#*)?)?i|[-+]?[01]+#*(?:\/[01]+#*)?)$|}
+
+let octal =
+  Mode.regexp ~flags:"i"
+    {|^(?:[-+]i|[-+][0-7]+#*(?:\/[0-7]+#*)?i|[-+]?[0-7]+#*(?:\/[0-7]+#*)?@[-+]?[0-7]+#*(?:\/[0-7]+#*)?|[-+]?[0-7]+#*(?:\/[0-7]+#*)?[-+](?:[0-7]+#*(?:\/[0-7]+#*)?)?i|[-+]?[0-7]+#*(?:\/[0-7]+#*)?)$|}
+
+let hex =
+  Mode.regexp ~flags:"i"
+    {|^(?:[-+]i|[-+][\da-f]+#*(?:\/[\da-f]+#*)?i|[-+]?[\da-f]+#*(?:\/[\da-f]+#*)?@[-+]?[\da-f]+#*(?:\/[\da-f]+#*)?|[-+]?[\da-f]+#*(?:\/[\da-f]+#*)?[-+](?:[\da-f]+#*(?:\/[\da-f]+#*)?)?i|[-+]?[\da-f]+#*(?:\/[\da-f]+#*)?)$|}
+
+let decimal =
+  Mode.regexp ~flags:"i"
+    {|^(?:[-+]i|[-+](?:(?:(?:\d+#+\.?#*|\d+\.\d*#*|\.\d+#*|\d+)(?:[esfdl][-+]?\d+)?)|\d+#*\/\d+#*)i|[-+]?(?:(?:(?:\d+#+\.?#*|\d+\.\d*#*|\.\d+#*|\d+)(?:[esfdl][-+]?\d+)?)|\d+#*\/\d+#*)@[-+]?(?:(?:(?:\d+#+\.?#*|\d+\.\d*#*|\.\d+#*|\d+)(?:[esfdl][-+]?\d+)?)|\d+#*\/\d+#*)|[-+]?(?:(?:(?:\d+#+\.?#*|\d+\.\d*#*|\.\d+#*|\d+)(?:[esfdl][-+]?\d+)?)|\d+#*\/\d+#*)[-+](?:(?:(?:\d+#+\.?#*|\d+\.\d*#*|\.\d+#*|\d+)(?:[esfdl][-+]?\d+)?)|\d+#*\/\d+#*)?i|(?:(?:(?:\d+#+\.?#*|\d+\.\d*#*|\.\d+#*|\d+)(?:[esfdl][-+]?\d+)?)|\d+#*\/\d+#*))$|}
+
+let word_set words =
+  let set = Words.create (List.length words) in
+  List.iter (fun word -> Words.replace set (Mode.text word) ()) words;
+  Words.mem set
+
+let keyword = word_set keywords
+let indent_key = word_set indent_keys
+let at line pos = if pos < Text.length line then Text.get line pos else -1
+let digit ch = ch >= 0x30 && ch <= 0x39
+let lower ch = if ch >= 0x41 && ch <= 0x5a then ch + 0x20 else ch
+let whitespace = Stream.is_whitespace_code_unit
+
+let rec scan line pos accepts =
+  if accepts (at line pos) then scan line (pos + 1) accepts else pos
+
+let word ch =
+  digit ch
+  || (lower ch >= 0x61 && lower ch <= 0x7a)
+  ||
+  match ch with
+  | 0x5f | 0x2d | 0x21 | 0x24 | 0x25 | 0x26 | 0x2a | 0x2b | 0x2e | 0x2f | 0x3a
+  | 0x3c | 0x3d | 0x3e | 0x3f | 0x40 | 0x5e | 0x7e ->
+      true
+  | _ -> false
+
+let expression_delimiter ch =
+  ch = -1 || whitespace ch || ch = 0x28 || ch = 0x29 || ch = 0x5b || ch = 0x5d
+
+let number_delimiter ch =
+  ch = -1 || whitespace ch || ch = 0x28 || ch = 0x29 || ch = 0x3b || ch = 0x22
+
+let number_start ch = digit ch || ch = 0x2e || ch = 0x2b || ch = 0x2d
+
+let number_char ch =
+  number_start ch
+  ||
+  match lower ch with
+  | 0x23 | 0x2f | 0x40 | 0x61 | 0x62 | 0x63 | 0x64 | 0x65 | 0x66 | 0x69 | 0x6c
+  | 0x73 ->
+      true
+  | _ -> false
+
+let number line pos pattern =
+  let stop = scan line pos number_char in
+  if
+    stop <> pos
+    && number_delimiter (at line stop)
+    && Mode.test pattern (Text.sub line pos (stop - pos))
+  then Some stop
+  else None
+
+let exactness = function 0x65 | 0x69 -> true | _ -> false
+
+let radix = function
+  | 0x62 -> Some binary
+  | 0x6f -> Some octal
+  | 0x78 -> Some hex
+  | 0x64 -> Some decimal
+  | _ -> None
+
+let prefix_number line pos =
+  let at = at line in
+  let exact = exactness (lower (at (pos + 1))) in
+  let start = if exact then pos + 2 else pos in
+  let pattern =
+    if at start = 0x23 then radix (lower (at (start + 1))) else None
+  in
+  match pattern with
+  | Some pattern -> (
+      let start = start + 2 in
+      let start =
+        if (not exact) && at start = 0x23 && exactness (lower (at (start + 1)))
+        then start + 2
+        else start
+      in
+      match number line start pattern with
+      | Some stop -> (stop, Some "number")
+      | None -> (start, None))
+  | None ->
+      if exact && number_start (at start) then
+        match number line start decimal with
+        | Some stop -> (stop, Some "number")
+        | None -> (start, None)
+      else (max start (pos + 1), None)
+
+let opener = function 0x28 -> Some Paren | 0x5b -> Some Square | _ -> None
+
+let open_bracket stream state line pos bracket =
+  let after = pos + 1 in
+  let key_end =
+    scan line after (fun ch -> (not (expression_delimiter ch)) && ch <> 0x3b)
+  in
+  let column = Stream.column stream in
+  let indent =
+    if key_end > after && indent_key (Text.sub line after (key_end - after))
+    then column + 2
+    else
+      let arg = scan line key_end whitespace in
+      let ch = at line arg in
+      if ch = -1 || ch = 0x3b then column + 1
+      else column + arg - Stream.start stream
+  in
+  state.stack <- { bracket; indent } :: state.stack;
+  state.commented <- Option.map succ state.commented;
+  state.quoted <- Option.map succ state.quoted;
+  (after, Some "bracket")
+
+let close_bracket state pos bracket =
+  let style = ref "bracket" in
+  (match state.stack with
+  | context :: rest when context.bracket = bracket ->
+      state.stack <- rest;
+      let decrease kind = function
+        | Some 1 ->
+            style := kind;
+            None
+        | Some depth -> Some (depth - 1)
+        | None -> None
+      in
+      state.commented <- decrease "comment" state.commented;
+      state.quoted <- decrease "atom" state.quoted
+  | _ -> ());
+  (pos + 1, Some !style)
+
+let base stream state line pos =
+  let ch = at line pos and next_pos = pos + 1 in
+  let next = at line next_pos in
+  let default start =
+    let stop = scan line start word in
+    let style =
+      if
+        keyword
+          (Text.sub line (Stream.start stream) (stop - Stream.start stream))
+      then "builtin"
+      else "variable"
+    in
+    (stop, Some style)
+  in
+  match ch with
+  | -1 -> (pos, None)
+  | 0x22 ->
+      state.lexer <- Quoted Double;
+      (next_pos, Some "string")
+  | 0x27 ->
+      let stop =
+        if opener next <> None then (
+          if state.quoted = None then state.quoted <- Some 0;
+          next_pos)
+        else scan line next_pos word
+      in
+      (stop, Some "atom")
+  | 0x7c ->
+      state.lexer <- Quoted Bar;
+      (next_pos, Some "symbol")
+  | 0x23 -> (
+      match lower next with
+      | 0x7c ->
+          state.lexer <- Comment;
+          (next_pos + 1, Some "comment")
+      | 0x74 | 0x66 -> (next_pos + 1, Some "atom")
+      | 0x3b ->
+          state.lexer <- Expr_comment;
+          (next_pos + 1, Some "comment")
+      | _ -> prefix_number line pos)
+  | ch when number_start ch -> (
+      match number line pos decimal with
+      | Some stop -> (stop, Some "number")
+      | None -> default pos)
+  | 0x3b -> (Text.length line, Some "comment")
+  | 0x28 -> open_bracket stream state line pos Paren
+  | 0x5b -> open_bracket stream state line pos Square
+  | 0x29 -> close_bracket state pos Paren
+  | 0x5d -> close_bracket state pos Square
+  | _ -> default next_pos
+
+let quoted state line pos quote =
+  let terminator, style =
+    match quote with Double -> (0x22, "string") | Bar -> (0x7c, "symbol")
+  in
+  let rec loop pos escaped =
+    match at line pos with
+    | -1 -> pos
+    | ch when ch = terminator && not escaped ->
+        state.lexer <- Base;
+        pos + 1
+    | ch -> loop (pos + 1) ((not escaped) && ch = 0x5c)
+  in
+  (loop pos false, Some style)
+
+let comment state line pos =
+  let rec loop pos previous =
+    match at line pos with
+    | -1 -> pos
+    | 0x23 when previous = 0x7c ->
+        state.lexer <- Base;
+        pos + 1
+    | ch -> loop (pos + 1) ch
+  in
+  (loop pos (-1), Some "comment")
+
+let token stream state =
+  if state.stack = [] && Stream.sol stream then
+    state.indentation <- Stream.indentation stream;
+  if Stream.eat_space stream then None
+  else
+    let line = Stream.string stream and pos = Stream.pos stream in
+    let stop, style =
+      match state.lexer with
+      | Base -> base stream state line pos
+      | Quoted quote -> quoted state line pos quote
+      | Comment -> comment state line pos
+      | Expr_comment ->
+          state.lexer <- Base;
+          if opener (at line pos) <> None then (
+            state.commented <- Some 0;
+            base stream state line pos)
+          else
+            ( scan line pos (fun ch -> not (expression_delimiter ch)),
+              Some "comment" )
+    in
+    Stream.set_pos stream stop;
+    match (state.commented, state.quoted) with
+    | Some _, _ -> Some "comment"
+    | _, Some _ -> Some "atom"
+    | None, None -> style
+
+let scheme =
+  Mode.Parser.create ~name:"scheme"
+    ~start_state:(fun _ ->
+      {
+        lexer = Base;
+        stack = [];
+        indentation = 0;
+        commented = None;
+        quoted = None;
+      })
+    ~copy_state:(fun state -> { state with lexer = state.lexer })
+    ~indent:(fun state _ ~unit_width:_ ->
+      Some
+        (match state.stack with
+        | [] -> state.indentation
+        | ctx :: _ -> ctx.indent))
+    ~language_data:
+      (Mode.data ~line:";;" ~close_brackets:[ "("; "["; "{"; "\"" ] [])
+    token
