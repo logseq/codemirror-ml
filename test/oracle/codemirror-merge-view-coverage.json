@@ -59,6 +59,18 @@
       "cases": [
         "Split host orientation, geometry-based spacing, revert control activation, and teardown"
       ]
+    },
+    {
+      "source": ["src/unified.ts", "src/mergeview.ts", "src/deco.ts", "src/theme.ts"],
+      "fixture": "test/upstream/merge/browser/browser_merge.ml",
+      "targets": ["melange-chrome"],
+      "cases": [
+        "Unified Shadow DOM mount, initial change and EOF widget gutter rows, and translated controls",
+        "Retained unified widget across a UTF-16 edit, mapped rejection, EOF acceptance, and destruction",
+        "Split scaled line alignment, shared scrolling, viewport-scoped controls, and translated labels",
+        "Split orientation with retained panes, gutter and control reconfiguration, and custom revert actions",
+        "Two-pane fold expansion and release of detached controls and editor nodes"
+      ]
     }
   ],
   "limitations": [
@@ -73,6 +85,14 @@
     {
       "target": "native-toolkit",
       "behavior": "The native adapter publishes retained nodes, events, gutters, and shared-scroll geometry through Surface. Toolkit visuals, accessibility, and real pointer and scrolling delivery were not verified in SDL or LUI."
+    },
+    {
+      "target": "melange-chrome",
+      "behavior": "Merge-specific mouse actions are covered. Browser mutation-to-State typing, IME, and generic EditorView panels depend on the base retained host and are outside the Merge browser fixture."
+    },
+    {
+      "target": "browser-other",
+      "behavior": "Browser integration was verified with headless Chrome. Cross-browser validation, visual theme comparisons, and right-to-left layout verification are pending."
     }
   ]
 }

@@ -984,6 +984,13 @@ implementation's source contracts.
 | `merge/src/mergeview.ts`, spacer alignment from `src/deco.ts` | [`Merge_view`](../packages/merge/merge_view.mli) | Batch transactions incrementally update one shared chunk list. Revert controls copy edits between sides. The typed host supplies geometry, orientation, controls, and cancellable frames. |
 | `merge/src/unified.ts` | [`Unified`](../packages/merge/unified.mli) | Original-document effects, incremental updates to both sides, accept/reject commands, and lazy deleted block and inline widgets. Deleted syntax follows the active parser and uses host-provided highlight classes. Long deletions use corrected split coordinates at nonzero offsets. |
 | Native host | [`codemirror-ml.native-merge`](../platform/native/merge/codemirror_ml_native_merge.mli) | Retained widgets, viewport gutter rows, and split host geometry and controls. Two reference-surface contracts test widget actions after mapped edits, split reversion, and cleanup. Live toolkit layout, input, and accessibility remain unverified. |
+| Melange DOM, including `merge/src/theme.ts` | [`codemirror-ml.merge_melange`](../platform/melange/merge/codemirror_merge_melange.mli) | Retained widgets and gutters, Shadow DOM mounting, scoped styles, shared split scrolling, and control placement. Headless Chrome verifies unified and split actions, geometry, and teardown. Browser typing, IME, generic editor panels, and cross-browser visual parity remain outside this fixture. |
+
+Native and Melange/Node run 14 source-derived view contract groups in addition
+to the 31 pinned Diff and Chunk cases. `@merge-perf-native` and
+`@merge-perf-melange` also dispatch a localized edit through each Merge
+view on 20,000-line documents. The check allows 4,002 UTF-16 units of diff
+input per dispatch and requires physical reuse of the untouched chunks.
 
 ### EditorView layout and rendering
 
