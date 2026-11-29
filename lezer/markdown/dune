@@ -1,0 +1,15 @@
+(library
+ (name lezer_markdown)
+ (public_name codemirror-ml.lezer_markdown)
+ (modes native byte melange)
+ (libraries
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_highlight
+  codemirror-ml.unicode
+  codemirror-ml.regexp)
+ (private_modules fragment_cursor inline node_ids))
+
+(install
+ (package codemirror-ml)
+ (section doc)
+ (files (LICENSE.upstream as LICENSE.lezer-markdown)))
