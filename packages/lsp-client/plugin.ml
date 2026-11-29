@@ -278,7 +278,7 @@ let report_error t label error =
         top = true;
       }
 
-let highlight t ~language text =
+let highlight ?(fallback_empty = false) t ~language text =
   let host = t.connection.host in
   let selected =
     match host.highlight_language language with
@@ -286,7 +286,9 @@ let highlight t ~language text =
     | None -> (
         let state = View.Editor_view.state t.view in
         match State.Editor_state.facet state Language.language with
-        | Some active as selected when Language.name active = language ->
+        | Some active as selected
+          when Language.name active = language
+               || (fallback_empty && language = "") ->
             selected
         | _ -> None)
   in
@@ -370,3 +372,56 @@ let observe_notification connection ~method_ handler =
         | remaining -> Hashtbl.replace observers method_ remaining)
 
 let after t ~ms callback = t.connection.scheduler.after ~ms callback
+
+let keymap ?(prevent_default = fun _ -> false) bindings =
+  let module Keymap = View.Keymap in
+  let commands = Hashtbl.create (List.length bindings) in
+  let bindings =
+    List.mapi
+      (fun i (key, command) ->
+        let shortcut =
+          match Keymap.parse_shortcut key with
+          | Ok shortcut -> shortcut
+          | Error _ -> invalid_arg ("Invalid LSP key binding " ^ key)
+        in
+        let id = string_of_int i in
+        Hashtbl.add commands id command;
+        Keymap.binding ~key:shortcut ~run:id
+          ~prevent_default:(prevent_default key) ())
+      bindings
+  in
+  let compile platform =
+    lazy
+      (match Keymap.compile ~platform bindings with
+      | Ok map -> map
+      | Error (Prefix_conflict key) ->
+          invalid_arg ("Conflicting LSP key binding " ^ key))
+  in
+  let mac = compile Keymap.Mac and other = compile Keymap.Other in
+  let spec =
+    {
+      View.View_plugin.default_spec with
+      event_handlers =
+        [
+          ( "keydown",
+            fun (editor, context) view event ->
+              match View.View_event.get Keymap.keydown event with
+              | None -> false
+              | Some (platform, key) ->
+                  let map =
+                    Lazy.force (if platform = Keymap.Mac then mac else other)
+                  in
+                  let result =
+                    Keymap.dispatch map context
+                      ~now_ms:(View.Editor_view.now_ms view) ~editor key
+                      ~run:(fun id _ ->
+                        if (Hashtbl.find commands id) view then Keymap.Handled
+                        else Pass)
+                  in
+                  result.prevent_default );
+        ];
+    }
+  in
+  View.Editor_view.Plugin.extension
+    (View.Editor_view.Plugin.define ~spec (fun _ () ->
+         (Keymap.create_editor_id (), Keymap.create_context ())))

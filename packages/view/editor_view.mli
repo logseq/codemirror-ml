@@ -120,6 +120,7 @@ val line_block_at_height : t -> float -> View_state.block_info
 val viewport_line_blocks : t -> View_state.block_info list
 val content_height : t -> float
 val has_focus : t -> bool
+val now_ms : t -> float
 val last_focus_time : t -> float option
 val focus : t -> unit
 val composing : t -> bool

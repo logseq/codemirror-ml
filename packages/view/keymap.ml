@@ -329,6 +329,8 @@ type event = {
   is_modifier : bool;
 }
 
+let keydown = View_event.define "keydown"
+
 type editor_id = unit ref
 
 let create_editor_id () = ref ()

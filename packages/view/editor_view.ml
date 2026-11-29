@@ -59,6 +59,7 @@ type block_wrapper_source =
   | Dynamic_wrappers of (t -> Tile.Block_wrapper.set)
 
 let state t = t.state
+let now_ms t = t.host.now_ms ()
 let destroyed t = t.destroyed
 let viewport t = View_layout.viewport t.layout
 let visible_ranges t = View_layout.visible_ranges t.layout

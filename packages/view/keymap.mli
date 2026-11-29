@@ -76,6 +76,9 @@ type event = {
     indicates keys that leave a pending chord intact, including CapsLock. For
     browser parity, use CodeMirror's modifier key-code classification. *)
 
+val keydown : (platform * event) View_event.key
+(** Normalized input supplied by hosts alongside their platform payload. *)
+
 type editor_id
 
 val create_editor_id : unit -> editor_id

@@ -90,7 +90,14 @@ val from_position : ?doc:Codemirror_ml_state.Text.t -> t -> Pos.t -> int option
 val has_capability : t -> string -> bool option
 val report_error : t -> string -> Client.error -> unit
 val doc_to_html : ?default_kind:Text.markup_kind -> t -> Text.markup -> string
-val highlight : t -> language:string -> string -> string option
+
+val highlight :
+  ?fallback_empty:bool -> t -> language:string -> string -> string option
+
+val keymap :
+  ?prevent_default:(string -> bool) ->
+  (string * (editor -> bool)) list ->
+  Codemirror_ml_state.Extension.t
 
 val show_tooltip :
   t ->
