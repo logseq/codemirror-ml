@@ -6,11 +6,17 @@ open Lezer_common
 module Data = Language.Data
 module Text = Indent.Text
 
+(* ECMAScript's [\s] matches WhiteSpace and LineTerminator code units. *)
+let is_ecmascript_whitespace = function
+  | 0x0020 | 0x00a0 | 0x1680 | 0x2028 | 0x2029 | 0x202f | 0x205f | 0x3000
+  | 0xfeff ->
+      true
+  | code -> (0x0009 <= code && code <= 0x000d) || (0x2000 <= code && code <= 0x200a)
+
 let skip_whitespace text =
   let length = Text.length text in
   let rec skip offset =
-    if offset < length &&
-       Codemirror_ml_streamparser.String_stream.is_whitespace_code_unit (Text.get text offset)
+    if offset < length && is_ecmascript_whitespace (Text.get text offset)
     then skip (offset + 1)
     else offset
   in
