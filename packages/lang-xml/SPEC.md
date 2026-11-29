@@ -19,6 +19,8 @@ The behavior baseline is CodeMirror XML 6.1.0
 - Apply auto-close after the default input transaction, using its parsed State
   and each selection range. Preserve the dispatch order and input annotation,
   and honor composition, read-only State, XML regions, and the opt-out setting.
+  Accept the canonical normalized View input facet from the host, so the
+  package also builds on the language foundation before View input lands.
 - Verify the 17 CodeMirror and 15 Lezer registrations on native and Melange.
   For Lezer, compare upstream trees and every visible node span. Add separate
   edited recovery and editor integration checks for the contracts outside
