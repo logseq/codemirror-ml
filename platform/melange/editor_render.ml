@@ -1,0 +1,601 @@
+(* DOM realization of CodeMirror view 6.44.2 src/tile.ts and src/docview.ts.
+   Copyright (C) 2018-2021 by Marijn Haverbeke and others. MIT license. *)
+
+module View = Codemirror_ml_view
+module Decoration = View.Decoration
+module Heightmap = View.Heightmap
+module State = Codemirror_ml_state
+module Doc_view = Codemirror_ml_view__Doc_view
+module Tile = Codemirror_ml_view__Tile
+
+type ('key, 'value) weak_map
+
+external weak_map : unit -> ('key, 'value) weak_map = "WeakMap" [@@mel.new]
+
+external weak_get : ('key, 'value) weak_map -> 'key -> 'value option = "get"
+[@@mel.send] [@@mel.return undefined_to_opt]
+
+external weak_set : ('key, 'value) weak_map -> 'key -> 'value -> unit = "set"
+[@@mel.send]
+
+external weak_delete : ('key, 'value) weak_map -> 'key -> bool = "delete"
+[@@mel.send]
+
+type widget_host = {
+  mount : Decoration.Widget.t -> Dom.element option;
+  update :
+    Dom.element -> previous:Decoration.Widget.t -> Decoration.Widget.t -> bool;
+  destroy : Dom.element -> Decoration.Widget.t -> unit;
+  editable : Decoration.Widget.t -> bool;
+  coords :
+    Dom.element ->
+    Decoration.Widget.t ->
+    offset:int ->
+    side:int ->
+    Geometry.rect option;
+}
+
+type node = {
+  id : int;
+  dom : Dom.node;
+  mutable attributes : Tile.attributes;
+  custom : Dom.element option;
+  mutable gap_height : float option;
+}
+
+type t = {
+  root : node;
+  handles : (Dom.node, node) weak_map;
+  view : node Doc_view.t;
+  scratch : Geometry.scratch Lazy.t;
+  widgets : widget_host option;
+  mutable length : int option;
+}
+
+let to_dom_text text =
+  match Utf16.of_code_units (State.Utf16.to_code_units text) with
+  | Ok text -> text
+  | Error _ -> invalid_arg "Editor_render: invalid UTF-16 code unit"
+
+let to_dom_string value =
+  let rec ascii i =
+    i = String.length value || (Char.code value.[i] < 128 && ascii (i + 1))
+  in
+  if ascii 0 then value
+  else
+    match State.Utf16.of_utf8_result value with
+    | Ok text -> Utf16.to_js_string (to_dom_text text)
+    | Error _ -> value
+
+let set_attribute element name value =
+  Dom.set_attribute element (to_dom_string name) (to_dom_string value)
+
+let set_attributes node element next =
+  List.iter
+    (fun (name, _) ->
+      if not (List.mem_assoc name next) then
+        Dom.remove_attribute element (to_dom_string name))
+    node.attributes;
+  List.iter
+    (fun (name, value) ->
+      if List.assoc_opt name node.attributes <> Some value then
+        set_attribute element name value)
+    next;
+  node.attributes <- next
+
+let sync_children handles parent children =
+  let wanted =
+    lazy
+      (let ids = Hashtbl.create (List.length children) in
+       List.iter (fun child -> Hashtbl.replace ids child.id ()) children;
+       ids)
+  in
+  let rec remove_rest = function
+    | None -> ()
+    | Some child ->
+        let next = Dom.next_sibling child in
+        Dom.remove_child parent.dom child;
+        remove_rest next
+  in
+  let rec sync cursor = function
+    | [] -> remove_rest cursor
+    | child :: rest -> (
+        match cursor with
+        | Some current when Dom.same_node current child.dom ->
+            sync (Dom.next_sibling current) rest
+        | Some current
+          when not
+                 (Option.exists
+                    (fun handle -> Hashtbl.mem (Lazy.force wanted) handle.id)
+                    (weak_get handles current)) ->
+            let next = Dom.next_sibling current in
+            Dom.remove_child parent.dom current;
+            sync next (child :: rest)
+        | _ ->
+            Dom.insert_before parent.dom child.dom ~before:cursor;
+            sync cursor rest)
+  in
+  sync (Dom.first_child parent.dom) children
+
+let create ?widgets ~root () =
+  let root_dom = Dom.node_of_element root in
+  let document =
+    match Dom.owner_document root_dom with
+    | Some document -> document
+    | None -> invalid_arg "Editor_render.create: root has no owner document"
+  in
+  let handles = weak_map () and next_id = ref 0 in
+  let register ?custom dom =
+    match weak_get handles dom with
+    | Some _ ->
+        invalid_arg "Editor_render: widget mount returned a reused DOM node"
+    | None ->
+        let id = !next_id in
+        incr next_id;
+        let node = { id; dom; attributes = []; custom; gap_height = None } in
+        weak_set handles dom node;
+        node
+  in
+  let element tag = Dom.create_element document (to_dom_string tag) in
+  let new_element tag attributes =
+    let element = element tag in
+    let node = register (Dom.node_of_element element) in
+    set_attributes node element attributes;
+    node
+  in
+  let placeholder ~block =
+    new_element
+      (if block then "div" else "span")
+      [ ("contenteditable", "false") ]
+  in
+  let create_node = function
+    | Tile.Line attributes -> new_element "div" attributes
+    | Tile.Mark mark ->
+        new_element
+          (Option.value (Decoration.tag_name mark) ~default:"span")
+          (Decoration.attributes mark)
+    | Tile.Text text ->
+        register
+          (Dom.node_of_text (Dom.create_text document (to_dom_text text)))
+    | Tile.Widget { block; _ } -> placeholder ~block
+    | Tile.Buffer _ ->
+        new_element "img"
+          [ ("class", "cm-widgetBuffer"); ("aria-hidden", "true") ]
+    | Tile.Break -> new_element "br" []
+    | Tile.Block_wrapper wrapper ->
+        new_element
+          (Tile.Block_wrapper.tag_name wrapper)
+          (Tile.Block_wrapper.attributes wrapper)
+    | Tile.Gap _ -> new_element "div" [ ("class", "cm-gap") ]
+  in
+  let update_node node = function
+    | Tile.Text value ->
+        Option.iter
+          (fun text ->
+            let value = to_dom_text value in
+            if Utf16.to_js_string (Dom.text text) <> Utf16.to_js_string value
+            then Dom.set_text text value)
+          (Dom.as_text node.dom)
+    | Tile.Line attributes ->
+        Option.iter
+          (fun element -> set_attributes node element attributes)
+          (Dom.as_element node.dom)
+    | _ -> ()
+  in
+  let mount_widget ~block widget =
+    match widgets with
+    | Some host -> (
+        match host.mount widget with
+        | None -> placeholder ~block
+        | Some element -> (
+            let node = register ~custom:element (Dom.node_of_element element) in
+            match
+              if not (host.editable widget) then
+                set_attribute element "contenteditable" "false"
+            with
+            | () -> node
+            | exception exn ->
+                ignore (weak_delete handles node.dom);
+                (try host.destroy element widget with _ -> ());
+                raise exn))
+    | None -> placeholder ~block
+  in
+  let update_widget node ~previous widget =
+    match (widgets, node.custom) with
+    | Some host, Some element -> host.update element ~previous widget
+    | None, _ -> true
+    | Some _, None -> false
+  in
+  let destroy_widget node widget =
+    ignore (weak_delete handles node.dom);
+    match (widgets, node.custom) with
+    | Some host, Some element -> host.destroy element widget
+    | _ -> ()
+  in
+  let host : node Doc_view.host =
+    {
+      key = (fun node -> node.id);
+      create_node;
+      update_node;
+      set_children = sync_children handles;
+      mount_widget;
+      update_widget;
+      destroy_widget;
+    }
+  in
+  let root = register root_dom in
+  {
+    root;
+    handles;
+    view = Doc_view.create host ~root;
+    scratch = lazy (Geometry.scratch document);
+    widgets;
+    length = None;
+  }
+
+let update t ?changes ?block_wrappers ?allow_block ~doc ~ranges ~decorations ()
+    =
+  let before = Doc_view.tiles t.view in
+  let next_length = Some (State.Text.length doc) in
+  match
+    Doc_view.update t.view ?changes ?block_wrappers ?allow_block ~doc ~ranges
+      ~decorations ()
+  with
+  | () ->
+      let after = Doc_view.tiles t.view in
+      if Option.is_none t.length && after = [] then
+        sync_children t.handles t.root [];
+      t.length <- next_length;
+      before != after
+  | exception exn ->
+      (* Reconciliation clears the tree on a mount failure, but commits it
+         before disposing old widgets. Either failure can reach this handler. *)
+      let after = Doc_view.tiles t.view in
+      if before != after then
+        t.length <- (if after = [] then None else next_length);
+      raise exn
+
+let tile_dom tile = (Tile.handle tile).dom
+
+let lookup t node =
+  Option.bind (weak_get t.handles node) (Doc_view.find_handle t.view)
+
+let contains t node = Dom.contains t.root.dom node
+let point node offset : Dom.point = { node; offset }
+let clip ~limit offset = max 0 (min limit offset)
+
+let child_index node =
+  let rec count i child =
+    match Dom.previous_sibling child with
+    | None -> i
+    | Some previous -> count (i + 1) previous
+  in
+  count 0 node
+
+let point_around node ~after =
+  Option.map
+    (fun parent -> point parent (child_index node + if after then 1 else 0))
+    (Dom.parent node)
+
+let dom_at_pos t ~pos ~side =
+  match Doc_view.resolve t.view ~pos ~side with
+  | None -> None
+  | Some { tile; offset } -> (
+      let node = tile_dom tile in
+      if contains t node then
+        match Tile.content tile with
+        | Tile.Text _ ->
+            Some (point node (clip ~limit:(Dom.max_offset node) offset))
+        | Tile.Line _ -> Some (point node 0)
+        | Tile.Widget { block; placement; _ } ->
+            let after =
+              match placement with
+              | Point { after } when not block -> not after
+              | Point _ -> side > 0
+              | Replacement _ ->
+                  if Tile.to_ tile > Tile.from tile then offset > 0
+                  else side > 0
+            in
+            point_around node ~after
+        | Tile.Buffer bias -> point_around node ~after:(bias = `Before)
+        | Tile.Break -> point_around node ~after:false
+        | _ -> None
+      else
+        match Doc_view.resolve_block t.view ~pos ~side with
+        | Some { tile; _ } -> (
+            match Tile.content tile with
+            | Tile.Line _ when contains t (tile_dom tile) ->
+                Some (point (tile_dom tile) 0)
+            | _ -> None)
+        | None -> None)
+
+let after_in_composite parent (p : Dom.point) =
+  if Dom.same_node parent p.node then Dom.child_at parent (max 0 p.offset)
+  else
+    let initial_bias =
+      if Dom.max_offset p.node = 0 then 0 else if p.offset <= 0 then -1 else 1
+    in
+    let rec climb node bias =
+      match Dom.parent node with
+      | None -> None
+      | Some outer when Dom.same_node outer parent ->
+          if bias < 0 then Some node else Dom.next_sibling node
+      | Some outer ->
+          let bias =
+            if bias <> 0 then bias
+            else if Option.is_some (Dom.previous_sibling node) then 1
+            else if Option.is_some (Dom.next_sibling node) then -1
+            else 0
+          in
+          climb outer bias
+    in
+    climb p.node initial_bias
+
+let composite_pos t node p ~from ~to_ =
+  let after = after_in_composite node p in
+  if
+    Option.equal Dom.same_node after (Dom.first_child node)
+    && Option.is_some after
+  then from
+  else
+    let rec next_retained = function
+      | None -> to_
+      | Some child -> (
+          match lookup t child with
+          | Some tile -> Tile.from tile
+          | None -> next_retained (Dom.next_sibling child))
+    in
+    next_retained after
+
+let pos_from_dom t (p : Dom.point) =
+  match t.length with
+  | Some length when contains t p.node ->
+      let rec nearest node =
+        if Dom.same_node node t.root.dom then
+          composite_pos t node p ~from:0 ~to_:length
+        else
+          match lookup t node with
+          | Some tile -> (
+              let from = Tile.from tile and to_ = Tile.to_ tile in
+              match Tile.content tile with
+              | Tile.Line _ | Tile.Mark _ | Tile.Block_wrapper _ ->
+                  composite_pos t node p ~from ~to_
+              | Tile.Text _ -> from + clip ~limit:(to_ - from) p.offset
+              | _ -> from)
+          | None -> (
+              match Dom.parent node with
+              | Some parent -> nearest parent
+              | None -> length)
+      in
+      Some (nearest p.node)
+  | _ -> None
+
+let rect_height rect = Geometry.bottom rect -. Geometry.top rect
+let rect_width rect = Geometry.right rect -. Geometry.left rect
+
+let flatten rect ~left =
+  let x = if left then Geometry.left rect else Geometry.right rect in
+  Geometry.rect ~x ~y:(Geometry.top rect) ~width:0. ~height:(rect_height rect)
+
+let edge_rect rects ~first =
+  let length = Geometry.length rects in
+  if length = 0 then None
+  else Geometry.get rects (if first then 0 else length - 1)
+
+let text_rects t text ~from ~to_ =
+  Geometry.text_rects (Lazy.force t.scratch) text ~from ~to_
+
+let rect_in_text t text ~offset ~side rtl =
+  let length = Utf16.length (Dom.text text) in
+  let offset = clip ~limit:length offset in
+  let before = side < 0 in
+  let at_edge = (before && offset = 0) || ((not before) && offset = length) in
+  let from = if before && not at_edge then offset - 1 else offset in
+  let to_ = if (not before) && not at_edge then offset + 1 else offset in
+  let rects = text_rects t text ~from ~to_ in
+  let rect = edge_rect rects ~first:(not before) in
+  let flatten_for_direction rect =
+    match rtl with None -> rect | Some rtl -> flatten rect ~left:(before = rtl)
+  in
+  match rect with
+  | Some rect when rect_height rect > 0. -> Some (flatten_for_direction rect)
+  | _ when at_edge && length > 0 ->
+      (* Some browsers return no usable rectangle for a collapsed range. *)
+      let from, to_ = if offset = 0 then (0, 1) else (length - 1, length) in
+      let rects = text_rects t text ~from ~to_ in
+      Option.map
+        (fun rect ->
+          flatten rect ~left:(offset = 0 <> Option.value rtl ~default:false))
+        (edge_rect rects ~first:(offset = 0))
+  | _ -> Option.map flatten_for_direction rect
+
+let rect_in_widget t tile element { Tile.value; block; placement } ~offset ~side
+    =
+  let node = Tile.handle tile in
+  let custom =
+    match (t.widgets, node.custom, value) with
+    | Some widgets, Some element, Some value ->
+        widgets.coords element value ~offset ~side
+    | _ -> None
+  in
+  let length = Tile.to_ tile - Tile.from tile in
+  match custom with
+  | Some _ -> custom
+  | None when block ->
+      Some
+        (flatten
+           (Geometry.element_box element)
+           ~left:(if length = 0 then side <= 0 else offset = 0))
+  | None ->
+      let from_back =
+        match placement with
+        | Point { after } -> not after
+        | Replacement _ -> offset > 0
+      in
+      let rects = Geometry.element_rects element in
+      let count = Geometry.length rects in
+      let rec scan index =
+        match Geometry.get rects index with
+        | None -> None
+        | Some rect ->
+            let at_edge = if from_back then index = 0 else index = count - 1 in
+            let usable =
+              if offset > 0 then index = 0
+              else index = count - 1 || rect_height rect > 0.
+            in
+            if at_edge || usable then Some (flatten rect ~left:(not from_back))
+            else scan (if from_back then index - 1 else index + 1)
+      in
+      if count = 0 then None else scan (if from_back then count - 1 else 0)
+
+let line_fallback_rect t node element =
+  match Dom.child_at node (Dom.child_count node - 1) with
+  | None -> Some (Geometry.element_box element)
+  | Some last -> (
+      match (Dom.as_text last, Dom.as_element last) with
+      | Some text, _ ->
+          edge_rect
+            (text_rects t text ~from:0 ~to_:(Dom.max_offset last))
+            ~first:false
+      | _, Some element ->
+          edge_rect (Geometry.element_rects element) ~first:false
+      | _ -> None)
+
+let coords_at_pos t ?rtl ~pos ~side () =
+  match Doc_view.resolve t.view ~pos ~side with
+  | None -> None
+  | Some { tile; offset } -> (
+      let node = tile_dom tile in
+      if not (contains t node) then None
+      else
+        match Tile.content tile with
+        | Tile.Text _ ->
+            Option.bind (Dom.as_text node) (fun text ->
+                rect_in_text t text ~offset ~side rtl)
+        | content ->
+            Option.bind (Dom.as_element node) (fun element ->
+                match content with
+                | Tile.Widget widget ->
+                    rect_in_widget t tile element widget ~offset ~side
+                | Tile.Buffer _ ->
+                    let rect = Geometry.element_box element in
+                    Some
+                      (match rtl with
+                      | None -> rect
+                      | Some rtl -> flatten rect ~left:(side > 0 = rtl))
+                | Tile.Break ->
+                    Option.map
+                      (fun rect -> flatten rect ~left:false)
+                      (edge_rect (Geometry.element_rects element) ~first:true)
+                | Tile.Line _ -> line_fallback_rect t node element
+                | _ -> None))
+
+let coords_for_char t ~pos =
+  let rec scan = function
+    | [] -> None
+    | tile :: rest ->
+        if pos < Tile.to_ tile && pos >= Tile.from tile then
+          match Tile.content tile with
+          | Tile.Mark _ -> scan (Tile.children tile)
+          | Tile.Text value ->
+              let dom = tile_dom tile in
+              if not (contains t dom) then None
+              else
+                Option.bind (Dom.as_text dom) (fun text ->
+                    let from = pos - Tile.from tile in
+                    let to_ =
+                      min (Dom.max_offset dom)
+                        (State.Grapheme.find_cluster_break value from)
+                    in
+                    if to_ <= from then None
+                    else
+                      let rects = text_rects t text ~from ~to_ in
+                      let last = Geometry.length rects - 1 in
+                      let rec find i =
+                        match Geometry.get rects i with
+                        | Some rect
+                          when i = last
+                               || (rect_height rect > 0. && rect_width rect > 0.)
+                          ->
+                            Some rect
+                        | Some _ -> find (i + 1)
+                        | None -> None
+                      in
+                      find 0)
+          | _ -> None
+        else scan rest
+  in
+  match Doc_view.resolve_block t.view ~pos ~side:1 with
+  | Some { tile; _ } -> (
+      match Tile.content tile with
+      | Tile.Line _ -> scan (Tile.children tile)
+      | _ -> None)
+  | None -> None
+
+let measure_visible_line_heights t ~from ~to_ =
+  let space_above = ref 0. in
+  let rec scan reversed bounds first = function
+    | [] -> reversed
+    | tile :: _ when Tile.from tile > to_ -> reversed
+    | tile :: rest ->
+        let reversed =
+          match (Tile.content tile, Dom.as_element (tile_dom tile)) with
+          | Tile.Gap _, _ | _, None -> reversed
+          | content, Some element ->
+              let rect = Geometry.element_box element in
+              if first then
+                Option.iter
+                  (fun bounds ->
+                    space_above :=
+                      !space_above +. Geometry.top rect -. Geometry.top bounds)
+                  bounds;
+              let reversed =
+                match content with
+                | Tile.Block_wrapper _ when Tile.to_ tile >= from ->
+                    scan reversed (Some rect) true (Tile.children tile)
+                | (Tile.Line _ | Tile.Widget _) when Tile.from tile >= from ->
+                    let space_before = max 0. !space_above in
+                    let height =
+                      max space_before (rect_height rect +. !space_above)
+                    in
+                    space_above := 0.;
+                    { Heightmap.height; space_before } :: reversed
+                | _ -> reversed
+              in
+              if rest = [] then
+                Option.iter
+                  (fun bounds ->
+                    space_above :=
+                      !space_above +. Geometry.bottom bounds
+                      -. Geometry.bottom rect)
+                  bounds;
+              reversed
+        in
+        scan reversed bounds false rest
+  in
+  List.rev (scan [] None true (Doc_view.tiles t.view))
+
+let set_gap_heights t ~height =
+  List.iter
+    (fun tile ->
+      match Tile.content tile with
+      | Tile.Gap _ ->
+          let node = Tile.handle tile in
+          Option.iter
+            (fun element ->
+              let value = height ~from:(Tile.from tile) ~to_:(Tile.to_ tile) in
+              let value = if Float.is_finite value then max 0. value else 0. in
+              if node.gap_height <> Some value then (
+                Dom.set_attribute element "style"
+                  ("height: " ^ Js.Float.toString value ^ "px");
+                node.gap_height <- Some value))
+            (Dom.as_element node.dom)
+      | _ -> ())
+    (Doc_view.tiles t.view)
+
+let destroy t =
+  match Doc_view.destroy t.view with
+  | () -> t.length <- None
+  | exception exn ->
+      if Doc_view.tiles t.view = [] then t.length <- None;
+      raise exn
