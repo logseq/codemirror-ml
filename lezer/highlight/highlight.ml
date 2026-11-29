@@ -2,328 +2,69 @@
    411321ba47cffc8845e79e1a3c773e0bcaf8b5b5.
    Copyright (C) 2018 by Marijn Haverbeke and others. MIT license. *)
 
-module Tag = struct
-  type modifier = { id : int; name : string option }
+open Lezer_common
+module Cursor = Tree_cursor
+module Utf16 = Codemirror_unicode.Utf16
+module Tag = Tag
+module Tags = Tags
 
-  let compare_modifier (a : modifier) (b : modifier) = Int.compare a.id b.id
-
-  module Modifier_map = Map.Make (struct
-    type t = modifier list
-
-    let compare = List.compare compare_modifier
-  end)
-
-  type t = {
-    base : base;
-    modifiers : modifier list;
-    specificity : t list option Atomic.t;
-  }
-
-  and base = {
-    id : int;
-    name : string;
-    parent : base option;
-    variants : t Modifier_map.t Atomic.t;
-  }
-
-  let next_base_id = Atomic.make 0
-  let next_modifier_id = Atomic.make 0
-
-  let define_base ?(name = "?") ?parent () =
-    let base =
-      {
-        id = Atomic.fetch_and_add next_base_id 1;
-        name;
-        parent = Option.map (fun tag -> tag.base) parent;
-        variants = Atomic.make Modifier_map.empty;
-      }
-    in
-    let tag = { base; modifiers = []; specificity = Atomic.make None } in
-    Atomic.set base.variants (Modifier_map.singleton [] tag);
-    tag
-
-  let define ?name ?parent () =
-    match parent with
-    | Some { modifiers = _ :: _; _ } -> Error `Modified_parent
-    | _ -> Ok (define_base ?name ?parent ())
-
-  let compare a b =
-    let by_base = Int.compare a.base.id b.base.id in
-    if by_base = 0 then List.compare compare_modifier a.modifiers b.modifiers
-    else by_base
-
-  let equal a b = compare a b = 0
-
-  let rec intern base modifiers =
-    let variants = Atomic.get base.variants in
-    match Modifier_map.find_opt modifiers variants with
-    | Some tag -> tag
-    | None ->
-        let tag = { base; modifiers; specificity = Atomic.make None } in
-        let next = Modifier_map.add modifiers tag variants in
-        if Atomic.compare_and_set base.variants variants next then tag
-        else intern base modifiers
-
-  let define_modifier ?name () =
-    let modifier = { id = Atomic.fetch_and_add next_modifier_id 1; name } in
-    let rec insert = function
-      | [] -> [ modifier ]
-      | head :: tail as modifiers ->
-          let order = compare_modifier modifier head in
-          if order = 0 then modifiers
-          else if order < 0 then modifier :: modifiers
-          else
-            let next = insert tail in
-            if next == tail then modifiers else head :: next
-    in
-    fun tag ->
-      let modifiers = insert tag.modifiers in
-      if modifiers == tag.modifiers then tag else intern tag.base modifiers
-
-  let to_string tag =
-    List.fold_left
-      (fun text (modifier : modifier) ->
-        match modifier.name with
-        | Some name when name <> "" -> name ^ "(" ^ text ^ ")"
-        | _ -> text)
-      tag.base.name tag.modifiers
-
-  let rec ancestry base =
-    base
-    :: (match base.parent with Some parent -> ancestry parent | None -> [])
-
-  let power_set modifiers =
-    List.fold_left
-      (fun sets modifier ->
-        sets @ List.map (fun subset -> subset @ [ modifier ]) sets)
-      [ [] ] modifiers
-    |> List.stable_sort (fun a b -> Int.compare (List.length b) (List.length a))
-
-  let specificity tag =
-    match Atomic.get tag.specificity with
-    | Some result -> result
-    | None ->
-        let subsets = power_set tag.modifiers in
-        let result =
-          List.concat_map
-            (fun base -> List.map (intern base) subsets)
-            (ancestry tag.base)
-        in
-        Atomic.set tag.specificity (Some result);
-        result
-end
-
-module Tags = struct
-  let comment = Tag.define_base ~name:"comment" ()
-  let line_comment = Tag.define_base ~name:"lineComment" ~parent:comment ()
-  let block_comment = Tag.define_base ~name:"blockComment" ~parent:comment ()
-  let doc_comment = Tag.define_base ~name:"docComment" ~parent:comment ()
-  let name = Tag.define_base ~name:"name" ()
-  let variable_name = Tag.define_base ~name:"variableName" ~parent:name ()
-  let type_name = Tag.define_base ~name:"typeName" ~parent:name ()
-  let tag_name = Tag.define_base ~name:"tagName" ~parent:type_name ()
-  let property_name = Tag.define_base ~name:"propertyName" ~parent:name ()
-
-  let attribute_name =
-    Tag.define_base ~name:"attributeName" ~parent:property_name ()
-
-  let class_name = Tag.define_base ~name:"className" ~parent:name ()
-  let label_name = Tag.define_base ~name:"labelName" ~parent:name ()
-  let namespace = Tag.define_base ~name:"namespace" ~parent:name ()
-  let macro_name = Tag.define_base ~name:"macroName" ~parent:name ()
-  let literal = Tag.define_base ~name:"literal" ()
-  let string = Tag.define_base ~name:"string" ~parent:literal ()
-  let doc_string = Tag.define_base ~name:"docString" ~parent:string ()
-  let character = Tag.define_base ~name:"character" ~parent:string ()
-  let attribute_value = Tag.define_base ~name:"attributeValue" ~parent:string ()
-  let number = Tag.define_base ~name:"number" ~parent:literal ()
-  let integer = Tag.define_base ~name:"integer" ~parent:number ()
-  let float = Tag.define_base ~name:"float" ~parent:number ()
-  let bool = Tag.define_base ~name:"bool" ~parent:literal ()
-  let regexp = Tag.define_base ~name:"regexp" ~parent:literal ()
-  let escape = Tag.define_base ~name:"escape" ~parent:literal ()
-  let color = Tag.define_base ~name:"color" ~parent:literal ()
-  let url = Tag.define_base ~name:"url" ~parent:literal ()
-  let keyword = Tag.define_base ~name:"keyword" ()
-  let self = Tag.define_base ~name:"self" ~parent:keyword ()
-  let null = Tag.define_base ~name:"null" ~parent:keyword ()
-  let atom = Tag.define_base ~name:"atom" ~parent:keyword ()
-  let unit = Tag.define_base ~name:"unit" ~parent:keyword ()
-  let modifier = Tag.define_base ~name:"modifier" ~parent:keyword ()
-
-  let operator_keyword =
-    Tag.define_base ~name:"operatorKeyword" ~parent:keyword ()
-
-  let control_keyword =
-    Tag.define_base ~name:"controlKeyword" ~parent:keyword ()
-
-  let definition_keyword =
-    Tag.define_base ~name:"definitionKeyword" ~parent:keyword ()
-
-  let module_keyword = Tag.define_base ~name:"moduleKeyword" ~parent:keyword ()
-  let operator = Tag.define_base ~name:"operator" ()
-  let deref_operator = Tag.define_base ~name:"derefOperator" ~parent:operator ()
-
-  let arithmetic_operator =
-    Tag.define_base ~name:"arithmeticOperator" ~parent:operator ()
-
-  let logic_operator = Tag.define_base ~name:"logicOperator" ~parent:operator ()
-
-  let bitwise_operator =
-    Tag.define_base ~name:"bitwiseOperator" ~parent:operator ()
-
-  let compare_operator =
-    Tag.define_base ~name:"compareOperator" ~parent:operator ()
-
-  let update_operator =
-    Tag.define_base ~name:"updateOperator" ~parent:operator ()
-
-  let definition_operator =
-    Tag.define_base ~name:"definitionOperator" ~parent:operator ()
-
-  let type_operator = Tag.define_base ~name:"typeOperator" ~parent:operator ()
-
-  let control_operator =
-    Tag.define_base ~name:"controlOperator" ~parent:operator ()
-
-  let punctuation = Tag.define_base ~name:"punctuation" ()
-  let separator = Tag.define_base ~name:"separator" ~parent:punctuation ()
-  let bracket = Tag.define_base ~name:"bracket" ~parent:punctuation ()
-  let angle_bracket = Tag.define_base ~name:"angleBracket" ~parent:bracket ()
-  let square_bracket = Tag.define_base ~name:"squareBracket" ~parent:bracket ()
-  let paren = Tag.define_base ~name:"paren" ~parent:bracket ()
-  let brace = Tag.define_base ~name:"brace" ~parent:bracket ()
-  let content = Tag.define_base ~name:"content" ()
-  let heading = Tag.define_base ~name:"heading" ~parent:content ()
-  let heading1 = Tag.define_base ~name:"heading1" ~parent:heading ()
-  let heading2 = Tag.define_base ~name:"heading2" ~parent:heading ()
-  let heading3 = Tag.define_base ~name:"heading3" ~parent:heading ()
-  let heading4 = Tag.define_base ~name:"heading4" ~parent:heading ()
-  let heading5 = Tag.define_base ~name:"heading5" ~parent:heading ()
-  let heading6 = Tag.define_base ~name:"heading6" ~parent:heading ()
-
-  let content_separator =
-    Tag.define_base ~name:"contentSeparator" ~parent:content ()
-
-  let list = Tag.define_base ~name:"list" ~parent:content ()
-  let quote = Tag.define_base ~name:"quote" ~parent:content ()
-  let emphasis = Tag.define_base ~name:"emphasis" ~parent:content ()
-  let strong = Tag.define_base ~name:"strong" ~parent:content ()
-  let link = Tag.define_base ~name:"link" ~parent:content ()
-  let monospace = Tag.define_base ~name:"monospace" ~parent:content ()
-  let strikethrough = Tag.define_base ~name:"strikethrough" ~parent:content ()
-  let inserted = Tag.define_base ~name:"inserted" ()
-  let deleted = Tag.define_base ~name:"deleted" ()
-  let changed = Tag.define_base ~name:"changed" ()
-  let invalid = Tag.define_base ~name:"invalid" ()
-  let meta = Tag.define_base ~name:"meta" ()
-  let document_meta = Tag.define_base ~name:"documentMeta" ~parent:meta ()
-  let annotation = Tag.define_base ~name:"annotation" ~parent:meta ()
-
-  let processing_instruction =
-    Tag.define_base ~name:"processingInstruction" ~parent:meta ()
-
-  let definition = Tag.define_modifier ~name:"definition" ()
-  let constant = Tag.define_modifier ~name:"constant" ()
-  let function_ = Tag.define_modifier ~name:"function" ()
-  let standard = Tag.define_modifier ~name:"standard" ()
-  let local = Tag.define_modifier ~name:"local" ()
-  let special = Tag.define_modifier ~name:"special" ()
-end
-
-module Base_map = Map.Make (Int)
-
-type 'a candidate = {
-  required : Tag.modifier list;
-  style : 'a;
-  matched : 'a option;
+type style = Style_tags.style = {
+  tags : Tag.t list;
+  opaque : bool;
+  inherit_ : bool;
 }
 
-let compare_specificity (a, _) (b, _) =
-  let size = Int.compare (List.length b) (List.length a) in
-  if size <> 0 then size
-  else
-    (* Upstream enumerates the subsets like bit masks, with later-defined
-       modifiers as the higher bits. Compare the latest difference first. *)
-    List.compare Tag.compare_modifier (List.rev a) (List.rev b)
+type style_error = Style_tags.error =
+  | Invalid_path of string
+  | Invalid_json_string of string
 
-let rec subset required available =
-  match (required, available) with
-  | [], _ -> true
-  | _, [] -> false
-  | need :: rest, have :: tail ->
-      let order = Tag.compare_modifier need have in
-      if order = 0 then subset rest tail else order > 0 && subset required tail
+let style_tags = Style_tags.style_tags
+let get_style_tags = Style_tags.get_style_tags
+let get_cursor_style_tags = Style_tags.get_cursor_style_tags
 
-let tag_highlighter ?all ?(usable = fun _ -> true) styles =
-  let by_tag =
-    List.fold_left
-      (fun map (tags, style) ->
-        List.fold_left
-          (fun map (tag : Tag.t) ->
-            Base_map.update tag.base.id
-              (fun current ->
-                let variants =
-                  Option.value current ~default:Tag.Modifier_map.empty
-                in
-                Some (Tag.Modifier_map.add tag.modifiers style variants))
-              map)
-          map tags)
-      Base_map.empty styles
-    |> Base_map.bindings
-    |> List.map (fun (id, variants) ->
-        let candidates =
-          Tag.Modifier_map.bindings variants
-          |> List.sort compare_specificity
-          |> List.map (fun (required, style) ->
-              { required; style; matched = Some style })
-        in
-        (id, candidates))
-    |> Array.of_list
-  in
-  let rec candidates_for id first last =
-    if first > last then []
-    else
-      let middle = first + ((last - first) / 2) in
-      let key, candidates = by_tag.(middle) in
-      if id = key then candidates
-      else if id < key then candidates_for id first (middle - 1)
-      else candidates_for id (middle + 1) last
-  in
-  let last = Array.length by_tag - 1 in
-  (* Only consider modifier sets actually registered for this base. Looking
-     up a style doesn't need to build or retain the tag's full power set. *)
-  let rec find_candidate modifiers = function
-    | [] -> None
-    | candidate :: candidates ->
-        if subset candidate.required modifiers && usable candidate.style then
-          candidate.matched
-        else find_candidate modifiers candidates
-  in
-  let rec find modifiers (base : Tag.base) =
-    let found = find_candidate modifiers (candidates_for base.id 0 last) in
-    match (found, base.parent) with
-    | None, Some parent -> find modifiers parent
-    | _ -> found
-  in
-  let find_tag (tag : Tag.t) = find tag.modifiers tag.base in
+type highlighter = {
+  style : Tag.t list -> string option;
+  scope : (Node_type.t -> bool) option;
+}
+
+let tag_highlighter ?all ?usable bindings =
+  let find = Tag.compile_first_match ?usable bindings in
   fun tags ->
-    let matches = List.filter_map find_tag tags in
-    match all with Some style -> style :: matches | None -> matches
+    let matches = List.filter_map find tags in
+    match all with Some value -> value :: matches | None -> matches
 
-let tag_class_highlighter ?all styles =
-  let prefix = match all with Some "" -> None | _ -> all in
-  let highlight =
-    tag_highlighter ?all:prefix ~usable:(fun cls -> cls <> "") styles
-  in
-  fun tags ->
-    match highlight tags with
-    | [] -> all
-    | classes -> Some (String.concat " " classes)
+(* A single matched class is returned directly. Once there are two or more,
+   build the whole class string in one pass over the collected pieces. *)
+let rec collect_styles get arg classes = function
+  | [] -> Some (String.concat " " (List.rev classes))
+  | entry :: rest ->
+      let classes =
+        match get entry arg with
+        | Some cls when cls <> "" -> cls :: classes
+        | _ -> classes
+      in
+      collect_styles get arg classes rest
 
-let class_highlighter =
+let rec combine_styles get arg current = function
+  | [] -> current
+  | entry :: rest -> (
+      match get entry arg with
+      | Some cls as value when cls <> "" -> (
+          match current with
+          | Some prev when prev <> "" ->
+              collect_styles get arg [ cls; prev ] rest
+          | _ -> combine_styles get arg value rest)
+      | _ -> combine_styles get arg current rest)
+
+let tag_style tag find = find tag
+
+let class_associations ?scope ?all bindings =
+  let find = Tag.compile_first_match ~usable:(fun cls -> cls <> "") bindings in
+  { scope; style = combine_styles tag_style find all }
+
+let standard_classes =
   let open Tags in
-  tag_class_highlighter
+  class_associations
     [
       ([ link ], "tok-link");
       ([ heading ], "tok-heading");
@@ -356,3 +97,191 @@ let class_highlighter =
       ([ invalid ], "tok-invalid");
       ([ punctuation ], "tok-punctuation");
     ]
+
+module Highlighter = struct
+  type t = highlighter
+
+  let make ?scope ~style () = { style; scope }
+  let style highlighter = highlighter.style
+  let scope highlighter = highlighter.scope
+  let of_tags = class_associations
+  let class_ = standard_classes
+end
+
+let tag_class_highlighter ?all bindings =
+  Highlighter.style (Highlighter.of_tags ?all bindings)
+
+let class_highlighter = Highlighter.style Highlighter.class_
+
+type builder = {
+  mutable at : int;
+  mutable classes : string;
+  scope_highlighters : Node_type.t -> highlighter list;
+  put_style : int -> int -> string -> unit;
+}
+
+let flush builder to_ =
+  if to_ > builder.at && builder.classes <> "" then
+    builder.put_style builder.at to_ builder.classes
+
+let start_span builder at classes =
+  if classes <> builder.classes then (
+    flush builder at;
+    builder.at <- max at builder.at;
+    builder.classes <- classes)
+
+let highlighter_applies node highlighter =
+  match highlighter.scope with Some scope -> scope node | None -> true
+
+let in_scope highlighters =
+  if
+    List.exists
+      (fun highlighter -> Option.is_some highlighter.scope)
+      highlighters
+  then fun node -> List.filter (highlighter_applies node) highlighters
+  else fun _ -> highlighters
+
+let get_highlighter_style highlighter tags = highlighter.style tags
+
+let combine_class inherited own =
+  if inherited = "" then own else inherited ^ " " ^ own
+
+let rec highlight_range builder cursor from to_ inherited highlighters =
+  let start = Cursor.from cursor and stop = Cursor.to_ cursor in
+  if start < to_ && stop > from then (
+    let type_ = Cursor.node_type cursor in
+    let highlighters =
+      if Node_type.is_top type_ then builder.scope_highlighters type_
+      else highlighters
+    in
+    let rule = get_cursor_style_tags cursor in
+    let tags = match rule with Some rule -> rule.tags | None -> [] in
+    let classes =
+      match combine_styles get_highlighter_style tags None highlighters with
+      | Some own -> combine_class inherited own
+      | None -> inherited
+    in
+    start_span builder (max from start) classes;
+    match rule with
+    | Some { opaque = true; _ } -> ()
+    | _ -> (
+        let inherited =
+          match rule with
+          | Some { inherit_ = true; _ } -> classes
+          | _ -> inherited
+        in
+        let mounted =
+          match Cursor.tree cursor with
+          | Some tree -> Tree.prop tree Tree.mounted
+          | None -> None
+        in
+        match mounted with
+        | Some { tree; overlay = Some ranges; _ } ->
+            highlight_overlay builder cursor from to_ inherited highlighters
+              classes start stop tree ranges
+        | _ when Cursor.first_child cursor ->
+            let inherited = if Option.is_some mounted then "" else inherited in
+            highlight_children builder cursor from to_ inherited highlighters
+              classes;
+            ignore (Cursor.parent cursor)
+        | _ -> ()))
+
+and highlight_children builder cursor from to_ inherited highlighters classes =
+  if Cursor.to_ cursor <= from then (
+    if Cursor.next_sibling cursor then
+      highlight_children builder cursor from to_ inherited highlighters classes)
+  else if Cursor.from cursor < to_ then (
+    highlight_range builder cursor from to_ inherited highlighters;
+    start_span builder (min to_ (Cursor.to_ cursor)) classes;
+    if Cursor.next_sibling cursor then
+      highlight_children builder cursor from to_ inherited highlighters classes)
+
+and highlight_overlay builder cursor from to_ inherited highlighters classes
+    start stop tree ranges =
+  let first =
+    match ranges with
+    | first :: _ -> first
+    | [] -> invalid_arg "Lezer Highlight: empty mounted overlay"
+  in
+  let inner =
+    Syntax_node.enter ~side:Tree.Right (Cursor.node cursor)
+      (start + first.Range.from)
+  in
+  let inner_highlighters = builder.scope_highlighters (Tree.node_type tree) in
+  let has_child = Cursor.first_child cursor in
+  let rec host_gap range_from range_to next_pos =
+    if Cursor.from cursor < range_to then (
+      highlight_range builder cursor range_from range_to inherited highlighters;
+      let child_stop = Cursor.to_ cursor in
+      start_span builder (min range_to child_stop) classes;
+      if child_stop < next_pos && Cursor.next_sibling cursor then
+        host_gap range_from range_to next_pos)
+  in
+  let rec visit pos ranges =
+    let next_pos =
+      match ranges with [] -> stop | next :: _ -> start + next.Range.from
+    in
+    let range_from = max from pos and range_to = min to_ next_pos in
+    if range_from < range_to && has_child then
+      host_gap range_from range_to next_pos;
+    match ranges with
+    | next :: rest when next_pos <= to_ ->
+        let pos = start + next.Range.to_ in
+        if pos > from then (
+          let inner =
+            match inner with
+            | Some node -> Syntax_node.cursor node
+            | None -> invalid_arg "Lezer Highlight: unable to enter overlay"
+          in
+          highlight_range builder inner (max from next_pos) (min to_ pos) ""
+            inner_highlighters;
+          start_span builder (min to_ pos) classes);
+        visit pos rest
+    | _ -> ()
+  in
+  visit start ranges;
+  if has_child then ignore (Cursor.parent cursor)
+
+let highlight_tree ?(from = 0) ?to_ ~put_style tree highlighters =
+  let to_ = match to_ with Some to_ -> to_ | None -> Tree.length tree in
+  let builder =
+    {
+      at = from;
+      classes = "";
+      scope_highlighters = in_scope highlighters;
+      put_style;
+    }
+  in
+  highlight_range builder (Tree.cursor tree) from to_ "" highlighters;
+  flush builder to_
+
+let slice_index length index =
+  if index < 0 then max 0 (length + index) else min index length
+
+let highlight_code ?(from = 0) ?to_ ~put_text ~put_break code tree highlighters
+    =
+  let length = Utf16.length code in
+  let to_ = match to_ with Some to_ -> to_ | None -> length in
+  let pos = ref from in
+  let write_to stop classes =
+    if stop > !pos then (
+      let start = slice_index length !pos
+      and stop_index = slice_index length stop in
+      let segment = ref start in
+      for index = start to stop_index - 1 do
+        if Utf16.get code index = 0x000A then (
+          if index > !segment then
+            put_text (Utf16.sub code !segment (index - !segment)) classes;
+          put_break ();
+          segment := index + 1)
+      done;
+      if stop_index > !segment then
+        put_text (Utf16.sub code !segment (stop_index - !segment)) classes;
+      pos := stop)
+  in
+  let put_style start stop classes =
+    write_to start "";
+    write_to stop classes
+  in
+  highlight_tree ~from ~to_ ~put_style tree highlighters;
+  write_to to_ ""

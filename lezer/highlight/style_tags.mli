@@ -4,13 +4,14 @@ type style = { tags : Tag.t list; opaque : bool; inherit_ : bool }
 type error = Invalid_path of string | Invalid_json_string of string
 
 val style_tags :
-  (string * Tag.t list) list -> (Lezer_common.Node_type.prop_source, error) result
+  (string * Tag.t list) list ->
+  (Lezer_common.Node_type.prop_source, error) result
 (** Compile the entries of a JavaScript-style selector object. Repeated keys
     keep their first insertion position and take the last supplied value.
-    Space-separated paths target a node and optionally its direct ancestors.
-    The [*] ancestor matches any named node, [!] stops highlighting
-    descendants, and a trailing [/...] propagates tags to descendants. Names
-    can also be written as JSON strings.
+    Space-separated paths target a node and optionally its direct ancestors. The
+    [*] ancestor matches any named node, [!] stops highlighting descendants, and
+    a trailing [/...] propagates tags to descendants. Names can also be written
+    as JSON strings.
 
     Selectors and node names use UTF-8, extended with the WTF-8 encoding for
     lone surrogates. A JSON surrogate pair decodes to ordinary UTF-8.

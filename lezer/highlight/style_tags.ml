@@ -14,7 +14,9 @@ type rule = {
 
 let make_rule tags mode parents =
   (* Share the boxed match result across all nodes that match this rule. *)
-  let style = Some { tags; opaque = mode = Opaque; inherit_ = mode = Inherit } in
+  let style =
+    Some { tags; opaque = mode = Opaque; inherit_ = mode = Inherit }
+  in
   { style; mode; parents; depth = List.length parents }
 
 let combine old fresh =
@@ -27,7 +29,8 @@ let combine old fresh =
     | _, right :: rest -> take acc right old rest
   and take acc rule old fresh =
     match acc with
-    | prev :: _ when rule.depth = 0 && prev.depth = 0 && rule.mode = prev.mode ->
+    | prev :: _ when rule.depth = 0 && prev.depth = 0 && rule.mode = prev.mode
+      ->
         merge acc old fresh
     | _ -> merge (rule :: acc) old fresh
   in
@@ -66,7 +69,9 @@ let hex_value = function
 
 let decode_json_string part start stop =
   let invalid () =
-    raise (Selector_error (Invalid_json_string (String.sub part start (stop - start))))
+    raise
+      (Selector_error
+         (Invalid_json_string (String.sub part start (stop - start))))
   in
   let last = stop - 1 in
   if last <= start || part.[last] <> '"' then invalid ();
@@ -86,9 +91,9 @@ let decode_json_string part start stop =
     else
       match part.[i] with
       | '"' | '\000' .. '\031' -> invalid ()
-      | '\\' ->
+      | '\\' -> (
           if i + 1 >= last then invalid ();
-          (match part.[i + 1] with
+          match part.[i + 1] with
           | ('"' | '\\' | '/') as c -> push (i + 2) pending (Char.code c)
           | 'b' -> push (i + 2) pending 8
           | 'f' -> push (i + 2) pending 12
@@ -103,7 +108,8 @@ let decode_json_string part start stop =
              && byte part (i + 2) land 0xc0 = 0x80 ->
           (* Combine a raw WTF-8 surrogate with an adjacent escaped unit too. *)
           let code =
-            0xd000 lor ((byte part (i + 1) land 0x3f) lsl 6)
+            0xd000
+            lor ((byte part (i + 1) land 0x3f) lsl 6)
             lor (byte part (i + 2) land 0x3f)
           in
           push (i + 3) pending code
@@ -130,7 +136,8 @@ let quoted_end part pos length =
     match part.[i] with
     | '\n' | '\r' -> true
     | '\226' ->
-        i + 2 < length && part.[i + 1] = '\128'
+        i + 2 < length
+        && part.[i + 1] = '\128'
         && (part.[i + 2] = '\168' || part.[i + 2] = '\169')
     | _ -> false
   in
@@ -140,8 +147,7 @@ let quoted_end part pos length =
       match part.[i] with
       | '"' -> i + 1
       | '\\' ->
-          if i + 1 = length || line_terminator (i + 1) then -1
-          else scan (i + 2)
+          if i + 1 = length || line_terminator (i + 1) then -1 else scan (i + 2)
       | _ -> scan (i + 1)
   in
   if pos < length && part.[pos] = '"' then scan (pos + 1) else -1
@@ -173,7 +179,10 @@ let parse_path tags part =
   in
   let rec parse pos pieces =
     if
-      pos > 0 && length - pos = 3 && part.[pos] = '.' && part.[pos + 1] = '.'
+      pos > 0
+      && length - pos = 3
+      && part.[pos] = '.'
+      && part.[pos + 1] = '.'
       && part.[pos + 2] = '.'
     then finish Inherit pieces
     else
@@ -213,7 +222,8 @@ let parse_path tags part =
 let array_index key =
   let length = String.length key in
   if
-    length = 0 || length > 10 || (length > 1 && key.[0] = '0')
+    length = 0 || length > 10
+    || (length > 1 && key.[0] = '0')
     || not (String.for_all (function '0' .. '9' -> true | _ -> false) key)
   then None
   else
@@ -237,7 +247,8 @@ let object_entries selectors =
     | None, Some _ -> 1
     | None, None -> 0
   in
-  List.map (fun (key, _) -> (key, Hashtbl.find values key))
+  List.map
+    (fun (key, _) -> (key, Hashtbl.find values key))
     (List.stable_sort compare keys)
 
 let style_tags selectors =
@@ -248,13 +259,13 @@ let style_tags selectors =
       (fun (selector, tags) ->
         List.iter
           (fun part ->
-            if part <> "" then (
+            if part <> "" then
               let name, rule = parse_path tags part in
               match Hashtbl.find_opt by_name name with
               | Some rules -> Hashtbl.replace by_name name (rule :: rules)
               | None ->
                   names := name :: !names;
-                  Hashtbl.add by_name name [ rule ]))
+                  Hashtbl.add by_name name [ rule ])
           (String.split_on_char ' ' selector))
       (object_entries selectors);
     let compare_depth left right = Int.compare right.depth left.depth in
@@ -275,9 +286,13 @@ let rec match_rule match_context node = function
       else match_rule match_context node rest
 
 let get_style_tags node =
-  let rules = Node_type.prop_or (Syntax_node.node_type node) rule_prop ~default:[] in
+  let rules =
+    Node_type.prop_or (Syntax_node.node_type node) rule_prop ~default:[]
+  in
   match_rule Syntax_node.match_context_reversed node rules
 
 let get_cursor_style_tags cursor =
-  let rules = Node_type.prop_or (Tree_cursor.node_type cursor) rule_prop ~default:[] in
+  let rules =
+    Node_type.prop_or (Tree_cursor.node_type cursor) rule_prop ~default:[]
+  in
   match_rule Tree_cursor.match_context_reversed cursor rules

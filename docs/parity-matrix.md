@@ -543,7 +543,7 @@ outside the typed contract.
 
 | Upstream source | OCaml counterpart | Scope and integration gaps |
 | --- | --- | --- |
-| [`@lezer/highlight/src/highlight.ts`](https://code.haverbeke.berlin/lezer/highlight/src/commit/411321ba47cffc8845e79e1a3c773e0bcaf8b5b5/src/highlight.ts) (`1.2.5`) | `lezer/highlight/highlight.ml`, `codemirror-ml.lezer_highlight` | Tag identity, full built-in vocabulary, modifier fallback and class matching. `tag_highlighter` accepts typed payloads and `tag_class_highlighter` realizes upstream class string semantics. `styleTags`, `getStyleTags`, tree and text spans, inheritance, opacity, and mounted-tree handling require Lezer Common integration. |
+| [`@lezer/highlight/src/highlight.ts`](https://code.haverbeke.berlin/lezer/highlight/src/commit/411321ba47cffc8845e79e1a3c773e0bcaf8b5b5/src/highlight.ts) (`1.2.5`) | `lezer/highlight`, `codemirror-ml.lezer_highlight` | Tag identity, built-in vocabulary, modifier fallback, scoped and standard class matching, typed style selectors, and UTF-16 tree and text highlighting. Tree fixtures cover inheritance, opacity, packed nodes, replacement mounts and overlays. |
 | `@codemirror/language/src/highlight.ts` | `packages/language/highlight.ml`, `codemirror-ml.language` | Pure `Highlight_style`, default rules and active-registration selection. Scope predicates live on registrations so this slice can consume future Common node types and language data identities. CodeMirror facets, CSS style-module installation, arbitrary highlighter extensions, and the incremental tree decoration plugin are pending. |
 | `@codemirror/view/src/theme.ts` and the `EditorView.theme` entry point in `src/editorview.ts` | `packages/view/theme.ml`, `codemirror-ml.view` | Semantic targets cover the One Dark selectors and compose the dark-mode flag. The theme descriptor covers the portion of `EditorView.theme` that defines its input. The view still needs extension registration, arbitrary selector handling, selector scoping, generated classes, and base theme rules. |
 | `style-mod` (`4.1.5`) declaration input | `packages/style-mod/style_spec.ml`, `codemirror-ml.style-mod` | The explicit declaration subset lives in a shared module to give both language and view the same style values. It covers properties used by the ported rules. Generic CSS properties, nested style compilation, and browser style mounting remain adapter work. |
@@ -561,11 +561,16 @@ selection when the resolved registrations or effective theme change, and use
 that selection when resolving scopes at syntax-tree roots.
 
 The pinned One Dark and Lezer Highlight packages have no dedicated upstream
-test cases. The shared `test/parity/highlight` suite verifies package data
-captured from the pinned JavaScript releases and observable matching behavior
-on native OCaml and Melange/Node. The existing upstream case count continues
-to track the original suites. Browser computed styles, native rendering, and
-upstream language integration cases remain pending.
+test cases. The `test/parity/highlight` suite checks package data and theme
+matching. The `test/upstream/lezer_highlight` suite uses expected results from
+`@lezer/highlight@1.2.5` and `@lezer/common@1.5.7` to verify the complete
+tag vocabulary and class fallback, selector precedence and modes, scope and
+span callback order, clipping, mounted-tree traversal, and UTF-16 text
+callbacks on native OCaml and Melange/Node. Its `oracle.mjs` script regenerates
+the expectations. The shared case count tracks the original upstream suites.
+Validation with grammar-produced trees requires the LR runtime and generated
+language tables. Browser computed styles and native theme rendering require
+their respective UI adapters.
 
 The sample benchmark exercises One Dark tag matching with reused inputs,
 including a tag with 32 modifiers, and keeps matcher construction outside
@@ -579,6 +584,13 @@ opam exec -- dune exec test/perf/highlight/native/run.exe
 opam exec -- dune build @melange-highlight-perf
 node _build/default/test/perf/highlight/melange/output/test/perf/highlight/melange/run.js
 ```
+
+The `highlight/packed-selectors` case in the shared performance harness
+measures streamed highlighting across 16,384, 65,536, and 262,144 tokens.
+It reuses packed blocks of alternating tags with parent selectors and checks
+the emitted span count. Use the native and Node commands in
+[benchmark conventions](benchmark-conventions.md#run-the-harness) with
+`--case highlight/packed-selectors --iterations 32 --warmup 8 --samples 7 --retention`.
 
 ## `lsp-client` foundations
 
