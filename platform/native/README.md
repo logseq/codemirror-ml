@@ -77,3 +77,57 @@ Complete upstream test replay requires the shared View, input and layout code
 to drive this boundary. Toolkit-specific validation belongs in a real host
 suite for focus, system clipboard, trusted pointer and keyboard events,
 hardware IME, accessibility, font shaping and scroll geometry.
+
+## Retained reference layout
+
+`Retained_host.create` mounts the production `Editor_view` over
+`Editor_host.bind_retained`. The host measures the actual retained tile
+tree, including block wrappers, widgets, and virtual gaps. The editor owns the
+content root. Embedders mount and position their own nodes in the panel,
+gutter, layer, and tooltip slots. Panel and gutter insets reserve space in the
+scrollport. Auxiliaries are positioned relative to their slot or parent. The
+scene can be sampled in client pixels, with explicit clipping and back-to-front
+paint order.
+
+| Native module | Corresponding View responsibilities |
+| --- | --- |
+| `Editor_render.Mounted`, `Editor_host` | Retained document reconciliation and host measurement handoff in `docview.ts`, `tile.ts`, and `editorview.ts` |
+| `Retained_layout`, `Layout_shaper` | Host text measurement, wrapping, position lookup, visual rows, and caret edge queries consumed by `viewstate.ts`, `docview.ts`, and `cursor.ts` |
+| `Retained_host` | Scrollport, pixel-addressable glyph cells, and surfaces for `draw-selection.ts`, `panel.ts`, `gutter.ts`, `layer.ts`, and `tooltip.ts` |
+| `Fake_host`, `Input` | Deterministic clock, synchronous native event transport, injectable clipboard, and revision-tagged input payloads analogous to host interactions in `input.ts` and `domobserver.ts` |
+| `Editor_text_input` | Bounded surrounding text and transaction-backed native selection and IME proposals after extension handlers |
+
+The reference `Layout_shaper.monospace` uses fixed cells and explicit tab
+stops with shared grapheme and bidi logic. Glyph cells serve as deterministic
+paint commands. The reference layout treats inline widgets as boundaries
+between shaped text runs. Directional styles on marks, rich line breaking,
+font fallback, real glyph rasterization, and decoration styling require a
+toolkit renderer. The shared View owns editor transactions, virtual viewport
+policy, decoration and widget lifecycle, and scrolling strategies. The
+reference backend supplies one scrollport and reports its actual scaled
+geometry and clamped movement. Its paint scene is independent of GUI display
+scale, OS theme, and wall time.
+
+The retained host publishes at most 4096 UTF-16 code units of surrounding
+text. A native proposal must carry the current document revision. Clipboard
+storage and transfer events are provided through `Input`. Copy, cut, and
+paste commands are supplied by extensions or the host application.
+
+The native tests drive the actual editor lifecycle through frames, document
+updates, scrolling and teardown. They cover scaled wrapping and affinity,
+graphemes containing astral and unpaired UTF-16 units, retained identities,
+virtual gaps and scroll anchors, surface clipping and paint order, partial
+height measurements, and stale IME and selection proposals.
+
+### LUI integration boundary
+
+A LUI binding must implement `Host.t` using stable toolkit handles, drawing and
+clipping, frame scheduling, native text shaping and font metrics, and
+toolkit-space viewport and ancestor scrolling. It must provide trusted input,
+window focus, a system clipboard, and IME marked text and candidate-window
+positioning. LUI must convert any native text indices to absolute UTF-16
+positions and use the current surrounding-text revision. The platform must
+expose the editor and auxiliary surfaces to accessibility services. Extension
+integrations must mount and update their native panel, gutter, layer, and
+tooltip nodes using their shared View models. The integration branch has no
+LUI renderer or platform text-services registration for CodeMirror.

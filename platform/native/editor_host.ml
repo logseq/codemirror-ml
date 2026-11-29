@@ -60,7 +60,8 @@ let direction = function
   | Geometry.Left_to_right -> Core.Left_to_right
   | Right_to_left -> Right_to_left
 
-let bind ?editor_node ?(measure_blocks = fun _ -> []) ?scroll_into_view
+let bind_with_input ?on_unhandled ?editor_node
+    ?(measure_blocks = fun _ -> []) ?scroll_into_view
     ?(destroy = fun () -> ()) (native : (_, _) Host.t) ~render =
   let { Host.clock; geometry; input; surface } = native in
   let content = surface.root Surface.Content in
@@ -124,9 +125,11 @@ let bind ?editor_node ?(measure_blocks = fun _ -> []) ?scroll_into_view
           (input.listen (fun delivery ->
                let payload = delivery.Input.event in
                (match payload with
-               | Input.Composition { phase = Start | Update; _ } ->
+               | Input.Composition { phase = Start | Update; _ }
+                 when Option.is_none on_unhandled ->
                    View.Editor_view.set_composing view true
-               | Composition { phase = End | Cancel_composition; _ } ->
+               | Composition { phase = End | Cancel_composition; _ }
+                 when Option.is_none on_unhandled ->
                    View.Editor_view.set_composing view false
                | Invalidated _ | Scrolled ->
                    View.Editor_view.request_measure view
@@ -136,7 +139,14 @@ let bind ?editor_node ?(measure_blocks = fun _ -> []) ?scroll_into_view
                    (event_key (name payload))
                    payload
                in
-               let prevent_default = View.Editor_view.handle_event view event in
+               let prevent_default =
+                 View.Editor_view.handle_event view event
+                 ||
+                 ((not delivery.default_prevented)
+                 && Option.fold ~none:false
+                      ~some:(fun handle -> handle view payload)
+                      on_unhandled)
+               in
                { Input.prevent_default; stop_propagation = false })))
   in
   let line_top pos =
@@ -221,7 +231,15 @@ let bind ?editor_node ?(measure_blocks = fun _ -> []) ?scroll_into_view
   in
   (host, bind_input)
 
-let bind_retained ?editor_node ?widgets native =
+let bind ?editor_node ?measure_blocks ?scroll_into_view ?destroy native ~render =
+  bind_with_input ?editor_node ?measure_blocks ?scroll_into_view ?destroy native
+    ~render
+
+let bind_retained ?editor_node ?widgets ?(native_text_input = false)
+    ?(after_render = fun _ _ -> ()) native =
+  let text_input =
+    if native_text_input then Some (Editor_text_input.create ()) else None
+  in
   let make_renderer () = Editor_render.create ?widgets native in
   let renderer = ref (make_renderer ()) in
   let destroy () = Editor_render.destroy !renderer in
@@ -249,6 +267,9 @@ let bind_retained ?editor_node ?widgets native =
             top = r.top;
             bottom = r.bottom;
           });
+    after_render request (Editor_render.tiles !renderer);
+    Option.iter (fun text -> Editor_text_input.sync text native.Host.input request.state)
+      text_input;
     changed
   in
   let measure_blocks (range : Core.range) =
@@ -268,12 +289,24 @@ let bind_retained ?editor_node ?widgets native =
           :: collect (Some block.rect.bottom) rest
     in
     let blocks =
-      Editor_render.measure_blocks !renderer
-      |> List.filter (fun (block : _ Editor_render.block) ->
-          block.range.from >= range.from && block.range.to_ <= range.to_)
+      Editor_render.measure_blocks
+        ~range:{ Geometry.from = range.from; to_ = range.to_ }
+        !renderer
     in
     match blocks with
     | block :: _ when block.range.from = range.from -> collect None blocks
     | _ -> []
   in
-  bind ?editor_node ~measure_blocks ~destroy native ~render
+  let destroy () =
+    Fun.protect
+      ~finally:(fun () ->
+        Option.iter (fun text -> Editor_text_input.clear text native.Host.input)
+          text_input)
+      destroy
+  in
+  let on_unhandled =
+    Option.map (fun text -> Editor_text_input.handle text native.Host.input)
+      text_input
+  in
+  bind_with_input ?on_unhandled ?editor_node ~measure_blocks ~destroy native
+    ~render

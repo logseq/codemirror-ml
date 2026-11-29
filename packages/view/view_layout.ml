@@ -137,7 +137,14 @@ let direction t =
 
 let gap_rect t doc ~from ~to_ : View_host.rect =
   let edge pos =
-    if pos = State.Text.length doc then View_state.document_height t.state
+    (* A separate render window may contain only the final empty line. In
+       that case its position is also the end of the preceding gap. *)
+    if pos = State.Text.length doc
+       && not
+            (List.exists
+               (fun (window : View_state.viewport) -> window.from = pos)
+               (View_state.render_windows t.state))
+    then View_state.document_height t.state
     else
       let block = line_block_at t pos in
       if pos = block.from then block.top else View_state.block_bottom block

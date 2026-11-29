@@ -8,3 +8,5 @@ module Host = Host
 module Editor_host = Editor_host
 module Editor_render = Editor_render
 module Fake_host = Fake_host
+module Layout_shaper = Layout_shaper
+module Retained_host = Retained_host

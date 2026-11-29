@@ -59,6 +59,9 @@ val children :
 val content :
   'custom t -> 'custom node -> 'custom Surface.content
 
+val node_id : 'custom t -> 'custom node -> int
+(** Stable within this host, including across retained moves. *)
+
 val attributes : 'custom t -> 'custom node -> Surface.attributes
 val placement : 'custom t -> 'custom node -> Geometry.rect option
 

@@ -40,6 +40,20 @@ val place_gaps :
   ('custom, 'node) t ->
   rect_for_gap:(from:int -> to_:int -> Geometry.rect option) ->
   unit
+
+module Mounted : sig
+  type 'node t
+
+  val node : 'node t -> 'node
+  val content : 'node t -> Codemirror_ml_view.Tile.content
+  val from : 'node t -> int
+  val to_ : 'node t -> int
+  val children : 'node t -> 'node t list
+end
+
+val tiles : ('custom, 'node) t -> 'node Mounted.t list
+(** An immutable view of the current retained render tree. Node handles are
+    live until the next reconciliation or destruction. *)
 (** Place gap nodes using parent-local coordinates supplied by layout. Call
     after updating viewport or height data. [None] restores the default flow. *)
 
@@ -49,7 +63,10 @@ type 'node block = {
   rect : Geometry.rect;
 }
 
-val measure_blocks : ('custom, 'node) t -> 'node block list
+val measure_blocks :
+  ?range:Geometry.range -> ('custom, 'node) t -> 'node block list
+(** With [range], read only that window and stop at the first missing sample
+    or virtual gap. The height map consumes a contiguous run of blocks. *)
 (** Measured lines and block widgets in document order, with client-space
     rectangles. A line's range excludes its trailing line break. *)
 

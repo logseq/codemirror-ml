@@ -157,6 +157,7 @@ let host t =
 let advance_to t = Fake_clock.advance_to t.scheduler
 let run_frame t = Fake_clock.run_frame t.scheduler
 let set_geometry t geometry = t.geometry <- geometry
+let node_id t node = Fake_surface.node_id t.surface node
 
 let zero = { Geometry.x = 0.; y = 0. }
 

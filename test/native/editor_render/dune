@@ -1,5 +1,13 @@
 (test
  (name test_editor_render)
+ (modules test_editor_render)
+ (package codemirror-ml)
+ (modes native)
+ (libraries codemirror-ml.native codemirror-ml.state codemirror-ml.view))
+
+(test
+ (name test_retained_host)
+ (modules test_retained_host)
  (package codemirror-ml)
  (modes native)
  (libraries codemirror-ml.native codemirror-ml.state codemirror-ml.view))
