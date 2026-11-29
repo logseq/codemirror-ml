@@ -359,28 +359,31 @@ let utf16_receive_and_echo () =
            version"
   | _ -> failwith "remapping must preserve the pending transaction's origin"
 
+let cases =
+  [
+    ("converges for simple changes", simple_changes);
+    ("converges for multiple local changes", multiple_local_changes);
+    ("converges with three peers", three_peers);
+    ( "converges with three peers with multiple steps",
+      three_peers_multiple_steps );
+    ("supports undo", supports_undo);
+    ("supports redo", supports_redo);
+    ("supports deep undo", deep_undo);
+    ("support undo with clashing events", clashing_events);
+    ("handles conflicting steps", conflicting_steps);
+    ("can undo simultaneous typing", simultaneous_typing);
+    ("allows you to set the initial version", initial_version);
+    ("client ids survive reconfiguration", reconfigured_id);
+    ("associates transaction info with local changes", origin_transaction);
+    ("supports shared effects", shared_effects);
+  ]
+
+let run_case (name, check) =
+  try
+    check ();
+    Printf.printf "ok - collab %s\n%!" name
+  with failure -> failwith (name ^ ": " ^ Printexc.to_string failure)
+
 let run () =
-  List.iter
-    (fun (name, check) ->
-      try
-        check ();
-        Printf.printf "ok - collab %s\n%!" name
-      with failure -> failwith (name ^ ": " ^ Printexc.to_string failure))
-    [
-      ("converges for simple changes", simple_changes);
-      ("converges for multiple local changes", multiple_local_changes);
-      ("converges with three peers", three_peers);
-      ( "converges with three peers with multiple steps",
-        three_peers_multiple_steps );
-      ("supports undo", supports_undo);
-      ("supports redo", supports_redo);
-      ("supports deep undo", deep_undo);
-      ("support undo with clashing events", clashing_events);
-      ("handles conflicting steps", conflicting_steps);
-      ("can undo simultaneous typing", simultaneous_typing);
-      ("allows you to set the initial version", initial_version);
-      ("client ids survive reconfiguration", reconfigured_id);
-      ("associates transaction info with local changes", origin_transaction);
-      ("supports shared effects", shared_effects);
-      ("receives and confirms UTF-16 changes", utf16_receive_and_echo);
-    ]
+  List.iter run_case cases;
+  run_case ("receives and confirms UTF-16 changes", utf16_receive_and_echo)

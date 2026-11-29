@@ -2600,8 +2600,18 @@
       "claims": [
         {
           "cases": "all",
-          "status": "blocked",
-          "reason": "The production client extension and its EditorState transaction, configuration, history and shared-effect wiring are pending."
+          "status": "adapted",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/collab/client_fixtures.ml",
+            "binding": "cases",
+            "key": "title",
+            "prefix": "collab "
+          },
+          "reason": "An in-process OCaml peer simulator replaces the TypeScript DummyServer and uses a fixed clock for history grouping. Production Collab, EditorState transactions, and Commands history preserve the upstream document and selection checkpoints, initial version, client ID and transaction identity, and shared-effect mappings."
         }
       ]
     },
@@ -2619,7 +2629,8 @@
             "cm6:018e2f9984cc6a51cafb4b22ff938cf777d68cd4379322046ab80144772e8e27",
             "cm6:92e12ca2e150af7cefbe7abd2dbf17a9fe12d51f48d87800ce86c0c1720c88ad",
             "cm6:88da6a34e82ffff65f204df1129e2d18db07e4032764a86ee8b0740c57a88d6c",
-            "cm6:779be1d1ed194981851f05655b03a63d5ba84bfba3afb61231775b0f8a308219"
+            "cm6:779be1d1ed194981851f05655b03a63d5ba84bfba3afb61231775b0f8a308219",
+            "cm6:baaac7cd22053e43479df144ec880070c6d000724076dd76d081b24aedb0125b"
           ],
           "status": "adapted",
           "targets": [
@@ -2632,14 +2643,7 @@
             "key": "title",
             "prefix": "rebasing collab "
           },
-          "reason": "Uses a test-only change algebra and peer simulator to replay the upstream authority schedules. The two upstream collab suite files are unchanged from the fixture's cited revision at the pinned manifest commit."
-        },
-        {
-          "cases": [
-            "cm6:baaac7cd22053e43479df144ec880070c6d000724076dd76d081b24aedb0125b"
-          ],
-          "status": "blocked",
-          "reason": "Requires editor transactions and history's rebased inverse."
+          "reason": "A test-only OCaml edit algebra and in-process authority replace the TypeScript event closures. Production Collab and EditorState replay the upstream schedules, including undo through production Commands history after receiving a peer's rebased replacement and verifying convergence to the upstream final document."
         },
         {
           "cases": [
