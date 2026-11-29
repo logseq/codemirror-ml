@@ -1,0 +1,9 @@
+(library
+ (name codemirror_regexp_native)
+ (public_name codemirror-ml.regexp.native)
+ (implements codemirror-ml.regexp)
+ (modes byte native)
+ (foreign_stubs
+  (language c)
+  (names regexp_stubs libregexp libunicode cutils)
+  (flags (:standard -include quickjs_regexp_namespace.h))))
