@@ -200,11 +200,33 @@ let decoration_boundaries () =
   update (decorations ~inclusive_end:false ()) split_wrappers;
   Doc_view.destroy view
 
+let adjacent_replacements () =
+  let view, _ = create () in
+  let doc = State.Text.of_string (State.Utf16.of_utf8 "abcdef\nsecond") in
+  let ranges = [ (0, State.Text.length doc) ] in
+  let replacement = Decoration.replace ~widget:(Widget.create "point") () in
+  let update bounds =
+    let decorations =
+      [
+        Decoration.set
+          (List.map
+             (fun (from, to_) -> Decoration.range replacement ~from ~to_)
+             bounds);
+      ]
+    in
+    Doc_view.update view ~doc ~ranges ~decorations ();
+    compare_render view ~doc ~ranges ~decorations ~block_wrappers:[]
+  in
+  update [ (1, 5) ];
+  update [ (1, 3); (3, 5) ];
+  Doc_view.destroy view
+
 let tests =
   [
     ("decorated windows share stable indexed subtrees", retained_windows);
     ( "mark affinity and replacement and wrapper boundaries survive a splice",
       decoration_boundaries );
+    ("adjacent equal replacements keep distinct tiles", adjacent_replacements);
   ]
 
 let () =
