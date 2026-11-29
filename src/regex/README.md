@@ -23,6 +23,12 @@ and RegExp subclass hooks are outside the OCaml interface.
 
 The differential suite uses Node as the oracle for both implementations.
 Node and web hosts can use different Unicode data or RegExp implementations.
-The suite establishes parity for its covered cases. Exhaustive language and
-legacy-mode corpus testing, engine-limit testing, and latency qualification
-remain follow-up work.
+Two observed differences against Node 24.21.0 are:
+
+| Pattern, flags and subject | Node | Native |
+| --- | --- | --- |
+| `[\p{ASCII}&&\p{Letter}]`, `vi`, `K` | No match | Range `[0, 1)` |
+| `\B`, `gu`, `1😀` | First match at offset 2 | First match at offset 3 |
+
+Exhaustive language and legacy-mode corpus testing, engine-limit testing,
+and latency qualification remain follow-up work.

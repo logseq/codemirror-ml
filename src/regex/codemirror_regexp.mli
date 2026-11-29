@@ -25,6 +25,7 @@ type compile_error =
   | Conflicting_unicode_flags
   | Invalid_pattern of string
 
+(** An engine or resource failure while using a compiled expression. *)
 exception Execution_error of string
 
 (** Accepts ECMAScript flags [dgimsuvy]. Syntax diagnostic text is supplied by
@@ -36,7 +37,8 @@ val compile : ?flags:string -> Utf16.t -> (t, compile_error) result
     JavaScript [lastIndex] explicitly. A match by a global or sticky expression
     sets it to the match end, and failure resets it to zero. Other expressions
     start at zero and preserve [last_index]. A zero-width match leaves the
-    cursor at the end of that match. *)
+    cursor at the end of that match. In full Unicode mode, an index inside a
+    surrogate pair can match from the start of that pair. *)
 val exec : ?last_index:int -> t -> Utf16.t -> match_ option * int
 
 (** All ranges are half-open and measured in UTF-16 code units. *)
