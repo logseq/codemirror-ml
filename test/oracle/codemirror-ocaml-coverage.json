@@ -618,6 +618,21 @@
             "binding": "nested_wrapper_padding",
             "key": "title"
           }
+        },
+        {
+          "status": "covered",
+          "cases": [
+            "cm6:04dea405e8c845f5494b385507def6059af2ae28bce1bb1c7246aa667c45104d",
+            "cm6:07c7ee1d0bc3b306427a5b642885254b2230f7e8a329ad67f28f3f7663c54ed4"
+          ],
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/upstream/view/retained/browser/retained_browser.ml",
+            "binding": "tests",
+            "key": "title"
+          }
         }
       ],
       "review": {
@@ -798,6 +813,20 @@
           "registration": {
             "file": "test/melange/browser_editor_lifecycle.ml",
             "binding": "resized_widget",
+            "key": "title"
+          }
+        },
+        {
+          "status": "covered",
+          "cases": [
+            "cm6:8cb4474a1287300b8093831afa842dc73474f6e502e419076fc8537d7d63ad08"
+          ],
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/upstream/view/retained/browser/retained_browser.ml",
+            "binding": "tests",
             "key": "title"
           }
         }

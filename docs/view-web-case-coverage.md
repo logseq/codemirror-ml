@@ -2,7 +2,7 @@
 
 Pinned upstream commit `139478818ccfd18b2625d3b6a7e5449087065225`. The 24 Node HeightMap cases are tracked separately in the [parity matrix](parity-matrix.md).
 
-The 217 adaptations run in native OCaml and Melange with Node. They substitute deterministic inputs for browser-dependent observations. The 91 direct cases run in Chromium. Where a case has both types of tests, this table counts it under Chromium.
+The 214 adaptations run in native OCaml and Melange with Node. They substitute deterministic inputs for browser-dependent observations. The 94 direct cases run in Chromium. Where a case has both types of tests, this table counts it under Chromium.
 
 | Upstream file | Adapted | Chromium | Browser | Browser input adapter | Host feature | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -11,13 +11,13 @@ The 217 adaptations run in native OCaml and Melange with Node. They substitute d
 | `webtest-coords.ts` | 0 | 31 | 0 | 0 | 0 | 31 |
 | `webtest-direction.ts` | 0 | 2 | 0 | 0 | 0 | 2 |
 | `webtest-domchange.ts` | 0 | 0 | 0 | 27 | 0 | 27 |
-| `webtest-draw-decoration.ts` | 93 | 4 | 0 | 0 | 0 | 97 |
-| `webtest-draw.ts` | 15 | 12 | 0 | 0 | 0 | 27 |
+| `webtest-draw-decoration.ts` | 91 | 6 | 0 | 0 | 0 | 97 |
+| `webtest-draw.ts` | 14 | 13 | 0 | 0 | 0 | 27 |
 | `webtest-events.ts` | 7 | 0 | 0 | 0 | 0 | 7 |
 | `webtest-extension.ts` | 6 | 0 | 0 | 0 | 0 | 6 |
 | `webtest-hover.ts` | 0 | 0 | 0 | 0 | 4 | 4 |
 | `webtest-motion.ts` | 0 | 2 | 0 | 0 | 0 | 2 |
-| **Total** | 217 | 91 | 0 | 57 | 4 | 369 |
+| **Total** | 214 | 94 | 0 | 57 | 4 | 369 |
 
 Line numbers and titles follow the pinned upstream manifest.
 
@@ -212,7 +212,7 @@ The trusted composition event and DOM mutation sequence is pending in Editor_hos
  · [`browser_coordinates.ml`](../test/upstream/view/browser_coordinates/browser_coordinates.ml)
  · [`melange/browser_editor_render.ml`](../test/melange/browser_editor_render.ml)
 
-Requires glyph boxes, browser hit testing, wrapping, bidi layout, or inline widget measurements. The hidden-panel fixture also needs browser panel mounting.
+Uses real glyph boxes, browser hit testing, wrapping, bidi layout and inline widget measurements. The non-rendered content case mounts a hidden browser container.
 
 | Line | Status | Upstream title |
 | ---: | --- | --- |
@@ -304,6 +304,8 @@ DOM mutation observation, selection readback and applying the resulting input tr
 
 [`browser_editor_lifecycle.ml`](../test/melange/browser_editor_lifecycle.ml) exercises live browser selection points and CSS wrapper padding.
 
+DOM identity cases run against the mounted EditorView in [the retained Chromium suite](../test/upstream/view/retained/browser/retained_browser.ml).
+
 | Line | Status | Upstream title |
 | ---: | --- | --- |
 | 49 | Adapted | EditorView decoration renders tag names |
@@ -383,8 +385,8 @@ DOM mutation observation, selection readback and applying the resulting input tr
 | 791 | Adapted | EditorView decoration block widgets can replace an empty line with a range |
 | 796 | Adapted | EditorView decoration block widgets can put a block range in the middle of a line |
 | 805 | Adapted | EditorView decoration block widgets can draw a block range that partially overlaps with a collapsed range |
-| 812 | Adapted | EditorView decoration block widgets doesn't redraw unchanged widgets |
-| 825 | Adapted | EditorView decoration block widgets does redraw changed widgets |
+| 812 | Chromium | EditorView decoration block widgets doesn't redraw unchanged widgets |
+| 825 | Chromium | EditorView decoration block widgets does redraw changed widgets |
 | 834 | Adapted | EditorView decoration block widgets allows splitting a block widget |
 | 843 | Adapted | EditorView decoration block widgets block replacements cover inline widgets but not block widgets on their sides |
 | 853 | Adapted | EditorView decoration block widgets block replacements cover inline replacements at their sides |
@@ -414,12 +416,14 @@ DOM mutation observation, selection readback and applying the resulting input tr
 
 [`browser_editor_lifecycle.ml`](../test/melange/browser_editor_lifecycle.ml) drives late DOM attachment, shadow-root theme realization asynchronous widget growth, range scrolling, selection render windows, scroll anchoring, and viewport gaps for hidden text. The widget-height adaptation also runs in the deterministic viewport suite.
 
+DOM identity cases run against the mounted EditorView in [the retained Chromium suite](../test/upstream/view/retained/browser/retained_browser.ml).
+
 | Line | Status | Upstream title |
 | ---: | --- | --- |
 | 35 | Adapted | EditorView drawing follows updates to the document |
 | 46 | Adapted | EditorView drawing works in multiple lines |
 | 62 | Adapted | EditorView drawing can split a line |
-| 68 | Adapted | EditorView drawing redraws lazily |
+| 68 | Chromium | EditorView drawing redraws lazily |
 | 80 | Adapted | EditorView drawing notices the doc needs to be redrawn when only inserting empty lines |
 | 86 | Adapted | EditorView drawing draws BR nodes on empty lines |
 | 95 | Chromium | EditorView drawing only draws visible content |

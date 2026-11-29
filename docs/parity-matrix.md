@@ -86,7 +86,7 @@ implementation slices and their recorded runs.
 | Upstream workspace | Covered | Adapted | Blocked | Missing |
 | --- | ---: | ---: | ---: | ---: |
 | state | 172 | 0 | 0 | 0 |
-| view | 115 | 14 | 4 | 260 |
+| view | 118 | 14 | 4 | 257 |
 | language | 11 | 2 | 0 | 0 |
 | commands | 95 | 48 | 57 | 0 |
 | search | 49 | 0 | 0 | 0 |
@@ -105,7 +105,7 @@ implementation slices and their recorded runs.
 | lang-liquid | 0 | 0 | 0 | 26 |
 | lang-less | 0 | 0 | 0 | 21 |
 | lang-jinja | 0 | 0 | 0 | 37 |
-| **Total** | 442 | 96 | 90 | 571 |
+| **Total** | 445 | 96 | 90 | 568 |
 
 <!-- END GENERATED OCAML CASE COVERAGE -->
 
@@ -997,8 +997,8 @@ All 24 cases (118 assertions) passed on native OCaml and on Melange with Node,
 along with nine supplemental invariants, via `dune runtest` and
 `dune build @melange-tests`.
 
-Of the 369 pinned View web cases, 217 have deterministic adaptations on both
-backends and 91 run in Chromium. 61 remain open, comprising 57
+Of the 369 pinned View web cases, 214 have deterministic adaptations on both
+backends and 94 run in Chromium. 61 remain open, comprising 57
 browser-input adapter cases and four hover-tooltip cases. The [exact case inventory](view-web-case-coverage.md)
 records each upstream title, source line, status and corresponding suite.
 The generated OCaml coverage table above recognizes literal test registrations.
@@ -1011,10 +1011,13 @@ Chromium adapter contract. Real mobile pinch and on-screen keyboard
 scenarios remain unverified. Native geometry depends on the toolkit host. Per-line native text
 direction and inline virtual gap sizing need toolkit support.
 
-An edit within one undecorated render window reuses unaffected line subtrees
-where UTF-16 offsets stay stable. Shifted tiles can retain host handles. Other
-window shapes and decorated updates still build the visible plan, and
-reconciliation still rebuilds the position and handle indexes.
+Document edits, decoration differences, and changed wrapper scopes narrow
+reconstruction to impacted render intervals. Decorated lines and separate
+render windows retain their unaffected subtrees at stable UTF-16 positions.
+Retained subtrees keep their block, leaf and handle entries. The top-level
+index still composes entries for the visible plan, and a shifted tile can
+reuse its host handle after reconstruction. Unsafe crossing boundaries fall
+back to rebuilding their containing scope.
 
 The [View performance suite](../test/perf/view/README.md) separates
 throughput from allocation reporting and shares its workloads between native
