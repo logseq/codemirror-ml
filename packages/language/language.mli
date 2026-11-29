@@ -103,11 +103,28 @@ module Data : sig
   type t
   (** One contribution, with at most one value per key. *)
 
+  type block_comment = { open_ : string; close : string }
+  type comment_tokens = { line : string option; block : block_comment option }
+
+  type close_brackets = {
+    brackets : string list;
+    before : string option;
+    string_prefixes : string list;
+  }
+
   val key : unit -> 'a key
   (** Allocate a distinct key. Reuse the same key to write and read a property.
   *)
 
   val word_chars : Codemirror_ml_state.Utf16.t key
+
+  val comment_tokens : comment_tokens key
+  (** The language's configured line and block comment delimiters. *)
+
+  val close_brackets : close_brackets key
+  (** Characters used by bracket completion. [None] leaves the default
+      completion policy for following characters in effect. *)
+
   val empty : t
 
   val set : 'a key -> 'a -> t -> t

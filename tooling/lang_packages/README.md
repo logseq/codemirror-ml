@@ -82,6 +82,26 @@ Lezer's encoded term and extend bits with a default of `-1`.
 An asset with unresolved slots needs typed OCaml registrations before
 deserialization. No JavaScript runs when an OCaml consumer reads the data.
 
+## Emit OCaml parser modules
+
+After exporting the inventory, run the emitter to generate or verify the
+checked-in parser data for JSON, Java, the Lezer grammar language, and WAST.
+
+```sh
+node tooling/lang_packages/generate_ocaml.mjs ../codemirror-lr-data
+node tooling/lang_packages/generate_ocaml.mjs ../codemirror-lr-data --check
+```
+
+The emitter verifies the asset hash and writes paired `.ml` and `.mli`
+files. The generated descriptor retains compact tables and names each
+required property source, tokenizer, context tracker, or external
+specializer as a typed argument. Static word specializers match UTF-16 code
+units directly. Wrapper code supplies the exported bindings and deserializes
+the descriptor once. Subsequent parser configurations share the tables.
+
+To emit a different inventory asset, supply its relative asset path and the
+output stem after the asset directory.
+
 ## Inventory
 
 All counts come from the pinned release oracle. All 24 packages have zero
