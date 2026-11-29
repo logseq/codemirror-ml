@@ -65,18 +65,23 @@ let insertion () =
     !slices !copied_units;
   fun () -> List.length (plan ()).changes
 
-let snippet ~prefix ~linked count =
-  let input =
-    let fields =
-      List.init count (fun i ->
-        if linked then "${1:x}" else Printf.sprintf "${%d:x}" (i + 1))
-    in
-    ascii (String.concat "" (prefix :: fields))
-  in
+let instantiate_snippet input =
+  let input = ascii input in
   fun () ->
     let template = Snippet.parse input in
     let instance = Snippet.instantiate template ~at:0 ~line_text:[||] ~indent_unit:[||] in
     List.length instance.ranges
+
+let snippet ~prefix ~linked count =
+  let fields =
+    List.init count (fun i ->
+      if linked then "${1:x}" else Printf.sprintf "${%d:x}" (i + 1))
+  in
+  instantiate_snippet (String.concat "" (prefix :: fields))
+
+let nested_snippet count =
+  let opens = String.concat "" (List.init count (fun _ -> "${")) in
+  instantiate_snippet (opens ^ "x" ^ String.make count '}')
 
 let run ~allocated_bytes =
   measure ~allocated_bytes ~name:"rank 8,000 candidates" ~iterations:80 (ranking 8_000);
@@ -93,4 +98,8 @@ let run ~allocated_bytes =
   measure ~allocated_bytes ~name:"parse unclosed prefix with 4,000 inner fields" ~iterations:20
     (unclosed 4_000);
   measure ~allocated_bytes ~name:"parse unclosed prefix with 8,000 inner fields" ~iterations:20
-    (unclosed 8_000)
+    (unclosed 8_000);
+  measure ~allocated_bytes ~name:"parse 1,000 nested fields with the same name" ~iterations:10
+    (nested_snippet 1_000);
+  measure ~allocated_bytes ~name:"parse 4,000 nested fields with the same name" ~iterations:10
+    (nested_snippet 4_000)

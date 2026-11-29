@@ -31,12 +31,136 @@ let unescape_braces text shift_positions =
   in
   copy 0 0
 
-let shift_positions positions after units =
-  List.fold_left (fun max_first pos ->
-    if pos.first > after then (
-      pos.first <- pos.first - units;
-      pos.last <- pos.last - units);
-    max max_first pos.first) after positions
+(* The parser keeps occurrence order separately. This AVL tree groups starts
+   that must move together; a node's displacement applies to its children. *)
+module Coordinates = struct
+  type group = Occurrence of field_position | Together of group * group
+  type t = Empty | Node of node
+  and node = {
+    left : t;
+    key : int;
+    group : group;
+    right : t;
+    height : int;
+    displacement : int;
+  }
+
+  let height = function Empty -> 0 | Node node -> node.height
+
+  let make left key group right =
+    Node { left; key; group; right; height = 1 + max (height left) (height right);
+      displacement = 0 }
+
+  let move by = function
+    | Empty -> Empty
+    | Node node as tree ->
+        if by = 0 then tree
+        else Node { node with key = node.key + by; displacement = node.displacement + by }
+
+  let children node =
+    move node.displacement node.left, move node.displacement node.right
+
+  let root = function
+    | Empty -> invalid_arg "Snippet.Coordinates.root"
+    | Node node -> node
+
+  let balance left key group right =
+    if height left > height right + 2 then
+      let left = root left in
+      let outer, inner = children left in
+      if height outer >= height inner then
+        make outer left.key left.group (make inner key group right)
+      else
+        let inner = root inner in
+        let before, after = children inner in
+        make (make outer left.key left.group before) inner.key inner.group
+          (make after key group right)
+    else if height right > height left + 2 then
+      let right = root right in
+      let inner, outer = children right in
+      if height outer >= height inner then
+        make (make left key group inner) right.key right.group outer
+      else
+        let inner = root inner in
+        let before, after = children inner in
+        make (make left key group before) inner.key inner.group
+          (make after right.key right.group outer)
+    else make left key group right
+
+  let rec join left key group right =
+    if height left > height right + 2 then
+      let left = root left in
+      let before, after = children left in
+      balance before left.key left.group (join after key group right)
+    else if height right > height left + 2 then
+      let right = root right in
+      let before, after = children right in
+      balance (join left key group before) right.key right.group after
+    else make left key group right
+
+  let rec insert key group = function
+    | Empty -> make Empty key group Empty
+    | Node node ->
+        if key = node.key then Node { node with group = Together (group, node.group) }
+        else
+          let left, right = children node in
+          if key < node.key then balance (insert key group left) node.key node.group right
+          else balance left node.key node.group (insert key group right)
+
+  let rec split after = function
+    | Empty -> Empty, Empty
+    | Node node ->
+        let left, right = children node in
+        if node.key <= after then
+          let low, high = split after right in
+          join left node.key node.group low, high
+        else
+          let low, high = split after left in
+          low, join high node.key node.group right
+
+  let rec take_min node =
+    let left, right = children node in
+    match left with
+    | Empty -> node.key, node.group, right
+    | Node left ->
+        let key, group, rest = take_min left in
+        key, group, balance rest node.key node.group right
+
+  let rec fold f displacement tree acc =
+    match tree with
+    | Empty -> acc
+    | Node node ->
+        let child_displacement = displacement + node.displacement in
+        let acc = fold f child_displacement node.left acc in
+        let acc = f (node.key + displacement) node.group acc in
+        fold f child_displacement node.right acc
+
+  let rewrite tree after units =
+    let before, rest = split after tree in
+    let crossing, suffix = split (after + units) rest in
+    (* Only the [units] distinct integer keys in (after, after + units]
+       can cross or merge with the unchanged prefix. The parser deletes
+       at least [units] UTF-16 units on this rewrite. *)
+    let before = fold (fun key group tree -> insert (key - units) group tree)
+        0 crossing before in
+    match move (-units) suffix with
+    | Empty -> before
+    | Node suffix ->
+        let key, group, rest = take_min suffix in
+        join before key group rest
+
+  let add tree pos = insert pos.first (Occurrence pos) tree
+
+  let resolve tree =
+    let rec apply key pending = function
+      | Occurrence pos ->
+          pos.last <- pos.last + (key - pos.first);
+          pos.first <- key;
+          (match pending with [] -> () | next :: rest -> apply key rest next)
+      | Together (first, second) -> apply key (second :: pending) first
+    in
+    fold (fun key group () -> apply key [] group) 0 tree ()
+end
 
 let split_lines text =
   let length = Array.length text in
@@ -303,20 +427,29 @@ let parse template =
   let fields = { ordinals = Ordinals.empty; names = Names.empty; named_in_reverse = [] } in
   let parse_placeholders text first_opener =
     let line = link_line text in
-    let rec loop search waiters length max_first positions =
+    let rec loop search waiters length last_start coordinates positions =
       match find_placeholder line search waiters with
-      | None -> finish_line line length positions
+      | None ->
+          Option.iter Coordinates.resolve coordinates;
+          finish_line line length positions
       | Some (opener, waiters, placeholder) ->
           let first = opener.offset in
           let raw_name = Array.init placeholder.name_length (unit_reader line placeholder.name_start) in
           let name = unescape_braces raw_name (fun _ -> ()) in
           let stop = get_field fields placeholder.seq name in
           let shift = if placeholder.name_length = 0 then 2 else placeholder.prefix_length in
-          (* Only a backwards rewrite can move a previously parsed field. *)
-          let max_first =
-            if first >= max_first then first else shift_positions positions first shift
-          in
           let pos = { stop; first; last = first + Array.length name } in
+          let coordinates =
+            match coordinates with
+            | None when first >= last_start -> None
+            | previous ->
+                let tree =
+                  match previous with
+                  | Some tree -> tree
+                  | None -> List.fold_left Coordinates.add Coordinates.Empty positions
+                in
+                Some (Coordinates.add (Coordinates.rewrite tree first shift) pos)
+          in
           let before = remove_placeholder line opener.marker placeholder in
           let search, waiters =
             match waiters with
@@ -325,9 +458,9 @@ let parse template =
             | [] -> Find (before, first - 1), []
           in
           loop search waiters (length - placeholder.prefix_length - 1)
-            max_first (pos :: positions)
+            first coordinates (pos :: positions)
     in
-    loop (Find (first_opener, first_opener)) [] (Array.length text) 0 []
+    loop (Find (first_opener, first_opener)) [] (Array.length text) 0 None []
   in
   let parse_line text =
     match first_opener text with

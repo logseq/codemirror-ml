@@ -62,8 +62,8 @@ tracked separately below.
 ## Port coverage
 
 The scaffold contains native and Melange smoke tests. Coverage for the
-runtime regexp primitive, streamparser, language and Unicode slices is recorded
-below.
+runtime regexp primitive, streamparser, language, Unicode, autocomplete and
+lint slices is recorded below.
 
 For each port, record the upstream tests and their corresponding OCaml tests,
 with the verification status on both platforms. Record the upstream package
@@ -202,6 +202,10 @@ limit. Snippet mapping shares unchanged ranges, and checks explicit
 multiple selections with a sorted containment sweep. Single-line snippets
 need no document indentation read. The parser resumes blocked outer
 placeholders at the inner rewrite seam to avoid rescanning long prefixes.
+For backwards rewrites, it groups starts and shifts suffix groups lazily.
+Captured names still take work proportional to their total captured
+length, which can grow quadratically for progressively longer nested
+names.
 
 Run the measurement workloads with
 `dune exec test/perf/autocomplete/native_runner.exe`,
@@ -211,6 +215,13 @@ per operation. Melange/Node reports throughput and an optional V8 allocation
 sample over the entire run. The shared multi-cursor workload requires 256
 prefix slices and one converted 1,024-unit payload for 256 edits on a
 virtual ten-million-unit document.
+
+On arm64 macOS with OCaml 5.5.0 and Node 24.21.0, ranking 8,000 candidates
+produced about 383 operations/s and 2.69 MB of native GC allocation per
+operation, and 153 operations/s in Melange. The native strict same-prefix
+workload allocated 88 bytes per candidate. Parsing and instantiating 4,000
+same-name nested fields took about 1.1 ms and allocated 5.6 MB per operation
+on native. That workload took about 63 ms before lazy coordinate shifts.
 
 ### Lint core
 
@@ -243,3 +254,7 @@ Run `dune exec test/perf/lint/native_runner.exe`,
 measure one local insertion with 4,096 or 32,768 markers and traversal of
 512 overlapping diagnostics. The insertion workload makes 504 and 508
 position mapping calls, respectively, on a virtual ten-million-unit document.
+In the 32,768-marker case, native measured approximately 250,000 edits/s
+and 43.8 kB of allocation per edit. The Melange run measured approximately
+44,000 edits/s. The dense traversal allocated approximately 119 kB per
+operation on native.
