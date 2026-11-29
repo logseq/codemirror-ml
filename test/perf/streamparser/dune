@@ -2,20 +2,20 @@
  (name streamparser_bench)
  (modules streamparser_bench)
  (modes native melange)
- (libraries codemirror-ml.streamparser))
+ (libraries codemirror-ml.streamparser codemirror-ml.legacy-modes))
 
 (executable
  (name native_runner)
  (modules native_runner)
  (modes native)
- (libraries streamparser_bench unix))
+ (libraries streamparser_bench codemirror-ml.regexp.native unix))
 
 (melange.emit
  (target output)
  (modules melange_runner)
  (alias streamparser-perf-compile)
  (module_systems commonjs)
- (libraries streamparser_bench))
+ (libraries streamparser_bench codemirror-ml.regexp.melange))
 
 (rule
  (alias streamparser-perf)
