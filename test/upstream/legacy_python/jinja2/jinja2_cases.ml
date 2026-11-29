@@ -500,8 +500,8 @@ let () =
   assert (jinja2.name = "jinja2" && jinja2.merge_tokens);
   assert (
     find Mode.comment_tokens metadata
-    = Some
-        { Mode.line = Some "##"; block = Some { open_ = "{#"; close = "#}" } });
+    = Some { Mode.line = None; block = Some { open_ = "{#"; close = "#}" } });
+  assert (find Jinja2.block_comment_line metadata = Some "##");
   assert (
     find Mode.indent_on_input metadata = None
     && find Mode.electric_input metadata = None)
