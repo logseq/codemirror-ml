@@ -96,23 +96,27 @@ type effects = { prevent_default : bool; stop_propagation : bool }
 
 let no_effects = { prevent_default = false; stop_propagation = false }
 
-type binding = {
+type ('command, 'catch_all) binding_data = {
   key : shortcut option;
   mac : shortcut option;
   windows : shortcut option;
   linux : shortcut option;
-  run : command_id option;
-  shift_command : command_id option;
-  any : command_id option;
+  run : 'command option;
+  shift_command : 'command option;
+  any : 'catch_all option;
   scopes : scope list;
   effects : effects;
 }
 
-let binding ?key ?mac ?windows ?linux ?run ?shift ?any
+type binding = (command_id, command_id) binding_data
+
+let make_binding ?key ?mac ?windows ?linux ?run ?shift ?any
     ?(scopes = [ editor_scope ]) ?(prevent_default = false)
     ?(stop_propagation = false) () =
   let effects = { prevent_default; stop_propagation } in
   { key; mac; windows; linux; run; shift_command = shift; any; scopes; effects }
+
+let binding = make_binding
 
 let add_modifier platform modifiers = function
   | Alt -> { modifiers with alt = true }
@@ -141,7 +145,10 @@ module Edge_map = Map.Make (struct
   let compare = Stdlib.compare
 end)
 
-type runner = Command of command_id | Catch_all of int * int
+type runner =
+  | Command of command_id
+  | Bound_command of int
+  | Catch_all of int * int
 
 module Runners = Set.Make (struct
   type t = runner
@@ -149,24 +156,29 @@ module Runners = Set.Make (struct
   let compare = Stdlib.compare
 end)
 
-type registration = int * command_id
+type 'a registration = int * 'a
 
-type actions = {
+type 'command actions = {
   born_at : int;
-  commands : registration list;
+  commands : (int * runner * 'command) list;
   effects : effects;
 }
 
-type entry = Prefix | Actions of actions
-type scope_map = { entries : entry Node_map.t; catch_all : registration list }
+type 'command entry = Prefix | Actions of 'command actions
 
-type t = {
+type ('command, 'catch_all) scope_map = {
+  entries : 'command entry Node_map.t;
+  catch_all : 'catch_all registration list;
+}
+
+type ('command, 'catch_all) compiled = {
   platform : platform;
-  scopes : scope_map Scope_map.t;
+  scopes : ('command, 'catch_all) scope_map Scope_map.t;
   edges : int Edge_map.t;
   identity : unit ref;
 }
 
+type t = (command_id, command_id) compiled
 type compile_error = Prefix_conflict of string
 
 let empty_scope = { entries = Node_map.empty; catch_all = [] }
@@ -181,7 +193,7 @@ let platform_shortcut platform binding =
   in
   match specific with Some _ -> specific | None -> binding.key
 
-let compile ~platform bindings =
+let compile_groups ~platform ~identify groups =
   let edges = ref Edge_map.empty in
   let prefix_kinds = ref Node_map.empty in
   let next_node = ref 0 and sequence = ref 0 in
@@ -233,7 +245,9 @@ let compile ~platform bindings =
           in
           let commands =
             match command with
-            | Some id -> (next_registration (), id) :: previous.commands
+            | Some command ->
+                (next_registration (), identify command, command)
+                :: previous.commands
             | None -> previous.commands
           in
           let effects =
@@ -254,7 +268,7 @@ let compile ~platform bindings =
     in
     { scope with entries = add scope.entries 0 [] first rest }
   in
-  let add_binding scopes (binding : binding) =
+  let add_binding scopes binding =
     let selected = platform_shortcut platform binding in
     let update_scope scopes name =
       let scope =
@@ -296,13 +310,16 @@ let compile ~platform bindings =
   in
   try
     let scopes =
-      List.fold_left add_binding Scope_map.empty bindings
+      List.fold_left (List.fold_left add_binding) Scope_map.empty groups
       |> Scope_map.map finish_scope
     in
     Ok { platform; scopes; edges = !edges; identity = ref () }
   with Conflict path ->
     Error
       (Prefix_conflict (String.concat " " (List.rev_map resolved_name path)))
+
+let compile ~platform bindings =
+  compile_groups ~platform ~identify:(fun id -> Command id) [ bindings ]
 
 type event = {
   key : key;
@@ -375,7 +392,8 @@ type dispatch_result = {
   stop_propagation : bool;
 }
 
-let dispatch map context ~now_ms ~editor ?(scope = editor_scope) event ~run =
+let dispatch_map map context ~now_ms ~editor ?(scope = editor_scope) event ~run
+    ~run_any =
   let node, path, consumed =
     match context.pending with
     | Some pending when now_ms >= pending.deadline_ms ->
@@ -390,17 +408,17 @@ let dispatch map context ~now_ms ~editor ?(scope = editor_scope) event ~run =
   let prevented = ref consumed in
   let stop_propagation = ref false in
   let ran = ref Runners.empty in
-  let run_once runner id =
+  let run_once run runner command =
     if Runners.mem runner !ran then false
     else
-      match run id event with
+      match run command event with
       | Handled -> true
       | Pass ->
           ran := Runners.add runner !ran;
           false
   in
-  let run_catch_all terminal (index, id) =
-    run_once (Catch_all (index, terminal)) id
+  let run_catch_all terminal (index, callback) =
+    run_once run_any (Catch_all (index, terminal)) callback
   in
   let run_actions actions catch_all =
     let run_specific_catch_all ((index, _) as registration) =
@@ -412,12 +430,13 @@ let dispatch map context ~now_ms ~editor ?(scope = editor_scope) event ~run =
     let rec run_in_order commands catch_all =
       match (commands, catch_all) with
       | [], [] -> false
-      | (index, id) :: rest, ((catch_index, _) :: _ as catches)
+      | (index, identity, command) :: rest, ((catch_index, _) :: _ as catches)
         when index < catch_index ->
-          run_once (Command id) id || run_in_order rest catches
+          run_once run identity command || run_in_order rest catches
       | commands, catch :: rest ->
           run_specific_catch_all catch || run_in_order commands rest
-      | (_, id) :: rest, [] -> run_once (Command id) id || run_in_order rest []
+      | (_, identity, command) :: rest, [] ->
+          run_once run identity command || run_in_order rest []
     in
     let handled = run_in_order actions.commands catch_all in
     if handled || actions.effects.prevent_default then (
@@ -458,3 +477,83 @@ let dispatch map context ~now_ms ~editor ?(scope = editor_scope) event ~run =
     prevent_default = handled || !prevented;
     stop_propagation = !stop_propagation;
   }
+
+let dispatch map context ~now_ms ~editor ?scope event ~run =
+  dispatch_map map context ~now_ms ~editor ?scope event ~run ~run_any:run
+
+module State = Codemirror_ml_state
+
+type state_command = { identity : runner; command : State.Editor_state.command }
+
+let state_command command =
+  let id = State.Typed_key.id (State.Typed_key.create ()) in
+  { identity = Bound_command id; command }
+
+type state_event_command =
+  state:State.Editor_state.t ->
+  dispatch:(State.Transaction.t -> unit) ->
+  event ->
+  command_outcome
+
+type state_binding = (state_command, state_event_command) binding_data
+
+let state_binding = make_binding
+
+type state_map = (state_command, state_event_command) compiled
+type cached_map = (state_map, compile_error) result option Atomic.t
+
+type state_keymaps = {
+  groups : state_binding list list;
+  mac_map : cached_map;
+  windows_map : cached_map;
+  linux_map : cached_map;
+  other_map : cached_map;
+}
+
+let keymap =
+  let combine groups =
+    {
+      groups;
+      mac_map = Atomic.make None;
+      windows_map = Atomic.make None;
+      linux_map = Atomic.make None;
+      other_map = Atomic.make None;
+    }
+  in
+  let compare a b = List.equal ( == ) a.groups b.groups in
+  State.Facet.define ~combine ~compare ()
+
+let state_map ~platform state =
+  let keymaps = State.Editor_state.facet state keymap in
+  let cache =
+    match platform with
+    | Mac -> keymaps.mac_map
+    | Windows -> keymaps.windows_map
+    | Linux -> keymaps.linux_map
+    | Other -> keymaps.other_map
+  in
+  let rec get () =
+    match Atomic.get cache with
+    | Some result -> result
+    | None ->
+        let result =
+          compile_groups ~platform
+            ~identify:(fun command -> command.identity)
+            keymaps.groups
+        in
+        if Atomic.compare_and_set cache None (Some result) then result
+        else get ()
+  in
+  get ()
+
+let dispatch_state map context ~now_ms ~editor ?scope event ~state
+    ~dispatch_transaction =
+  let run command _ =
+    if command.command ~state:(state ()) ~dispatch:dispatch_transaction then
+      Handled
+    else Pass
+  in
+  let run_any callback event =
+    callback ~state:(state ()) ~dispatch:dispatch_transaction event
+  in
+  dispatch_map map context ~now_ms ~editor ?scope event ~run ~run_any

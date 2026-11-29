@@ -1,4 +1,10 @@
 open Codemirror_ml_view
+module State = Codemirror_ml_state
+module Editor = State.Editor_state
+module Range = State.Selection_range
+module Selection = State.Editor_selection
+module Text = State.Text
+module Utf16 = State.Utf16
 
 let measure name count run =
   for _ = 1 to min count 1_000 do
@@ -28,7 +34,7 @@ let diff size =
   update.(pos) <- Char.code 'b';
   let new_text = Domchange.of_code_units update in
   let region_start = 1_000_000 in
-  let main = { Input.anchor = pos + region_start; head = pos + region_start } in
+  let main = Range.cursor (pos + region_start) in
   let count = if size > 1_000 then 20_000 else 200_000 in
   measure (Printf.sprintf "find_diff %d units" size) count (fun () ->
       consume (Domchange.find_diff ~old_text ~new_text ~preferred_pos:pos Start));
@@ -49,25 +55,29 @@ let composition number_of_ranges =
           if to_ - from_ <> 1 then failwith "Expected a one-unit document read";
           original);
       line_at = (fun _ -> { from_ = 0; to_ = 8 });
+      line_separator = None;
     }
   in
   let ranges =
     Array.init number_of_ranges (fun index ->
         let pos = (index * 16) + 2 in
-        { Input.anchor = pos; head = pos })
+        Range.cursor pos)
   in
   let state =
     Input.reduce Input.initial
       (Begin_or_update
          {
            read_only = false;
-           selection = [ ranges.(0) ];
+           selection = Selection.single (Range.head ranges.(0));
            main_spans_line_blocks = false;
          })
     |> fst
   in
   let edit : Domchange.edit =
-    { replaced = { from_ = 1; to_ = 2 }; inserted = text 1 'b' }
+    {
+      replaced = { from_ = 1; to_ = 2 };
+      inserted = Text.of_lines [ text 1 'b' ];
+    }
   in
   let plan () =
     Domchange.plan_edit state ~document ~read_only:false ~ranges ~main_index:0
@@ -79,6 +89,76 @@ let composition number_of_ranges =
   if !last_slice <> number_of_ranges then failwith "Unexpected document reads";
   measure (Printf.sprintf "plan_edit %d ranges" number_of_ranges) 50_000
     (fun () -> consume (plan ()))
+
+let local_transaction size =
+  let pos = size / 2 in
+  let source =
+    Editor.create
+      ~doc:(State.Change_set.String (text size 'a'))
+      ~selection:(Selection.single pos) ()
+  in
+  let new_text = Utf16.of_utf8 "aba" in
+  measure (Printf.sprintf "DOM transaction / %d units" size) 10_000 (fun () ->
+      let edit =
+        Domchange.detect_state_edit source ~from:(pos - 1) ~to_:(pos + 2)
+          ~new_text ~type_over:false Start
+        |> Option.get
+      in
+      let _, tr =
+        Domchange.apply_edit Input.initial ~state:source ~now_ms:0.
+          ~new_main:None ~composition_span_after:None ~atomic_boundary:None edit
+      in
+      consume (State.Transaction.new_doc (Option.get tr)))
+
+let composition_transaction number_of_ranges =
+  let line = text 15 'a' in
+  let doc = Text.of_lines (List.init number_of_ranges (fun _ -> line)) in
+  let selection =
+    Selection.create
+      (List.init number_of_ranges (fun i -> Range.cursor ((i * 16) + 4)))
+  in
+  let state =
+    Editor.create ~doc:(State.Change_set.Text doc) ~selection
+      ~extensions:(State.Facet.of_ Editor.allow_multiple_selections true)
+      ()
+  in
+  let input, _ =
+    Input.begin_or_update Input.initial ~state ~main_spans_line_blocks:false
+  in
+  let edit : Domchange.edit =
+    {
+      replaced = { from_ = 4; to_ = 4 };
+      inserted = Text.of_lines [ text 1 'b' ];
+    }
+  in
+  measure (Printf.sprintf "IME transaction / %d ranges" number_of_ranges)
+    (10_000 / number_of_ranges) (fun () ->
+      let _, tr =
+        Domchange.apply_edit input ~state ~now_ms:0.
+          ~new_main:(Some (Range.cursor 5))
+          ~composition_span_after:None ~atomic_boundary:None edit
+      in
+      consume (State.Transaction.new_doc (Option.get tr)))
+
+let linewise_paste size =
+  let copied =
+    Editor.create ~doc:(State.Change_set.String (Utf16.of_utf8 "copy")) ()
+  in
+  let marker =
+    match Clipboard.copy copied ~owns_selection:true Clipboard.Copy with
+    | Copied { marker; _ } -> marker
+    | Copy_unhandled -> failwith "Expected a linewise clipboard marker"
+  in
+  let doc = Text.of_lines [ text size 'a' ] in
+  let state =
+    Editor.create ~doc:(State.Change_set.Text doc)
+      ~selection:(Selection.single (size / 2))
+      ()
+  in
+  let payload = Utf16.of_utf8 "copy" in
+  measure (Printf.sprintf "Linewise paste / %d units" size) 10_000 (fun () ->
+      let tr = Clipboard.complete_paste state ~marker payload in
+      consume (State.Transaction.new_doc tr))
 
 let compile_map bindings =
   match Keymap.compile ~platform:Linux bindings with
@@ -130,6 +210,9 @@ let dispatch () =
 let () =
   List.iter diff [ 64; 4_096 ];
   List.iter composition [ 4; 32 ];
+  List.iter local_transaction [ 4_096; 4_000_000 ];
+  List.iter composition_transaction [ 4; 32; 256 ];
+  List.iter linewise_paste [ 4_096; 4_000_000 ];
   List.iter
     (fun size ->
       let bindings = bindings size in
