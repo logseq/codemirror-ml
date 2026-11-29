@@ -6,6 +6,7 @@ open Codemirror_ml_language
 open Codemirror_ml_state
 open Lezer_common
 module Data = Language.Data
+module Completion_editor = Codemirror_ml_autocomplete.Editor
 
 let folds =
   let comment node state =
@@ -80,6 +81,18 @@ let indented_sass_language =
       ]
     sass_language
 
+let sass_completion_source =
+  Codemirror_ml_lang_css.define_css_completion_source (fun node ->
+      match Syntax_node.name node with
+      | "VariableName" | "SassVariableName" -> true
+      | _ -> false)
+
+let completion_support =
+  Facet.of_
+    (Language.data (Language.Lr_language.language sass_language))
+    (Data.set Completion_editor.language_data sass_completion_source Data.empty)
+
 let sass ?(indented = false) () =
   let language = if indented then indented_sass_language else sass_language in
-  Language.Support.create (Language.Lr_language.language language)
+  Language.Support.create ~support:completion_support
+    (Language.Lr_language.language language)

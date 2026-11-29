@@ -14,7 +14,10 @@ The indented option changes the dialect, the `Block` fold range, and
 `Block`/`RuleSet` indentation while preserving shared language data.
 Both languages expose the upstream comments, word characters, closing-brace
 indent trigger, and continuation and comment fold rules. Completion reuses
-the CSS source factory with both Sass variable node types enabled.
+the CSS source factory with both Sass variable node types enabled. The
+support extension registers completion on the Sass facet so it works when
+the parser is embedded. Browser property-name completion uses the shared
+`Codemirror_ml_lang_css_melange.cssom` editor extension.
 
 The Lezer registrations are verified per upstream suite with exact reference
 trees and preorder UTF-16 spans. Supplemental checks cover Unicode,

@@ -5,6 +5,8 @@ open Codemirror_ml_lang_sass
 open Codemirror_ml_language
 open Codemirror_ml_state
 open Lezer_common
+module Completion = Codemirror_ml_autocomplete.Completion
+module Completion_editor = Codemirror_ml_autocomplete.Editor
 
 let check condition message = if not condition then failwith message
 
@@ -160,6 +162,94 @@ let closing_brace_edit () =
   let head = Editor_selection.main (Editor_state.selection state) in
   check (Selection_range.head head = 20) "Selection after reindentation"
 
+let completion () =
+  let sources_at = Completion_editor.sources_at in
+  let check_variables state ~pos ~from =
+    match sources_at state ~pos with
+    | [ source ] -> (
+        let host =
+          {
+            Completion_editor.apply_snippet = (fun _ () _ ~from:_ ~to_:_ -> ());
+          }
+        in
+        let context =
+          {
+            Completion.state;
+            pos;
+            activation = Explicit;
+            view = None;
+            aborted = (fun () -> false);
+            on_abort = (fun ~on_doc_change:_ _ -> ());
+          }
+        in
+        match source.run host context with
+        | Immediate (Some result) ->
+            let labels =
+              List.map
+                (fun option ->
+                  Utf16.to_utf8 (Utf16.of_code_units option.Completion.label))
+                result.options
+            in
+            check (result.from = from) "Incorrect completion start";
+            check
+              (labels = [ "--tone"; "$accent" ])
+              "Incorrect variable completions"
+        | _ -> failwith "Expected synchronous variable completions")
+    | _ -> failwith "Expected one Sass completion source"
+  in
+  let scss = ".a { --tone: blue; $accent: red; color: $a; color: var(--t); }" in
+  let indented =
+    ".a\n  --tone: blue\n  $accent: red\n  color: $a\n  color: var(--t)"
+  in
+  List.iter
+    (fun (is_indented, source, sass_end, css_end) ->
+      let state = create ~indented:is_indented ("/* 😀 */\n" ^ source) in
+      check_variables state ~pos:(sass_end + 9) ~from:(sass_end + 7);
+      check_variables state ~pos:(css_end + 9) ~from:(css_end + 6))
+    [ (false, scss, 42, 58); (true, indented, 44, 61) ];
+  let bare_language = Language.Lr_language.language sass_language in
+  let bare_state =
+    Editor_state.create
+      ~doc:(Change_set.String (utf16 scss))
+      ~extensions:(Language.extension bare_language)
+      ()
+  in
+  check
+    (sources_at bare_state ~pos:42 = [])
+    "Bare Sass language registers completion";
+  let nested = Language.Support.language (sass ()) in
+  let outer =
+    Lezer_lr.Parse.configure Lezer_sass.parser
+      ~wrap:
+        (Mix.parse_mixed (fun node _ ->
+             if Syntax_node.name node = "RuleSet" then
+               Some
+                 {
+                   Mix.parser = Language.parser nested;
+                   overlay = None;
+                   bracketed = false;
+                 }
+             else None))
+    |> Language.Lr_language.define ~name:"outer"
+    |> Language.Lr_language.language
+  in
+  let mixed =
+    Editor_state.create
+      ~doc:(Change_set.String (utf16 ("/* 😀 */\n" ^ scss)))
+      ~extensions:
+        (Extension.group
+           [
+             Language.extension outer;
+             Language.Support.support (sass ());
+             Facet.of_ Language.parse_clock (fun () -> 0.);
+           ])
+      ()
+  in
+  check
+    (sources_at mixed ~pos:4 = [])
+    "Sass completion escaped its embedded region";
+  check_variables mixed ~pos:51 ~from:49
+
 let supplemental_cases =
   [
     ( "Sass language identity, dialect trees, spans and language data",
@@ -168,6 +258,7 @@ let supplemental_cases =
     ("Sass block and comment folds including unterminated comments", fold_ranges);
     ( "Typing an SCSS closing brace reindents through Editor_state",
       closing_brace_edit );
+    ("Variable completion in SCSS, indented Sass and embedded Sass", completion);
   ]
 
 let () =
