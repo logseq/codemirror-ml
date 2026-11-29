@@ -51,6 +51,7 @@ let is_error node = node.error
 let is_anonymous node = node.anonymous
 let none = define 0
 let prop node key = Node_prop.get key node.props
+let prop_or node key ~default = Node_prop.get_or key node.props ~default
 
 type selector = Name of string | Id of int
 

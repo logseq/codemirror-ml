@@ -63,6 +63,14 @@ let get (type scope a) (prop : (scope, a) t) store : a option =
   | Some (Binding (key, value)) -> (
       match prop.equal key.token with Some Equal -> Some value | None -> None)
 
+let get_or (type scope a) (prop : (scope, a) t) store ~(default : a) : a =
+  (* Check membership first to avoid both a temporary option on hit and an
+     exception on miss. *)
+  if not (Store.mem prop.id store) then default
+  else
+    let (Binding (key, value)) = Store.find prop.id store in
+    match prop.equal key.token with Some Equal -> value | None -> default
+
 let bindings store = List.map snd (Store.bindings store)
 let set (Binding (prop, _) as binding) store = Store.add prop.id binding store
 

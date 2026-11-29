@@ -26,6 +26,8 @@ val is_error : t -> bool
 val is_anonymous : t -> bool
 val none : t
 val prop : t -> (Node_prop.type_scope, 'a) Node_prop.t -> 'a option
+val prop_or : t -> (Node_prop.type_scope, 'a) Node_prop.t -> default:'a -> 'a
+(** Retrieve a property or return [default], without allocating an option. *)
 
 type selector = Name of string | Id of int
 
