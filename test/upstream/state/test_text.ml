@@ -282,4 +282,38 @@ let cases : (string * (unit -> unit)) list =
         | _ -> failwith "A same-length local edit changed the tree shape"
       in
       assert (check_path doc edited 0 >= 2));
+    "Supplemental Text queries line bounds in UTF-16 without requiring text", (fun () ->
+      let check (bounds : Text.line_bounds) ~from ~to_ ~number =
+        assert (bounds.from = from && bounds.to_ = to_ && bounds.number = number)
+      in
+      let check_line doc ~from ~to_ ~number =
+        check (Text.line_bounds doc number) ~from ~to_ ~number;
+        for pos = from to to_ do
+          check (Text.line_bounds_at doc pos) ~from ~to_ ~number
+        done
+      in
+      let rejects f =
+        match f () with
+        | _ -> assert false
+        | exception Invalid_argument _ -> ()
+      in
+      let surrogate_units = Utf16.of_code_units [| 0xd83d; 0xde00; 0xdc00 |] in
+      let doc =
+        Text.of_lines (List.init 65 (fun index ->
+          if index = 64 then Utf16.empty else surrogate_units))
+      in
+      for number = 1 to 64 do
+        let from = (number - 1) * 4 in
+        check_line doc ~from ~to_:(from + 3) ~number
+      done;
+      check_line doc ~from:256 ~to_:256 ~number:65;
+      check_line Text.empty ~from:0 ~to_:0 ~number:1;
+      let custom = Text.of_string ~line_separator:(u "<>") (u "<>a<>") in
+      check_line custom ~from:0 ~to_:0 ~number:1;
+      check_line custom ~from:1 ~to_:2 ~number:2;
+      check_line custom ~from:3 ~to_:3 ~number:3;
+      rejects (fun () -> Text.line_bounds doc 0);
+      rejects (fun () -> Text.line_bounds doc 66);
+      rejects (fun () -> Text.line_bounds_at doc (-1));
+      rejects (fun () -> Text.line_bounds_at doc 257));
   ]

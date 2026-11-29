@@ -45,4 +45,5 @@ let smoke size =
     { name = "harness/smoke"; size; size_unit = "utf16_units"; prepare; run; observe }
 
 let all =
-  List.map smoke [ 16_384; 65_536; 262_144 ] @ Lezer_highlight_workload.cases
+  List.map smoke [ 16_384; 65_536; 262_144 ]
+  @ State_line_bounds.cases @ Lezer_highlight_workload.cases
