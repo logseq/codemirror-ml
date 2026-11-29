@@ -2,6 +2,15 @@
 
 ## Scope and baseline
 
+This is the historical full-upstream audit and its original port proposal.
+The current product scope covers the 22 official modern language packages
+and the 33 modern `language-data` descriptors captured here. The legacy
+catalog entries, `legacy-modes`, `streamparser`, and `StreamLanguage` suite
+are upstream reference material. The
+[language package inventory](../../test/oracle/codemirror-language-packages.json)
+and [OCaml case ledger](../../test/oracle/codemirror-ocaml-coverage.json) record
+the current extraction and test scope.
+
 Inventory captured November 29, 2026. The authoritative package list is the development workspace at [`codemirror/dev`](https://code.haverbeke.berlin/codemirror/dev/src/commit/fcab058c5b4713a6d3965278589d8ec9960bca70/bin/packages.js). It names 37 shipped packages, including **all 22 official language packages**. This audit concentrates on the four companion packages, the stream parser, the 22 language packages, and the required Lezer dependency closure. The other CodeMirror workspace members appear for dependency and test traceability. GitHub organization inventories are archived snapshots. Canonical CodeMirror and Lezer repositories are on [the CodeMirror forge](https://code.haverbeke.berlin/codemirror) and [the Lezer forge](https://code.haverbeke.berlin/lezer).
 
 For each published package, I checked out npm's `latest` `gitHead` from the canonical repository and verified the source manifest version. I separately fetched each default-branch tip. All 56 published package pins were available, and two additional repositories were inspected at HEAD. The graph uses npm runtime dependency declarations from those releases and labels build and test edges separately. It records declared direct edges, including type-only package dependencies where upstream declares them. The isolated JavaScript verification install deduplicated the official CodeMirror and Lezer runtime packages. The reference for a specific release is its npm artifact and locked dependencies, together with its source and fixture commits.
@@ -64,7 +73,7 @@ The pinned `@lezer/html@1.3.13` fixture **Parses multiple unfinished tags in a r
 
 I also imported every legacy subpath from its published artifact and exercised all 143 registry loaders. Every descriptor resolved to a `LanguageSupport` or the equivalent upstream object and reused its initial load promise and resolved support. This checks availability and memoization. Create behavior cases for filename/alias precedence, failure and retry, loading order, and every public mode export, configuration and dialect. Add direct differential coverage for basic/minimal composition, One Dark resolved styles, highlight modifiers and mounted trees, and official adapters without a local suite. Important editor-level gaps include JSX/HTML/XML/Jinja input handling, Markdown paste and fenced-language loading, YAML frontmatter, embedded PHP, and Vue/Angular templates. Test JSON lint message/offsets against the agreed JavaScript reference engine because CodeMirror forwards its parser errors.
 
-## Spec and implementation sequence
+## Historical implementation proposal
 
 1. **Freeze the reference and acceptance contract.** Commit the release source pins, npm artifact versions and resolution, test IDs and source locations, plus the accepted status of HEAD-only changes. Define typed public entry points, document coordinate units and node/tag identity, and record the fixture failures above before writing the port. Use the CodeMirror 6 workspace roster for package closure. Track every shipped legacy export even when a registry alias or modern adapter appears to cover the same language.
 2. **Establish shared OCaml parser and stream contracts.** Port the tree/fragment/cursor/mixed parsing behavior, LR runtime, tag system, and stream abstraction. Use abstract module interfaces for trees and positions, typed metadata keys and state, and records/variants for grammar configuration, input events and optional callbacks. Keep UTF-16 positions observable in the parity API, including astral characters, CRLF, lone surrogates where the host supports them, tab handling and partial ranges. Use verified offline generation or extraction to bring upstream tables into OCaml data with a versioned decoder. Port handwritten tokenizers and context trackers as OCaml. Verify native execution without a JavaScript runtime and use the same OCaml parser modules through Melange.
@@ -234,6 +243,9 @@ Each row is an adjacency list. The arrow runs from the row's package to every na
 - Catalog edges are lazy loaders to the modern adapters declared by `language-data` and to the specific legacy module/variant choices recorded in Appendix C. Typical work for this dependency graph moves from `common` to `lr` and `highlight`, then to grammar implementations and adapter integration.
 
 ## Appendix C — complete catalog and legacy export inventories
+
+Entries with legacy loaders and the legacy export table are historical
+upstream reference. The modern loader rows document the supported catalog.
 
 The catalog table preserves source order. Its aliases reflect the runtime normalization and include the lowercased display name. A loader's target shows the upstream function or legacy variant. A filename regex has priority over an extension match.
 

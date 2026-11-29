@@ -5,6 +5,9 @@ checkouts, npm tarballs, installations, and generated LR data live in
 external directories. The generator uses the release oracle's npm lock and
 does not require a browser.
 
+The inventory covers the 22 modern language packages and One Dark. The release
+oracle lock retains the full upstream workspace for reproducible builds.
+
 ```sh
 python3 -B tooling/lang_packages/inventory.py \
   --workspace ../codemirror-language-oracle \
@@ -40,9 +43,6 @@ release oracle and pin files), `toolchain` (npm resolution and integrity),
   versions. The parser dependency edges link to `lezer_packages` by npm name.
 - `highlight_sources` and `mixed_parser_sources` record source locations.
   A source path resolves at `<repository>/src/commit/<commit>/<path>`.
-  `stream_mode_subpaths` records all 103 published legacy mode modules,
-  including the simple-mode helper. Their original source modules contain
-  the token classifications and state machines.
 - Official `tests` include exact per-lane suite, case, and pending counts,
   plus tracked files with hashes. Join the package and test path to the
   [release oracle](../../test/oracle/codemirror-upstream-manifest.json) for
@@ -105,7 +105,7 @@ output stem after the asset directory.
 
 ## Inventory
 
-All counts come from the pinned release oracle. All 24 packages have zero
+All counts come from the pinned release oracle. All 23 packages have zero
 browser registrations. Jinja includes one text fixture.
 
 | Package | Parser inputs | Node suites | Node cases |
@@ -132,7 +132,6 @@ browser registrations. Jinja includes one text fixture.
 | lang-less | Local Less grammar, CSS completions | 1 | 21 |
 | lang-yaml | Lezer YAML and local frontmatter grammar | 0 | 0 |
 | lang-jinja | Local Jinja grammar, HTML integration | 2 | 37 |
-| legacy-modes | 103 stream mode modules | 0 | 0 |
 | theme-one-dark | Theme palette, editor styles and syntax tags | 0 | 0 |
 | **Total** | **8 local LR grammars and 14 Lezer LR dependencies** | **13** | **282** |
 
@@ -149,7 +148,7 @@ parsers still need binding implementations or property sources. Highlight
 locations identify rules to translate. Indentation, folding, language
 metadata, nested parse configuration, completions, lint, commands, and theme
 behavior are adapter work. Markdown needs its handwritten incremental
-parser and extensions. Legacy modes need stream state and token styles.
+parser and extensions.
 One Dark needs editor style and highlight precedence on both targets.
 
 ## Lezer dependency test corpus
@@ -178,7 +177,6 @@ inventory workspace to resolve the pinned JavaScript packages.
 3. Parallelize the remaining independent grammar and adapter ports, including
    SQL dialects, Python, Go, Java, C++, Rust, XML, YAML/frontmatter, and Lezer.
    Pair Sass and Less with the CSS completion contract.
-4. Port legacy mode groups once the stream contracts are ready. Port One
-   Dark against the editor/theme interfaces in parallel. Run every matching
+4. Port One Dark against the editor/theme interfaces. Run every matching
    release case on both targets and add differential behavior coverage for
-   all 14 packages with zero registered cases.
+   all 13 packages with zero registered cases.

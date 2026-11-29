@@ -1,5 +1,10 @@
 # CodeMirror release oracle inventory
 
+The release inventory reproduces the full upstream workspace, including
+`legacy-modes`, `streamparser`, and the seven upstream `StreamLanguage` cases.
+These packages and cases are outside the OCaml product scope. The pinned
+manifest, npm lock, and historical CSV retain them for oracle reproduction.
+
 Use Git, Python 3.9 or newer, Node 24.21.0, and npm 10.8.3. Browser
 discovery uses Chrome by default or Firefox with `--browser firefox`.
 Selenium can provision the browser and driver when needed. Choose a
@@ -133,7 +138,9 @@ each level. The upstream lane comes from the manifest. The OCaml targets
 come from the reviewed ledger. Each rejected input exits 1 with a JSON
 `error` field. A valid partial ledger exits 0. Use
 `--require-complete-ledger` to exit 2 with the full report while any case
-is missing. Blocked cases count as classified in that mode.
+is missing. Blocked and out-of-scope cases count as classified in that mode.
+The seven out-of-scope cases retain their upstream IDs and count separately
+from the 1,192 in-scope cases.
 
 Edit [the ledger](../../test/oracle/codemirror-ocaml-coverage.json)
 to add a suite using the manifest's `package` (its `workspace` value),
@@ -146,6 +153,7 @@ to every case at the suite's pinned commit.
 | `covered` | Direct counterpart, with a `registration` object and `targets`. A direct browser case requires `melange-browser`. |
 | `adapted` | A `registration` and `targets`, plus a `reason` explaining the change in fixture, API, or environment and the behavior the test retains. |
 | `blocked` | A `reason` naming the dependency or behavior that prevents an equivalent case. |
+| `out_of_scope` | A `reason` identifying the unsupported product behavior. The upstream case remains visible for traceability. |
 | `missing` | Computed when a pinned case has no validated claim. |
 
 `registration` names a repository-relative OCaml `file` under `test/`,

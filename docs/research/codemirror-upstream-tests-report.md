@@ -2,6 +2,13 @@
 
 ## Scope and baseline
 
+This historical capture records the full upstream development workspace. Its
+1,199 registrations include seven `StreamLanguage` cases outside the current
+product scope. The full-workspace package roster also includes `streamparser`
+and `legacy-modes`. The
+[OCaml case ledger](../../test/oracle/codemirror-ocaml-coverage.json) tracks
+the current product scope for the pinned release registrations.
+
 The maintained CodeMirror 6 development manifest contains **37 first-party packages**. The audit cloned the canonical default branch of each package, recorded the full commit, examined tracked test sources and fixtures, built the upstream workspace, and reconciled **1,199 Mocha cases in 49 files across 20 packages**. The other 17 packages had zero discovered cases in this workspace. The official language starter template adds four independently verified example cases outside this denominator. Lezer has its own suites and is audited separately below. The GitHub CodeMirror 6 repositories are archived and link to Forgejo. The canonical manifest includes `streamparser`, which is absent from the archived GitHub development manifest. The workspace name `codemirror` corresponds to the `basic-setup` repository. Earlier CodeMirror generations and superseded standalone CodeMirror 6 repositories are outside the current release manifest. No destination code or PR was created. [Canonical dev commit](https://code.haverbeke.berlin/codemirror/dev/commit/fcab058c5b4713a6d3965278589d8ec9960bca70) · [Package manifest](https://code.haverbeke.berlin/codemirror/dev/src/commit/fcab058c5b4713a6d3965278589d8ec9960bca70/bin/packages.js) · [Archived GitHub dev commit](https://github.com/codemirror/dev/commit/c010426d06689a7115aa9df08425126b6d3ead2f)
 
 The accompanying CSV has one row per registered case, with the original Mocha full title, source location, runner, and observed results from instrumented Node, Chrome, and Firefox runs. Registration stack locations in compiled JavaScript were matched to the corresponding TypeScript `it` call. Chrome and Firefox produced the same 454 registration identities. The case totals count Mocha registrations, including parameterized cases, and exclude individual assertions and subscenarios bundled within a single registration. For example, the one autocomplete registration runs **38 named scenarios**. Fixed regressions and randomized loops inside a registration are also distinct requirements for a port. [Autocomplete runner and scenarios](https://code.haverbeke.berlin/codemirror/autocomplete/src/commit/5e4c57ab8d0bfd0a8428c6c129741f4a47faa8fc/test/webtest-autocomplete.ts)

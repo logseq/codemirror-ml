@@ -14,7 +14,7 @@ class CoverageContractTest(unittest.TestCase):
         suite = "test/test-example.ts"
         cases = release_cases("example", commit, suite, [
             {"line": n, "title": "suite " + title, "pending": False}
-            for n, title in enumerate(("direct", "adapted", "blocked", "missing"), 10)
+            for n, title in enumerate(("direct", "adapted", "blocked", "missing", "excluded"), 10)
         ])
         packages = [{
             "workspace": "example", "tag": "1.0.0", "commit": commit,
@@ -36,9 +36,12 @@ class CoverageContractTest(unittest.TestCase):
             **direct, "cases": [cases[1]["id"]], "status": "adapted", "reason": "Fake clock.",
         }
         blocked = {"cases": [cases[2]["id"]], "status": "blocked", "reason": "Needs DOM."}
+        excluded = {
+            "cases": [cases[4]["id"]], "status": "out_of_scope", "reason": "Legacy feature.",
+        }
         ledger = {"schema_version": 1, "suites": [{
             "package": "example", "path": suite, "commit": commit,
-            "claims": [direct, adapted, blocked],
+            "claims": [direct, adapted, blocked, excluded],
         }]}
         matrix = (
             f"{BEGIN}\n\n{matrix_table(packages)}\n\n{END}\n"
@@ -59,7 +62,9 @@ class CoverageContractTest(unittest.TestCase):
             report = validate(root, write_matrix=True)
             self.assertEqual(report, validate(root))
             totals = report["packages"][0]["counts"]
-            self.assertEqual(totals, dict.fromkeys(("covered", "adapted", "blocked", "missing"), 1))
+            self.assertEqual(
+                totals, dict.fromkeys(("covered", "adapted", "blocked", "out_of_scope", "missing"), 1)
+            )
             requirement = report["manual_requirements"][0]
             self.assertEqual(requirement["case_ids"], [cases[3]["id"]])
             self.assertIn(source, requirement["candidate_files"])
@@ -93,7 +98,7 @@ class CoverageContractTest(unittest.TestCase):
             (root / MATRIX).write_text(matrix, encoding="utf-8")
             with self.assertRaisesRegex(LedgerError, "OCaml case coverage"):
                 validate(root)
-            (root / MATRIX).write_text(matrix.replace("1 / 4", "1 / 5"), encoding="utf-8")
+            (root / MATRIX).write_text(matrix.replace("1 / 5", "1 / 6"), encoding="utf-8")
             with self.assertRaisesRegex(LedgerError, "release inventory"):
                 validate(root, write_matrix=True)
 

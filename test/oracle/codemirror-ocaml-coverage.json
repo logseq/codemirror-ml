@@ -1990,16 +1990,8 @@
       "claims": [
         {
           "cases": "all",
-          "status": "covered",
-          "targets": [
-            "native",
-            "melange-node"
-          ],
-          "registration": {
-            "file": "test/upstream/language/test_stream_language.ml",
-            "binding": "upstream_cases",
-            "key": "line"
-          }
+          "status": "out_of_scope",
+          "reason": "This suite exercises the legacy StreamLanguage API, which is outside the supported language scope."
         }
       ]
     },
@@ -2883,7 +2875,7 @@
             "key": "title",
             "prefix": "LSPClient LSPPlugin "
           },
-          "reason": "A deterministic Markdown host supplies a fenced block. A keyword-only StreamLanguage drives production Lezer parsing and highlight output. The test checks the exact tok-keyword HTML. Full Marked and JavaScript grammars are outside this run."
+          "reason": "A deterministic Markdown host supplies a fenced block. The test checks the exact tok-keyword HTML produced by Lezer highlighting. Full Marked parsing is a host dependency."
         },
         {
           "cases": [
@@ -3021,7 +3013,7 @@
             "key": "title",
             "name": "343 can retrieve hover info"
           },
-          "reason": "A typed offset replaces browser pointer geometry. A single-quote-only StreamLanguage drives production Lezer highlighting. The fake tooltip checks its anchor and exact tok-string output. Browser hit testing, mount and layout, and the full JavaScript grammar are outside this run."
+          "reason": "A typed offset replaces browser pointer geometry. The fake tooltip checks its anchor and exact tok-string output from Lezer highlighting. Browser hit testing, mount, and layout require a browser host."
         },
         {
           "cases": [

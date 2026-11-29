@@ -1,13 +1,13 @@
 # Pinned language package inventory and LR data
 
-The CodeMirror release oracle defines the 24 official noncore language and
-theme packages, their commits, and their registered Mocha cases. This tool
+The CodeMirror release oracle pins the 22 modern language packages and One
+Dark, their commits, and their registered Mocha cases. This tool
 joins that oracle with the dependency resolutions from its npm lock and the
 tracked paths and source blobs from the corresponding Git commits.
 
 ## Inputs and output
 
-- Inventory every official `lang-*`, `legacy-modes`, and `theme-one-dark` entry
+- Inventory every official `lang-*` and `theme-one-dark` entry
   in oracle order. Require agreement between source package manifests, release
   oracle, and source pins. Include package-local sources, public entry points,
   build scripts, declared dependencies, grammar and generated artifacts, and
@@ -36,7 +36,7 @@ tracked paths and source blobs from the corresponding Git commits.
 - Declare blockers at the granularity of the affected parser or package.
   Distinguish available static records, static records with symbolic runtime
   slots, and implementations with no LR data. Markdown is a handwritten
-  parser, legacy modes are stream state machines, and One Dark is editor
+  parser and One Dark is editor
   theme data. Record the corresponding behavior-bearing inputs for each.
 
 ## Verification
