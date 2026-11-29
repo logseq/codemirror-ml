@@ -11,16 +11,32 @@ module Widget = struct
     line_breaks : int;
     payload : payload option;
     equal_payload : payload -> bool;
+    accepts_payload : payload -> bool;
   }
 
-  let make ?(estimated_height = -1.) ?(line_breaks = 0) payload equal_payload =
-    { identity = ref (); estimated_height; line_breaks; payload; equal_payload }
+  let make ?(estimated_height = -1.) ?(line_breaks = 0) payload equal_payload
+      accepts_payload =
+    {
+      identity = ref ();
+      estimated_height;
+      line_breaks;
+      payload;
+      equal_payload;
+      accepts_payload;
+    }
 
   let create ?estimated_height ?line_breaks () =
-    make ?estimated_height ?line_breaks None (fun _ -> false)
+    make ?estimated_height ?line_breaks None (fun _ -> false) (fun _ -> false)
 
   let estimated_height t = t.estimated_height
   let line_breaks t = t.line_breaks
+
+  let same_family a b =
+    a.identity == b.identity
+    ||
+    match b.payload with
+    | Some payload -> a.accepts_payload payload
+    | None -> false
 
   let equal a b =
     a.identity == b.identity
@@ -40,9 +56,9 @@ module Widget = struct
     type payload += Content of Content.t
 
     let create ?estimated_height ?line_breaks content =
-      make ?estimated_height ?line_breaks (Some (Content content)) (function
-        | Content other -> Content.equal content other
-        | _ -> false)
+      make ?estimated_height ?line_breaks (Some (Content content))
+        (function Content other -> Content.equal content other | _ -> false)
+        (function Content _ -> true | _ -> false)
 
     let content t =
       match t.payload with Some (Content content) -> Some content | _ -> None
@@ -271,9 +287,13 @@ let compare_end a b =
 
 type chunk = { ranges : range array; end_pos : int }
 type layer = chunk array
-type set = layer list
 
-let none = []
+module State = Codemirror_ml_state
+module Range_set = State.Range_set
+
+type set = { render : t Range_set.t; height : layer list Lazy.t }
+
+let none = { render = Range_set.empty; height = lazy [] }
 let chunk_size = 250
 
 type layer_builder = {
@@ -354,7 +374,7 @@ let rec find_layer tree range index =
         find_layer tree range left
     | _ -> find_layer tree range (left + 1)
 
-let set ranges =
+let make_height_set ranges =
   (* Each subtree stores its earliest end. Descending left first finds the
      lowest available layer without rescanning the overlapping layers. *)
   let tree = ref [| None; None |] in
@@ -380,13 +400,7 @@ let set ranges =
     in
     refresh_layers !tree (index / 2)
   in
-  let rec sorted = function
-    | first :: (second :: _ as rest) ->
-        compare_start first second <= 0 && sorted rest
-    | _ -> true
-  in
-  List.iter add
-    (if sorted ranges then ranges else List.stable_sort compare_start ranges);
+  List.iter add ranges;
   let layers = ref [] in
   let capacity = Array.length !tree / 2 in
   for index = capacity + !size - 1 downto capacity do
@@ -397,6 +411,83 @@ let set ranges =
     | None -> assert false
   done;
   !layers
+
+let render_kind = State.Range_value.create_kind ~equal
+
+let render_value value =
+  let map_mode : State.Change_desc.map_mode =
+    match map_mode value with
+    | Track_del -> Track_del
+    | Track_before -> Track_before
+    | Track_after -> Track_after
+  in
+  State.Range_value.create ~kind:render_kind ~start_side:(start_side value)
+    ~end_side:(end_side value) ~map_mode ~point:(is_point value) value
+
+let with_render render =
+  if Range_set.is_empty render then none
+  else
+    let height =
+      lazy
+        (let cursor = Range_set.iter render in
+         let rec collect rev =
+           match Range_set.Cursor.current cursor with
+           | None -> make_height_set (List.rev rev)
+           | Some { State.Range.from; to_; value } ->
+               Range_set.Cursor.next cursor;
+               collect
+                 ({ from; to_; value = State.Range_value.payload value } :: rev)
+         in
+         collect [])
+    in
+    { render; height }
+
+let set ranges =
+  let rec sorted = function
+    | first :: (second :: _ as rest) ->
+        compare_start first second <= 0 && sorted rest
+    | _ -> true
+  in
+  let ranges =
+    if sorted ranges then ranges else List.stable_sort compare_start ranges
+  in
+  let builder = Range_set.Builder.create () in
+  List.iter
+    (fun range ->
+      Range_set.Builder.add builder ~from:range.from ~to_:range.to_
+        (render_value range.value))
+    ranges;
+  let render = Range_set.Builder.finish builder in
+  if ranges = [] then none
+  else
+    let height = make_height_set ranges in
+    { render; height = Lazy.from_val height }
+
+let map set changes =
+  if State.Change_desc.is_empty changes then set
+  else with_render (Range_set.map set.render changes)
+
+let join = function
+  | [] -> none
+  | [ set ] -> set
+  | sets -> with_render (Range_set.join (List.map (fun set -> set.render) sets))
+
+let iter_render_spans sets ~from ~to_ ~span ~point =
+  check_offsets "Decoration.iter_render_spans" ~from ~to_;
+  let active values = List.map State.Range_value.payload values in
+  Range_set.spans
+    (List.map (fun set -> set.render) sets)
+    ~from ~to_
+    {
+      span =
+        (fun from to_ marks open_start ->
+          span ~from ~to_ ~marks:(active marks) ~open_start);
+      point =
+        (fun from to_ value marks open_start rank ->
+          point ~from ~to_
+            (State.Range_value.payload value)
+            ~marks:(active marks) ~open_start ~rank);
+    }
 
 type layer_cursor = {
   chunks : chunk array;
@@ -630,7 +721,9 @@ let forward cursor pos side =
 
 let iter_height_spans sets ~from ~to_ ~span ~point =
   check_offsets "Decoration.iter_height_spans" ~from ~to_;
-  let cursor = start_cursor sets from in
+  let cursor =
+    start_cursor (List.map (fun set -> Lazy.force set.height) sets) from
+  in
   let rec emit pos after_point =
     match current_point cursor with
     | None -> if pos < to_ then span ~from:pos ~to_
