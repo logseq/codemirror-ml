@@ -1,0 +1,12 @@
+(library
+ (name codemirror_ml_lang_go)
+ (public_name codemirror-ml.lang-go)
+ (modes native byte melange)
+ (libraries
+  codemirror-ml.autocomplete
+  codemirror-ml.language
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_go
+  codemirror-ml.lezer_lr
+  codemirror-ml.state)
+ (private_modules complete go snippets))

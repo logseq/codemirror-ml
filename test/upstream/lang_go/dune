@@ -1,0 +1,33 @@
+(test
+ (name go_cases)
+ (package codemirror-ml)
+ (modes native)
+ (modules go_cases)
+ (libraries
+  codemirror-ml.lang-go
+  codemirror-ml.language
+  codemirror-ml.state
+  codemirror-ml.autocomplete))
+
+(alias
+ (name native-tests)
+ (deps (alias runtest)))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (module_systems commonjs)
+ (modules go_cases)
+ (libraries
+  codemirror-ml.lang-go
+  codemirror-ml.language
+  codemirror-ml.state
+  codemirror-ml.autocomplete
+  codemirror-ml.language_clock_melange
+  codemirror-ml.weak_identity_map_melange))
+
+(rule
+ (alias melange-tests)
+ (deps (alias melange-compile))
+ (action
+  (run node %{dep:output/test/upstream/lang_go/go_cases.js})))
