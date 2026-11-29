@@ -1,0 +1,102 @@
+open Codemirror_ml_legacy_modes
+open Legacy_fixture
+module S = Simple_mode
+
+let ascii_uppercase text =
+  String.init (Mode.Text.length text) (fun index ->
+      Char.uppercase_ascii (Char.chr (Mode.Text.get text index)))
+
+let test_simple_mode () =
+  let open S in
+  let r ?flags ?token ?sol ?transition ?indent ?dedent ?dedent_if_line_start
+      source =
+    rule ~regexp:(regexp ?flags source) ?token ?sol ?transition ?indent ?dedent
+      ?dedent_if_line_start ()
+  in
+  let sample =
+    simple_mode_exn ~name:"sample" ~merge_tokens:false
+      ~dont_indent_states:[ "quoted" ]
+      ~start:
+        [
+          r ~flags:"i" ~token:(Style "keyword.modifier") ~sol:true ~indent:true
+            "OPEN";
+          r ~token:(Style "bracket") ~transition:(Push "quoted") {|\{\{|};
+          r ~token:(Style "bracket") ~dedent:true ~transition:(Next "aux")
+            {|\s*\}|};
+          r ~token:(Style "operator") ~dedent:true ~dedent_if_line_start:false
+            "!";
+          r
+            ~token:
+              (Compute
+                 (fun m ->
+                   let word = ascii_uppercase (Option.get m.captures.(2)) in
+                   Names [ Some word; Some "unused" ]))
+            {|(@)([a-z]+)()|};
+          r
+            ~token:
+              (Captures
+                 [ Some "definition.local"; None; Some "punctuation.special" ])
+            {|([A-Z])()(\.)|};
+          r ~flags:"s" ~token:(Style "string") "a.b";
+          r
+            ~token:(Captures [ Some "one"; Some "two"; Some "three" ])
+            "(a)?(b)(c)?";
+          r ~token:(Style "positive") {|(?<!x)\+|};
+          r ~transition:(Next "aux") "(?=BL)";
+          r ~flags:"u" ~token:(Style "plain") ".";
+        ]
+      [
+        ( "quoted",
+          [
+            r ~token:(Style "bracket") ~transition:Pop {|\}\}|};
+            r ~token:(Style "string") "[^}]+";
+          ] );
+        ( "aux",
+          [
+            r ~token:(Style "atom") ~transition:(Next "start") "BL";
+            r ~token:(Style "label") "z";
+            rule ~transition:(Next "start") ();
+          ] );
+      ]
+  in
+  check_lines "simple_mode" sample Simple_mode_golden.lines;
+  if sample.name <> "sample" || sample.merge_tokens then
+    failwith "simple mode metadata";
+  let state = sample.start_state 2 in
+  ignore (read_line "simple mode open" sample state (Mode.text "\tOpen"));
+  ignore (read_line "simple mode push" sample state (Mode.text "{{"));
+  let copy = sample.copy_state state in
+  ignore (read_line "simple mode copy pop" sample copy (Mode.text "}}"));
+  if sample.indent state Mode.Text.empty ~unit_width:2 <> None then
+    failwith "copy leaked its state transition";
+  let stream = make_stream (Mode.text "@one") in
+  let state = sample.start_state 2 in
+  if sample.token stream state <> Some "ONE" then
+    failwith "first computed style";
+  let copy = sample.copy_state state in
+  if sample.token stream copy <> None || Stream.pos stream <> 4 then
+    failwith "deferred computed style";
+  let raised =
+    try
+      ignore (sample.token stream state);
+      false
+    with Invalid_argument _ -> true
+  in
+  if not raised then failwith "pending capture queue should be shared";
+  let expected = Error (Undefined_state "missing") in
+  if simple_mode ~start:[ rule ~transition:(Push "missing") () ] [] <> expected
+  then failwith "undefined mode state";
+  (match simple_mode ~start:[ r "(" ] [] with
+  | Error (Invalid_regexp ("(", _)) -> ()
+  | _ -> failwith "invalid mode expression");
+  let state = sample.start_state 2 in
+  let lone = Result.get_ok (Mode.Text.of_code_units [| 0xd800; 0x2b |]) in
+  if
+    read_line "simple mode lone surrogate" sample state lone
+    <> [ (0, 1, Some "plain"); (1, 2, Some "positive") ]
+  then failwith "lone UTF-16 code unit"
+
+let () =
+  test_simple_mode ();
+  Printf.printf "legacy simple mode: %d pinned lines\n"
+    (List.length Simple_mode_golden.lines)
