@@ -93,7 +93,7 @@ implementation slices and their recorded runs.
 | autocomplete | 0 | 0 | 1 | 0 |
 | lint | 0 | 7 | 0 | 0 |
 | collab | 0 | 8 | 15 | 1 |
-| merge | 0 | 17 | 0 | 14 |
+| merge | 14 | 17 | 0 | 0 |
 | lsp-client | 0 | 0 | 13 | 14 |
 | lang-javascript | 0 | 0 | 0 | 22 |
 | lang-python | 0 | 0 | 0 | 16 |
@@ -105,7 +105,7 @@ implementation slices and their recorded runs.
 | lang-liquid | 0 | 0 | 0 | 26 |
 | lang-less | 0 | 0 | 0 | 21 |
 | lang-jinja | 0 | 0 | 0 | 37 |
-| **Total** | 352 | 106 | 170 | 571 |
+| **Total** | 366 | 106 | 170 | 557 |
 
 <!-- END GENERATED OCAML CASE COVERAGE -->
 
