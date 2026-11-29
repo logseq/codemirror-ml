@@ -543,9 +543,9 @@ let java =
       "Program(SwitchStatement(switch,ParenthesizedExpression(\"(\",Identifier,\")\"),SwitchBlock(\"{\",SwitchLabel(case,IntegerLiteral,\",\",IntegerLiteral),\":\",BreakStatement(break,\";\"),SwitchLabel(default),\":\",BreakStatement(break,\";\"),\"}\")))",
       "0:64 0:64 0:6 7:14 7:8 8:13 13:14 15:64 15:16 19:28 19:23 24:25 25:26 27:28 28:29 34:40 34:39 39:40 43:50 43:50 50:51 56:62 56:61 61:62 63:64"));
     ("test/text-block-crlf.txt / CRLF text block",
-     ("class C { String value = \"\"\"\010text\010\"\"\"; }", true,
+     ("class C { String value = \"\"\"\013\010text\013\010\"\"\"; }", true,
       "Program(ClassDeclaration(class,Definition,ClassBody(\"{\",FieldDeclaration(TypeName,VariableDeclarator(Definition,AssignOp,TextBlock),\";\"),\"}\")))",
-      "0:40 0:40 0:5 6:7 8:40 8:9 10:38 10:16 17:37 17:22 23:24 25:37 37:38 39:40"));
+      "0:42 0:42 0:5 6:7 8:42 8:9 10:40 10:16 17:39 17:22 23:24 25:39 39:40 41:42"));
     ("test/types.txt / integral types",
      ("class Beyonce {\010  int formation() {\010    int x;\010    byte x;\010    short x;\010    long x;\010    char x;\010  }\010}", true,
       "Program(ClassDeclaration(class,Definition,ClassBody(\"{\",MethodDeclaration(PrimitiveType,Definition,FormalParameters(\"(\",\")\"),Block(\"{\",LocalVariableDeclaration(PrimitiveType,VariableDeclarator(Definition),\";\"),LocalVariableDeclaration(PrimitiveType,VariableDeclarator(Definition),\";\"),LocalVariableDeclaration(PrimitiveType,VariableDeclarator(Definition),\";\"),LocalVariableDeclaration(PrimitiveType,VariableDeclarator(Definition),\";\"),LocalVariableDeclaration(PrimitiveType,VariableDeclarator(Definition),\";\"),\"}\")),\"}\")))",

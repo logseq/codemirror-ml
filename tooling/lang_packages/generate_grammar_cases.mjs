@@ -25,11 +25,25 @@ for (const name of ["@lezer/generator", "@lezer/lr", "@lezer/common", "@lezer/js
 
 const {fileTests} = requireOracle("@lezer/generator/test");
 
-function source(pkg, file) {
+function git(pkg, args) {
   const name = pkg.npm_package.split("/")[1];
-  const bytes = execFileSync("git", ["-C", resolve(sources, name), "show", pkg.commit + ":" + file.path]);
+  return execFileSync("git", ["-C", resolve(sources, name), ...args]);
+}
+
+function source(pkg, file) {
+  const bytes = git(pkg, ["show", pkg.commit + ":" + file.path]);
   assert.equal(createHash("sha256").update(bytes).digest("hex"), file.sha256, pkg.npm_package + "/" + file.path);
   return bytes.toString("utf8");
+}
+
+function testSource(pkg, file) {
+  const text = source(pkg, file);
+  // The upstream runner reads checked-out fixtures, including Java's CRLF
+  // text blocks. Keep the hash check on the original Git blob.
+  const [, , eol] = git(pkg, [
+    "check-attr", "--source=" + pkg.commit, "-z", "eol", "--", file.path
+  ]).toString("utf8").split("\0");
+  return eol === "crlf" ? text.replace(/\r?\n/g, "\r\n") : text;
 }
 
 function upstreamCases(name) {
@@ -38,7 +52,7 @@ function upstreamCases(name) {
   const samples = pkg.upstream_test_sources.filter(file => file.path.endsWith(".txt"));
   const runner = pkg.upstream_test_sources.find(file => file.path === "test/test-" + name + ".js");
   assert.match(source(pkg, runner), /\bfileTests\b/);
-  return samples.flatMap(file => fileTests(source(pkg, file), file.path).map(test => {
+  return samples.flatMap(file => fileTests(testSource(pkg, file), file.path).map(test => {
     test.run(parser);
     assert.equal(test.config, null, "Unexpected upstream parser configuration in " + file.path);
     const tree = parser.configure({strict: test.strict}).parse(test.text);
