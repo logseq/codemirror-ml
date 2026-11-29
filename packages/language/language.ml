@@ -146,7 +146,6 @@ module Data = struct
 
   let key = State.Typed_key.create
   let word_chars = Values.word_chars
-
   let empty = []
 
   let set key value data =
@@ -175,7 +174,8 @@ end
 type data_facet = (Data.t, Data.t list) State.Facet.t
 
 let define_language_facet ?base () =
-  State.Facet.define ~combine:(Data.combine ?base) ~compare:(List.equal ( == )) ()
+  State.Facet.define ~combine:(Data.combine ?base) ~compare:(List.equal ( == ))
+    ()
 
 let language_data_prop = Node_prop.create ()
 
@@ -211,7 +211,9 @@ let parse_clock =
 
 let init active state =
   let language = Option.get (State.Editor_state.facet state active) in
-  let upto = min initial_viewport (State.Text.length (State.Editor_state.doc state)) in
+  let upto =
+    min initial_viewport (State.Text.length (State.Editor_state.doc state))
+  in
   let clock_ms = State.Editor_state.facet state parse_clock in
   let context =
     Parse_context.create ~clock_ms language.parser state
@@ -223,23 +225,28 @@ let init active state =
 
 let apply value tr =
   let context = value.context in
-  if not (State.Transaction.doc_changed tr) && value.tree == Parse_context.tree context
+  if
+    (not (State.Transaction.doc_changed tr))
+    && value.tree == Parse_context.tree context
   then value
   else
     let changes = State.Transaction.changes tr in
     let next =
-      Parse_context.changes context (State.Change_set.desc changes)
+      Parse_context.changes context
+        (State.Change_set.desc changes)
         (State.Transaction.state tr)
     in
     let length =
-      State.Text.length (State.Editor_state.doc (State.Transaction.start_state tr))
+      State.Text.length
+        (State.Editor_state.doc (State.Transaction.start_state tr))
     in
     let upto =
       if Parse_context.tree_length context = length then None
       else
         Some
           (max
-             (State.Change_set.map_pos changes (Parse_context.tree_length context))
+             (State.Change_set.map_pos changes
+                (Parse_context.tree_length context))
              (Parse_context.viewport next).to_)
     in
     if not (Parse_context.work_for ?upto next ~timeout_ms:apply_budget_ms) then
@@ -258,13 +265,15 @@ let language, language_state =
     in
     let update value tr =
       match
-        List.find_map (State.State_effect.get set_state)
+        List.find_map
+          (State.State_effect.get set_state)
           (State.Transaction.effects tr)
       with
       | Some value -> value
       | None ->
           let next = State.Transaction.state tr in
-          if same_language (State.Transaction.start_state tr) next then apply value tr
+          if same_language (State.Transaction.start_state tr) next then
+            apply value tr
           else init active next
     in
     let state = State.State_field.define ~create:(init active) ~update () in
@@ -274,15 +283,16 @@ let language, language_state =
   let active =
     State.Facet.define
       ~combine:(function [] -> None | first :: _ -> Some first)
-      ~compare:(Option.equal ( == ))
-      ~enables ()
+      ~compare:(Option.equal ( == )) ~enables ()
   in
   (active, Option.get !field)
 
 let language_state_opt state = State.Editor_state.field_opt state language_state
 
 let syntax_tree state =
-  match language_state_opt state with Some field -> field.tree | None -> Tree.empty
+  match language_state_opt state with
+  | Some field -> field.tree
+  | None -> Tree.empty
 
 let parse_context state =
   Option.map (fun field -> field.context) (language_state_opt state)
@@ -292,9 +302,11 @@ let ensure_syntax_tree ?(timeout_ms = 50.) state upto =
   | None -> None
   | Some context ->
       let previous = Parse_context.viewport context in
-      ignore (Parse_context.update_viewport context (Range.make ~from:0 ~to_:upto));
+      ignore
+        (Parse_context.update_viewport context (Range.make ~from:0 ~to_:upto));
       Fun.protect
-        ~finally:(fun () -> ignore (Parse_context.update_viewport context previous))
+        ~finally:(fun () ->
+          ignore (Parse_context.update_viewport context previous))
         (fun () ->
           if
             Parse_context.is_done context upto
@@ -333,7 +345,9 @@ let top_node_at state pos side =
   | Some lang when not lang.allows_nesting -> top
   | _ ->
       let rec search top node =
-        let top = if Node_type.is_top (Node.node_type node) then node else top in
+        let top =
+          if Node_type.is_top (Node.node_type node) then node else top
+        in
         match Node.enter node pos ~side ~mode:top_search_mode with
         | Some child -> search top child
         | None -> top
@@ -346,20 +360,25 @@ let data_at state pos side =
   let top = top_node_at state pos side in
   match Node.prop top language_data_prop with
   | None -> []
-  | Some facet ->
+  | Some facet -> (
       let base = State.Editor_state.facet state facet in
-      (match Node.prop top sublanguage_prop with
+      match Node.prop top sublanguage_prop with
       | None | Some [] -> base
-      | Some sublanguages ->
+      | Some sublanguages -> (
           let inner = Node.resolve ~side top (pos - Node.from top) in
-          (match List.find_opt (fun sub -> sub.test inner state) sublanguages with
+          match
+            List.find_opt (fun sub -> sub.test inner state) sublanguages
+          with
           | None -> base
-          | Some sub ->
+          | Some sub -> (
               let data = State.Editor_state.facet state sub.facet in
-              match sub.kind with Replace -> data | Extend -> data @ base))
+              match sub.kind with Replace -> data | Extend -> data @ base)))
 
-let create ?(name = "") ?(extra_extensions = []) ?(allows_nesting = true) data parser =
-  let data_provider = State.Facet.of_ State.Editor_state.language_data data_at in
+let create ?(name = "") ?(extra_extensions = []) ?(allows_nesting = true) data
+    parser =
+  let data_provider =
+    State.Facet.of_ State.Editor_state.language_data data_at
+  in
   let rec self =
     {
       data;
@@ -380,36 +399,46 @@ let name lang = lang.name
 let extension lang = Lazy.force lang.extension
 let allows_nesting lang = lang.allows_nesting
 
-let is_active_at ?(side = State.Editor_state.Language_data.Before) lang state pos =
+let is_active_at ?(side = State.Editor_state.Language_data.Before) lang state
+    pos =
   let top = top_node_at state pos (tree_side side) in
-  Option.exists (fun facet -> facet == lang.data)
+  Option.exists
+    (fun facet -> facet == lang.data)
     (Tree.Syntax_node.prop top language_data_prop)
 
 let find_regions lang state =
   match State.Editor_state.facet state language with
   | Some active when active.data == lang.data ->
-      [ Range.make ~from:0 ~to_:(State.Text.length (State.Editor_state.doc state)) ]
+      [
+        Range.make ~from:0
+          ~to_:(State.Text.length (State.Editor_state.doc state));
+      ]
   | None | Some { allows_nesting = false; _ } -> []
   | Some _ ->
       let has_data tree =
-        Option.exists (fun facet -> facet == lang.data) (Tree.prop tree language_data_prop)
+        Option.exists
+          (fun facet -> facet == lang.data)
+          (Tree.prop tree language_data_prop)
       in
       let rec explore regions tree from =
         if has_data tree then
           Range.make ~from ~to_:(from + Tree.length tree) :: regions
         else
           match Tree.prop tree Tree.mounted with
-          | Some mount when has_data mount.tree ->
-              (match mount.overlay with
-              | None -> Range.make ~from ~to_:(from + Tree.length tree) :: regions
+          | Some mount when has_data mount.tree -> (
+              match mount.overlay with
+              | None ->
+                  Range.make ~from ~to_:(from + Tree.length tree) :: regions
               | Some ranges ->
                   List.fold_left
                     (fun regions (r : Range.t) ->
-                      Range.make ~from:(r.from + from) ~to_:(r.to_ + from) :: regions)
+                      Range.make ~from:(r.from + from) ~to_:(r.to_ + from)
+                      :: regions)
                     regions ranges)
           | Some { overlay = Some (first :: _); tree = mounted; _ } ->
               let nested = explore regions mounted (first.from + from) in
-              if nested != regions then nested else explore_children regions tree from
+              if nested != regions then nested
+              else explore_children regions tree from
           | _ -> explore_children regions tree from
       and explore_children regions tree from =
         let rec visit regions i =
@@ -429,10 +458,19 @@ let find_regions lang state =
 
 module Support = struct
   type language = t
-  type t = { language : language; support : State.Extension.t; extension : State.Extension.t }
+
+  type t = {
+    language : language;
+    support : State.Extension.t;
+    extension : State.Extension.t;
+  }
 
   let create ?(support = State.Extension.empty) language =
-    { language; support; extension = State.Extension.group [ extension language; support ] }
+    {
+      language;
+      support;
+      extension = State.Extension.group [ extension language; support ];
+    }
 
   let language bundle = bundle.language
   let support bundle = bundle.support
@@ -455,21 +493,25 @@ module Lr_language (Lr : Lr_parser) = struct
 
   let create_from_data ?name data parser =
     {
-      language = create ?name ~allows_nesting:(Lr.has_wrappers parser) data (Lr.as_parser parser);
+      language =
+        create ?name ~allows_nesting:(Lr.has_wrappers parser) data
+          (Lr.as_parser parser);
       parser;
     }
 
   let define ?name ?language_data parser =
     let data = define_language_facet ?base:language_data () in
     let source =
-      Node_prop.add language_data_prop
-        (fun node -> if Node_type.is_top node then Some data else None)
+      Node_prop.add language_data_prop (fun node ->
+          if Node_type.is_top node then Some data else None)
     in
     create_from_data ?name data (Lr.with_props parser [ source ])
 
   let configure ?name:next_name lang config =
     let name =
-      match next_name with Some name when name <> "" -> name | _ -> name lang.language
+      match next_name with
+      | Some name when name <> "" -> name
+      | _ -> name lang.language
     in
     create_from_data ~name lang.language.data (Lr.configure lang.parser config)
 
@@ -490,7 +532,8 @@ module Parse_worker = struct
       min_pause_ms:float ->
       max_pause_ms:float ->
       (idle_deadline option -> unit) ->
-      (unit -> unit);
+      unit ->
+      unit;
     dispatch : State.Transaction.spec -> unit;
     report_error : exn -> unit;
   }
@@ -515,7 +558,7 @@ module Parse_worker = struct
   let max_parse_ahead = 100_000
 
   let rec schedule_work t =
-    if not t.destroyed && Option.is_none t.working then
+    if (not t.destroyed) && Option.is_none t.working then
       let state = t.host.state () in
       match language_state_opt state with
       | None -> ()
@@ -559,12 +602,15 @@ module Parse_worker = struct
               in
               let length = State.Text.length (State.Editor_state.doc state) in
               let viewport_first =
-                Parse_context.tree_length context < vp_to && length - vp_to > 1_000
+                Parse_context.tree_length context < vp_to
+                && length - vp_to > 1_000
               in
               let upto = if viewport_first then vp_to else max_pos in
               let done_ =
                 Parse_context.work ~upto context ~stop:(fun () ->
-                    Option.exists (fun pending -> pending ()) t.host.input_pending
+                    Option.exists
+                      (fun pending -> pending ())
+                      t.host.input_pending
                     || t.host.now_ms () > end_time)
               in
               t.chunk_budget <- t.chunk_budget -. (t.host.now_ms () -. now);
@@ -572,7 +618,8 @@ module Parse_worker = struct
                 Parse_context.take_tree context;
                 t.host.dispatch
                   (State.Transaction.spec
-                     ~effects:[ State.State_effect.of_ set_state (read_tree context) ]
+                     ~effects:
+                       [ State.State_effect.of_ set_state (read_tree context) ]
                      ()));
               if t.chunk_budget > 0. && not (done_ && not viewport_first) then
                 schedule_work t;
@@ -592,16 +639,16 @@ module Parse_worker = struct
           settled := true;
           match !target with
           | None -> ()
-          | Some t ->
+          | Some t -> (
               t.work_scheduled <- t.work_scheduled - 1;
-              (match result with
+              match result with
               | Ok () -> schedule_work t
               | Error error -> t.host.report_error error)
         in
         let subscribe readiness =
           let called = ref false in
           let completed result =
-            if not !called && not !settled then (
+            if (not !called) && not !settled then (
               called := true;
               match result with
               | Error _ -> finish result
@@ -662,5 +709,5 @@ module Parse_worker = struct
       Option.iter (fun cancel -> cancel ()) working)
 
   let is_running t =
-    not t.destroyed && (Option.is_some t.working || t.work_scheduled > 0)
+    (not t.destroyed) && (Option.is_some t.working || t.work_scheduled > 0)
 end

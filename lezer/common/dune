@@ -2,5 +2,5 @@
  (name lezer_common)
  (public_name codemirror-ml.lezer_common)
  (modes native byte melange)
- (libraries weak_identity_map)
+ (libraries codemirror-ml.unicode weak_identity_map)
  (private_modules child_slots node_name))

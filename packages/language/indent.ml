@@ -349,7 +349,11 @@ let get_indentation ?tree context pos =
   let services = Editor_state.facet state indent_service in
   let rec find = function
     | [] ->
-        let tree = match tree with Some provide -> provide () | None -> Language.syntax_tree state in
+        let tree =
+          match tree with
+          | Some provide -> provide ()
+          | None -> Language.syntax_tree state
+        in
         if Tree.length tree >= pos then syntax_indentation context tree pos
         else None
     | service :: rest -> (
@@ -396,10 +400,10 @@ let indent_range ?tree state ~from ~to_ =
       let changes =
         match get_indentation ?tree context line.from with
         | None -> changes
-        | Some indent ->
+        | Some indent -> (
             let length = whitespace_length line.text in
             let indent = if length = Text.length line.text then 0 else indent in
-            (match indentation_change line length (render ~columns:indent) with
+            match indentation_change line length (render ~columns:indent) with
             | None -> changes
             | Some change ->
                 Hashtbl.replace updated line.from indent;
@@ -414,8 +418,11 @@ let dont_indent_beyond = 200
 
 let input_filter tr =
   let unchanged = Editor_state.Transaction tr in
-  if not (Transaction.doc_changed tr)
-     || not (Transaction.is_user_event tr "input.type" || Transaction.is_user_event tr "input.complete")
+  if
+    (not (Transaction.doc_changed tr))
+    || not
+         (Transaction.is_user_event tr "input.type"
+         || Transaction.is_user_event tr "input.complete")
   then unchanged
   else
     let main_head selection = Selection_range.head (Selection.main selection) in
@@ -426,7 +433,7 @@ let input_filter tr =
     in
     match rules with
     | [] -> unchanged
-    | rules ->
+    | rules -> (
         let doc = Transaction.new_doc tr in
         let head = main_head (Transaction.new_selection tr) in
         let line = Doc.line_at doc head in
@@ -444,12 +451,16 @@ let input_filter tr =
                   if line.from = last then collect changes last rest
                   else
                     let change =
-                      Option.bind (get_indentation context line.from) (fun columns ->
-                          indentation_change line (whitespace_length line.text)
+                      Option.bind (get_indentation context line.from)
+                        (fun columns ->
+                          indentation_change line
+                            (whitespace_length line.text)
                             (state_indent_string state ~columns))
                     in
                     let changes =
-                      match change with Some change -> change :: changes | None -> changes
+                      match change with
+                      | Some change -> change :: changes
+                      | None -> changes
                     in
                     collect changes line.from rest
             in
@@ -462,6 +473,6 @@ let input_filter tr =
                     Transaction.as_spec tr;
                     Transaction.spec ~changes:(Change_set.Specs changes)
                       ~sequential:true ();
-                  ]
+                  ])
 
 let indent_on_input () = Facet.of_ Editor_state.transaction_filter input_filter

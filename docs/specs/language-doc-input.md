@@ -26,12 +26,13 @@ history-dependent.
 
 ## Implementation and verification
 
-Keep one state cursor and one converted chunk per input. The cursor advances
+Keep one state cursor and one cached chunk per input. The cursor advances
 from the end of the cached chunk. Repeated requests within that chunk reuse
 its Lezer text, and reads contained by the cache use a constant-time slice.
 Other reads materialize only the requested range and preserve the cursor
-position. The two libraries expose different UTF-16 types, so transfer code
-units losslessly when a new chunk or fallback slice crosses that boundary.
+position. State and Lezer share the immutable UTF-16 type. Contiguous State
+chunks transfer by identity. A logical line backed by several rope segments
+is materialized once when it enters the cache.
 
 Run the same adapter cases in native OCaml and Melange under Node. Cover
 forward and backwards seeks across a branched document, empty lines, EOF,

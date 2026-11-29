@@ -108,7 +108,6 @@ module Data : sig
   *)
 
   val word_chars : Codemirror_ml_state.Utf16.t key
-
   val empty : t
 
   val set : 'a key -> 'a -> t -> t
@@ -124,8 +123,7 @@ module Data : sig
   (** Read every supplied value for a key, in contribution order. *)
 end
 
-type data_facet =
-  (Data.t, Data.t list) Codemirror_ml_state.Facet.t
+type data_facet = (Data.t, Data.t list) Codemirror_ml_state.Facet.t
 
 val define_language_facet : ?base:Data.t -> unit -> data_facet
 (** The optional base contribution follows all configured inputs. *)
@@ -147,7 +145,8 @@ type sublanguage = {
 
 val sublanguage_prop :
   (Lezer_common.Node_prop.type_scope, sublanguage list) Lezer_common.Node_prop.t
-(** The first matching rule for a language's top node supplies sublanguage data. *)
+(** The first matching rule for a language's top node supplies sublanguage data.
+*)
 
 type t
 
@@ -170,8 +169,7 @@ val allows_nesting : t -> bool
 val language : (t, t option) Codemirror_ml_state.Facet.t
 (** The first language in precedence order determines the active parser. *)
 
-val parse_clock :
-  (unit -> float, unit -> float) Codemirror_ml_state.Facet.t
+val parse_clock : (unit -> float, unit -> float) Codemirror_ml_state.Facet.t
 (** Optional host clock in milliseconds for synchronous parse budgets. The
     default follows the wall clock on native and JavaScript. *)
 
@@ -187,13 +185,11 @@ val is_active_at :
 val find_regions :
   t -> Codemirror_ml_state.Editor_state.t -> Lezer_common.Range.t list
 
-val syntax_tree :
-  Codemirror_ml_state.Editor_state.t -> Lezer_common.Tree.t
+val syntax_tree : Codemirror_ml_state.Editor_state.t -> Lezer_common.Tree.t
 (** The immutable tree snapshot published by this editor state. Returns the
     empty tree when no language is installed. *)
 
-val parse_context :
-  Codemirror_ml_state.Editor_state.t -> Parse_context.t option
+val parse_context : Codemirror_ml_state.Editor_state.t -> Parse_context.t option
 (** The mutable parse context for parser or editor-host integration. *)
 
 val ensure_syntax_tree :
@@ -213,8 +209,8 @@ val force_parsing :
   Codemirror_ml_state.Editor_state.t ->
   int ->
   bool
-(** Attempt to advance through a position using a default budget of 100 ms,
-    and dispatch a transaction when the result differs from the published tree. *)
+(** Attempt to advance through a position using a default budget of 100 ms, and
+    dispatch a transaction when the result differs from the published tree. *)
 
 module Support : sig
   type language = t
@@ -260,14 +256,15 @@ module Parse_worker : sig
       min_pause_ms:float ->
       max_pause_ms:float ->
       (idle_deadline option -> unit) ->
-      (unit -> unit);
+      unit ->
+      unit;
     dispatch : Codemirror_ml_state.Transaction.spec -> unit;
     report_error : exn -> unit;
   }
   (** A serialized editor event loop. [schedule_idle] invokes its callback
-      asynchronously at most once unless cancelled first. A host without an
-      idle callback can use a timer at [max_pause_ms] and pass [None].
-      [dispatch] applies a transaction to the current editor state synchronously. *)
+      asynchronously at most once unless cancelled first. A host without an idle
+      callback can use a timer at [max_pause_ms] and pass [None]. [dispatch]
+      applies a transaction to the current editor state synchronously. *)
 
   val create : host -> t
   val update : t -> doc_changed:bool -> selection_set:bool -> unit

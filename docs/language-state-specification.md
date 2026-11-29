@@ -39,7 +39,8 @@ compiles for native OCaml and Melange.
   use the upstream 20 ms budget; the default ensure budget is 50 ms. The
   document input observes physical line breaks as LF and preserves UTF-16
   code units. It reads the editor's persistent text without flattening the
-  document.
+  document. The editor, Lezer input, and stream tokenizer share the immutable
+  UTF-16 type so parser input chunks and slices can use the editor's storage.
 - The worker receives a clock, idle scheduler, input-pending check where
   available, viewport, focus state and transaction dispatch through host
   callbacks. Idle work follows the pinned chunk, slice, viewport and
@@ -59,6 +60,14 @@ compiles for native OCaml and Melange.
 - Fold effects and persistent fold ranges use State and Lezer Common. Their
   transaction mapping and JSON shape are available without a UI. Placeholder
   widgets, gutter interaction and line-block commands need the view host.
+
+## Package composition
+
+`Codemirror_ml_language` exposes `Language`, `Parse_context`,
+`Doc_input`, `Indent`, `Fold`, `Stream_parser`, and the integrated
+`Highlight` module. The native clock is selected by default. A Melange
+application includes `codemirror-ml.language_clock_melange` and
+`codemirror-ml.weak_identity_map_melange` in its `melange.emit` libraries.
 
 ## Verification
 

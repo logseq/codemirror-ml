@@ -43,7 +43,6 @@ let tree t = t.tree
 let tree_length t = t.tree_length
 let fragments t = t.fragments
 let viewport t = t.viewport
-
 let current_key = Domain.DLS.new_key (fun () -> None)
 let current () = Domain.DLS.get current_key
 
@@ -130,7 +129,9 @@ let work_with ?upto t ~make_stop =
                 let next = start () in
                 if stop () then false else advance next
         in
-        let parse = match t.parse with Some parse -> parse | None -> start () in
+        let parse =
+          match t.parse with Some parse -> parse | None -> start ()
+        in
         if target < t.doc_length then stop_at parse target;
         advance parse)
 
@@ -143,33 +144,35 @@ let work_for ?upto t ~timeout_ms =
 
 let changes t changes state =
   let module Change = State.Change_desc in
-  let fragments = t.fragments and tree = t.tree and tree_length = t.tree_length in
+  let fragments = t.fragments
+  and tree = t.tree
+  and tree_length = t.tree_length in
   take_tree t;
   let next = create ~clock_ms:t.clock_ms t.parser state ~viewport:t.viewport in
   next.readiness <- t.readiness;
-  if Change.is_empty changes then (
-    next.fragments <- fragments;
-    next.tree <- tree;
-    next.tree_length <- tree_length;
-    next.skipped <- t.skipped)
-  else (
-    let changed_ranges = ref [] in
-    Change.iter_changed_ranges changes (fun from_a to_a from_b to_b ->
-        changed_ranges :=
-          { Fragment.from_a; to_a; from_b; to_b } :: !changed_ranges);
-    next.fragments <-
-      Fragment.apply_changes fragments (List.rev !changed_ranges);
-    next.viewport <-
-      Range.make
-        ~from:(Change.map_pos changes ~assoc:(-1) t.viewport.from)
-        ~to_:(Change.map_pos changes ~assoc:1 t.viewport.to_);
-    next.skipped <-
-      List.filter_map
-        (fun (range : Range.t) ->
-          let from = Change.map_pos changes ~assoc:1 range.from in
-          let to_ = Change.map_pos changes ~assoc:(-1) range.to_ in
-          if from < to_ then Some (Range.make ~from ~to_) else None)
-        t.skipped);
+  (if Change.is_empty changes then (
+     next.fragments <- fragments;
+     next.tree <- tree;
+     next.tree_length <- tree_length;
+     next.skipped <- t.skipped)
+   else
+     let changed_ranges = ref [] in
+     Change.iter_changed_ranges changes (fun from_a to_a from_b to_b ->
+         changed_ranges :=
+           { Fragment.from_a; to_a; from_b; to_b } :: !changed_ranges);
+     next.fragments <-
+       Fragment.apply_changes fragments (List.rev !changed_ranges);
+     next.viewport <-
+       Range.make
+         ~from:(Change.map_pos changes ~assoc:(-1) t.viewport.from)
+         ~to_:(Change.map_pos changes ~assoc:1 t.viewport.to_);
+     next.skipped <-
+       List.filter_map
+         (fun (range : Range.t) ->
+           let from = Change.map_pos changes ~assoc:1 range.from in
+           let to_ = Change.map_pos changes ~assoc:(-1) range.to_ in
+           if from < to_ then Some (Range.make ~from ~to_) else None)
+         t.skipped);
   next
 
 let reset t =
@@ -202,19 +205,26 @@ let skipping_parser ?until () =
         match ranges with
         | (first : Range.t) :: rest ->
             ( first.from,
-              List.fold_left (fun _ (range : Range.t) -> range.to_) first.to_ rest )
+              List.fold_left
+                (fun _ (range : Range.t) -> range.to_)
+                first.to_ rest )
         | [] -> (0, 0)
       in
       let pos = ref from in
-      Partial_parse.create ~parsed_pos:(fun () -> !pos) ~stop_at:(fun _ -> ())
+      Partial_parse.create
+        ~parsed_pos:(fun () -> !pos)
+        ~stop_at:(fun _ -> ())
         ~advance:(fun () ->
           (match current () with
           | Some t ->
               t.temp_skipped <- List.rev_append ranges t.temp_skipped;
-              Option.iter (fun ready -> t.readiness <- ready :: t.readiness) until
+              Option.iter
+                (fun ready -> t.readiness <- ready :: t.readiness)
+                until
           | None -> ());
           pos := to_;
-          Partial_parse.Done (Tree.make Node_type.none [||] ~length:(to_ - from))))
+          Partial_parse.Done
+            (Tree.make Node_type.none [||] ~length:(to_ - from))))
 
 let take_readiness t =
   let pending = t.readiness in
