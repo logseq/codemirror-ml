@@ -208,6 +208,20 @@ let capture t text finish =
 let clipboard_data t event =
   if t.broken_clipboard then None else Input.clipboard_data event
 
+external transfer_types : Input.transfer -> string array = "types" [@@mel.get]
+
+let paste_payload event : Clipboard.paste_payload =
+  match Input.clipboard_data event with
+  | None -> Clipboard_unavailable
+  | Some data ->
+      let types = transfer_types data in
+      let read mime =
+        if Array.exists (String.equal mime) types then
+          Some (to_state (Input.get_data data ~mime))
+        else None
+      in
+      Clipboard_data { plain = read "text/plain"; uri_list = read "text/uri-list" }
+
 let owns_selection t =
   try
     Option.fold ~none:false
@@ -238,28 +252,30 @@ let copy_or_cut action t event =
 let copy = copy_or_cut Clipboard.Copy
 let cut = copy_or_cut Clipboard.Cut
 
+let paste_data t (payload : Clipboard.paste_payload) =
+  if not (live t) then false
+  else
+    let payload = if t.broken_clipboard then Clipboard.Clipboard_unavailable else payload in
+    match Clipboard.paste (state t) ~marker:!marker payload with
+    | Paste_consumed -> true
+    | Pasted transaction ->
+        dispatch t transaction;
+        true
+    | Capture_paste ->
+        capture t None (fun raw ->
+            dispatch t
+              (Clipboard.complete_paste (state t) ~marker:!marker (to_state raw)));
+        false
+
 let paste t event =
   if not (live t) then false
   else if State.Editor_state.read_only (state t) then true
   else (
     t.flush ();
-    if not (live t) then true
-    else
-      let insert raw =
-        dispatch t
-          (Clipboard.complete_paste (state t) ~marker:!marker (to_state raw))
-      in
-      match clipboard_data t event with
-      | Some data ->
-          let plain = Input.get_data data ~mime:"text/plain" in
-          insert
-            (if Utf16.length plain = 0 then
-               Input.get_data data ~mime:"text/uri-list"
-             else plain);
-          true
-      | None ->
-          capture t None insert;
-          false)
+    if live t then
+      paste_data t
+        (if t.broken_clipboard then Clipboard_unavailable else paste_payload event)
+    else true)
 
 let dragstart t event =
   if live t then (

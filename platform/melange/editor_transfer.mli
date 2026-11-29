@@ -27,6 +27,11 @@ val drag_moves_selection :
 
 val copy : t -> [ `Clipboard ] Input.event -> bool
 val cut : t -> [ `Clipboard ] Input.event -> bool
+val paste_payload : [ `Clipboard ] Input.event -> Codemirror_ml_view.Clipboard.paste_payload
+
+val paste_data : t -> Codemirror_ml_view.Clipboard.paste_payload -> bool
+(** Apply a declined paste event using the state after pending edits were flushed. *)
+
 val paste : t -> [ `Clipboard ] Input.event -> bool
 val dragstart : t -> [ `Drag ] Input.event -> bool
 val dragend : t -> [ `Drag ] Input.event -> bool

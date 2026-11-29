@@ -27,3 +27,7 @@ val pointer_move : pointer key
 val pointer_leave : pointer key
 val before_input : Codemirror_ml_state.Utf16.t key
 (** Plain text insertion requested by the host before committed input. *)
+
+val paste : Clipboard.paste_payload key
+(** Raw clipboard content on the cancelable ["paste"] event, before the
+    editor applies clipboard filters or default paste behavior. *)

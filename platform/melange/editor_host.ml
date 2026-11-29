@@ -234,6 +234,8 @@ let add_shared_event keys event = function
       Option.iter (fun data ->
           Event.add Event.before_input (U.of_code_units (Utf16.to_code_units data)) event)
         (Input.input_data raw)
+  | Clipboard raw when Event.name event = "paste" ->
+      Event.add Event.paste (Editor_transfer.paste_payload raw) event
   | _ -> ()
 
 let overlay_box r : Overlay.box =
@@ -432,7 +434,7 @@ let bind_overlays ~root ~editor ~scroller ~content ~caret_rect ~keys ~on_blur =
 type input_events = {
   names : string list;
   before : E.t -> string -> event -> bool;
-  handle : E.t -> string -> event -> bool;
+  handle : E.t -> string -> Event.t -> event -> bool;
   defer_selection : unit -> bool;
   pointer_active : E.t -> bool;
   same_selection : Range.t -> Selection.snapshot -> bool;
@@ -533,7 +535,7 @@ let bind_host ~root ~editor ~scroller ~content ?input_events ?nonce
             not (Input.default_prevented raw)
             && not (Event.propagation_stopped event)
             && Option.fold ~none:false
-                 ~some:(fun input -> input.handle view name payload)
+                 ~some:(fun input -> input.handle view name event payload)
                  input_events
           then Input.prevent_default raw
   in
@@ -1715,6 +1717,11 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce
     | Plain _ when name = "contextmenu" ->
         Option.iter Editor_mobile.end_selection !mobile;
         true
+    | Clipboard raw when name = "paste" ->
+        if not (Input.default_prevented raw)
+           && not (State.Editor_state.read_only (E.state view))
+        then force_flush view;
+        true
     | _ -> true
   in
   let with_transfer callback raw =
@@ -1722,7 +1729,7 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce
       ~some:(fun transfer -> callback transfer raw)
       !transfer
   in
-  let handle view name = function
+  let handle view name event = function
     | Text_input raw when name = "beforeinput" ->
         if not (Input.is_composing raw) then end_composition view;
         let kind = Input.input_type raw in
@@ -1806,8 +1813,11 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce
     | Touch _ when name = "touchcancel" -> run_pointer view Pointer.Touch_cancel
     | Clipboard raw when name = "copy" -> with_transfer Editor_transfer.copy raw
     | Clipboard raw when name = "cut" -> with_transfer Editor_transfer.cut raw
-    | Clipboard raw when name = "paste" ->
-        with_transfer Editor_transfer.paste raw
+    | Clipboard _ when name = "paste" ->
+        E.destroyed view
+        || Option.fold ~none:false
+             ~some:(with_transfer Editor_transfer.paste_data)
+             (Event.get Event.paste event)
     | Drag raw when name = "dragstart" ->
         let handled = with_transfer Editor_transfer.dragstart raw in
         if Option.fold ~none:false ~some:Editor_transfer.is_dragging !transfer

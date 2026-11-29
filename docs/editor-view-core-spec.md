@@ -14,6 +14,9 @@ interfaces into the shared view's callbacks.
   shortcuts, panel controls, and synthetic browser editing keys. Browser
   undo and redo events expose typed history payloads on the same cancelable
   event delivered to input plugins.
+- Paste exposes the host's plain text and URI list through
+  `View_event.paste` on that same cancelable event. The payload precedes
+  editor clipboard filters and default insertion.
 - Retain panel controls, completion and lint overlays, and document widgets
   by typed identity. Route browser overlay actions alongside document input
   and preserve selection and composition during unrelated presentation

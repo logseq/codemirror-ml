@@ -698,6 +698,22 @@ let live_selection_and_transfer () =
         (copy_or_cut env.content "cut" = Some "Qb");
       doc_is env "ac")
 
+let normalized_paste () =
+  let handle_paste _ event =
+    match View.View_event.get View.View_event.paste event with
+    | Some (View.Clipboard.Clipboard_data { plain = Some text; _ }) ->
+        State.Utf16.equal text (string "https://example.org")
+    | _ -> false
+  in
+  with_editor ~extensions:(E.event_handlers [ ("paste", handle_paste) ])
+    "abc" (fun env ->
+      select env 1 1;
+      expect "paste handler cancels the browser default"
+        (not (paste env.content "https://example.org"));
+      doc_is env "abc";
+      ignore (paste env.content "Q");
+      doc_is env "aQbc")
+
 let focused_editor_owns_selection () =
   with_editor "abc" (fun first ->
       select first 2 2;
@@ -729,6 +745,7 @@ let run () =
       @ [
           ( "retained selection and clipboard transfer",
             live_selection_and_transfer );
+          ("typed paste payload and default fallback", normalized_paste);
           ("focused editor owns selection", focused_editor_owns_selection);
         ])
   in

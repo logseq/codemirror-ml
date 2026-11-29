@@ -85,7 +85,18 @@ let pointer (p : Input.pointer) : Event.pointer =
   in
   { x = p.at.x; y = p.at.y; button }
 
-let add_shared_event view event = function
+let paste_payload (input : _ Input.t) transfer : View.Clipboard.paste_payload =
+  match transfer with
+  | Some (transfer : Input.transfer) ->
+      Clipboard_data
+        { plain = transfer.read Plain_text; uri_list = transfer.read Uri_list }
+  | None ->
+      let plain = input.clipboard.read_format Plain_text in
+      let uri_list = input.clipboard.read_format Uri_list in
+      if plain = None && uri_list = None then Clipboard_unavailable
+      else Clipboard_data { plain; uri_list }
+
+let add_shared_event input view event = function
   | Input.Key_down k -> Event.add Event.keyboard (keyboard k) event
   | Input.Pointer (Down, p) -> Event.add Event.pointer_down (pointer p) event
   | Input.Pointer (Move, p) -> Event.add Event.pointer_move (pointer p) event
@@ -95,6 +106,8 @@ let add_shared_event view event = function
       let selection = View.Editor_view.state view |> Editor_state.selection |> Editor_selection.main in
       if range.from = Selection_range.from selection && range.to_ = Selection_range.to_ selection then
         Event.add Event.before_input text event
+  | Input.Clipboard (Paste_request, transfer) ->
+      Event.add Event.paste (paste_payload input transfer) event
   | _ -> ()
 
 let overlay_box (r : Geometry.rect) : Overlay.box =
@@ -367,7 +380,7 @@ let bind_with_input ?on_unhandled ?editor_node ?tooltip_keys:keys ?(keyboard_pla
                    (event_key (name payload))
                    payload
                in
-               add_shared_event view event payload;
+               add_shared_event input view event payload;
                if overlay_event delivery then
                  { Input.prevent_default = true; stop_propagation = true }
                else
