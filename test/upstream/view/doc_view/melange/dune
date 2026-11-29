@@ -8,6 +8,9 @@
 
 (rule
  (alias melange-tests)
- (deps (alias melange-compile))
+ (deps
+  (alias melange-compile))
  (action
-  (run node %{dep:output/test/upstream/view/doc_view/melange/test_doc_view.js})))
+  (run
+   node
+   %{dep:output/test/upstream/view/doc_view/melange/test_doc_view.js})))

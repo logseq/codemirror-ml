@@ -125,17 +125,17 @@ let run () =
       for _ = 1 to 10 do
         let len = State.Text.length editor.doc in
         let pos = min 20 len and choice = next 100 in
-        if choice < 15 then update editor
-        else if choice < 50 then
-          change editor (max 0 (pos - next 2)) (min len (pos + next 4)) None
-        else
-          let inserted =
-            String.init
-              (1 + next 6)
-              (fun _ -> chars.[next (String.length chars)])
-          in
-          change editor pos pos (Some inserted);
-          expect_document editor
+        (if choice < 15 then update editor
+         else if choice < 50 then
+           change editor (max 0 (pos - next 2)) (min len (pos + next 4)) None
+         else
+           let inserted =
+             String.init
+               (1 + next 6)
+               (fun _ -> chars.[next (String.length chars)])
+           in
+           change editor pos pos (Some inserted));
+        expect_document editor
       done);
   case "reuses line nodes" (fun () ->
       let editor = simple "ab\ncd" [] in
