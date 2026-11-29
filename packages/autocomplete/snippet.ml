@@ -318,7 +318,12 @@ let is_whitespace = function
   | unit -> unit >= 0x2000 && unit <= 0x200a
 
 let instantiate template ~at ~line_text ~indent_unit =
-  let base_indent = Array.sub line_text 0 (scan_while line_text is_whitespace 0) in
+  let base_indent =
+    match template with
+    | _ :: _ :: _ -> scan_while line_text is_whitespace 0
+    | _ -> 0
+  in
+  let indent_unit_length = Array.length indent_unit in
   let rec collect pos first lines ranges = function
     | [] -> { lines = List.rev lines; ranges = List.rev ranges }
     | { body; positions } :: rest ->
@@ -326,9 +331,14 @@ let instantiate template ~at ~line_text ~indent_unit =
           if first then Array.copy body, pos
           else
             let tabs = scan_while body (fun unit -> unit = 0x09) 0 in
-            let indent = Array.concat (base_indent :: List.init tabs (fun _ -> indent_unit)) in
-            let tail = Array.sub body tabs (Array.length body - tabs) in
-            Array.append indent tail, pos + Array.length indent - tabs
+            let indent = base_indent + (tabs * indent_unit_length) in
+            let shift = indent - tabs in
+            let line = Array.init (Array.length body + shift) (fun index ->
+              if index < base_indent then line_text.(index)
+              else if index < indent then indent_unit.((index - base_indent) mod indent_unit_length)
+              else body.(index - shift))
+            in
+            line, pos + shift
         in
         let ranges = List.fold_left (fun ranges field_pos ->
           { field = field_pos.stop.index;
@@ -358,16 +368,30 @@ type map_position =
   position -> assoc:association -> mode:map_mode -> position option
 
 let map_active (map : map_position) active =
-  let rec loop mapped = function
-    | [] -> Some { active with instance_ranges = List.rev mapped }
-    | range :: rest ->
+  let rec keep_until limit mapped suffix =
+    if suffix == limit then mapped
+    else
+      match suffix with
+      | [] -> mapped
+      | range :: rest -> keep_until limit (range :: mapped) rest
+  in
+  let rec loop mapped unchanged = function
+    | [] ->
+        (match mapped with
+         | [] -> Some active
+         | _ -> Some { active with instance_ranges = List.rev_append mapped unchanged })
+    | range :: rest as remaining ->
         let from = map range.from ~assoc:Before ~mode:Track_del in
         let to_ = map range.to_ ~assoc:After ~mode:Track_del in
         match from, to_ with
-        | Some from, Some to_ -> loop ({ range with from; to_ } :: mapped) rest
+        | Some from, Some to_ when from = range.from && to_ = range.to_ ->
+            loop mapped unchanged rest
+        | Some from, Some to_ ->
+            let mapped = keep_until remaining mapped unchanged in
+            loop ({ range with from; to_ } :: mapped) rest rest
         | None, _ | _, None -> None
   in
-  loop [] active.instance_ranges
+  loop [] active.instance_ranges active.instance_ranges
 
 type state_effect = Set_active of active option
 
@@ -451,11 +475,41 @@ let pointer_select active position =
   | None, _ | Some _, None -> None
 
 let selection_inside active selection =
-  List.for_all (fun range ->
-    let from = min range.anchor range.head and to_ = max range.anchor range.head in
-    List.exists (fun field ->
-      field.field = active.current && field.from <= from && field.to_ >= to_)
-      active.instance_ranges) selection
+  let bounds range = min range.anchor range.head, max range.anchor range.head in
+  match selection with
+  | [] -> true
+  | [ range ] ->
+      let from, to_ = bounds range in
+      List.exists (fun field ->
+        field.field = active.current && field.from <= from && field.to_ >= to_)
+        active.instance_ranges
+  | _ ->
+      let fields =
+        List.filter (fun field -> field.field = active.current) active.instance_ranges
+        |> List.sort (fun a b -> Int.compare a.from b.from)
+      in
+      let selection =
+        List.map bounds selection |> List.sort (fun (a, _) (b, _) -> Int.compare a b)
+      in
+      (* The greatest end among fields that start before a selection gives
+         its exact containment result, even when field ranges overlap. *)
+      let rec contains fields furthest = function
+        | [] -> true
+        | (from, to_) :: rest as pending ->
+            (match fields with
+             | field :: fields when field.from <= from ->
+                 let furthest =
+                   match furthest with
+                   | Some right when right >= field.to_ -> furthest
+                   | _ -> Some field.to_
+                 in
+                 contains fields furthest pending
+             | _ ->
+                 match furthest with
+                 | Some right when right >= to_ -> contains fields furthest rest
+                 | _ -> false)
+      in
+      contains fields None selection
 
 let update active ~effects ~changes ~selection =
   match effects with

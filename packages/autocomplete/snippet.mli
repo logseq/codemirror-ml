@@ -26,9 +26,10 @@ type instance = { lines : text list; ranges : field_range list }
 
 val instantiate :
   template -> at:position -> line_text:text -> indent_unit:text -> instance
-(** [line_text] is the full pre-edit document line containing [at]. Its leading
-    ECMAScript whitespace prefixes each subsequent template line. Each leading
-    template tab on those lines adds one [indent_unit]. *)
+(** Supply the leading ECMAScript whitespace of the pre-edit line containing
+    [at], or a line slice that includes all of it. That whitespace prefixes
+    each subsequent template line. Each leading template tab on those lines
+    adds one [indent_unit]. Single-line templates do not read [line_text]. *)
 
 type selection_range = { anchor : position; head : position }
 

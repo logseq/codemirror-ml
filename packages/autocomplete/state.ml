@@ -159,6 +159,11 @@ let compare_text a b =
   in
   loop 0
 
+module Section_names = Map.Make (struct
+  type t = text
+  let compare = compare_text
+end)
+
 let js_difference_order difference =
   if difference < 0. then -1 else if difference > 0. then 1 else 0
 
@@ -172,7 +177,7 @@ let compare_section ~dynamic a b =
       (match dynamic with
        | None -> invalid_arg "Autocomplete.State.rank: dynamic sections require a filtered score"
        | Some scores ->
-         let score name = Option.value (Hashtbl.find_opt scores name) ~default:Float.nan in
+         let score name = Option.value (Section_names.find_opt name scores) ~default:Float.nan in
          js_difference_order (score b.name -. score a.name))
     | _ -> 0
   in
@@ -227,7 +232,7 @@ let deduplicate sorted =
     !output
 
 let rank ~unicode ~strict ~compare_completions inputs =
-  let sections = Hashtbl.create 8 in
+  let sections = ref Section_names.empty in
   let section_order = ref [] and dynamic = ref None in
   let total = ref 0 and options = ref [] in
   let add ~filtered source completion score highlights =
@@ -237,24 +242,20 @@ let rank ~unicode ~strict ~compare_completions inputs =
     | None -> ()
     | Some definition ->
       let name = definition.name in
-      if not (Hashtbl.mem sections name) then (
-        Hashtbl.add sections name ();
+      if not (Section_names.mem name !sections) then (
+        sections := Section_names.add name () !sections;
         section_order := definition :: !section_order);
       if filtered && definition.rank = Dynamic then (
-        let scores =
-          match !dynamic with
-          | Some scores -> scores
-          | None ->
-            let scores = Hashtbl.create 8 in
-            dynamic := Some scores;
-            scores
-        in
+        let scores = Option.value !dynamic ~default:Section_names.empty in
+        let existing = Section_names.find_opt name scores in
         let previous =
-          match Hashtbl.find_opt scores name with
+          match existing with
           | Some value when truthy_number value -> value
           | _ -> -1e9
         in
-        Hashtbl.replace scores name (max score previous))
+        let score = max score previous in
+        if existing <> Some score then
+          dynamic := Some (Section_names.add name score scores))
   in
   List.iter
     (fun (input : (_, _, _, _, _) input) ->
@@ -281,21 +282,28 @@ let rank ~unicode ~strict ~compare_completions inputs =
               add ~filtered:true input.source item (float_of_int score +. boost item) highlights)
           data.options)
     inputs;
-  let offsets = Hashtbl.create (Hashtbl.length sections) in
-  List.rev !section_order
-  |> List.stable_sort (compare_section ~dynamic:!dynamic)
-  |> List.iteri (fun i section -> Hashtbl.add offsets section.name (-100_000. *. float_of_int (i + 1)));
-  let with_offset option =
-    match section_of option.completion with
-    | None -> option
-    | Some section ->
-      { option with score = option.score +. Hashtbl.find offsets section.name }
-  in
-  let sorted = Array.of_list (List.rev_map with_offset !options) in
-  Array.stable_sort (fun a b ->
-    let by_score = js_difference_order (b.score -. a.score) in
-    if by_score <> 0 then by_score else compare_completions a.completion b.completion) sorted;
-  deduplicate sorted
+  match !options with
+  | [] -> []
+  | first :: _ ->
+    let ordered = List.stable_sort (compare_section ~dynamic:!dynamic) (List.rev !section_order) in
+    let _, offsets =
+      List.fold_left
+        (fun (offset, offsets) section ->
+          offset -. 100_000., Section_names.add section.name offset offsets)
+        (-100_000., Section_names.empty) ordered
+    in
+    let with_offset option =
+      match section_of option.completion with
+      | None -> option
+      | Some section ->
+        { option with score = option.score +. Section_names.find section.name offsets }
+    in
+    let sorted = Array.make !total first in
+    List.iteri (fun i option -> sorted.(!total - i - 1) <- with_offset option) !options;
+    Array.stable_sort (fun a b ->
+      let by_score = js_difference_order (b.score -. a.score) in
+      if by_score <> 0 then by_score else compare_completions a.completion b.completion) sorted;
+    deduplicate sorted
 
 let apply_to_range ~view ~insert item ~from ~to_ =
   match item.apply with
