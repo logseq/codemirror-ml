@@ -1,0 +1,29 @@
+(library
+ (name streamparser_bench)
+ (modules streamparser_bench)
+ (modes native melange)
+ (libraries codemirror-ml.streamparser))
+
+(executable
+ (name native_runner)
+ (modules native_runner)
+ (modes native)
+ (libraries streamparser_bench unix))
+
+(melange.emit
+ (target output)
+ (modules melange_runner)
+ (alias streamparser-perf-compile)
+ (module_systems commonjs)
+ (libraries streamparser_bench))
+
+(rule
+ (alias streamparser-perf)
+ (action (run %{exe:native_runner.exe})))
+
+(rule
+ (alias streamparser-perf)
+ (deps (alias streamparser-perf-compile))
+ (action
+  (run node %{dep:node_runner.cjs}
+    %{dep:output/test/perf/streamparser/melange_runner.js})))

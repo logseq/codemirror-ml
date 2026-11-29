@@ -1,0 +1,5 @@
+(library
+ (name codemirror_ml_streamparser)
+ (public_name codemirror-ml.streamparser)
+ (modes native byte melange)
+ (libraries codemirror-ml.unicode))

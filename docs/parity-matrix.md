@@ -61,8 +61,9 @@ tracked separately below.
 
 ## Port coverage
 
-The initial scaffold contains native and Melange smoke tests. No upstream
-case mapping has been recorded here.
+The scaffold contains native and Melange smoke tests. Coverage for the
+runtime regexp primitive, streamparser, language and Unicode slices is recorded
+below.
 
 For each port, record the upstream tests and their corresponding OCaml tests,
 with the verification status on both platforms. Record the upstream package
@@ -70,6 +71,7 @@ and TypeScript module paths alongside their OCaml counterparts, with the
 reason for any module merge or split. Record any approved omission
 with the upstream test file and name, the reason, the equivalent invariant
 covered, and the approval reference.
+
 
 ## JavaScript runtime primitive
 
@@ -82,3 +84,64 @@ primitive with 116 cases and 599 checks per backend. Melange matches Node 24.21.
 on all checks. Native matches 593 checks and verifies exact alternate results
 for six checks across two cases. The CodeMirror package counts above track
 direct upstream tests.
+
+### Streamparser and language slices
+
+Native and Melange each pass eight supplemental Streamparser cases, five
+supplemental Language cases, and isolated portions of two upstream Language
+cases. Full upstream Language coverage remains at 0 of 13 cases.
+
+| Upstream source | OCaml correspondence | Native | Melange (Node) |
+| --- | --- | --- | --- |
+| `streamparser/src/stringstream.ts` | `codemirror-ml.streamparser` → `String_stream`. Its `Text` aliases the shared lossless `Utf16` type. Column counting stays here because the upstream stream counts UTF-16 units, including paired surrogates. | 8 supplemental cases pass | 8 supplemental cases pass |
+| `streamparser/src/index.ts` | The Dune package wrapper re-exports `String_stream` and `Stream_parser`. The latter holds the typed callback configuration extracted from the TypeScript entry point. | Built | Built |
+| `language/src/stream-parser.ts` | `codemirror-ml.language` → `Stream_parser` for the progress guard and `String_stream` re-export. | 1 supplemental case passes | 1 supplemental case passes |
+| `language/src/indent.ts` | `codemirror-ml.language` → `Indent` for priority-ordered unit validation, width and rendering. | 2 isolated case portions pass | 2 isolated case portions pass |
+| `language/src/language.ts` | `codemirror-ml.language` → `Language.Description` for language matching and load caching, and `Language.Data` for typed metadata contributions and base precedence. | 4 supplemental cases pass | 4 supplemental cases pass |
+
+The indentation tests carry the assertions from `test/test-syntax.ts` L44
+(“tracks indent units”) and L59 (“errors for bad indent units”). Their
+`EditorState` construction and facet wiring remain pending. See the
+[language case map](research/codemirror-language-test-mapping.md) for all 13
+full cases and the tree, transaction and view requirements for each.
+An additional local differential with the upstream `EditorState` verified
+332 indentation configurations and 10,336 rendered strings.
+
+`String_stream` takes positive integer tab sizes. Its regex and Unicode
+lowercase matcher callbacks require the corresponding host behavior for upstream
+parity. A local differential run against Streamparser 6.0.0 on Node covered
+65,536 BMP code units for indentation and whitespace and 32,000 seeded stream
+operations, with Node's regex and Unicode lowercase used as callback providers.
+Another 32,000 seeded checks verified the linear substring search and
+indentation cache on mutated lines against the same release.
+The typed tokenizer configuration requires start and copy callbacks to specify
+the OCaml state representation. The future Language driver will consume its
+metadata and token-merging flag when building Lezer trees.
+
+`Language.Description` takes typed adapters for ECMAScript UTF-16 text
+operations and serialized async execution. The native and Melange tests use
+controllable async completions and verify first-match order, shared in-flight
+loads, cached success and retry after failure. `Language.Data` currently
+operates on already ordered contributions. EditorState facets and Lezer
+mounted-language queries will supply the contributions by position.
+
+Run `dune build --force @streamparser-perf` to measure repeated-prefix substring
+search, repeated indentation queries and token slicing with advancing columns
+at 8,192 and 32,768 code units. The benchmark checks elapsed-time and allocation
+scaling. It reports OCaml allocated bytes and Node/V8 sampled allocated bytes
+separately. Token slices are constant-time views of the existing immutable line.
+Token columns advance incrementally with start offsets. Line indentation is
+computed once per assigned line. Extra substring search space is bounded by
+the pattern length and single-unit searches use constant extra space.
+
+### Unicode primitives
+
+| Upstream | Released behavior covered | Native | Melange (Node) |
+| --- | --- | --- | --- |
+| `@marijn/find-cluster-break` `1.0.4` ([`098961685c964055851434a40cbffb815057cc06`](https://code.haverbeke.berlin/marijn/find-cluster-break/commit/098961685c964055851434a40cbffb815057cc06)) | `test/test-cluster.js` → `test/unicode/test_unicode.ml`, 5/5 cases. Additional cases cover backward and interior offsets, optional extenders, isolated surrogates and table boundaries. | Pass | Pass |
+| `@codemirror/state` `6.7.6` | `src/char.ts` code-point helpers and `src/column.ts`. The release has no direct tests for these helpers. Supplemental cases cover surrogate halves and pairing, whole clusters, tab overshoot, strict misses and the difference in tab advancement between counting and finding. | Pass | Pass |
+
+The portable UTF-16 API uses `None` for an absent code point or a strict
+column miss (upstream `NaN` and `-1`, respectively). Columns take positive
+integer tab sizes and integer coordinates. UTF-8 conversion reports malformed
+data and preserves arbitrary UTF-16 via the separate code-unit codec.
