@@ -515,3 +515,9 @@ With the same 16 visible points, native allocation rose from 2.72 KB at 16
 layers to 35.36 KB at 256 layers. The Melange estimates rose from 6.56 KB to
 71.50 KB. A differential run matched upstream point ordering and clipping on
 625 generated fixtures, including multiple sets and chunk boundaries.
+
+Layers with exactly tied point keys can still trigger quadratic heap work.
+The cursor reproduces the upstream heap's tie order by replaying the tie
+swaps. In a separate Melange stress probe, emitting 256, 1,024, and 4,096
+fully inclusive empty replacements at one coordinate took approximately
+0.67 ms, 9.49 ms, and 157 ms respectively (best of five warm runs).
