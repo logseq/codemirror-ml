@@ -1,3 +1,4 @@
+module Nest = Nest
 include
   module type of Markdown
     with type t = Markdown.t

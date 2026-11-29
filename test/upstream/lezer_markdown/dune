@@ -11,10 +11,15 @@
 
 (test
  (name markdown_cases)
- (modules markdown_cases)
+ (modules markdown_cases nesting_cases)
  (package codemirror-ml)
  (modes native)
- (libraries codemirror-ml.regexp.native markdown_upstream_suite))
+ (libraries
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_json
+  codemirror-ml.lezer_markdown
+  codemirror-ml.regexp.native
+  markdown_upstream_suite))
 
 (alias
  (name native-tests)
@@ -23,9 +28,12 @@
 (melange.emit
  (target output)
  (alias melange-compile)
- (modules markdown_cases)
+ (modules markdown_cases nesting_cases)
  (module_systems commonjs)
  (libraries
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_json
+  codemirror-ml.lezer_markdown
   codemirror-ml.weak_identity_map_melange
   codemirror-ml.regexp.melange
   markdown_upstream_suite))
