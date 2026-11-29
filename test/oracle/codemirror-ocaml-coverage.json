@@ -1,0 +1,771 @@
+{
+  "schema_version": 1,
+  "suites": [
+    {
+      "package": "state",
+      "path": "test/test-change.ts",
+      "commit": "651084c8a322b3a19b2bb3e00eee7d4a61d641af",
+      "claims": [
+        {
+          "cases": "all",
+          "status": "covered",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/state/test_change.ml",
+            "binding": "cases",
+            "key": "title"
+          }
+        }
+      ]
+    },
+    {
+      "package": "state",
+      "path": "test/test-charcategory.ts",
+      "commit": "651084c8a322b3a19b2bb3e00eee7d4a61d641af",
+      "claims": [
+        {
+          "cases": "all",
+          "status": "covered",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/state/test_char_category.ml",
+            "binding": "cases",
+            "key": "title"
+          }
+        }
+      ]
+    },
+    {
+      "package": "state",
+      "path": "test/test-facet.ts",
+      "commit": "651084c8a322b3a19b2bb3e00eee7d4a61d641af",
+      "claims": [
+        {
+          "cases": "all",
+          "status": "covered",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/state/test_facet.ml",
+            "binding": "cases",
+            "key": "title"
+          }
+        }
+      ]
+    },
+    {
+      "package": "state",
+      "path": "test/test-rangeset.ts",
+      "commit": "651084c8a322b3a19b2bb3e00eee7d4a61d641af",
+      "claims": [
+        {
+          "cases": "all",
+          "status": "covered",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/state/test_range_set.ml",
+            "binding": "cases",
+            "key": "title"
+          }
+        }
+      ]
+    },
+    {
+      "package": "state",
+      "path": "test/test-selection.ts",
+      "commit": "651084c8a322b3a19b2bb3e00eee7d4a61d641af",
+      "claims": [
+        {
+          "cases": "all",
+          "status": "covered",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/state/test_selection.ml",
+            "binding": "cases",
+            "key": "title"
+          }
+        }
+      ]
+    },
+    {
+      "package": "state",
+      "path": "test/test-state.ts",
+      "commit": "651084c8a322b3a19b2bb3e00eee7d4a61d641af",
+      "claims": [
+        {
+          "cases": "all",
+          "status": "covered",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/state/test_editor_state.ml",
+            "binding": "cases",
+            "key": "title"
+          }
+        }
+      ]
+    },
+    {
+      "package": "state",
+      "path": "test/test-text.ts",
+      "commit": "651084c8a322b3a19b2bb3e00eee7d4a61d641af",
+      "claims": [
+        {
+          "cases": "all",
+          "status": "covered",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/state/test_text.ml",
+            "binding": "cases",
+            "key": "title"
+          }
+        }
+      ]
+    },
+    {
+      "package": "view",
+      "path": "test/test-heightmap.ts",
+      "commit": "139478818ccfd18b2625d3b6a7e5449087065225",
+      "claims": [
+        {
+          "cases": "all",
+          "status": "covered",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/view/test_height_map.ml",
+            "binding": "cases",
+            "key": "title"
+          }
+        }
+      ]
+    },
+    {
+      "package": "view",
+      "path": "test/webtest-composition.ts",
+      "commit": "139478818ccfd18b2625d3b6a7e5449087065225",
+      "claims": [],
+      "review": {
+        "reason": "The display-free input fixtures combine parts of browser cases. Identify the exact upstream IDs, a named fixture for each distinct adaptation, its retained assertions, and the missing browser behavior.",
+        "files": [
+          "test/upstream/view_input/input_composition_test.ml"
+        ]
+      }
+    },
+    {
+      "package": "view",
+      "path": "test/webtest-domchange.ts",
+      "commit": "139478818ccfd18b2625d3b6a7e5449087065225",
+      "claims": [],
+      "review": {
+        "reason": "The display-free input fixtures combine parts of browser cases. Identify the exact upstream IDs, a named fixture for each distinct adaptation, its retained assertions, and the missing browser behavior.",
+        "files": [
+          "test/upstream/view_input/input_composition_test.ml"
+        ]
+      }
+    },
+    {
+      "package": "language",
+      "path": "test/test-fold.ts",
+      "commit": "21a38068286652eceb17d8e02da88cbed52f8263",
+      "claims": [
+        {
+          "cases": "all",
+          "status": "blocked",
+          "reason": "Fold state effects, decoration ranges and serialized field integration are pending."
+        }
+      ]
+    },
+    {
+      "package": "language",
+      "path": "test/test-stream-parser.ts",
+      "commit": "21a38068286652eceb17d8e02da88cbed52f8263",
+      "claims": [
+        {
+          "cases": "all",
+          "status": "blocked",
+          "reason": "StreamLanguage-to-Lezer integration, parser checkpoints, ranged parsing and viewport state are pending."
+        }
+      ]
+    },
+    {
+      "package": "language",
+      "path": "test/test-syntax.ts",
+      "commit": "21a38068286652eceb17d8e02da88cbed52f8263",
+      "claims": [
+        {
+          "cases": "all",
+          "status": "blocked",
+          "reason": "Full cases need EditorState indentation facets or ParseContext with the JavaScript grammar. The isolated indentation fixtures exercise portions of two cases."
+        }
+      ]
+    },
+    {
+      "package": "commands",
+      "path": "test/test-commands.ts",
+      "commit": "2d2511920a7201ba65e3a9d86e5bd941aef8dc25",
+      "claims": [
+        {
+          "cases": [
+            "cm6:c97734bbbfd4a3734779aca4699b291d214d2ef1044408b2c50a04481a1c4c3b",
+            "cm6:d0b79f03a4efd49a29b2a69914bd51243c550803a5e2e5c6c28c8a2e67a4432f",
+            "cm6:cf772056499de03ed7435ddd1e12b4a67ce44a7943beff1bc837954fa061480b",
+            "cm6:b49faeee68faab6c993fbe2b7b0dc3f28eb8670cba0379dc946fa7f384744c92",
+            "cm6:a60d720b06fd85c3c79a30c4be8dbe3acdd76c0bd37e1c14bcb4aa64fa9fa024",
+            "cm6:2f2659e0209d8367ee09f99dcebf60eb04fd4dd015012b272a9393797313a5f2",
+            "cm6:fb3a3e6d7723aa4870115574106bb16e3688567dcea4cbbcc3bc66ea0c3acea4",
+            "cm6:ebf52aded906f0b66760c31d604b1b39df9f135cabfbd629044693184fca5ccc",
+            "cm6:dc8e848ea9ff38b77a6e87b5f9eeaf7ca29d8d4ab254f9531441fd498375f705",
+            "cm6:41195bac74b1ae9f52a2f3b2879b69b2db63c8da78554d5e89eb28088e5495fb",
+            "cm6:975cc4a2f755077879d718da6281e7458065aee7b296f3aa5e908ede7f3eb12e",
+            "cm6:57dea52521b5c72d7f066d2a1bd2e8c310cd31bb4cb2e73e60affca703734963",
+            "cm6:a8f8028c4e2c53e659e3585306fececa7225774f829eea45c8c10363a97f9a87",
+            "cm6:825b43d6030382c69f9702905f4d87e396afb285efd6000783ba9b6ef02795a4",
+            "cm6:b03a2b3da922045aafe5dc6198aeb66ed720c9a7babe8fec07fd59c98e18280b",
+            "cm6:3c557b0fa3c5ce023d07e5dea8214d40cb61c3ae17d8ada17a3dab18d8dbf98c",
+            "cm6:b7f531f08fd6e9b38d2248edd240353b529eec04c45d0ead87f39cd3068cf1c8",
+            "cm6:c0a5642bc7e6115dc98d003b15b62461618ca49a86e3ca21574d4063659a4f80",
+            "cm6:46a97080c1868abcc3d04dc092484b5236645bc530005ca4d32de807082d82a9",
+            "cm6:a92759bf7b34fe08b7b83b2e715b99c09a06afe301dfbd22c93f5749334427a3",
+            "cm6:bdc4343cdef3b128b749b8397e54ddbbaa989c2a3819d7c816b56ecdf796bf92",
+            "cm6:7c7082c6483efe2a94b74cf5ca6a20f47c9e9dad8e9b657ba99821e05b4f2889",
+            "cm6:ee24ecd341900ec1e6dba1b009d08d0dab53d4fc79a1b55676a772d01e77a4fe",
+            "cm6:e0357d2366d2991d764c58227f0e4b1ee7e50586b9f028e9b28ac0dd128b9b36",
+            "cm6:e9c5a7815eac7f828a0ab37887beae87a1480eca9347099dab26c4e117229c4f",
+            "cm6:6ca844f0102bcbcb257200cbde1bf8400e34c87fc1c49b7e72bd5258b78a8b93",
+            "cm6:6dc4dd397be1987b4188261cae881659ee05c40af157450033db817e8585acf0",
+            "cm6:d7964028aaf2ac4f1a2be6fea704820c3d79291df8fec57d072cd8acead7e31d",
+            "cm6:9dddb0abdf3bcab3e759e7142d02598dee58777a8a487b4a2737a3033f31de9e",
+            "cm6:86d24520b3795675880904d265a54c13bd992cc8784c4a215efc8c89e508f69d",
+            "cm6:3c9d89c7922850ae97a42b8a307b79ab292bef0a8be366e5818a8becd4e16b10",
+            "cm6:d700f0d097434d57116ee14d5299ecb046fb842d24731629419b8421a5f5a0bc",
+            "cm6:b8ce60cb7ea3a9fc02f72dfaee266443a94a5700c0b751d6f172454817b223d3",
+            "cm6:8ae311cada1164043cda49ee284d24ee8d0b973bc1e6f0330c23cefcb9df92fd",
+            "cm6:c76c9131d5cd7c5d832b580ee950fd1b5b735263cdf3680bb14fe97a4895aea0",
+            "cm6:6038a855d2c855bca66dc17952bb78462d306c831d3c95a72a9ae9910c472a24",
+            "cm6:61b582249661bdc871fc2397cdcfa9f2f980285bed77c2bb8ff8a7da5f503aa1",
+            "cm6:8839ae7d5f3106eb8f1cc26e9e2f22821d640e7c00bcb620b07b36c88ae40124",
+            "cm6:f91e486232ba768198ca331e55965ac6362bab938dcb01675eda421bf93d5dfa",
+            "cm6:929d79dc6551b4338e090813be4401fe1c248ea407cc9cc3406b6945fe7e0ea5",
+            "cm6:7d5efb4544973c7ce825ca9c7917dfbb5275cd1f1ab813ad967e3dfda8a675f3",
+            "cm6:c307e264c54c9aa5fb91eb105f82938740720c423b44b2b5c77fe8513cd172de",
+            "cm6:4d5c4a2d1ada0021f353af7fe7c1813e81773b8f6c9cb9611180158826d7df98",
+            "cm6:9ca74fb075ec388bf4dba6ff85ccefa62aeaac8dc78c3638d1560e50fdb6b9be",
+            "cm6:b8e1e52bdb6324fa0e9ac623cc0f6e785aa6625204703ba546d2caacbf9e167b",
+            "cm6:e861263da5f34f0474be43adc2a752c9172151ef1c63064ff27c1a8653cfe9d6",
+            "cm6:9e050bee7f883fbca4d98027cce61303c4c4706ab05107593079933a8569a31d",
+            "cm6:7e0d715694284273859977f87a3d688446da2e5970dc0825b6d63b52d4057e74"
+          ],
+          "status": "covered",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/commands/test_command_pure_edit.ml",
+            "binding": "direct_cases",
+            "key": "line"
+          }
+        },
+        {
+          "cases": [
+            "cm6:e48ee60d54db85ab28ae4f337f1254e5f87f6e4e38b1e35a60cc4443a48bfdf2",
+            "cm6:25278dc606cb08036d3c9f2f973889d98926bb84591da46c0fe66eeac5f720f8",
+            "cm6:534b15bbc67f5daad4f69662cae8bb0075674e3ae13f79ac6a724d3fb1ca95cd",
+            "cm6:738114073040d80de3767e9f949d6ddeb89b7e43be22b61c6ea96ce4b35e0570",
+            "cm6:806ac9674f616dd4fc447e15cedd6995360da1f860c0d64c01f0ae68dc543bf0",
+            "cm6:cc27c9f9a0aed998204e6ed5babcc397eb6844701b5e9c2c16b0455c1e8999bb",
+            "cm6:064a37459357e46b027c88a526c072324af6b82cce8529a34b6d787f1ed78b52",
+            "cm6:df724c6b192615272c60d028fe5a4310deff3d8988cf1c1f450a7333ef9d5274",
+            "cm6:417685488670fcfd64e5c6139ecda1e751b5573f5932eddc159d3dee531b1955",
+            "cm6:081c77633e0911c683214b4bb46189978b88e0564b5650434be748d98e256cfc",
+            "cm6:3bb7f34a5d1ad55f569052a343cbce85157689f11299a325ffc60454ef8f2ce5",
+            "cm6:60ed39dafa0a2f5dc5a2edfac13b110c0eb27e4d87350b283be92b70a3e206e2",
+            "cm6:bc5e2ccee4b5c02455b44e115dab4ea3d9134aa6835cfc6b48bbb3f4b5b210a8"
+          ],
+          "status": "blocked",
+          "reason": "These cases require JavaScript syntax-aware indentation."
+        }
+      ]
+    },
+    {
+      "package": "commands",
+      "path": "test/test-comment.ts",
+      "commit": "2d2511920a7201ba65e3a9d86e5bd941aef8dc25",
+      "claims": [
+        {
+          "cases": "all",
+          "status": "blocked",
+          "reason": "Comment command execution and language data are pending."
+        }
+      ]
+    },
+    {
+      "package": "commands",
+      "path": "test/webtest-commands.ts",
+      "commit": "2d2511920a7201ba65e3a9d86e5bd941aef8dc25",
+      "claims": [
+        {
+          "cases": "all",
+          "status": "blocked",
+          "reason": "EditorView command execution, keyboard events and the browser runner are pending."
+        }
+      ]
+    },
+    {
+      "package": "commands",
+      "path": "test/test-history.ts",
+      "commit": "2d2511920a7201ba65e3a9d86e5bd941aef8dc25",
+      "claims": [
+        {
+          "cases": [
+            "cm6:ccc13355d70370e7e9840faaf8d1b9e97b98723aee79e2629ae1b646229843a0",
+            "cm6:25ab3aa4398a6c76d188f6332df61f580c90d7ae69cdf0bdc549aea72d3f5f38",
+            "cm6:42e15fc806d6ce91da2c80bf1a273e78c0a9db9ff8f92f0c417cfd6221f9b1d2",
+            "cm6:f52561f955f745fffd5ac70e3f8ee5f3d9efdeec583c1921a2a99d8c4690c30d",
+            "cm6:77111ab730a026824ab499700fbc39e65405bfc1429a7599c51c4de1e37d951d",
+            "cm6:864ac2285c2f77569c35b20822a9f65c182ed3b5e4f1b05817282a87ef4f7ad8",
+            "cm6:a865d19ad3566f1251a6192b4246e564b8d2a27195352bcbc7a96ce6b70da9f7",
+            "cm6:787bae48ae796329443685297c2a6217e0094304736a554f31db12eb2821df2d",
+            "cm6:6fa546115c124e5de507add97c8e7f95d88a0fcce22889ba1fac5b830ede16a9",
+            "cm6:01516e93c4862c90639d815037bf4b863d4855bde4f06983e32e3d4eeff1c11f",
+            "cm6:d5c7380a6c86e035663bc3d3dfb7bb02056b6195e9486996df1dc04616019349",
+            "cm6:daa08eed78885e927d625be68d0195d070e3d41b1f8d0b5c42e2b5045a84edae",
+            "cm6:3c3145859955cb71b251ae440d0fbf8d3584bbfcd52c24b2c6c7cf3e0140bdc3",
+            "cm6:c7a045997aa9c1b15c96d588d81616ad8aea5919db3681b15231b31def515386",
+            "cm6:76c2eabe0b87e55359c90dd13309bdee4ff3a2ec6da2cae9a7b0c92568d70ca2",
+            "cm6:92264782152f1459683387da7c71b5bc3ed260bb24de58b224efacc2da006f9c",
+            "cm6:3b4d00079e5224b9f07bbc1557e7db1bfbf32557ff8d68ff008f5433d652ff6f",
+            "cm6:a5fcf2fadc256eb2050ab59a117e0ba70124f2a383a91eac38d8ec352f27dfdd",
+            "cm6:ee61f2e659d877ded237b80d9c9968eb55f7d8741ed33420dcbcbaae91ed46c5",
+            "cm6:65707792e3473836e318302cf040f3dbb59b6e76600f0f990543be75816f1200",
+            "cm6:d99f089e7bfc65446999a6260983384db04d22693836cd5d5ed47ad69f1f1635",
+            "cm6:482ea13f8370e8a173a830ff3efe95d15479db95e92a8368b20364121ba13a69",
+            "cm6:8fe908229a9841464c966a4350db2813b1c81d1e348d0a6fa98d1957e132d0ac",
+            "cm6:ebfa51e2a2f6651e57c3498a1b7ab62107fdac8351f53d0f716f56a2d0eaa055",
+            "cm6:8e5d72ce6d3597ed9f18f4051c3cbabd8ca3e2ad9c6c68de9e317f668cdfc9bf",
+            "cm6:837698ac2e54f37e0d474644dd11850a673e94e63015a89df8f596672677a518",
+            "cm6:34eca88764347305da483e3391fbe61b6764545477ab0585533bf878f3051af6",
+            "cm6:ca54254989b96ccd8a96a4da345dbd6ddf7eab9a67e466a70b759e251364053f",
+            "cm6:1edea485df9776181b102fed026c51a77a09dff288e7e3e1535f54d5392496c7",
+            "cm6:8f5a4f1caffb09854f163729c1721218b950dea1dd7655a0dfe6a8f4562bc693",
+            "cm6:f057a199fbc221e647f941419e84b9544bc38a7a3df2af347d7290ff604e432b"
+          ],
+          "status": "covered",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/commands/test_history.ml",
+            "binding": "history_cases",
+            "key": "title",
+            "prefix": "history "
+          }
+        },
+        {
+          "cases": [
+            "cm6:02b75c0e466d5e55cbfeacc8d16d9a839e83a089335e2d98c5f1af7f6920fa27",
+            "cm6:4ba9cb260cfa64b40885e3fc5ae1b80ebf05e1d3482b2ab594967dac5fc684e9",
+            "cm6:17be40f46834a9bd71aac0466b66c75e7c9c05c4dfd339a014b8dea1671db542",
+            "cm6:151c1f030a10843762f4afb14e4a2a39a722899e17f6fcbbf209d1eb0130b17e",
+            "cm6:2211b4b21ef2a2dbe3517172a9db5b16287abe9df22fae534ee7b37e05c357b0",
+            "cm6:b430281e26577eab01528447d66a5bfe5640f80358dc94a473ffeba8249680a7",
+            "cm6:f8728fd91d41fab5ace800817c05ec3f2407a92ec76ab129a2240f09d595f069",
+            "cm6:61ad05308626f4cda5d18a05278fed57d1c2718177274aede7c9cad6c15dc39f",
+            "cm6:3aab970734ca27bb847b63d78b50d464fadc6ee61c91b95d08ba91f11a212813",
+            "cm6:14f808c0eb97605d7613e11b744cd8b25835e1d8d6850502aed8985d5a90ea15",
+            "cm6:cd3e72937bd2b850e84448ed5e92a1ededa69ce8767967d9f8b5adab58cf0752",
+            "cm6:f7a1a3018bb9c635fec7a86b7b77e006875021b6f5ea1ec4c48152f0e00f6395"
+          ],
+          "status": "covered",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/commands/test_history.ml",
+            "binding": "selection_cases",
+            "key": "title",
+            "prefix": "history undoSelection "
+          }
+        },
+        {
+          "cases": [
+            "cm6:5ff21912b36416a61ce6690cae0693fd64084ac9cc1df0f574265090600060f2",
+            "cm6:ca7aa8b458e5e2b5c418b864af529ab5524730b2a78437c8ad26c535b10f1716",
+            "cm6:23a32cb448dd3b3e1d38f000ff196b6d5e2f9b5af1b43ad3969123ba2aec6f08"
+          ],
+          "status": "covered",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/commands/test_history.ml",
+            "binding": "effect_cases",
+            "key": "title",
+            "prefix": "history effects "
+          }
+        },
+        {
+          "cases": [
+            "cm6:649dad5ab00862ec39adf0719e37c16bbec7b1bb47f28fb59e760e1fe4b4dbec"
+          ],
+          "status": "adapted",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/commands/test_history.ml",
+            "binding": "snapshot_case",
+            "key": "title",
+            "name": "survives serialization (typed snapshot)"
+          },
+          "reason": "The OCaml test round-trips a typed history snapshot in place of EditorState JSON serialization."
+        }
+      ]
+    },
+    {
+      "package": "search",
+      "path": "test/test-cursor.ts",
+      "commit": "d1153bef3f36e9576108f928f0bc3251ff7ba4c9",
+      "claims": [
+        {
+          "cases": [
+            "cm6:bbee57e135a5b4644691e47e28b17db997068c85e4f73c451b8359bd43383e23",
+            "cm6:14372f440439c901137ef8fa81630269c3872c7dfc5f95a1696de57e71c28abe",
+            "cm6:5f8a8a7cb13b2e722298af25de4aaa582ee9dec12520b4f4de98161e387612b1",
+            "cm6:ddcc8f1967e1c7d87cfbb18bb4b39b0fcf29b8f941ebad5528b8a9adce5e1d4e",
+            "cm6:6aedbd17a0bc52f9631c0e55c3c2948aa07e0887020f1d26a16a65ca78994767",
+            "cm6:12c84c2e9b7610e2d9e4473939bafe6996293b27c4ac060b635edf3366bf78a3",
+            "cm6:8088fb64feeb78828d24b3aad54d715399ddc26549ba609fcf0c2cdc9c862684",
+            "cm6:5a15a941832fe78b7c72529932900e39d6ae3656a43d2095e14e20dbd646cbfd",
+            "cm6:da0dc8da6713d463b9ced166c349460bea2368c6579c04bcbc0ab8778243a708",
+            "cm6:de378d6a8014184dd02c71b4f7e91107a5ea6c30a6b4f9fd3cea745058b142b6",
+            "cm6:715ed7432a964c7b157fbed3f969d3e4a06baa5c26d2fdcefa045e99976f1641",
+            "cm6:2a470226e0ed2f9058bf2bcf9c88b36d7a9e2b01b1f72b32ea3b316db6eef2be",
+            "cm6:e5cea61482fe6f631df706a9bcb37180e03326095b783879290c549c1c39613e",
+            "cm6:46da73f4dfc23c453c21d9912501d5e5fcb6f07f45b4c425712d2631760f484f",
+            "cm6:8e25c4ea0565bc43cf21fd0dc925ceefd3f2984e8ef22c5f29d10d3693667b0b",
+            "cm6:0af8cfc9d214235363e7fa5191c6ee5edb7368215a13ed95bd3338c2acfb9e8d",
+            "cm6:804bbd6085e06eae684ee947a5a2f5ec607a58ff6daa5816c713b434385235a9",
+            "cm6:645390ef19d867e10dc3157ae54c92f8735e0e425cbf4e26f1a41a7b189856a5"
+          ],
+          "status": "covered",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/search/test_search_core.ml",
+            "binding": "upstream_cursor",
+            "key": "title",
+            "prefix": "SearchCursor "
+          }
+        }
+      ],
+      "review": {
+        "reason": "The regexp cases run through imperative expect calls and a generated regex fixture loop. Map each remaining ID to the specific Node fixture and record the missing native ECMAScript runner.",
+        "files": [
+          "test/upstream/search/melange/test_regexp_upstream.ml"
+        ]
+      }
+    },
+    {
+      "package": "search",
+      "path": "test/test-query.ts",
+      "commit": "d1153bef3f36e9576108f928f0bc3251ff7ba4c9",
+      "claims": [
+        {
+          "cases": [
+            "cm6:50bd7fdac005b8d314988466397ce14b415ea44557b9b59a9fa22456ac9aaf68",
+            "cm6:267e7769af64cb0a039eda43e9405c0189502329772e4b9274a7714f41f492e3",
+            "cm6:75c45c3c0b8647cee0e459ffd64339e49e6091ac57e114b609ef9c60f2bb848c",
+            "cm6:9738a3f9c110ecaed5ab2c97171353e4396a79093bf928661d2740f285e5f1b6",
+            "cm6:58acbe6dc476b36e0bd8a82de100f21f0d3a6f5367218a487bcc828c8d9b844b",
+            "cm6:5a8090a666d841c9e584de7a738abce6b187c433a9c29c1b94be0955b6ecb60e",
+            "cm6:b1caabe6458696b6ca22a913ba716774eb7e84d4415d0b1fdb9c34b3ddd02ec3",
+            "cm6:9d9e66b3bd2b780d76324445d793190e6fcd98716409a4bb68dd1251b705b0aa",
+            "cm6:5710d95c9d06fe7c35b8b1d71d229eecc725dcbe10e3f6170ec0ccfe8fbeb59b",
+            "cm6:aa42e28710c83aa5a6ea4739b9ab87040b7fca499072195515c0a18582d2a9a4",
+            "cm6:4ed13cacd36111dfe65a7e045e8b04cc7e41bf9ede7c245db22300ce804f7617"
+          ],
+          "status": "covered",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/search/test_search_core.ml",
+            "binding": "upstream_query",
+            "key": "title",
+            "prefix": "SearchQuery "
+          }
+        }
+      ],
+      "review": {
+        "reason": "The regexp cases run through imperative expect calls and a generated regex fixture loop. Map each remaining ID to the specific Node fixture and record the missing native ECMAScript runner.",
+        "files": [
+          "test/upstream/search/melange/test_regexp_upstream.ml"
+        ]
+      }
+    },
+    {
+      "package": "search",
+      "path": "test/test-selection-match.ts",
+      "commit": "d1153bef3f36e9576108f928f0bc3251ff7ba4c9",
+      "claims": [
+        {
+          "cases": "all",
+          "status": "covered",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/search/test_search_actions.ml",
+            "binding": "upstream_occurrence_cases",
+            "key": "title",
+            "prefix": "selectNextOccurrence "
+          }
+        }
+      ]
+    },
+    {
+      "package": "autocomplete",
+      "path": "test/webtest-autocomplete.ts",
+      "commit": "5e4c57ab8d0bfd0a8428c6c129741f4a47faa8fc",
+      "claims": [
+        {
+          "cases": "all",
+          "status": "blocked",
+          "reason": "One Mocha registration contains 38 scenarios. The current isolated completion and snippet fixtures cover portions of it. Scheduler, dialog and browser integration are still required for the full registration."
+        }
+      ]
+    },
+    {
+      "package": "lint",
+      "path": "test/test-lint.ts",
+      "commit": "f71583124fa13052d0ac1c5ead5813448a429353",
+      "claims": [
+        {
+          "cases": "all",
+          "status": "adapted",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/lint/test_diagnostic.ml",
+            "binding": "upstream_cases",
+            "key": "title",
+            "prefix": "lint "
+          },
+          "reason": "The diagnostic assertions run against the isolated diagnostic model. The fixture exercises marker segments and a simulated renderer for decoration assertions without an EditorView."
+        }
+      ]
+    },
+    {
+      "package": "collab",
+      "path": "test/test-collab.ts",
+      "commit": "b793fbc1992bdcad24e7c366b12b4c1e8d245327",
+      "claims": [
+        {
+          "cases": "all",
+          "status": "blocked",
+          "reason": "The production client extension and its EditorState transaction, configuration, history and shared-effect wiring are pending."
+        }
+      ]
+    },
+    {
+      "package": "collab",
+      "path": "test/test-rebasing-collab.ts",
+      "commit": "b793fbc1992bdcad24e7c366b12b4c1e8d245327",
+      "claims": [
+        {
+          "cases": [
+            "cm6:bb583cd2a5014a274a31c2dab6a9a9a46a9084c1f26f95b391853649415181ff",
+            "cm6:6ee47dc3d1f9b2df62dbe291a36b261b40152262a4cf8025acd03f2f76cca608",
+            "cm6:342e722b5fcfa02ea458f71253e1f30d1963922c90c4e7a2b28736cf5adde8b7",
+            "cm6:d20c74e067a272f66050f063829db93934a0c544c4bcbb67aa715e2f3a22b98f",
+            "cm6:018e2f9984cc6a51cafb4b22ff938cf777d68cd4379322046ab80144772e8e27",
+            "cm6:92e12ca2e150af7cefbe7abd2dbf17a9fe12d51f48d87800ce86c0c1720c88ad",
+            "cm6:88da6a34e82ffff65f204df1129e2d18db07e4032764a86ee8b0740c57a88d6c",
+            "cm6:779be1d1ed194981851f05655b03a63d5ba84bfba3afb61231775b0f8a308219"
+          ],
+          "status": "adapted",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/collab/fixtures.ml",
+            "binding": "scripted",
+            "key": "title",
+            "prefix": "rebasing collab "
+          },
+          "reason": "Uses a test-only change algebra and peer simulator to replay the upstream authority schedules. The two upstream collab suite files are unchanged from the fixture's cited revision at the pinned manifest commit."
+        },
+        {
+          "cases": [
+            "cm6:baaac7cd22053e43479df144ec880070c6d000724076dd76d081b24aedb0125b"
+          ],
+          "status": "blocked",
+          "reason": "Requires editor transactions and history's rebased inverse."
+        }
+      ],
+      "review": {
+        "reason": "The randomized fixture is an imperative run_case call with deterministic OCaml seeds. Expose or extract the named registration with its test-only change algebra and peer simulator adaptation.",
+        "files": [
+          "test/upstream/collab/fixtures.ml"
+        ]
+      }
+    },
+    {
+      "package": "merge",
+      "path": "test/test-chunk.ts",
+      "commit": "d206cc871bf9f8bdaaa46e1030265da8bce468b5",
+      "claims": [
+        {
+          "cases": "all",
+          "status": "adapted",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/merge/test_chunk.ml",
+            "binding": "cases",
+            "key": "title",
+            "prefix": "chunks "
+          },
+          "reason": "Uses a fixture Text adapter and explicit ChangeDesc-shaped mappings for both update directions."
+        }
+      ]
+    },
+    {
+      "package": "merge",
+      "path": "test/test-diff.ts",
+      "commit": "d206cc871bf9f8bdaaa46e1030265da8bce468b5",
+      "claims": [
+        {
+          "cases": [
+            "cm6:cf05c450c4793d13140a4dd2e074668c2b51ddc563f11f2ce6b30d011dabfc0c",
+            "cm6:fa1c6a831d66fc81d0c41b3611fc62969629c95630f2d13e6fd8b9a5bcb48860"
+          ],
+          "status": "adapted",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/merge/test_diff.ml",
+            "binding": "upstream_raw",
+            "key": "title"
+          },
+          "reason": "Uses a fixed OCaml seed and the port's lossless UTF-16 values to retain the original minimality and surrogate-pair assertions."
+        },
+        {
+          "cases": [
+            "cm6:3815c5b468b8597dc909d409d76f831141638cc54672733856fb3f91c99d0d2d"
+          ],
+          "status": "adapted",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/merge/test_diff.ml",
+            "binding": "upstream_raw",
+            "key": "title"
+          },
+          "reason": "Exercises the reconstruction property with deterministic OCaml random inputs."
+        },
+        {
+          "cases": [
+            "cm6:7907bca5b7dbf72927d1be98af3c8877462576cefb97b0cfde27ec6cce7472f2",
+            "cm6:7770d47e990b74dd925cf48bdebf7c45c1ea9e2a92c73f3eacd2a2ed437d5f19"
+          ],
+          "status": "adapted",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/merge/test_diff.ml",
+            "binding": "upstream_raw",
+            "key": "title"
+          },
+          "reason": "The OCaml diff takes per-call precision and an injected clock. Deterministic clock readings exercise the budget checkpoints."
+        }
+      ],
+      "review": {
+        "reason": "The 14 presentable diff cases share upstream source line 122 and use a List.map-generated registration list in OCaml. Map each ID by full title and verify the literal input behind each generated test.",
+        "files": [
+          "test/upstream/merge/test_diff.ml"
+        ]
+      }
+    },
+    {
+      "package": "lsp-client",
+      "path": "test/webtest-client.ts",
+      "commit": "dbb03b05afd3f7f356dc88c3dc5fbfe81a9a3eed",
+      "claims": [
+        {
+          "cases": [
+            "cm6:ae6e48adb2f019707ea7b9580016c3402d43733ca79686ea36adf07e6f9bf343",
+            "cm6:6aa58ed3bb406e5c6279cb41c384f3e6e8bdd374be0e55fd1ef611bd557db115",
+            "cm6:82503a1a53b70c9df5718707307025ba68102e002418571acf03a9ca3837e3bd",
+            "cm6:be4919febb86af7c176353d3771bb1f8065af84f24e3ac2d688d1e822a9ac59e"
+          ],
+          "status": "blocked",
+          "reason": "Requires editor message or error UI and Markdown rendering."
+        },
+        {
+          "cases": [
+            "cm6:cda5f4b6e095857a8fb7740bc3e88c1898cb5dbe86f7e420a13acbc054376718",
+            "cm6:f4f10be0d1048621ec4fec0784062110d3cb0f3d9253e733aadc60496b602129",
+            "cm6:c80d1a9c309f2d03511bff780ca1c8f411c3f9568a4ad67e0467d49a264c8174",
+            "cm6:0b716c4b03a53a26170dec8bd770048f19685bbd5fad8daf729dc5a8b10e562e",
+            "cm6:ca0657f509fd7d0ff781e488f339626722d9fffc48b407aeda756c3a6c3efd0a",
+            "cm6:46a1211c0757136993cde0ce8a73e0330c360c8d05a4a1e3dda61d478d0bfaeb",
+            "cm6:5d3ff55b17c1353a9e4fd9c8174952cd19bf0d2fc13b23d2b4cc0c9020d84911",
+            "cm6:82b16d6db26b4ad28ba4797c1cf94ecce81246ca8c00f97de41235d84a63b634",
+            "cm6:8d0d458f9679e5f4f114910567f835aa6d6b8eae41af63aa3b571268e326f185"
+          ],
+          "status": "blocked",
+          "reason": "Requires the rename, format, completion, hover and signature editor integrations."
+        }
+      ],
+      "review": {
+        "reason": "Fourteen runnable cases are registered by imperative run calls, including changed names. Map each ID to an exact call or named binding and record the fake transport and clock adaptation.",
+        "files": [
+          "test/lsp-client/lsp_cases.ml"
+        ]
+      }
+    }
+  ]
+}

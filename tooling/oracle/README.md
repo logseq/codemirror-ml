@@ -98,3 +98,77 @@ for `كودالمرآة`, `كود1234المرآة` and `كودabcالمرآة`, 
 These cases retain their usual registration IDs and remain in the
 upstream coverage denominator. [Pinned bidi source](https://code.haverbeke.berlin/codemirror/view/src/commit/139478818ccfd18b2625d3b6a7e5449087065225/test/webtest-bidi.ts#L72)
 · [Pinned drawing source](https://code.haverbeke.berlin/codemirror/view/src/commit/139478818ccfd18b2625d3b6a7e5449087065225/test/webtest-draw.ts#L218)
+
+## OCaml case coverage
+
+Run from the repository root with Python 3.9 or newer. The validator uses
+the committed manifest, the parity matrix, and the OCaml sources already in
+the tree. It needs no upstream checkout or package installation.
+
+```sh
+python3 -B tooling/oracle/ocaml_coverage.py > ocaml-coverage-report.json
+python3 -B -m unittest discover -s tooling/oracle -v
+```
+
+The JSON report lists every manifest package and suite, every upstream case
+ID, its status and available OCaml registration evidence, and totals at
+each level. The upstream lane comes from the manifest. The OCaml targets
+come from the reviewed ledger. Each rejected input exits 1 with a JSON
+`error` field. A valid partial ledger exits 0. Use
+`--require-complete-ledger` to exit 2 with the full report while any case
+is missing. Blocked cases count as classified in that mode.
+
+Edit [the ledger](../../test/oracle/codemirror-ocaml-coverage.json)
+to add a suite using the manifest's `package` (its `workspace` value),
+`path` and `commit`. Add `claims` for that suite. A claim selects an
+array of exact manifest IDs in `cases`. Use `"all"` when one claim applies
+to every case at the suite's pinned commit.
+
+| Status | Evidence required |
+| --- | --- |
+| `covered` | Direct counterpart, with a `registration` object and `targets`. A direct browser case requires `melange-browser`. |
+| `adapted` | A `registration` and `targets`, plus a `reason` explaining the change in fixture, API, or environment and the behavior the test retains. |
+| `blocked` | A `reason` naming the dependency or behavior that prevents an equivalent case. |
+| `missing` | Computed when a pinned case has no validated claim. |
+
+`registration` names a repository-relative OCaml `file` under `test/`,
+the unique OCaml `let` binding in `binding`, and the fixture key in `key`.
+The extractor recognizes literal first fields of tuples in a named tuple
+or list. Use `"title"` when the literal equals the full upstream title.
+Supply an exact `prefix` to strip a suite prefix, or provide `name` for a
+single renamed case. Use `"line"` when the fixture's first field is its exact
+upstream source line and the pinned suite has just one case at that line.
+Valid `targets` are `native`, `melange-node` and `melange-browser`.
+The same OCaml registration may back multiple adapted cases when the
+claim explains how that fixture exercises each selected case.
+
+The report's `manual_requirements` lists missing IDs, candidate files and
+required claim fields by suite. When a suite needs manual examination,
+add a `review` with a concrete `reason` and the candidate OCaml source
+`files` if known. To resolve a case, review the pinned TypeScript assertions
+against the individual OCaml fixture, record the appropriate claim, and
+remove the review note once all cases in the suite are classified. For
+imperative runners and computed lists, expose a named literal fixture list
+or extend the extractor with a checked registration pattern. The current
+extractor leaves those cases missing. A partial adaptation of a multi-part
+Mocha case, such as the autocomplete browser suite, requires a complete
+counterpart before it can count as covered or adapted.
+
+Refresh the generated coverage table after a ledger change and verify it
+in a fresh report. The validator also checks the matrix's generated
+upstream inventory against the pinned manifest. The remaining prose and
+package-specific summaries retain their original scope and are outside
+the validator's structured checks.
+
+```sh
+python3 -B tooling/oracle/ocaml_coverage.py --write-matrix > ocaml-coverage-report.json
+python3 -B tooling/oracle/ocaml_coverage.py > ocaml-coverage-report.json
+opam exec -- dune build @all
+opam exec -- dune runtest
+opam exec -- dune build @melange-tests
+```
+
+The report establishes source mappings. Dune runner wiring, test execution,
+and equivalence of assertions require separate evidence. Historical CSV
+results, supplemental fixtures, upstream support files, and scenarios
+inside a single registration are outside the case totals.

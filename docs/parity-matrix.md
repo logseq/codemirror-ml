@@ -72,6 +72,43 @@ reason for any module merge or split. Record any approved omission
 with the upstream test file and name, the reason, the equivalent invariant
 covered, and the approval reference.
 
+### Validated case ledger
+
+This table counts exact pinned registrations by their recorded status. See the
+[OCaml case ledger](../test/oracle/codemirror-ocaml-coverage.json) and
+[validation instructions](../tooling/oracle/README.md#ocaml-case-coverage) for
+case evidence and unresolved mappings. Missing includes existing fixtures that
+still need a case-by-case mapping. The package notes below describe the
+implementation slices and their recorded runs.
+
+<!-- BEGIN GENERATED OCAML CASE COVERAGE -->
+
+| Upstream workspace | Covered | Adapted | Blocked | Missing |
+| --- | ---: | ---: | ---: | ---: |
+| state | 172 | 0 | 0 | 0 |
+| view | 24 | 0 | 0 | 369 |
+| language | 0 | 0 | 13 | 0 |
+| commands | 94 | 1 | 105 | 0 |
+| search | 33 | 0 | 0 | 16 |
+| autocomplete | 0 | 0 | 1 | 0 |
+| lint | 0 | 7 | 0 | 0 |
+| collab | 0 | 8 | 15 | 1 |
+| merge | 0 | 17 | 0 | 14 |
+| lsp-client | 0 | 0 | 13 | 14 |
+| lang-javascript | 0 | 0 | 0 | 22 |
+| lang-python | 0 | 0 | 0 | 16 |
+| lang-go | 0 | 0 | 0 | 13 |
+| lang-html | 0 | 0 | 0 | 17 |
+| lang-sql | 0 | 0 | 0 | 56 |
+| lang-xml | 0 | 0 | 0 | 17 |
+| lang-markdown | 0 | 0 | 0 | 57 |
+| lang-liquid | 0 | 0 | 0 | 26 |
+| lang-less | 0 | 0 | 0 | 21 |
+| lang-jinja | 0 | 0 | 0 | 37 |
+| **Total** | 323 | 33 | 147 | 696 |
+
+<!-- END GENERATED OCAML CASE COVERAGE -->
+
 
 ### State core
 
