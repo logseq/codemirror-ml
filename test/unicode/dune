@@ -1,0 +1,23 @@
+(test
+ (name test_unicode)
+ (package codemirror-ml)
+ (modes native)
+ (libraries codemirror-ml.unicode))
+
+(alias
+ (name native-tests)
+ (deps
+  (alias runtest)))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (module_systems commonjs)
+ (libraries codemirror-ml.unicode))
+
+(rule
+ (alias melange-tests)
+ (deps
+  (alias melange-compile))
+ (action
+  (run node %{dep:output/test/unicode/test_unicode.js})))

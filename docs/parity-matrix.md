@@ -57,3 +57,15 @@ For each port, record the upstream tests and their corresponding OCaml tests,
 with the verification status on both platforms. Record any approved omission
 with the upstream test file and name, the reason, the equivalent invariant
 covered, and the approval reference.
+
+### Unicode primitives
+
+| Upstream | Released behavior covered | Native | Melange (Node) |
+| --- | --- | --- | --- |
+| `@marijn/find-cluster-break` `1.0.4` ([`098961685c964055851434a40cbffb815057cc06`](https://code.haverbeke.berlin/marijn/find-cluster-break/commit/098961685c964055851434a40cbffb815057cc06)) | `test/test-cluster.js` → `test/unicode/test_unicode.ml`, 5/5 cases. Additional cases cover backward and interior offsets, optional extenders, isolated surrogates and table boundaries. | Pass | Pass |
+| `@codemirror/state` `6.7.6` | `src/char.ts` code-point helpers and `src/column.ts`. The release has no direct tests for these helpers. Supplemental cases cover surrogate halves and pairing, whole clusters, tab overshoot, strict misses and the difference in tab advancement between counting and finding. | Pass | Pass |
+
+The portable UTF-16 API uses `None` for an absent code point or a strict
+column miss (upstream `NaN` and `-1`, respectively). Columns take positive
+integer tab sizes and integer coordinates. UTF-8 conversion reports malformed
+data and preserves arbitrary UTF-16 via the separate code-unit codec.
