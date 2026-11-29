@@ -99,6 +99,9 @@ val create :
   t
 
 val state : t -> State.Editor_state.t
+val update_in_progress : t -> bool
+(** Whether an update would currently return [Update_in_progress]. *)
+
 val update : t -> State.Transaction.t list -> (unit, update_error) result
 val dispatch : t -> State.Transaction.t -> (unit, update_error) result
 
