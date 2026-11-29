@@ -6,6 +6,7 @@
  (libraries
   codemirror-ml.autocomplete
   codemirror-ml.lang-javascript
+  codemirror-ml.regexp.native
   codemirror-ml.state))
 
 (test
@@ -19,6 +20,7 @@
   codemirror-ml.language
   codemirror-ml.lezer_common
   codemirror-ml.lint
+  codemirror-ml.regexp.native
   codemirror-ml.state))
 
 (alias
@@ -37,6 +39,7 @@
   codemirror-ml.language
   codemirror-ml.lezer_common
   codemirror-ml.lint
+  codemirror-ml.regexp.melange
   codemirror-ml.state
   codemirror-ml.language_clock_melange
   codemirror-ml.weak_identity_map_melange))
