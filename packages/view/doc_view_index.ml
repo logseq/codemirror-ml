@@ -24,9 +24,14 @@ let entry top =
   { top; blocks = Array.of_list (List.rev (blocks [] top)) }
 
 let tile entry = entry.top
+
 let build entries =
-  List.filter (fun entry -> Array.length entry.blocks <> 0) entries
-  |> Array.of_list
+  let empty entry = Array.length entry.blocks = 0 in
+  let entries =
+    if List.exists empty entries then List.filter (fun e -> not (empty e)) entries
+    else entries
+  in
+  Array.of_list entries
 
 let first_index length skip =
   let rec search low high =
