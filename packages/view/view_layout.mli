@@ -34,6 +34,7 @@ val clear_scroll_target : t -> unit
 val clear_scroll_anchor : t -> unit
 val scroll_adjustment : t -> [ `By of float | `To_bottom ] option
 val direction : t -> Bidi.direction
+val scale : t -> View_host.point
 
 val gap_rect :
   t -> Codemirror_ml_state.Text.t -> from:int -> to_:int -> View_host.rect

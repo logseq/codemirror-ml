@@ -10,3 +10,5 @@ module Edit_context = Edit_context
 module Style_mod_dom = Style_mod_dom
 module Editor_host = Editor_host
 module Editor_render = Editor_render
+module Editor_layer = Editor_layer
+module Editor_layer_geometry = Editor_layer_geometry

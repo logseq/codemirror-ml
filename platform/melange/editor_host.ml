@@ -494,7 +494,8 @@ type retained = {
 }
 
 let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce () =
-  Style_mod_dom.mount root ?nonce [ Lazy.force base_style ];
+  Style_mod_dom.mount root ?nonce
+    [ Lazy.force base_style; Editor_layer.styles () ];
   add_class (class_list scroller) "cm-scroller";
   let document = Dom.document_of_root root in
   let window = Dom.window document in
@@ -554,5 +555,12 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce () =
   let host, attach =
     bind ~root ~editor ~scroller ~content ~measure_blocks ~position ~hit_test
       ~caret_rect ~grapheme_rect ~line_direction ?covered ~destroy ~render ()
+  in
+  let attached = ref false in
+  let attach view =
+    if not (!attached || E.destroyed view) then (
+      attached := true;
+      attach view;
+      Editor_layer.attach ~editor ~scroller ~content view)
   in
   { host; attach; dom_at_pos; pos_from_dom }

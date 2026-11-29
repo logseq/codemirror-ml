@@ -1,6 +1,20 @@
 (** Layer order, retained markers and client-space selection geometry. *)
 
 type placement = Above | Below
+type order_key
+
+val order_key : unit -> order_key
+val register_order : order_key -> Codemirror_ml_state.Extension.t
+val same_order_key : order_key -> order_key -> bool
+
+val order_changed :
+  Codemirror_ml_state.Editor_state.t ->
+  Codemirror_ml_state.Editor_state.t ->
+  bool
+
+val order_index : Codemirror_ml_state.Editor_state.t -> order_key -> int
+(** The ordinal assigned by extension precedence. Both layer bands share the
+    same order. *)
 
 val z_index : placement -> index:int -> int
 val needs_measure : update_requested:bool -> geometry_changed:bool -> bool
