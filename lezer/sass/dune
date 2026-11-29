@@ -1,0 +1,9 @@
+(library
+ (name lezer_sass)
+ (public_name codemirror-ml.lezer_sass)
+ (modes native byte melange)
+ (libraries
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_highlight
+  codemirror-ml.lezer_lr)
+ (private_modules highlight parser_data tokens))
