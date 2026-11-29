@@ -70,7 +70,7 @@ def hangul(code):
 
 
 def tables(directory):
-    decomposition, combining, lowercase = {}, {}, {}
+    decomposition, combining, lowercase, uppercase = {}, {}, {}, {}
     for fields in records(directory, "UnicodeData"):
         code = int(fields[0], 16)
         if fields[3] != "0":
@@ -82,6 +82,8 @@ def tables(directory):
             if mapping.startswith("<"):
                 mapping = mapping.split(" ", 1)[1]
             decomposition[code] = code_points(mapping)
+        if fields[12]:
+            uppercase[code] = code_points(fields[12])
         if fields[13]:
             lowercase[code] = code_points(fields[13])
 
@@ -90,6 +92,11 @@ def tables(directory):
             code, replacement = int(fields[0], 16), code_points(fields[1])
             if replacement != (code,):
                 lowercase[code] = replacement
+            replacement = code_points(fields[3])
+            if replacement == (code,):
+                uppercase.pop(code, None)
+            else:
+                uppercase[code] = replacement
 
     case_context = {}
     for fields in records(directory, "DerivedCoreProperties"):
@@ -118,12 +125,15 @@ def tables(directory):
         {code: expand(code) for code in decomposition}
     )
     lowercase_index, lowercase_values = mapping_tables(lowercase)
+    uppercase_index, uppercase_values = mapping_tables(uppercase)
     return {
         "nfkd_index": nfkd_index,
         "nfkd_values": nfkd_values,
         "combining": ranges(combining),
         "lowercase_index": lowercase_index,
         "lowercase_values": lowercase_values,
+        "uppercase_index": uppercase_index,
+        "uppercase_values": uppercase_values,
         "case_context": ranges(case_context),
         "simple_fold": b"".join(
             integer(code, 3) + integer(target, 3)
