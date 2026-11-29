@@ -1,0 +1,442 @@
+(* Adapted from CodeMirror view 6.44.2 test/webtest-draw.ts,
+   test/webtest-draw-decoration.ts, and test/webtest-motion.ts.
+   Copyright (C) Marijn Haverbeke and others. MIT. *)
+
+module Browser = Codemirror_ml_melange
+module Dom = Browser.Dom
+module State = Codemirror_ml_state
+module View = Codemirror_ml_view
+module E = View.Editor_view
+module Decoration = View.Decoration
+
+let get = function Some value -> value | None -> failwith "missing DOM value"
+let check message passed = if not passed then failwith message
+let element node = get (Dom.as_element node)
+let child node index = get (Dom.child_at node index)
+let point node offset : Dom.point = { node; offset }
+
+external attach_shadow :
+  Dom.element -> (_[@mel.as {json|{"mode": "open"}|json}]) -> Dom.shadow_root
+  = "attachShadow"
+[@@mel.send]
+
+external set_timeout : (unit -> unit) -> int -> int = "setTimeout"
+
+external finally : 'a Js.Promise.t -> (unit -> unit) -> 'a Js.Promise.t
+  = "finally"
+[@@mel.send]
+
+let delay ms =
+  Js.Promise.make (fun ~resolve ~reject:_ ->
+      let done_ = Some () in
+      ignore (set_timeout (fun () -> (resolve done_ [@u])) ms))
+
+let rec eventually ?(attempts = 30) label f =
+  if f () then Js.Promise.resolve ()
+  else if attempts = 0 then Js.Promise.reject (Failure label)
+  else
+    delay 20
+    |> Js.Promise.then_ (fun _ -> eventually ~attempts:(attempts - 1) label f)
+
+let with_editor ?(attached = true) ?shadow ?widgets ?extensions ~doc fn =
+  let document = get (Dom.global_document ()) in
+  let body = Dom.node_of_element (get (Dom.body document)) in
+  let outer = Dom.create_element document "div" in
+  let outer_node = Dom.node_of_element outer in
+  Dom.append_child body outer_node;
+  let root, parent =
+    match shadow with
+    | None -> (Dom.Document document, outer_node)
+    | Some () ->
+        let shadow = attach_shadow outer in
+        (Dom.Shadow_root shadow, Dom.node_of_shadow_root shadow)
+  in
+  let editor = Dom.create_element document "div" in
+  let scroller = Dom.create_element document "div" in
+  let content = Dom.create_element document "div" in
+  let editor_node = Dom.node_of_element editor in
+  let content_node = Dom.node_of_element content in
+  Dom.set_attribute content "style" "font: 16px/24px monospace";
+  Dom.append_child (Dom.node_of_element scroller) content_node;
+  Dom.append_child editor_node (Dom.node_of_element scroller);
+  if attached then Dom.append_child parent editor_node;
+  let binding =
+    Browser.Editor_host.bind_retained ~root ~editor ~scroller ~content ?widgets
+      ()
+  in
+  let view =
+    E.create ~host:binding.host
+      ~doc:(State.Change_set.String (State.Utf16.of_utf8 doc))
+      ?extensions ()
+  in
+  binding.attach view;
+  let cleanup () =
+    ignore (E.destroy view);
+    Dom.remove_child body outer_node
+  in
+  let work =
+    try fn ~document ~root ~editor ~content:content_node ~parent ~view ~binding
+    with exn -> Js.Promise.reject exn
+  in
+  finally work cleanup
+
+let detached =
+  ( "EditorView drawing notices it is added to the DOM even if initially \
+     detached",
+    fun () ->
+      with_editor ~attached:false ~doc:"a\nb\nc\nd"
+        (fun ~document:_ ~root:_ ~editor ~content:_ ~parent ~view ~binding:_ ->
+          let original = E.content_height view in
+          delay 50
+          |> Js.Promise.then_ (fun _ ->
+              Dom.append_child parent (Dom.node_of_element editor);
+              eventually "mounting the editor should trigger a layout read"
+                (fun () -> E.in_view view && E.content_height view <> original)))
+  )
+
+type style
+
+external computed_style : Dom.window -> Dom.element -> style
+  = "getComputedStyle"
+[@@mel.send]
+
+external display : style -> string = "display" [@@mel.get]
+
+let shadow_root =
+  ( "EditorView drawing properly attaches styles in shadow roots",
+    fun () ->
+      with_editor ~shadow:() ~doc:""
+        (fun ~document ~root:_ ~editor ~content:_ ~parent:_ ~view ~binding:_ ->
+          E.measure view;
+          check "base style reaches the editor inside a shadow root"
+            (display (computed_style (get (Dom.window document)) editor)
+            = "flex");
+          Js.Promise.resolve ()) )
+
+module Widget = Decoration.Widget.Make (Unit) ()
+
+let resized_widget =
+  ( "EditorView drawing updates height info when a widget changes size",
+    fun () ->
+      let widgets : Browser.Editor_render.widget_host =
+        {
+          mount =
+            (fun _ ->
+              let widget =
+                Dom.create_element (get (Dom.global_document ())) "div"
+              in
+              Dom.set_attribute widget "style" "height: 10px";
+              ignore
+                (set_timeout
+                   (fun () -> Dom.set_attribute widget "style" "height: 30px")
+                   5);
+              Some widget);
+          update = (fun _ ~previous:_ _ -> false);
+          destroy = (fun _ _ -> ());
+          editable = (fun _ -> false);
+          coords = (fun _ _ ~offset:_ ~side:_ -> None);
+        }
+      in
+      let widget = Decoration.widget ~block:true ~side:1 (Widget.create ()) in
+      let extensions =
+        State.Facet.of_ E.decorations
+          (Static (Decoration.set [ Decoration.range widget ~from:1 ~to_:1 ]))
+      in
+      with_editor ~widgets ~extensions ~doc:"a\nb\nc\nd"
+        (fun
+          ~document:_ ~root:_ ~editor:_ ~content ~parent:_ ~view ~binding:_ ->
+          E.measure view;
+          delay 30
+          |> Js.Promise.then_ (fun _ ->
+              eventually "line-height index follows a resized widget" (fun () ->
+                  let boxes = Browser.Geometry.element_box in
+                  let line1 = boxes (element (child content 0)) in
+                  let line2 = boxes (element (child content 2)) in
+                  let block = List.nth (E.viewport_line_blocks view) 1 in
+                  let actual =
+                    Browser.Geometry.top line2 -. Browser.Geometry.top line1
+                  in
+                  Float.abs (block.top -. actual) < 1.))) )
+
+let selection_head view =
+  State.Editor_selection.main (State.Editor_state.selection (E.state view))
+  |> State.Selection_range.head
+
+let read_dom_selection =
+  ( "EditorView selection can read the DOM selection",
+    fun () ->
+      with_editor ~doc:"one\n\nthree"
+        (fun ~document:_ ~root ~editor:_ ~content ~parent:_ ~view ~binding:_ ->
+          E.focus view;
+          check "DOM selection fixture owns focus" (E.has_focus view);
+          let one_line = child content 0 in
+          let empty_line = child content 1 in
+          let three_line = child content 2 in
+          let one = child one_line 0 and three = child three_line 0 in
+          let selection = get (Browser.Selection.get root) in
+          let run previous (node, offset, pos) =
+            previous
+            |> Js.Promise.then_ (fun () ->
+                Browser.Selection.collapse selection (point node offset);
+                eventually
+                  ("DOM selection position " ^ string_of_int pos)
+                  (fun () -> selection_head view = pos))
+          in
+          List.fold_left run (Js.Promise.resolve ())
+            [
+              (one, 0, 0);
+              (one, 1, 1);
+              (one, 3, 3);
+              (one_line, 0, 0);
+              (one_line, 1, 3);
+              (empty_line, 0, 4);
+              (three, 0, 5);
+              (three, 2, 7);
+              (three_line, 0, 5);
+              (three_line, 1, 10);
+            ]) )
+
+let rec equivalent_point (a : Dom.point) (b : Dom.point) =
+  (Dom.same_node a.node b.node && a.offset = b.offset)
+  || Dom.node_name a.node <> "DIV"
+     && Option.fold ~none:false
+          ~some:(fun line ->
+            let rec find i =
+              match Dom.child_at line i with
+              | Some node when Dom.same_node node a.node ->
+                  (a.offset = 0 && equivalent_point (point line i) b)
+                  || a.offset = Dom.max_offset a.node
+                     && equivalent_point (point line (i + 1)) b
+              | Some _ -> find (i + 1)
+              | None -> false
+            in
+            find 0)
+          (Dom.parent a.node)
+
+let write_dom_selection =
+  ( "EditorView selection syncs the DOM selection with the editor selection",
+    fun () ->
+      with_editor ~doc:"abc\n\ndef"
+        (fun ~document:_ ~root ~editor:_ ~content ~parent:_ ~view ~binding:_ ->
+          E.focus view;
+          let selection = get (Browser.Selection.get root) in
+          let line1 = child content 0 and line3 = child content 2 in
+          let abc = child line1 0 and def = child line3 0 in
+          List.iter
+            (fun (pos, node, offset) ->
+              Result.get_ok
+                (E.dispatch_specs view
+                   [
+                     State.Transaction.spec
+                       ~selection:(State.Editor_selection.single pos)
+                       ();
+                   ]);
+              let focus = (get (Browser.Selection.read selection)).focus in
+              let expected = point node offset in
+              check
+                ("written DOM selection position " ^ string_of_int pos)
+                (equivalent_point focus expected
+                || equivalent_point expected focus))
+            [
+              (0, line1, 0);
+              (1, abc, 1);
+              (2, abc, 2);
+              (3, line1, 1);
+              (4, child content 1, 0);
+              (5, line3, 0);
+              (6, def, 1);
+              (8, line3, 1);
+            ];
+          Js.Promise.resolve ()) )
+
+type range
+type selection
+
+external get_selection : Dom.document -> selection = "getSelection" [@@mel.send]
+external selection_range : selection -> int -> range = "getRangeAt" [@@mel.send]
+
+external compare_point : range -> Dom.node -> int -> int = "comparePoint"
+[@@mel.send]
+
+module Word = Decoration.Widget.Make (String) ()
+
+let widget_side =
+  ( "EditorView decoration widget places the cursor based on side",
+    fun () ->
+      let decorations =
+        List.map
+          (fun (side, word) ->
+            let widget = Decoration.widget ~side (Word.create word) in
+            Decoration.range widget ~from:2 ~to_:2)
+          [ (-1, "A"); (1, "B") ]
+      in
+      let extensions =
+        State.Facet.of_ E.decorations (Static (Decoration.set decorations))
+      in
+      let mounted = ref [] in
+      let widgets : Browser.Editor_render.widget_host =
+        {
+          mount =
+            (fun widget ->
+              let word = get (Word.content widget) in
+              let document = get (Dom.global_document ()) in
+              let strong = Dom.create_element document "strong" in
+              let node = Dom.node_of_element strong in
+              Dom.append_child node
+                (Dom.node_of_text
+                   (Dom.create_text document (Browser.Utf16.of_js_string word)));
+              mounted := (word, node) :: !mounted;
+              Some strong);
+          update = (fun _ ~previous:_ _ -> false);
+          destroy = (fun _ _ -> ());
+          editable = (fun _ -> false);
+          coords = (fun _ _ ~offset:_ ~side:_ -> None);
+        }
+      in
+      with_editor ~widgets ~extensions ~doc:"abc"
+        (fun
+          ~document ~root:_ ~editor:_ ~content:_ ~parent:_ ~view ~binding:_ ->
+          E.focus view;
+          Result.get_ok
+            (E.dispatch_specs view
+               [
+                 State.Transaction.spec
+                   ~selection:(State.Editor_selection.single 2)
+                   ();
+               ]);
+          let range = selection_range (get_selection document) 0 in
+          let a = List.assoc "A" !mounted and b = List.assoc "B" !mounted in
+          check
+            "caret is after the negative widget and before the positive widget"
+            (compare_point range a 0 = -1 && compare_point range b 0 = 1);
+          Js.Promise.resolve ()) )
+
+let replaced_selection =
+  ( "EditorView decoration replaced preserves selection endpoints inside \
+     replaced ranges",
+    fun () ->
+      let extensions =
+        State.Facet.of_ E.decorations
+          (Static
+             (Decoration.set
+                [ Decoration.range (Decoration.replace ()) ~from:0 ~to_:4 ]))
+      in
+      with_editor ~extensions ~doc:"abcdefgh"
+        (fun
+          ~document:_ ~root ~editor:_ ~content:_ ~parent:_ ~view ~binding:_ ->
+          E.focus view;
+          Result.get_ok
+            (E.dispatch_specs view
+               [
+                 State.Transaction.spec
+                   ~selection:(State.Editor_selection.single ~head:6 2)
+                   ();
+               ]);
+          let selection = get (Browser.Selection.get root) in
+          let points = get (Browser.Selection.read selection) in
+          Browser.Selection.set selection ~direction:Forward
+            ~anchor:points.anchor
+            ~focus:{ points.focus with offset = points.focus.offset + 1 };
+          eventually
+            "selection keeps the unchanged anchor inside the replacement"
+            (fun () ->
+              let selected =
+                State.Editor_selection.main
+                  (State.Editor_state.selection (E.state view))
+              in
+              State.Selection_range.anchor selected = 2
+              && State.Selection_range.head selected = 7)) )
+
+let wrapper ~padding ~from ~to_ =
+  let open View.Tile.Block_wrapper in
+  let wrapper =
+    create ~tag_name:"div"
+      ~attributes:[ ("style", "padding: " ^ string_of_int padding ^ "px") ]
+      ()
+  in
+  range wrapper ~from ~to_ ()
+
+let with_wrappers wrappers run =
+  let extensions =
+    State.Facet.of_ E.block_wrappers
+      (Static_wrappers (View.Tile.Block_wrapper.set wrappers))
+  in
+  with_editor ~extensions ~doc:"a\nb\nc\nd"
+    (fun ~document:_ ~root:_ ~editor:_ ~content ~parent:_ ~view ~binding:_ ->
+      E.measure view;
+      run view content;
+      Js.Promise.resolve ())
+
+let near a b = Float.abs (a -. b) < 1.
+
+let composite (block : View.View_state.block_info) =
+  match block.content with Composite _ -> true | _ -> false
+
+let wrapper_padding =
+  ( "EditorView decoration block wrappers represents wrapper padding and \
+     borders as ghost widgets",
+    fun () ->
+      with_wrappers
+        [ wrapper ~padding:3 ~from:2 ~to_:5 ]
+        (fun view content ->
+          let wrapper =
+            Browser.Geometry.element_box (element (child content 1))
+          in
+          let document_top = E.document_top view in
+          let at y = E.element_at_height view (y -. document_top) in
+          let top = at (Browser.Geometry.top wrapper +. 1.) in
+          let line = at ((get (E.coords_at_pos view 2)).top +. 1.) in
+          let bottom = at (Browser.Geometry.bottom wrapper -. 1.) in
+          check "wrapper top padding is a zero-length measured widget"
+            (top.from = 2 && near top.height 3.
+            && match top.content with Widget_range None -> true | _ -> false);
+          check "text geometry starts immediately after the top padding"
+            (line.from = 2
+            && near line.top (top.top +. top.height)
+            && match line.content with Text _ -> true | _ -> false);
+          check "wrapper bottom padding is a zero-length widget"
+            (match bottom.content with Widget_range None -> true | _ -> false);
+          let blocks = E.viewport_line_blocks view in
+          check "padding is included in the corresponding line blocks"
+            (List.length blocks = 4
+            && composite (List.nth blocks 1)
+            && composite (List.nth blocks 3))) )
+
+let nested_wrapper_padding =
+  ( "EditorView decoration block wrappers properly measures nested wrapper \
+     padding",
+    fun () ->
+      with_wrappers
+        [
+          wrapper ~padding:2 ~from:2 ~to_:5;
+          wrapper ~padding:3 ~from:2 ~to_:2;
+          wrapper ~padding:1 ~from:4 ~to_:4;
+        ]
+        (fun view _ ->
+          let gap (block : View.View_state.block_info) =
+            match block.content with
+            | Composite (first :: _) -> first.height
+            | _ -> 0.
+          in
+          let blocks = E.viewport_line_blocks view in
+          check "first nested block adds both upper paddings"
+            (near (gap (List.nth blocks 1)) 5.);
+          check
+            "second nested block adds previous lower and current upper padding"
+            (near (gap (List.nth blocks 2)) 4.)) )
+
+let run () =
+  List.fold_left
+    (fun work (_, run) -> work |> Js.Promise.then_ (fun () -> run ()))
+    (Js.Promise.resolve ())
+    [
+      shadow_root;
+      write_dom_selection;
+      detached;
+      resized_widget;
+      read_dom_selection;
+      widget_side;
+      replaced_selection;
+      wrapper_padding;
+      nested_wrapper_padding;
+    ]

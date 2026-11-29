@@ -2,7 +2,8 @@ module View = Codemirror_ml_view
 module Core = View.View_host
 module Event = View.View_event
 module E = View.Editor_view
-module Range = Codemirror_ml_state.Selection_range
+module State = Codemirror_ml_state
+module Range = State.Selection_range
 
 type event =
   | Plain of [ `Plain ] Input.event
@@ -85,11 +86,14 @@ let sync_attributes element previous next =
         Dom.set_attribute element name value)
     next
 
+let same_point (a : Dom.point) (b : Dom.point) =
+  a.offset = b.offset && Dom.same_node a.node b.node
+
 let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
-    ?(position = fun ~assoc:_ _ -> None) ?(hit_test = fun ~precise:_ _ -> None)
-    ?caret_rect ?(grapheme_rect = fun _ -> None)
-    ?(line_direction = fun _ -> None) ?covered ?scroll_into_view
-    ?(destroy = fun () -> ()) ~render () =
+    ?(position = fun ~assoc:_ _ -> None) ?pos_from_dom
+    ?(hit_test = fun ~precise:_ _ -> None) ?caret_rect
+    ?(grapheme_rect = fun _ -> None) ?(line_direction = fun _ -> None) ?covered
+    ?scroll_into_view ?(destroy = fun () -> ()) ~render () =
   let document = Dom.document_of_root root in
   let window = Dom.window document in
   let scratch = lazy (Geometry.scratch document) in
@@ -185,6 +189,13 @@ let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
             Option.iter E.request_measure !view))
       window
   in
+  let disconnect_layout =
+    Option.map
+      (fun window ->
+        Layout_observer.observe ~window ~scroller ~content (fun () ->
+            Option.iter E.request_measure !view))
+      window
+  in
   let read_layout () =
     match (window, Dom.parent node) with
     | Some window, Some _ when is_connected node ->
@@ -265,25 +276,90 @@ let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
             : Core.layout)
     | _ -> None
   in
+  let last_written_selection = ref None in
   let set_selection range =
     match Selection.get root with
-    | Some selection
-      when has_focus ()
-           || Option.fold ~none:false
-                ~some:(Selection.is_inside content)
-                (Selection.read selection) -> (
-        let head = Range.head range and anchor = Range.anchor range in
-        let assoc = Range.assoc range in
-        match position ~assoc head with
-        | Some focus when head = anchor -> Selection.collapse selection focus
-        | Some focus -> (
-            match position ~assoc:(if anchor < head then 1 else -1) anchor with
-            | Some anchor_point ->
-                Selection.set selection ~anchor:anchor_point ~focus
-                  ~direction:(if anchor <= head then Forward else Backward)
-            | None -> ())
-        | None -> ())
-    | _ -> ()
+    | None -> ()
+    | Some selection ->
+        let old_points = Selection.read selection in
+        if
+          has_focus () || Option.exists (Selection.is_inside content) old_points
+        then
+          let head = Range.head range and anchor = Range.anchor range in
+          Option.iter
+            (fun focus ->
+              let anchor_point =
+                if anchor = head then Some focus
+                else position ~assoc:(if anchor < head then 1 else -1) anchor
+              in
+              Option.iter
+                (fun anchor_point ->
+                  let already_selected (old : Selection.snapshot) =
+                    same_point old.anchor anchor_point
+                    && same_point old.focus focus
+                  in
+                  let points =
+                    if Option.exists already_selected old_points then old_points
+                    else (
+                      Selection.set selection ~anchor:anchor_point ~focus
+                        ~direction:
+                          (if anchor <= head then Forward else Backward);
+                      Selection.read selection)
+                  in
+                  last_written_selection :=
+                    Option.map (fun points -> (range, points)) points)
+                anchor_point)
+            (position ~assoc:(Range.assoc range) head)
+  in
+  let selection_changes =
+    Option.map
+      (fun pos_from_dom ->
+        let read view =
+          let state = E.state view in
+          let main =
+            State.Editor_selection.main (State.Editor_state.selection state)
+          in
+          let owned selection =
+            Selection.is_inside content selection
+            && ((not (State.Editor_state.facet state E.editable))
+               || has_focus ())
+          in
+          match Option.bind (Selection.get root) Selection.read with
+          | Some selection when (not (E.composing view)) && owned selection -> (
+              let endpoint point field previous =
+                (* Several document positions can share a DOM endpoint at a
+                   replacement. Keep the logical endpoint if it did not move. *)
+                match !last_written_selection with
+                | Some (range, points)
+                  when Range.equal main range ()
+                       && same_point (field points) point ->
+                    Some (previous range)
+                | _ -> pos_from_dom point
+              in
+              let anchor =
+                endpoint selection.anchor
+                  (fun s -> s.Selection.anchor)
+                  Range.anchor
+              and focus =
+                endpoint selection.focus (fun s -> s.Selection.focus) Range.head
+              in
+              match (anchor, focus) with
+              | Some anchor, Some head
+                when anchor <> Range.anchor main || head <> Range.head main ->
+                  let selection = State.Editor_selection.single ~head anchor in
+                  ignore
+                    (E.dispatch_specs view
+                       [
+                         State.Transaction.spec ~selection ~user_event:"select"
+                           ();
+                       ])
+              | _ -> ())
+          | _ -> ()
+        in
+        let target = Dom.target_of_node (Dom.node_of_document document) in
+        Input.listen target (Input.plain "selectionchange") (fun _ ->
+            Option.iter read !view))
+      pos_from_dom
   in
   let text_box point from to_ =
     match Dom.as_text point.Dom.node with
@@ -362,7 +438,10 @@ let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
         (fun () ->
           disposed := true;
           view := None;
+          last_written_selection := None;
           Option.iter Input.remove resize;
+          Option.iter Input.remove selection_changes;
+          Option.iter (fun disconnect -> disconnect ()) disconnect_layout;
           Hashtbl.iter
             (fun _ subscription -> Input.remove subscription)
             subscriptions;
@@ -552,7 +631,8 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce () =
       ~to_:range.to_
   in
   let host, attach =
-    bind ~root ~editor ~scroller ~content ~measure_blocks ~position ~hit_test
-      ~caret_rect ~grapheme_rect ~line_direction ?covered ~destroy ~render ()
+    bind ~root ~editor ~scroller ~content ~measure_blocks ~position
+      ~pos_from_dom ~hit_test ~caret_rect ~grapheme_rect ~line_direction
+      ?covered ~destroy ~render ()
   in
   { host; attach; dom_at_pos; pos_from_dom }

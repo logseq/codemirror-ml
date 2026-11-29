@@ -21,6 +21,7 @@ val bind :
   content:Dom.element ->
   ?measure_blocks:(View.View_host.range -> View.Heightmap.measurement list) ->
   ?position:(assoc:int -> int -> Dom.point option) ->
+  ?pos_from_dom:(Dom.point -> int option) ->
   ?hit_test:(precise:bool -> View.View_host.point -> View.View_host.hit option) ->
   ?caret_rect:(assoc:int -> int -> View.View_host.rect option) ->
   ?grapheme_rect:(int -> View.View_host.rect option) ->

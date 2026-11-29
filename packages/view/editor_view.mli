@@ -117,6 +117,14 @@ val render_ranges : t -> View_host.range list
 val in_view : t -> bool
 val line_block_at : t -> int -> View_state.block_info
 val line_block_at_height : t -> float -> View_state.block_info
+
+val element_at_height : t -> float -> View_state.block_info
+(** Find a text or widget block at the given Y offset from [document_top].
+    Wrapper padding may appear as a zero-length widget block. *)
+
+val document_top : t -> float
+(** The viewport-relative Y coordinate of the document origin. *)
+
 val viewport_line_blocks : t -> View_state.block_info list
 val content_height : t -> float
 val has_focus : t -> bool

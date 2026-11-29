@@ -86,7 +86,7 @@ implementation slices and their recorded runs.
 | Upstream workspace | Covered | Adapted | Blocked | Missing |
 | --- | ---: | ---: | ---: | ---: |
 | state | 172 | 0 | 0 | 0 |
-| view | 25 | 24 | 84 | 260 |
+| view | 34 | 23 | 76 | 260 |
 | language | 11 | 2 | 0 | 0 |
 | commands | 95 | 48 | 57 | 0 |
 | search | 49 | 0 | 0 | 0 |
@@ -105,7 +105,7 @@ implementation slices and their recorded runs.
 | lang-liquid | 0 | 0 | 0 | 26 |
 | lang-less | 0 | 0 | 0 | 21 |
 | lang-jinja | 0 | 0 | 0 | 37 |
-| **Total** | 352 | 106 | 170 | 571 |
+| **Total** | 361 | 105 | 162 | 571 |
 
 <!-- END GENERATED OCAML CASE COVERAGE -->
 
@@ -997,16 +997,16 @@ All 24 cases (118 assertions) passed on native OCaml and on Melange with Node,
 along with nine supplemental invariants, via `dune runtest` and
 `dune build @melange-tests`.
 
-Of the 369 pinned View web cases, 227 have deterministic adaptations on both
-backends and one runs through the retained EditorView and its Chromium host.
-141 remain open, comprising 80 browser behavior cases, 57 browser-input
+Of the 369 pinned View web cases, 226 have deterministic adaptations on both
+backends and 10 run through the retained EditorView and its Chromium host.
+133 remain open, comprising 72 browser behavior cases, 57 browser-input
 adapter cases and four hover-tooltip cases. The [exact case inventory](view-web-case-coverage.md)
 records each upstream title, source line, status and corresponding suite.
 The generated OCaml coverage table above recognizes literal test registrations.
 The case inventory also credits verified imperative and parameterized suites.
 
 The Melange adapter uses the existing DOM and Style_mod host. Trusted IME
-transactions, DOM mutation readback and repair, browser selection readback,
+transactions, DOM mutation readback and repair,
 mobile VisualViewport scroll fallback, and Firefox and Safari behavior remain
 open. Native geometry depends on the toolkit host. Per-line native text
 direction and inline virtual gap sizing need toolkit support.

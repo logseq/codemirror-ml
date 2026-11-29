@@ -527,16 +527,6 @@
       "claims": [
         {
           "cases": [
-            "cm6:c63ea82477876b4e0dfce78b4c5300d21717c78dd372e4a5c94bf9714978c2df",
-            "cm6:7c7ea0b4000d0d6838d1e46c80ce8e1223e181181bb6ee5bfcaf9924507c522b",
-            "cm6:1fb8056675762ef8cda52f35fd5191ea50daa34bfb1490ff847744a12dc9e6e5",
-            "cm6:025b7acf91f756601f95e9a02d5eb7adbddf70d0c6be27e1458e7ea40e1f4b35"
-          ],
-          "status": "blocked",
-          "reason": "The remaining cases use live browser selection points or measure CSS wrapper padding."
-        },
-        {
-          "cases": [
             "cm6:5b09b05abf125d1ce200e02864e6fdc8b96ed069ac07a05b125495c354813aee"
           ],
           "status": "adapted",
@@ -550,6 +540,62 @@
             "binding": "tests",
             "key": "title",
             "name": "properly updates the viewport gap when changes fall inside it"
+          }
+        },
+        {
+          "cases": [
+            "cm6:c63ea82477876b4e0dfce78b4c5300d21717c78dd372e4a5c94bf9714978c2df"
+          ],
+          "status": "covered",
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "widget_side",
+            "key": "title"
+          }
+        },
+        {
+          "cases": [
+            "cm6:7c7ea0b4000d0d6838d1e46c80ce8e1223e181181bb6ee5bfcaf9924507c522b"
+          ],
+          "status": "covered",
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "replaced_selection",
+            "key": "title"
+          }
+        },
+        {
+          "cases": [
+            "cm6:1fb8056675762ef8cda52f35fd5191ea50daa34bfb1490ff847744a12dc9e6e5"
+          ],
+          "status": "covered",
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "wrapper_padding",
+            "key": "title"
+          }
+        },
+        {
+          "cases": [
+            "cm6:025b7acf91f756601f95e9a02d5eb7adbddf70d0c6be27e1458e7ea40e1f4b35"
+          ],
+          "status": "covered",
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "nested_wrapper_padding",
+            "key": "title"
           }
         }
       ],
@@ -566,14 +612,6 @@
       "path": "test/webtest-draw.ts",
       "commit": "139478818ccfd18b2625d3b6a7e5449087065225",
       "claims": [
-        {
-          "cases": [
-            "cm6:61fa46b10aed8e83c297d0debff895ca58571c42937b452161ba52997cdb1813",
-            "cm6:d2898d472a75743791ca36989b6e1900e38b14fed4e721f365f890b98f296e96"
-          ],
-          "status": "blocked",
-          "reason": "The remaining cases require late DOM attachment observation, shadow-root theme realization, or browser notification of widget size changes."
-        },
         {
           "cases": [
             "cm6:292da0ad4cd4f2a1e5feb7c30fa19047ebaf3207434d1b4404be6952fa1dfb79"
@@ -729,19 +767,44 @@
         },
         {
           "cases": [
-            "cm6:10057ef6ce33365ed4df58c05d893772bea0499078d2231fe9b7d0e27292b765"
+            "cm6:61fa46b10aed8e83c297d0debff895ca58571c42937b452161ba52997cdb1813"
           ],
-          "status": "adapted",
-          "reason": "Supplies deterministic viewport geometry and measurements to View_state.",
+          "status": "covered",
           "targets": [
-            "native",
-            "melange-node"
+            "melange-browser"
           ],
           "registration": {
-            "file": "test/upstream/view/viewport_state/upstream_cases.ml",
-            "binding": "tests",
-            "key": "title",
-            "name": "updates height info when a widget changes size"
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "detached",
+            "key": "title"
+          }
+        },
+        {
+          "cases": [
+            "cm6:d2898d472a75743791ca36989b6e1900e38b14fed4e721f365f890b98f296e96"
+          ],
+          "status": "covered",
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "shadow_root",
+            "key": "title"
+          }
+        },
+        {
+          "cases": [
+            "cm6:10057ef6ce33365ed4df58c05d893772bea0499078d2231fe9b7d0e27292b765"
+          ],
+          "status": "covered",
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "resized_widget",
+            "key": "title"
           }
         }
       ],
@@ -822,11 +885,31 @@
       "claims": [
         {
           "cases": [
-            "cm6:024d5f2104f4ffe8cb536010512e0f29cdfa1c2f92124ed0604a6327d39a2c3b",
+            "cm6:024d5f2104f4ffe8cb536010512e0f29cdfa1c2f92124ed0604a6327d39a2c3b"
+          ],
+          "status": "covered",
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "read_dom_selection",
+            "key": "title"
+          }
+        },
+        {
+          "cases": [
             "cm6:c0596a8922618c8a8046cb515871a0a006a3f2d4bc24a9af2ab9dd04d3cfe60b"
           ],
-          "status": "blocked",
-          "reason": "Requires reading and writing a live DOM Range through the input adapter."
+          "status": "covered",
+          "targets": [
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/melange/browser_editor_lifecycle.ml",
+            "binding": "write_dom_selection",
+            "key": "title"
+          }
         }
       ]
     },

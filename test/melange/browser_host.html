@@ -26,6 +26,8 @@
     await runStyleMod()
     const { run: runEditorRender } = await import("./output/test/melange/browser_editor_render.mjs")
     runEditorRender()
+    const { run: runEditorLifecycle } = await import("./output/test/melange/browser_editor_lifecycle.mjs")
+    await runEditorLifecycle()
     result.dataset.status = "passed"
     result.textContent = "codemirror-ml Melange browser host contract passed"
   } catch (error) {

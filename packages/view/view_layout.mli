@@ -27,6 +27,8 @@ val measure :
 
 val line_block_at : t -> int -> View_state.block_info
 val line_block_at_height : t -> float -> View_state.block_info
+val element_at_height : t -> float -> View_state.block_info
+val document_top : t -> float
 val viewport_line_blocks : t -> View_state.block_info list
 val content_height : t -> float
 val line_gap_decorations : t -> Decoration.set

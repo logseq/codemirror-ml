@@ -2,7 +2,7 @@
 
 Pinned upstream commit `139478818ccfd18b2625d3b6a7e5449087065225`. The 24 Node HeightMap cases are tracked separately in the [parity matrix](parity-matrix.md).
 
-The 227 adaptations run in native OCaml and Melange with Node. They substitute deterministic inputs for browser-dependent observations. Where the same upstream case has more than one port, the count includes it once. One case runs through the retained EditorView host in Chromium.
+The 226 adaptations run in native OCaml and Melange with Node. They substitute deterministic inputs for browser-dependent observations. The 10 direct cases run through the retained EditorView host in Chromium. Where a case has both types of tests, this table counts it under Chromium.
 
 | Upstream file | Adapted | Chromium | Browser | Browser input adapter | Host feature | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -11,13 +11,13 @@ The 227 adaptations run in native OCaml and Melange with Node. They substitute d
 | `webtest-coords.ts` | 0 | 1 | 30 | 0 | 0 | 31 |
 | `webtest-direction.ts` | 0 | 0 | 2 | 0 | 0 | 2 |
 | `webtest-domchange.ts` | 0 | 0 | 0 | 27 | 0 | 27 |
-| `webtest-draw-decoration.ts` | 93 | 0 | 4 | 0 | 0 | 97 |
-| `webtest-draw.ts` | 25 | 0 | 2 | 0 | 0 | 27 |
+| `webtest-draw-decoration.ts` | 93 | 4 | 0 | 0 | 0 | 97 |
+| `webtest-draw.ts` | 24 | 3 | 0 | 0 | 0 | 27 |
 | `webtest-events.ts` | 7 | 0 | 0 | 0 | 0 | 7 |
 | `webtest-extension.ts` | 6 | 0 | 0 | 0 | 0 | 6 |
 | `webtest-hover.ts` | 0 | 0 | 0 | 0 | 4 | 4 |
-| `webtest-motion.ts` | 0 | 0 | 2 | 0 | 0 | 2 |
-| **Total** | 227 | 1 | 80 | 57 | 4 | 369 |
+| `webtest-motion.ts` | 0 | 2 | 0 | 0 | 0 | 2 |
+| **Total** | 226 | 10 | 72 | 57 | 4 | 369 |
 
 Line numbers and titles follow the pinned upstream manifest.
 
@@ -300,7 +300,7 @@ DOM mutation observation, selection readback and applying the resulting input tr
  · [`doc_view/test_draw_decoration.ml`](../test/upstream/view/doc_view/test_draw_decoration.ml)
  · [`viewport_state/upstream_cases.ml`](../test/upstream/view/viewport_state/upstream_cases.ml)
 
-The remaining cases use live browser selection points or measure CSS wrapper padding.
+[`browser_editor_lifecycle.ml`](../test/melange/browser_editor_lifecycle.ml) exercises live browser selection points and CSS wrapper padding.
 
 | Line | Status | Upstream title |
 | ---: | --- | --- |
@@ -331,7 +331,7 @@ The remaining cases use live browser selection points or measure CSS wrapper pad
 | 325 | Adapted | EditorView decoration widget allows replacements to shadow inner replacements |
 | 333 | Adapted | EditorView decoration widget doesn't consider different widgets types equivalent |
 | 343 | Adapted | EditorView decoration widget orders widgets by side |
-| 354 | Browser | EditorView decoration widget places the cursor based on side |
+| 354 | Chromium | EditorView decoration widget places the cursor based on side |
 | 367 | Adapted | EditorView decoration widget preserves widgets alongside edits regardless of side |
 | 376 | Adapted | EditorView decoration widget reuses widgets on empty lines |
 | 383 | Adapted | EditorView decoration widget can update widgets in an empty document |
@@ -360,7 +360,7 @@ The remaining cases use live browser selection points or measure CSS wrapper pad
 | 588 | Adapted | EditorView decoration replaced allows splitting a replaced range |
 | 597 | Adapted | EditorView decoration replaced allows replacing a single replaced range with two adjacent ones |
 | 607 | Adapted | EditorView decoration replaced can handle changes inside replaced content |
-| 613 | Browser | EditorView decoration replaced preserves selection endpoints inside replaced ranges |
+| 613 | Chromium | EditorView decoration replaced preserves selection endpoints inside replaced ranges |
 | 627 | Adapted | EditorView decoration replaced draws buffers around replacements |
 | 634 | Adapted | EditorView decoration replaced properly handles marks growing to include replaced ranges |
 | 644 | Adapted | EditorView decoration replaced covers block ranges at the end of a replaced range |
@@ -399,8 +399,8 @@ The remaining cases use live browser selection points or measure CSS wrapper pad
 | 961 | Adapted | EditorView decoration block wrappers can handle changes in wrappers |
 | 967 | Adapted | EditorView decoration block wrappers can handle replacements at end of wrappers |
 | 973 | Adapted | EditorView decoration block wrappers can skip large distances correctly |
-| 981 | Browser | EditorView decoration block wrappers represents wrapper padding and borders as ghost widgets |
-| 1003 | Browser | EditorView decoration block wrappers properly measures nested wrapper padding |
+| 981 | Chromium | EditorView decoration block wrappers represents wrapper padding and borders as ghost widgets |
+| 1003 | Chromium | EditorView decoration block wrappers properly measures nested wrapper padding |
 
 ## webtest-draw.ts
 
@@ -410,7 +410,7 @@ The remaining cases use live browser selection points or measure CSS wrapper pad
  · [`surfaces/upstream_scroll_cases.ml`](../test/upstream/view/surfaces/upstream_scroll_cases.ml)
  · [`editor_core/editor_core_cases.ml`](../test/upstream/view/editor_core/editor_core_cases.ml)
 
-The two open drawing cases require late DOM attachment observation and shadow-root theme realization. The widget-height adaptation supplies measured heights directly. Browser delivery of widget size changes remains open.
+[`browser_editor_lifecycle.ml`](../test/melange/browser_editor_lifecycle.ml) drives late DOM attachment, shadow-root theme realization and asynchronous widget growth. The widget-height adaptation also runs in the deterministic viewport suite.
 
 | Line | Status | Upstream title |
 | ---: | --- | --- |
@@ -430,15 +430,15 @@ The two open drawing cases require late DOM attachment observation and shadow-ro
 | 176 | Adapted | EditorView drawing can insert blank lines at the end of the document |
 | 182 | Adapted | EditorView drawing can handle deleting the end of a line |
 | 189 | Adapted | EditorView drawing correctly handles very complicated transactions |
-| 218 | Browser | EditorView drawing notices it is added to the DOM even if initially detached |
+| 218 | Chromium | EditorView drawing notices it is added to the DOM even if initially detached |
 | 229 | Adapted | EditorView drawing hides parts of long lines that are horizontally out of view |
 | 245 | Adapted | EditorView drawing stabilizes the scroll position in the middle |
 | 253 | Adapted | EditorView drawing stabilizes the scroll position at the end |
 | 261 | Adapted | EditorView drawing doesn't overcompensate scroll position for poorly estimated height |
 | 287 | Adapted | EditorView drawing hides parts of long lines that are vertically out of view |
-| 308 | Browser | EditorView drawing properly attaches styles in shadow roots |
+| 308 | Chromium | EditorView drawing properly attaches styles in shadow roots |
 | 320 | Adapted | EditorView drawing allows editor attributes to override each other |
-| 329 | Adapted | EditorView drawing updates height info when a widget changes size |
+| 329 | Chromium | EditorView drawing updates height info when a widget changes size |
 | 347 | Adapted | EditorView drawing reuses line nodes |
 | 359 | Adapted | EditorView drawing splits long stretches of text into chunks |
 
@@ -489,9 +489,9 @@ Requires the hover tooltip extension and tooltip host mounting.
 
 [Pinned source](https://code.haverbeke.berlin/codemirror/view/src/commit/139478818ccfd18b2625d3b6a7e5449087065225/test/webtest-motion.ts)
 
-Requires reading and writing a live DOM Range through the input adapter.
+[`browser_editor_lifecycle.ml`](../test/melange/browser_editor_lifecycle.ml) reads and writes live DOM selections through the retained host.
 
 | Line | Status | Upstream title |
 | ---: | --- | --- |
-| 33 | Browser | EditorView selection can read the DOM selection |
-| 56 | Browser | EditorView selection syncs the DOM selection with the editor selection |
+| 33 | Chromium | EditorView selection can read the DOM selection |
+| 56 | Chromium | EditorView selection syncs the DOM selection with the editor selection |

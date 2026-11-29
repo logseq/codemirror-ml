@@ -738,6 +738,14 @@ let line_block_at_height t height =
   read_measured t;
   View_layout.line_block_at_height t.layout height
 
+let element_at_height t height =
+  read_measured t;
+  View_layout.element_at_height t.layout height
+
+let document_top t =
+  read_measured t;
+  View_layout.document_top t.layout
+
 let viewport_line_blocks t = View_layout.viewport_line_blocks t.layout
 let content_height t = View_layout.content_height t.layout
 let text_direction t = View_layout.direction t.layout

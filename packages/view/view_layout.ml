@@ -118,6 +118,11 @@ let line_block_at t pos = View_state.line_block_at t.state pos
 let line_block_at_height t height =
   View_state.line_block_at_height t.state height
 
+let element_at_height t height = View_state.element_at_height t.state height
+
+let document_top t =
+  match t.sample with Some sample -> sample.document_origin.y | None -> 0.
+
 let viewport_line_blocks t = View_state.viewport_line_blocks t.state
 let content_height t = View_state.content_height t.state
 let line_gap_decorations t = View_state.line_gap_decorations t.state
