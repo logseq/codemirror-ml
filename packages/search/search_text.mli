@@ -21,6 +21,17 @@ val of_code_units : int array -> t
 
 val to_code_units : t -> int array
 
+val of_utf16 : Codemirror_ml_state.Utf16.t -> t
+val to_utf16 : t -> Codemirror_ml_state.Utf16.t
+
+val of_document : Codemirror_ml_state.Text.t -> t
+(** Read a State rope without flattening it. A structural break contributes
+    one LF code unit, regardless of the external State line separator. *)
+
+val line_at : t -> int -> span
+(** Physical line bounds for a State document. Other sources use LF as the
+    delimiter. The position at a line's end still belongs to that line. *)
+
 val of_view : length:int -> get:(int -> int) -> t
 (** Exposes an existing immutable document without flattening it. The getter
     must return the same valid UTF-16 code unit on every call with

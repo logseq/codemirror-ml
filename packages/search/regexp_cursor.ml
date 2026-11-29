@@ -34,15 +34,6 @@ let multiline pattern =
   in
   scan 0
 
-let line_at_lf document pos =
-  let rec start pos =
-    if pos = 0 || get document (pos - 1) = 10 then pos else start (pos - 1)
-  in
-  let rec finish pos =
-    if pos = length document || get document pos = 10 then pos else finish (pos + 1)
-  in
-  { from = start pos; to_ = finish pos }
-
 let rec to_char_end document pos =
   if pos >= length document then pos
   else
@@ -68,7 +59,7 @@ module Make (Engine : Engine) = struct
   type chunk = { range : span; text : t; subject : Engine.subject }
 
   let chunk source range =
-    let text = slice source ~from:range.from ~to_:range.to_ in
+    let text = of_utf16 (to_utf16 (slice source ~from:range.from ~to_:range.to_)) in
     { range; text; subject = Engine.prepare text }
 
   let by_line ~line_at ~compiled ~test ~from ~to_ document =
@@ -152,7 +143,7 @@ module Make (Engine : Engine) = struct
     in
     next
 
-  let backend ?(line_at = line_at_lf) () =
+  let backend ?(line_at = Search_text.line_at) () =
     let valid_pattern pattern = Result.is_ok (Engine.compile ~pattern ~ignore_case:false) in
     let open_cursor ~pattern ~ignore_case ~test ~from ~to_ document =
       if from < 0 || from > to_ || to_ > length document then invalid_arg "Regexp_cursor: invalid range";

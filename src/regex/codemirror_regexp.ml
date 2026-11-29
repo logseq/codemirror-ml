@@ -17,6 +17,13 @@ module Utf16 = struct
       invalid_arg "Codemirror_regexp.Utf16.of_code_units";
     own units
 
+  let init length get =
+    own (Array.init length (fun i ->
+        let unit = get i in
+        if unit < 0 || unit > 0xffff then
+          invalid_arg "Codemirror_regexp.Utf16.init";
+        unit))
+
   let to_code_units text = Array.sub text.units text.offset text.length
   let length text = text.length
   let get text index = text.units.(text.offset + index)

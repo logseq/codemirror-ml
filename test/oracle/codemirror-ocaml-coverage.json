@@ -283,7 +283,7 @@
             "melange-node"
           ],
           "registration": {
-            "file": "test/upstream/commands/test_command_pure_edit.ml",
+            "file": "test/upstream/commands/test_command_cases.ml",
             "binding": "direct_cases",
             "key": "line"
           }
@@ -293,7 +293,22 @@
             "cm6:e48ee60d54db85ab28ae4f337f1254e5f87f6e4e38b1e35a60cc4443a48bfdf2",
             "cm6:25278dc606cb08036d3c9f2f973889d98926bb84591da46c0fe66eeac5f720f8",
             "cm6:534b15bbc67f5daad4f69662cae8bb0075674e3ae13f79ac6a724d3fb1ca95cd",
-            "cm6:738114073040d80de3767e9f949d6ddeb89b7e43be22b61c6ea96ce4b35e0570",
+            "cm6:738114073040d80de3767e9f949d6ddeb89b7e43be22b61c6ea96ce4b35e0570"
+          ],
+          "status": "adapted",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/commands_state/test_commands_state.ml",
+            "binding": "syntax_selection_cases",
+            "key": "line"
+          },
+          "reason": "Replays the pinned text and selection assertions through the production command using an injected indentation or bracket service in place of JavaScript parsing."
+        },
+        {
+          "cases": [
             "cm6:806ac9674f616dd4fc447e15cedd6995360da1f860c0d64c01f0ae68dc543bf0",
             "cm6:cc27c9f9a0aed998204e6ed5babcc397eb6844701b5e9c2c16b0455c1e8999bb",
             "cm6:064a37459357e46b027c88a526c072324af6b82cce8529a34b6d787f1ed78b52",
@@ -304,8 +319,17 @@
             "cm6:60ed39dafa0a2f5dc5a2edfac13b110c0eb27e4d87350b283be92b70a3e206e2",
             "cm6:bc5e2ccee4b5c02455b44e115dab4ea3d9134aa6835cfc6b48bbb3f4b5b210a8"
           ],
-          "status": "blocked",
-          "reason": "These cases require JavaScript syntax-aware indentation."
+          "status": "adapted",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/commands_state/test_commands_state.ml",
+            "binding": "syntax_break_cases",
+            "key": "line"
+          },
+          "reason": "Replays the pinned text and selection assertions through the production command using an injected indentation or bracket service in place of JavaScript parsing."
         }
       ]
     },
@@ -315,9 +339,118 @@
       "commit": "2d2511920a7201ba65e3a9d86e5bd941aef8dc25",
       "claims": [
         {
-          "cases": "all",
-          "status": "blocked",
-          "reason": "Comment command execution and language data are pending."
+          "cases": [
+            "cm6:6340840a60c07d828811c8def640a7e55ace94e68c143fb4b3fffe609334b77b",
+            "cm6:9a87f4264f160d5e643fdc8abda54bc156925b9bcbbdce76865a06474416dd0f",
+            "cm6:7265d6e4fd847b48d3fd5375fbee0362de878297d4936f4d89ce213bfe68ce3b",
+            "cm6:70771c6f2157fbb72d709044c45383e43052e74295b345025ceba594b899849b",
+            "cm6:968c0d108868cb995ec800de64d79569821b00b0d80297b7ca80524fc4f5605e",
+            "cm6:bbce88f41a6e794fdcb4fee97acb42b15d13bcc7fd733a4e963998a838f5c148",
+            "cm6:61e5c9a019445ba1291a982fe3e28b8f11618b4821386681018e412b3e3b02a8",
+            "cm6:f83021b405be871b4b2f4fc0eaba5b6381a4c56406ca9e8acd2ada173bfadb4c",
+            "cm6:e2f0ce37d8c9ad28ee4795296cad7dd6670fb26fcfd2a5290af38386425095dc"
+          ],
+          "status": "adapted",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/commands_state/test_comment_cases.ml",
+            "binding": "line_fixtures",
+            "key": "title",
+            "prefix": "comment Line comments ('#') "
+          },
+          "reason": "The shared fixture list runs the assertions independently with each upstream delimiter."
+        },
+        {
+          "cases": [
+            "cm6:d8abfa9ea733a3ab667ef610c855418949c1825940104cd3185bfc90688e3ce3",
+            "cm6:a954103623b2673ab5a1f82a690341c3046b0051cca18921baa973d596deb14b",
+            "cm6:3fb40c58544edecdc9c2e938dd8cd605f0b879b4f14ca0c0f56fe6dcd25640c6",
+            "cm6:8b119bad2db36e528d85fcedc5ce1e8dcf4ed3ecc5248d8207d59650b500e41f",
+            "cm6:72c4cfa3bf9cd3e9f83d5bc4126a925b100a8d74b2c68f2f52c52c3a592c32ca",
+            "cm6:3320389ae6e8d51496044072211814dd5f58e8064eb2739abdc920df870beebe",
+            "cm6:fe2c9c32e96d09393f4bdd68aeea5cfcf5227cc371f4e4a7517044b04e24b4bd",
+            "cm6:ce8794a2541457ef440e89df99649a7578e798689901456f2cef4bcac93ab665",
+            "cm6:00e7ba9d398794c87cdd8bed90f6b9b5a04bae16667fc6092e24ce5ddb7c4be4"
+          ],
+          "status": "adapted",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/commands_state/test_comment_cases.ml",
+            "binding": "line_fixtures",
+            "key": "title",
+            "prefix": "comment Line comments ('//') "
+          },
+          "reason": "The shared fixture list runs the assertions independently with each upstream delimiter."
+        },
+        {
+          "cases": [
+            "cm6:ab5791e214a7d564ff2892c8cf5bd5aad9ae99be9533dcb54b91b6b6b3761d0d",
+            "cm6:e859ec3927ea9cd7df21837b5023165981c4b48a58457f2cee368a6af5768494",
+            "cm6:79bc07dd8d11a2548e5799e5178b2b2ff565011ac335a42d0bad14a22686fa07",
+            "cm6:5112c8c5e99aae9a7a7b5f908d03710ebe565bb1810a8bca2181fa7eb261827f",
+            "cm6:675097ac7e0ca6e92f0399117f8f2f6877def74ce15663a8ff0a01ff8ba4b452",
+            "cm6:26cc06dc4e7bf57eb44daaa98e5a538484b5d1eebe51b767e303dfc10fafe015",
+            "cm6:1e83c4d29a675fcadbebeb31036098fb94c7704a20ea6fbfea3ad1c1a14fd5f3",
+            "cm6:6cc393d0e212436a9035925adfc80f209be2261ef2f53b741f3ce84a6fe69659"
+          ],
+          "status": "adapted",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/commands_state/test_comment_cases.ml",
+            "binding": "block_fixtures",
+            "key": "title",
+            "prefix": "comment Block comments ('/* */') "
+          },
+          "reason": "The shared fixture list runs the assertions independently with each upstream delimiter."
+        },
+        {
+          "cases": [
+            "cm6:d9cdb0283e1abf8a743b4a6a9fcc3cc8c7378e755f0683184e241dab2ba2cb11",
+            "cm6:cec0402b8c4b6ece7efc338a6aa0dcf991dd4ef86e0efdcc1a7a65dcd8fa49bf",
+            "cm6:3685d5bf1cf90b8628f14a7c587531c4459cbd5d42154865b895ca62e59fdbde",
+            "cm6:7e7389462d44357d2abe7768918677d6a8cf80d57bc9d5cd5e95ffa1210702f3",
+            "cm6:534a8e88c4240cb3a8ef8b0eb18a79981b75b7dc931aaf4e51b80c79c268faf6",
+            "cm6:2a5ac04a67224c2379d7652f75b64602d2ac773eb7516790810a979dbdf3d116",
+            "cm6:38a8dcfb8849e6dec592e239bc2697d42d17b40e82376387282939851b287675",
+            "cm6:a72489144d919e3dea53193ded56b5bd29e9c16506faf2f1ac48a3abcb942f99"
+          ],
+          "status": "adapted",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/commands_state/test_comment_cases.ml",
+            "binding": "block_fixtures",
+            "key": "title",
+            "prefix": "comment Block comments ('<!-- -->') "
+          },
+          "reason": "The shared fixture list runs the assertions independently with each upstream delimiter."
+        },
+        {
+          "cases": [
+            "cm6:1a76c9233dccbae96f4cad7bbc8f2043aa60cb478e50d7a77cdea2beb439170e"
+          ],
+          "status": "adapted",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/commands_state/test_commands_state.ml",
+            "binding": "mixed_language_fixture",
+            "key": "line"
+          },
+          "reason": "Supplies JavaScript and HTML comment tokens through an injected State language-data provider."
         }
       ]
     },
@@ -433,7 +566,7 @@
           "cases": [
             "cm6:649dad5ab00862ec39adf0719e37c16bbec7b1bb47f28fb59e760e1fe4b4dbec"
           ],
-          "status": "adapted",
+          "status": "covered",
           "targets": [
             "native",
             "melange-node"
@@ -442,9 +575,8 @@
             "file": "test/upstream/commands/test_history.ml",
             "binding": "snapshot_case",
             "key": "title",
-            "name": "survives serialization (typed snapshot)"
-          },
-          "reason": "The OCaml test round-trips a typed history snapshot in place of EditorState JSON serialization."
+            "name": "survives serialization"
+          }
         }
       ]
     },
@@ -485,14 +617,34 @@
             "key": "title",
             "prefix": "SearchCursor "
           }
+        },
+        {
+          "cases": [
+            "cm6:495597996033712debde72d8e3169182deb91e42e9dee13cee76b68091198481",
+            "cm6:35b421604faebf2701da8a3f7d1e27fad1b1e8547f10bf4c099a080a7d7b1101",
+            "cm6:85aed388e081384cce1c3dcb1b741c88b9d748843946f2010af8e3b02b2d7692",
+            "cm6:a50e547b5e8b1530bb0bd09355a725f39490c8854ab11ded3bc80a3e8cf18861",
+            "cm6:9e0557a4837e0749ba43187489c60ceec09d04a611759175bc33b90cca44fd0b",
+            "cm6:8c7ce1703e7d0f844c0e6cdb2cbf1b2d7591faf75daa00d46fbba6cc5f43d42b",
+            "cm6:2c1385908ad931259d751a01e36530926af70e025730ace4ca3a8a828d55f83c",
+            "cm6:25c2e56543536052358b9a8075495d72268b4cf04ae7130670b99325f7f68ff3",
+            "cm6:6c293697393594f7906afbd8fdbf9d0c8a0c06e6eabf987112115b333e03570a",
+            "cm6:1bb7719c4477665980ec4b209262042dd371305325a7320ade1dd0a0ed021d30",
+            "cm6:60f86f76beef7b866200a1d06f59053172d82190a9a7d531f38138e1b8aac930"
+          ],
+          "status": "covered",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/search/test_regexp_upstream.ml",
+            "binding": "upstream_cursor_cases",
+            "key": "title",
+            "prefix": "RegExpCursor "
+          }
         }
-      ],
-      "review": {
-        "reason": "The regexp cases run through imperative expect calls and a generated regex fixture loop. Map each remaining ID to the specific Node fixture and record the missing native ECMAScript runner.",
-        "files": [
-          "test/upstream/search/melange/test_regexp_upstream.ml"
-        ]
-      }
+      ]
     },
     {
       "package": "search",
@@ -524,14 +676,28 @@
             "key": "title",
             "prefix": "SearchQuery "
           }
+        },
+        {
+          "cases": [
+            "cm6:2d0ffadd846e32a9761f05ba1581e17fb6de602ab0631f825a054cebc02795ba",
+            "cm6:48fdf6d0b7cb8302046e41c48e0073d85929a901658157a505d0d9b148e337e7",
+            "cm6:2a36162b1aa827da2d2db81f651fd5b9913ccf13ebf5e2888b565bbacf2a969d",
+            "cm6:bcdfeba67804c2c88841c1775c8a7ed0b33f9f335ece75e3ed208554434a0b48",
+            "cm6:de66ef0e76d0db984044a551556640fa8b5c222449a24f230fd072e13a331d8e"
+          ],
+          "status": "covered",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/search/test_regexp_upstream.ml",
+            "binding": "upstream_query_cases",
+            "key": "title",
+            "prefix": "SearchQuery "
+          }
         }
-      ],
-      "review": {
-        "reason": "The regexp cases run through imperative expect calls and a generated regex fixture loop. Map each remaining ID to the specific Node fixture and record the missing native ECMAScript runner.",
-        "files": [
-          "test/upstream/search/melange/test_regexp_upstream.ml"
-        ]
-      }
+      ]
     },
     {
       "package": "search",

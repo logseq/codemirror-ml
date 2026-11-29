@@ -4,6 +4,7 @@
 module Text = Search_text
 
 type string_match = { span : Text.span; precise : bool }
+type ascii_normalization = Identity | Lowercase
 
 type t = {
   doc : Text.t;
@@ -11,6 +12,7 @@ type t = {
   query : int array;
   prefix : int array;
   normalize : Text.t -> Text.t;
+  normalize_ascii : ascii_normalization option;
   test : string_match -> bool;
   offsets : int array;
   precision : bool array;
@@ -21,7 +23,7 @@ type t = {
 
 (* The prefix table retains the same overlapping candidates as the upstream
    cursor's list of partial matches without visiting each candidate per unit. *)
-let rec advance query prefix matched unit =
+let rec advance (query : int array) prefix matched unit =
   if query.(matched) = unit then matched + 1
   else if matched = 0 then 0
   else advance query prefix prefix.(matched - 1) unit
@@ -33,7 +35,8 @@ let prefix_table query =
   done;
   prefix
 
-let create ~nfkd ?(normalize = Fun.id) ?(test = fun _ -> true) ?(from = 0) ?to_
+let create ~nfkd ?(normalize = Fun.id) ?normalize_ascii
+    ?(test = fun _ -> true) ?(from = 0) ?to_
     ~query doc =
   let length = Text.length doc in
   let limit = Option.value to_ ~default:length in
@@ -48,6 +51,7 @@ let create ~nfkd ?(normalize = Fun.id) ?(test = fun _ -> true) ?(from = 0) ?to_
     query;
     prefix = prefix_table query;
     normalize;
+    normalize_ascii;
     test;
     offsets = Array.make size 0;
     precision = Array.make size false;
@@ -56,8 +60,7 @@ let create ~nfkd ?(normalize = Fun.id) ?(test = fun _ -> true) ?(from = 0) ?to_
     matched = 0;
   }
 
-let code_point_end cursor start =
-  let first = Text.get cursor.doc start in
+let code_point_end cursor start first =
   let next = start + 1 in
   if first >= 0xD800 && first <= 0xDBFF && next < cursor.limit then
     let second = Text.get cursor.doc next in
@@ -105,11 +108,24 @@ let rec scan cursor =
   if cursor.position = cursor.limit then None
   else
     let start = cursor.position in
-    let end_ = code_point_end cursor start in
+    let first = Text.get cursor.doc start in
+    let end_ = code_point_end cursor start first in
     cursor.position <- end_;
-    let original = Text.slice cursor.doc ~from:start ~to_:end_ in
-    let normalized = cursor.normalize original in
-    match scan_normalized cursor original normalized end_ 0 start true with
+    let found =
+      match cursor.normalize_ascii with
+      | Some normalization when first < 0x80 ->
+          let unit =
+            if normalization = Lowercase && 0x41 <= first && first <= 0x5a
+            then first + 0x20 else first
+          in
+          if cursor.matched = 0 && unit <> cursor.query.(0) then None
+          else push cursor ~unit ~offset:start ~precise:true ~end_ ~end_precise:true
+      | _ ->
+          let original = Text.slice cursor.doc ~from:start ~to_:end_ in
+          let normalized = cursor.normalize original in
+          scan_normalized cursor original normalized end_ 0 start true
+    in
+    match found with
     | Some _ as found -> found
     | None -> scan cursor
 

@@ -111,6 +111,14 @@ module Line_content = struct
     | Chunk text :: rest -> Some (text, rest)
     | Joined part :: rest -> next_chunk (part.left :: part.right :: rest)
 
+  let rec chunk_at text start pos =
+    match text with
+    | Chunk text -> (start, text)
+    | Joined part ->
+        let middle = start + length part.left in
+        if pos < middle then chunk_at part.left start pos
+        else chunk_at part.right middle pos
+
   let equal a b =
     let rec compare a a_pos a_rest b b_pos b_rest =
       let a_left = Utf16.length a - a_pos and b_left = Utf16.length b - b_pos in
@@ -345,6 +353,11 @@ let line doc number = find_line_number doc number describe_line
 let line_at doc pos = find_line_at doc pos describe_line
 let line_bounds doc number = find_line_number doc number describe_bounds
 let line_bounds_at doc pos = find_line_at doc pos describe_bounds
+
+let chunk_at doc pos =
+  if pos = doc.length then invalid_arg "Text.chunk_at";
+  find_line_at doc pos (fun from to_ _ text ->
+      if pos = to_ then (pos, lf) else Line_content.chunk_at text from pos)
 
 let clip doc from to_ =
   let from = max 0 (min doc.length from) in

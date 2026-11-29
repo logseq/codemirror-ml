@@ -52,6 +52,9 @@ let is_space = function
   | 0x2028 | 0x2029 | 0x202F | 0x205F | 0x3000 | 0xFEFF -> true
   | code -> code >= 0x2000 && code <= 0x200A
 
+let is_matching_ascii_pair opening closing =
+  match opening, closing with (40, 41) | (91, 93) | (123, 125) -> true | _ -> false
+
 let change from to_ insert = { span = { from; to_ }; insert }
 
 module Make (Text : Text) = struct
@@ -233,9 +236,7 @@ module Make (Text : Text) = struct
 
   let adjacent_brackets doc pos =
     pos > 0 && pos < Text.length doc
-    && match (Text.code_unit doc (pos - 1), Text.code_unit doc pos) with
-       | (40, 41) | (91, 93) | (123, 125) -> true
-       | _ -> false
+    && is_matching_ascii_pair (Text.code_unit doc (pos - 1)) (Text.code_unit doc pos)
 
   let newline_and_indent config ~at_line_end ~matching_brackets ~indent_at_break doc range
       : Text.t range_edit =
@@ -308,8 +309,9 @@ module Make (Text : Text) = struct
         let cluster = { from = min next pos; to_ = max next pos } in
         let next_category = services.categorize ~at:head cluster in
         match category with
-        | Some current when current <> next_category -> pos
-        | _ ->
+        | Some current ->
+            if current <> next_category then pos else scan category next
+        | None ->
             let leading_space =
               pos = head && cluster.to_ - cluster.from = 1
               && Text.code_unit doc cluster.from = 32

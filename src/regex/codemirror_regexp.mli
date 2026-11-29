@@ -7,6 +7,10 @@ module Utf16 : sig
       [0..0xffff]. Valid surrogate pairs and isolated surrogates are preserved. *)
   val of_code_units : int array -> t
 
+  (** Build in index order without retaining the initializer. Every value
+      must be in [0..0xffff]. *)
+  val init : int -> (int -> int) -> t
+
   (** Returns a fresh copy. *)
   val to_code_units : t -> int array
 

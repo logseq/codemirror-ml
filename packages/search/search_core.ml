@@ -124,39 +124,32 @@ let whole_word env input from to_ =
 let string_word_test env ~from ~to_ =
   let doc = env.doc in
   let doc_length = Text.length doc in
-  let is_line_break index = Text.get doc index = 0x0A in
-  let rec find_start index =
-    if index = from || is_line_break (index - 1) then index
-    else find_start (index - 1)
-  in
-  let rec find_end index =
-    if index = to_ || is_line_break index then index else find_end (index + 1)
-  in
-  (* Text.iterRange emits bounded line segments and separate line breaks.
-     Cache the segment containing the last match's ending code unit. *)
-  let buffer_from = ref 0 in
-  let buffer_to = ref 0 in
+  (* Text.iterRange emits bounded physical lines and separate structural breaks. *)
+  let buffer_from = ref 0 and buffer_to = ref 0 in
+  let buffer = ref Text.empty in
   fun ({ from = start; to_ = end_ } : span) ->
     let last = end_ - 1 in
-    if last < !buffer_from || last >= !buffer_to then
-      if is_line_break last then (
-        buffer_from := last;
-        buffer_to := end_)
-      else (
-        buffer_from := find_start last;
-        buffer_to := find_end end_);
-    let left, right =
+    if last < !buffer_from || last >= !buffer_to then (
+      let line = Text.line_at doc last in
+      let left, right =
+        if last = line.to_ then (last, end_)
+        else (max from line.from, min to_ line.to_)
+      in
+      buffer_from := left;
+      buffer_to := right;
+      buffer := Text.slice doc ~from:left ~to_:right);
+    let left, input =
       if !buffer_from >= start || !buffer_to <= end_ then
-        (max 0 (start - 2), end_ + min 2 (doc_length - end_))
-      else (!buffer_from, !buffer_to)
+        let left = max 0 (start - 2) in
+        (left, Text.slice doc ~from:left ~to_:(end_ + min 2 (doc_length - end_)))
+      else (!buffer_from, !buffer)
     in
-    let buffer = Text.slice doc ~from:left ~to_:right in
-    whole_word env buffer (start - left) (end_ - left)
+    whole_word env input (start - left) (end_ - left)
 
 let search_bounds from to_ doc =
   { from; to_ = Option.value to_ ~default:(Text.length doc) }
 
-let string_query_cursor ?(from = 0) ?to_ env spec =
+let string_query_cursor ?normalize_ascii ?(from = 0) ?to_ env spec =
   if spec.regexp then invalid_arg "Search_core.string_query_cursor";
   let { to_; _ } = search_bounds from to_ env.doc in
   let accepts_word =
@@ -172,7 +165,7 @@ let string_query_cursor ?(from = 0) ?to_ env spec =
   let normalize =
     if spec.case_sensitive then Fun.id else env.unicode.lowercase
   in
-  string_cursor ~nfkd:env.unicode.nfkd ~normalize ~test ~from ~to_
+  string_cursor ~nfkd:env.unicode.nfkd ~normalize ?normalize_ascii ~test ~from ~to_
     ~query:spec.unquoted env.doc
 
 let regexp_query_cursor (backend : _ Search_regexp.backend) ?(from = 0) ?to_ env
@@ -194,17 +187,17 @@ let regexp_query_cursor (backend : _ Search_regexp.backend) ?(from = 0) ?to_ env
     ~ignore_case:(not spec.case_sensitive) ~test ~from:range.from ~to_:range.to_
     env.doc
 
-let find_string env spec ~direction ~selection =
+let find_string ?normalize_ascii env spec ~direction ~selection =
   validate_range "Search_core.find_string" env.doc selection;
   let length = Text.length env.doc in
   let query_length = Text.length spec.unquoted in
   let first from to_ =
-    next_overlapping (string_query_cursor ~from ~to_ env spec)
+    next_overlapping (string_query_cursor ?normalize_ascii ~from ~to_ env spec)
   in
   let rec last from to_ =
     let chunk_size = 10_000 in
     let start = max from (max from (to_ - chunk_size) - query_length) in
-    let cursor = string_query_cursor ~from:start ~to_ env spec in
+    let cursor = string_query_cursor ?normalize_ascii ~from:start ~to_ env spec in
     let rec scan found =
       match next_overlapping cursor with
       | Some _ as candidate -> scan candidate

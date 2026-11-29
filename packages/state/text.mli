@@ -48,6 +48,12 @@ val line_bounds_at : t -> int -> line_bounds
 
 val line_length : line -> int
 
+val chunk_at : t -> int -> int * Utf16.t
+(** Return the start and backing text of the contiguous chunk containing a
+    valid code-unit index. A structural line break is a single LF chunk.
+    The returned string shares storage with the document and may cover only
+    part of a logical line. *)
+
 val replace : t -> from:int -> to_:int -> t -> t
 val append : t -> t -> t
 val slice : t -> from:int -> ?to_:int -> unit -> t

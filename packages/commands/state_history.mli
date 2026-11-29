@@ -1,8 +1,9 @@
-(** Headless history for immutable editor states, backed by [History.Make]. *)
+(** Headless transaction entry points for [History]. Both modules use the
+    same State field, configuration, effect facet and isolation annotation. *)
 
 open Codemirror_ml_state
 
-type config
+type config = History.config
 
 val configure :
   ?min_depth:int ->
