@@ -1,0 +1,4 @@
+let () =
+  Shell_cases.run ();
+  Lua_cases.run ();
+  Tcl_cases.run ()
