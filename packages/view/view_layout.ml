@@ -127,6 +127,8 @@ let document_top t =
 
 let viewport_line_blocks t = View_state.viewport_line_blocks t.state
 let content_height t = View_state.content_height t.state
+let document_padding_top t = (View_state.geometry t.state).padding_top
+let scale_y t = (View_state.geometry t.state).scale_y
 let line_gap_decorations t = View_state.line_gap_decorations t.state
 let clear_scroll_target t = t.state <- View_state.clear_scroll_target t.state
 let clear_scroll_anchor t = t.state <- View_state.clear_scroll_anchor t.state

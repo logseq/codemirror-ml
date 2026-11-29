@@ -683,6 +683,11 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce () =
   Style_mod_dom.mount root ?nonce [ base_style ];
   let style_modules = ref [] in
   add_class (class_list scroller) "cm-scroller";
+  let gutter = Editor_gutter.host ~root ~scroller ~content ?nonce () in
+  let covered () =
+    Editor_gutter.covered gutter
+    @ Option.fold ~none:[] ~some:(fun extra -> extra ()) covered
+  in
   let document = Dom.document_of_root root in
   let window = Dom.window document in
   let make_renderer () = Editor_render.create ?widgets ~root:content () in
@@ -691,7 +696,8 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce () =
   let destroy_renderer () = Editor_render.destroy !renderer in
   let destroy () =
     attached := None;
-    destroy_renderer ()
+    Fun.protect ~finally:destroy_renderer (fun () ->
+        Editor_gutter.release gutter)
   in
   let render (request : Core.render) =
     let styles = State.Editor_state.facet request.state E.style_module in
@@ -761,10 +767,11 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce () =
     let hover_widget_at node = Editor_render.widget_at !renderer node in
     bind ~root ~editor ~scroller ~content ~measure_blocks ~position
       ~pos_from_dom ~hit_test ~caret_rect ~grapheme_rect ~line_direction
-      ~line_at ~hover_widget_at ?covered ~destroy ~render ()
+      ~line_at ~hover_widget_at ~covered ~destroy ~render ()
   in
   let attach view =
     attach view;
-    attached := Some view
+    attached := Some view;
+    Editor_gutter.attach gutter view
   in
   { host; attach; dom_at_pos; pos_from_dom }

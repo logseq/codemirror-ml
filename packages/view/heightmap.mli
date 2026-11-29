@@ -56,6 +56,10 @@ and block_content =
 val block_end : block_info -> int
 val block_bottom : block_info -> float
 
+val map_block_heights : (float -> float) -> block_info -> block_info
+(** Map the top and bottom of the block and all composite children through a
+    vertical coordinate transform. *)
+
 type measurement = {
   height : float;  (** Total height, including [space_before]. *)
   space_before : float;  (** Leading block space inside the measured height. *)

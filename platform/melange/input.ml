@@ -34,6 +34,7 @@ let remove subscription =
 let keydown = "keydown"
 let keyup = "keyup"
 let mousedown = "mousedown"
+let click = "click"
 let mousemove = "mousemove"
 let mouseleave = "mouseleave"
 let mouseup = "mouseup"

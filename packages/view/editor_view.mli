@@ -144,6 +144,14 @@ val document_top : t -> float
 
 val viewport_line_blocks : t -> View_state.block_info list
 val content_height : t -> float
+
+val document_padding_top : t -> float
+(** The top padding in scaled viewport pixels, matching the units of block
+    heights. *)
+
+val scale_y : t -> float
+(** The number of scaled viewport pixels per vertical layout unit. *)
+
 val has_focus : t -> bool
 val last_focus_time : t -> float option
 val focus : t -> unit

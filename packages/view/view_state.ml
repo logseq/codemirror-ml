@@ -82,7 +82,7 @@ type flags = {
   viewport_moved : bool;
 }
 
-type block_info = {
+type block_info = Heightmap.block_info = private {
   from : int;
   length : int;
   top : float;
@@ -90,7 +90,7 @@ type block_info = {
   content : block_content;
 }
 
-and block_content =
+and block_content = Heightmap.block_content =
   | Text of int
   | Widget_before of Decoration.Widget.t option
   | Widget_after of Decoration.Widget.t option
@@ -182,24 +182,9 @@ let oracle doc metrics =
   Heightmap.oracle ~line_wrapping:metrics.line_wrapping
     ~line_height:metrics.line_height ~line_length:metrics.line_length doc
 
-let rec scale_block scaler (block : Heightmap.block_info) : block_info =
-  let top = Scaler.to_pixels scaler block.top in
-  let bottom = Scaler.to_pixels scaler (Heightmap.block_bottom block) in
-  let content =
-    match block.content with
-    | Text breaks -> Text breaks
-    | Widget_before widget -> Widget_before widget
-    | Widget_after widget -> Widget_after widget
-    | Widget_range widget -> Widget_range widget
-    | Composite blocks -> Composite (List.map (scale_block scaler) blocks)
-  in
-  {
-    from = block.from;
-    length = block.length;
-    top;
-    height = bottom -. top;
-    content;
-  }
+let scale_block scaler =
+  if scaler == Scaler.identity then Fun.id
+  else Heightmap.map_block_heights (Scaler.to_pixels scaler)
 
 let viewport_line_blocks t =
   Array.to_list t.lines |> List.map (scale_block t.scaler)
