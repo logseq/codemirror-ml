@@ -1,0 +1,51 @@
+(** The portable StreamLanguage driver for a complete CodeMirror document. *)
+
+module State = Codemirror_ml_state
+module Parser = Codemirror_ml_streamparser.Stream_parser
+
+type metadata = State.Editor_state.Language_data.value list
+type 'state t
+type 'state parsed
+type token = { from : int; to_ : int; style : string }
+type error = Failed_to_advance of { position : int }
+
+val define : ('state, metadata) Parser.t -> 'state t
+val name : 'state t -> string
+val allows_nesting : 'state t -> bool
+
+val parse :
+  ?tab_size:int ->
+  ?unit_width:int ->
+  'state t ->
+  State.Text.t ->
+  ('state parsed, error) result
+(** Parse directly, without EditorState. The default tab size and stream
+    indentation unit are four and two respectively. In the absence of an
+    explicit unit width, initial tokenizer state receives four. *)
+
+val extension : 'state t -> State.Extension.t
+(** Install the parser and its language data. Among multiple stream languages,
+    the first in precedence order is active. *)
+
+val data : 'state t -> (metadata, metadata list) State.Facet.t
+(** Additional language data contributions precede the parser's defaults. *)
+
+val parsed :
+  'state t ->
+  State.Editor_state.t ->
+  ('state parsed, error) result option
+(** [None] when the language is inactive. A successful parse shares reusable
+    prefix chunks with states derived through EditorState transactions. *)
+
+val tokens : 'state parsed -> token Seq.t
+(** UTF-16 spans in document order carrying the tokenizer's raw style names.
+    Empty styles produce no span. The Lezer tag table is a separate layer. *)
+
+val indent :
+  ?override_indentation:(int -> int option) ->
+  'state parsed ->
+  int ->
+  (int option, error) result
+(** Compute indentation at a position using a copy of a preceding tokenizer
+    checkpoint. The override, when provided, receives each replayed line's
+    start offset. Positions must be inside the parsed document. *)

@@ -123,10 +123,10 @@ let capture matched index =
 
 let named_captures matched = matched.named
 
-let match_from regexp input start =
-  if start > Utf16.length input then None
+let match_prepared regexp ~length prepare start =
+  if start > length then None
   else
-    match Regexp_engine.exec regexp.engine (Utf16.prepare input) start with
+    match Regexp_engine.exec regexp.engine (prepare ()) start with
     | Error message -> raise (Execution_error message)
     | Ok None -> None
     | Ok (Some (positions, named)) ->
@@ -145,14 +145,28 @@ let match_from regexp input start =
         in
         Some { whole; captures; named }
 
-let exec ?(last_index = 0) regexp input =
+let match_from regexp input =
+  match_prepared regexp ~length:(Utf16.length input) (fun () -> Utf16.prepare input)
+
+let exec_using regexp match_at last_index =
   if regexp.global || regexp.sticky then
-    let matched = match_from regexp input (max 0 last_index) in
+    let matched = match_at (max 0 last_index) in
     let next_index =
       match matched with None -> 0 | Some matched -> matched.whole.stop
     in
     (matched, next_index)
-  else (match_from regexp input 0, last_index)
+  else (match_at 0, last_index)
+
+let exec ?(last_index = 0) regexp input =
+  exec_using regexp (match_from regexp input) last_index
+
+let exec_suffix ?(last_index = 0) regexp input ~start =
+  let length = Utf16.length input - start in
+  if start < 0 || length < 0 then invalid_arg "Codemirror_regexp.exec_suffix";
+  if start = 0 then exec ~last_index regexp input
+  else
+    let prepare () = Regexp_engine.slice (Utf16.prepare input) ~start ~length in
+    exec_using regexp (match_prepared regexp ~length prepare) last_index
 
 let advance_index regexp input index =
   let length = Utf16.length input in

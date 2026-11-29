@@ -16,6 +16,14 @@ val set_string : t -> Text.t -> unit
 (** Replace the upstream public line field and invalidate cached indentation.
     The cursor and token-column cache retain their current values. *)
 
+type 'a cache_key
+
+val cache_key : unit -> 'a cache_key
+
+val memoize_line : 'a cache_key -> (Text.t -> 'a) -> t -> 'a
+(** Cache one line-local representation in the stream. Replacing the line or
+    using a different key invalidates the previous entry. *)
+
 val indent_unit : t -> int
 val set_indent_unit : t -> int -> unit
 val pos : t -> int

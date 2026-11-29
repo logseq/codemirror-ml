@@ -4,4 +4,8 @@
  (name codemirror_ml_legacy_modes)
  (public_name codemirror-ml.legacy-modes)
  (modes native byte melange)
- (libraries codemirror-ml.streamparser codemirror-ml.state codemirror-ml.regexp))
+ (libraries
+  codemirror-ml.streamparser
+  codemirror-ml.state
+  codemirror-ml.language
+  codemirror-ml.regexp))

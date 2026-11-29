@@ -60,6 +60,8 @@ let prepare units ~start ~length =
   done;
   input
 
+let slice input ~start ~length = Array1.sub input start length
+
 let exec compiled input from =
   match exec_bytecode compiled.bytecode input from with
   | None -> Ok None

@@ -1,5 +1,4 @@
-(** Indentation unit rules shared by future EditorState facet integration and
-    callers that already have ordered configuration values. *)
+(** Indentation unit rules, with a facet for integration with EditorState. *)
 
 module Text = Codemirror_ml_streamparser.String_stream.Text
 
@@ -16,3 +15,15 @@ val get_indent_unit : tab_size:int -> indent_unit -> int
 val indent_string : tab_size:int -> indent_unit -> columns:int -> Text.t
 (** Render indentation. A tab unit uses as many full-width tabs as possible,
     followed by spaces for the remaining columns. [tab_size] must be positive. *)
+
+exception Invalid_unit of Text.t
+
+val unit_facet : (Text.t, indent_unit) Codemirror_ml_state.Facet.t
+(** The highest-precedence contribution wins. An invalid winning unit raises
+    [Invalid_unit] when the state configuration is resolved. *)
+
+val state_indent_unit : Codemirror_ml_state.Editor_state.t -> int
+val state_indent_string : Codemirror_ml_state.Editor_state.t -> columns:int -> Text.t
+
+val on_input : (Text.t -> bool) Codemirror_ml_state.Typed_key.t
+(** The language data key for the [indentOnInput] predicate. *)
