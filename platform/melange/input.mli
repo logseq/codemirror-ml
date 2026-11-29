@@ -81,6 +81,7 @@ type file
 
 val clipboard_data : [ `Clipboard ] event -> transfer option
 val drag_data : [ `Drag ] event -> transfer option
+val input_transfer : [ `Text_input ] event -> transfer option
 val get_data : transfer -> mime:string -> Utf16.t
 val set_data : transfer -> mime:string -> Utf16.t -> unit
 val allow_copy_move : transfer -> unit
