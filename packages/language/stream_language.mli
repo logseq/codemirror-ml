@@ -7,7 +7,8 @@ type metadata = State.Editor_state.Language_data.value list
 type 'state t
 type 'state parsed
 type token = { from : int; to_ : int; style : string }
-type error = Failed_to_advance of { position : int }
+type range = { from : int; to_ : int }
+type error = Failed_to_advance of { position : int } | Invalid_ranges
 
 val define : ('state, metadata) Parser.t -> 'state t
 val name : 'state t -> string
@@ -22,6 +23,17 @@ val parse :
 (** Parse directly, without EditorState. The default tab size and stream
     indentation unit are four and two respectively. In the absence of an
     explicit unit width, initial tokenizer state receives four. *)
+
+val parse_ranges :
+  ?tab_size:int ->
+  ?unit_width:int ->
+  'state t ->
+  State.Text.t ->
+  range list ->
+  (token Seq.t, error) result
+(** Parse ordered, non-overlapping ranges. Text between ranges is invisible
+    to the tokenizer. Offsets stay in the original document, so a token may
+    span a gap. An empty list or an out-of-bounds range is invalid. *)
 
 val extension : 'state t -> State.Extension.t
 (** Install the parser and its language data. Among multiple stream languages,

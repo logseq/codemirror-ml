@@ -99,6 +99,20 @@ let find_indent_state () =
       (Ok (Some (pos / 10))) (Language.indent parsed pos))
     [0; 10; 100; 1000]
 
+let supports_gaps () =
+  let language = Language.define reference_parser in
+  let input = doc "1 50 xxx\nxxx\nxxx 60\n70 xxx80xxx 9xxx0" in
+  let ranges = List.map (fun (from, to_) : Language.range -> { from; to_ })
+    [0, 5; 16, 23; 26, 28; 31, 33; 36, 37] in
+  let tokens = Language.parse_ranges language input ranges |> Result.get_ok |> List.of_seq in
+  check "all six ranged tokens are numbers" (List.init 6 (fun _ -> "number"))
+    (List.map (fun (token : Language.token) -> token.style) tokens);
+  List.iter (fun (position, range) ->
+      let token = List.find (fun (token : Language.token) ->
+          token.from <= position && position < token.to_) tokens in
+      check "ranged token preserves source coordinates" range (token.from, token.to_))
+    [17, (17,19); 20, (20,22); 26, (26,28); 32, (32,37)]
+
 let indent_facets () =
   let with_unit value other =
     Editor.create ~extensions:(State.Extension.group
@@ -196,8 +210,9 @@ let () =
   parse_content ();
   state_reuse ();
   find_indent_state ();
+  supports_gaps ();
   indent_facets ();
   metadata_and_tab_width ();
   utf16_progress_and_blank_lines ();
   regexp_suffix ();
-  print_endline "Stream language passed 5 upstream behavior projections and 3 integration groups"
+  print_endline "Stream language passed 6 upstream behavior projections and 3 integration groups"

@@ -11,7 +11,8 @@ module Chunks = Map.Make (Int)
 
 type metadata = Editor.Language_data.value list
 type token = { from : int; to_ : int; style : string }
-type error = Failed_to_advance of { position : int }
+type range = { from : int; to_ : int }
+type error = Failed_to_advance of { position : int } | Invalid_ranges
 type 'state chunk = { tokens : token list; after : 'state }
 type widths = { tab : int; unit : int }
 
@@ -61,18 +62,100 @@ let scan_line parser widths state ~from ~line ~length ?override ~limit emit =
     in
     loop ()
 
-let scan_document parser doc widths ~initial_width ~chunks ~from =
-  let stop = Doc.length doc in
+type line = { text : Stream.Text.t; end_ : int }
+type input = {
+  read_line : int -> line;
+  advance : int -> unit;
+  project : (int -> int -> int -> int * int) option;
+  stop : int;
+}
+
+let whole_input doc from =
+  let first_line = (Doc.line_at doc from).number in
+  let lines = Doc.iter_lines doc ~from:first_line () in
+  let read_line from =
+    let text = Doc.Cursor.value (Doc.Cursor.next lines) in
+    { text; end_ = from + Stream.Text.length text }
+  in
+  { read_line; advance = (fun _ -> ()); project = None; stop = Doc.length doc }
+
+let ranged_input doc ranges =
+  let stop = ranges.(Array.length ranges - 1).to_ in
+  let range_index = ref 0 and offset = ref 0 in
+  let line_after from =
+    let line = Doc.line_at doc from in
+    let end_ = min stop line.to_ in
+    Stream.Text.sub line.text (from - line.from) (end_ - from), end_
+  in
+  let rec truncate pieces drop =
+    if drop <= 0 then pieces else
+      match pieces with
+      | [] -> []
+      | piece :: rest ->
+          let length = Stream.Text.length piece in
+          if drop >= length then truncate rest (drop - length)
+          else Stream.Text.sub piece 0 (length - drop) :: rest
+  in
+  let read_line from =
+    offset := 0;
+    let rec collect index pieces length end_ =
+      let range_end = ranges.(index).to_ in
+      if range_end >= end_ then
+        { text = Stream.Text.concat (List.rev pieces); end_ }
+      else
+        let cut = length + range_end - end_ in
+        let keep = if cut < 0 then max 0 (length + cut) else cut in
+        let pieces = truncate pieces (length - keep) in
+        let next = index + 1 in
+        if next = Array.length ranges then
+          { text = Stream.Text.concat (List.rev pieces); end_ }
+        else
+          let piece, end_ = line_after ranges.(next).from in
+          collect next (piece :: pieces) (keep + Stream.Text.length piece) end_
+    in
+    let text, end_ = line_after from in
+    collect !range_index [text] (Stream.Text.length text) end_
+  in
+  let advance position =
+    while !range_index < Array.length ranges - 1
+          && ranges.(!range_index).to_ < position do
+      incr range_index
+    done
+  in
+  let rec skip_gaps position right =
+    let end_ = ranges.(!range_index).to_ in
+    let off_position = position + !offset in
+    if !range_index = Array.length ranges - 1
+       || end_ > off_position || end_ = off_position && not right then
+      off_position
+    else (
+      incr range_index;
+      offset := !offset + ranges.(!range_index).from - end_;
+      skip_gaps position right)
+  in
+  let project position from to_ =
+    let from = skip_gaps (position + from) true in
+    let to_ = skip_gaps (position + to_) false in
+    (from, to_)
+  in
+  { read_line; advance; project = Some project; stop }
+
+let scan_document parser doc widths ~initial_width ~chunks ~from input =
+  let stop = input.stop in
   let state =
     match Chunks.max_binding_opt chunks with
     | None -> parser.Parser.start_state initial_width
     | Some (_, chunk) -> parser.copy_state chunk.after
   in
-  let chunk_start = ref from and chunks = ref chunks and tokens = ref [] in
+  let chunk_start = ref from and chunks = ref chunks in
+  let tokens : token list ref = ref [] in
   let emit line_from start stop = function
     | None | Some "" -> ()
     | Some style ->
-        let from = line_from + start and to_ = line_from + stop in
+        let from, to_ = match input.project with
+          | None -> (line_from + start, line_from + stop)
+          | Some project -> project line_from start stop
+        in
         (match !tokens with
         | last :: rest
           when parser.merge_tokens && last.to_ = from && last.style = style ->
@@ -85,12 +168,10 @@ let scan_document parser doc widths ~initial_width ~chunks ~from =
     tokens := [];
     chunk_start := position
   in
-  let first_line = (Doc.line_at doc from).number in
-  let lines = Doc.iter_lines doc ~from:first_line () in
   let rec loop position =
     if position = stop then Ok { parser; doc; widths; chunks = !chunks }
     else
-      let line = Doc.Cursor.value (Doc.Cursor.next lines) in
+      let { text = line; end_ } = input.read_line position in
       let length = Stream.Text.length line in
       match
         scan_line parser widths state ~from:position ~line ~length
@@ -98,18 +179,23 @@ let scan_document parser doc widths ~initial_width ~chunks ~from =
       with
       | Error _ as error -> error
       | Ok () ->
-          let next = min stop (position + length + 1) in
+          input.advance end_;
+          let next = min stop (end_ + 1) in
           if next = stop || next - !chunk_start >= chunk_size then
             finish_chunk next;
           loop next
   in
   loop from
 
-let parse ?(tab_size = 4) ?unit_width language doc =
+let direct_widths tab_size unit_width =
   let widths = { tab = tab_size; unit = Option.value unit_width ~default:2 } in
   let initial_width = Option.value unit_width ~default:4 in
+  (widths, initial_width)
+
+let parse ?(tab_size = 4) ?unit_width language doc =
+  let widths, initial_width = direct_widths tab_size unit_width in
   scan_document language.parser doc widths ~initial_width ~chunks:Chunks.empty
-    ~from:0
+    ~from:0 (whole_input doc 0)
 
 let active_language =
   State.Facet.define ~static:true
@@ -136,7 +222,8 @@ let define parser =
   let id = ref () in
   let parse_state state widths chunks =
     let from = match Chunks.max_binding_opt chunks with None -> 0 | Some (pos, _) -> pos in
-    Some (scan_document parser (Editor.doc state) widths ~initial_width:widths.unit ~chunks ~from)
+    let doc = Editor.doc state in
+    Some (scan_document parser doc widths ~initial_width:widths.unit ~chunks ~from (whole_input doc from))
   in
   let create state =
     if is_active id state then parse_state state (state_widths state) Chunks.empty
@@ -180,6 +267,23 @@ let data language = language.data
 let tokens (parsed : 'state parsed) =
   Chunks.to_seq parsed.chunks
   |> Seq.flat_map (fun (_, chunk) -> List.to_seq chunk.tokens)
+
+let parse_ranges ?(tab_size = 4) ?unit_width language doc ranges =
+  let length = Doc.length doc in
+  let rec valid previous = function
+    | [] -> true
+    | range :: rest ->
+        range.from >= previous && range.to_ >= range.from && range.to_ <= length
+        && valid range.to_ rest
+  in
+  match ranges with
+  | first :: _ when valid 0 ranges ->
+      let widths, initial_width = direct_widths tab_size unit_width in
+      let input = ranged_input doc (Array.of_list ranges) in
+      scan_document language.parser doc widths ~initial_width ~chunks:Chunks.empty
+        ~from:first.from input
+      |> Result.map tokens
+  | _ -> Error Invalid_ranges
 
 let text_after_indent line =
   let length = Stream.Text.length line in
