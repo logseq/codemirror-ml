@@ -1,0 +1,29 @@
+(library
+ (name viewport_state_cases)
+ (modes native melange)
+ (modules upstream_cases supplemental_cases viewport_state_cases)
+ (libraries codemirror-ml.state codemirror-ml.view))
+
+(test
+ (name run_native)
+ (package codemirror-ml)
+ (modes native)
+ (modules run_native)
+ (libraries viewport_state_cases))
+
+(rule
+ (target run_melange.ml)
+ (action (copy run_native.ml %{target})))
+
+(melange.emit
+ (target output)
+ (alias viewport-state-melange)
+ (module_systems commonjs)
+ (modules run_melange)
+ (libraries viewport_state_cases))
+
+(rule
+ (alias melange-tests)
+ (deps (alias viewport-state-melange))
+ (action
+  (run node %{dep:output/test/upstream/view/viewport_state/run_melange.js})))
