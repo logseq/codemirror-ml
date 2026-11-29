@@ -43,6 +43,22 @@
         "Long-deletion truncation and lazy expansion at nonzero offsets",
         "Parser-based syntax highlights and the fixed 3000 UTF-16 unit limit"
       ]
+    },
+    {
+      "source": ["src/unified.ts", "src/deco.ts"],
+      "fixture": "test/native/merge/native_merge_contract.ml",
+      "targets": ["native-reference-surface"],
+      "cases": [
+        "Unified initial gutter rows, retained widget position after UTF-16 edits, rejection, and release"
+      ]
+    },
+    {
+      "source": ["src/mergeview.ts", "src/deco.ts"],
+      "fixture": "test/native/merge/native_split_contract.ml",
+      "targets": ["native-reference-surface"],
+      "cases": [
+        "Split host orientation, geometry-based spacing, revert control activation, and teardown"
+      ]
     }
   ],
   "limitations": [
@@ -53,6 +69,10 @@
     {
       "target": "shared",
       "behavior": "Truncated unified deletions at nonzero offsets fix the pinned source's use of absolute positions to index a relative text fragment."
+    },
+    {
+      "target": "native-toolkit",
+      "behavior": "The native adapter publishes retained nodes, events, gutters, and shared-scroll geometry through Surface. Toolkit visuals, accessibility, and real pointer and scrolling delivery were not verified in SDL or LUI."
     }
   ]
 }

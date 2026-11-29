@@ -983,6 +983,7 @@ implementation's source contracts.
 | `merge/src/deco.ts` | [`Merge_deco`](../packages/merge/merge_deco.mli) | Viewport-scoped UTF-16 decorations, gutter markers, mapped unchanged folds, and expansion effects. |
 | `merge/src/mergeview.ts`, spacer alignment from `src/deco.ts` | [`Merge_view`](../packages/merge/merge_view.mli) | Batch transactions incrementally update one shared chunk list. Revert controls copy edits between sides. The typed host supplies geometry, orientation, controls, and cancellable frames. |
 | `merge/src/unified.ts` | [`Unified`](../packages/merge/unified.mli) | Original-document effects, incremental updates to both sides, accept/reject commands, and lazy deleted block and inline widgets. Deleted syntax follows the active parser and uses host-provided highlight classes. Long deletions use corrected split coordinates at nonzero offsets. |
+| Native host | [`codemirror-ml.native-merge`](../platform/native/merge/codemirror_ml_native_merge.mli) | Retained widgets, viewport gutter rows, and split host geometry and controls. Two reference-surface contracts test widget actions after mapped edits, split reversion, and cleanup. Live toolkit layout, input, and accessibility remain unverified. |
 
 ### EditorView layout and rendering
 
