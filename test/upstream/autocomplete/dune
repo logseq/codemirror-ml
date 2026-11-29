@@ -1,7 +1,7 @@
 (library
  (name autocomplete_fixtures)
  (modules test_completion test_completion_match test_snippet)
- (libraries codemirror-ml.autocomplete)
+ (libraries codemirror-ml.autocomplete codemirror-ml.state)
  (modes native melange))
 
 (test
