@@ -8,6 +8,7 @@ type handlers = {
   mouse_enter : (unit -> unit) option;
   mouse_leave : (unit -> unit) option;
   mouse_move : (unit -> unit) option;
+  scroll : (unit -> unit) option;
 }
 
 type tag = Text of Codemirror_ml_state.Utf16.t | Element of string
@@ -29,7 +30,7 @@ type node = {
 
 let no_handlers =
   { click = None; mouse_down = None; keydown = None; mouse_enter = None;
-    mouse_leave = None; mouse_move = None }
+    mouse_leave = None; mouse_move = None; scroll = None }
 
 let text16 text =
   { key = None; tag = Text text; attrs = []; handlers = no_handlers; focus = false; reveal = false;
@@ -38,11 +39,13 @@ let text16 text =
 let text value = text16 (Codemirror_ml_state.Utf16.of_utf8 value)
 
 let element ?key ?(attrs = []) ?on_click ?on_mouse_down ?on_keydown
-    ?on_mouse_enter ?on_mouse_leave ?on_mouse_move ?(focus = false) ?(reveal = false)
+    ?on_mouse_enter ?on_mouse_leave ?on_mouse_move ?on_scroll
+    ?(focus = false) ?(reveal = false)
     ?anchor ?position tag children =
   let handlers =
     { click = on_click; mouse_down = on_mouse_down; keydown = on_keydown;
-      mouse_enter = on_mouse_enter; mouse_leave = on_mouse_leave; mouse_move = on_mouse_move }
+      mouse_enter = on_mouse_enter; mouse_leave = on_mouse_leave;
+      mouse_move = on_mouse_move; scroll = on_scroll }
   in
   { key; tag = Element tag; attrs; handlers; focus; reveal; anchor; position; children }
 
@@ -125,6 +128,7 @@ module Retained = struct
        && same_handler a.mouse_enter b.mouse_enter
        && same_handler a.mouse_leave b.mouse_leave
        && same_handler a.mouse_move b.mouse_move
+       && same_handler a.scroll b.scroll
 
   let rec reconcile ops parent entries nodes focus reveal =
     if entries = [] && nodes = [] then []
@@ -336,6 +340,10 @@ module Mounts = struct
 
   let roots t =
     Hashtbl.fold (fun _ mounted acc -> Retained.root mounted.tree :: acc) t.mounted []
+
+  let by_id t id =
+    Hashtbl.to_seq_values t.mounted
+    |> Seq.find_map (fun mounted -> Retained.by_id mounted.tree id)
 
   let clear t = ignore (update t [])
 end

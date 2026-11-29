@@ -7,5 +7,6 @@
   codemirror-ml.view
   codemirror-ml.language
   codemirror-ml.lezer_common
+  codemirror-ml.style-mod
   codemirror-ml.unicode
   codemirror-ml.regexp))

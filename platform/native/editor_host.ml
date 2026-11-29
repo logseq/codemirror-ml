@@ -79,13 +79,16 @@ let pointer (p : Input.pointer) : Event.pointer =
   in
   { x = p.at.x; y = p.at.y; button }
 
-let add_shared_event event = function
+let add_shared_event view event = function
   | Input.Key_down k -> Event.add Event.keyboard (keyboard k) event
   | Input.Pointer (Down, p) -> Event.add Event.pointer_down (pointer p) event
   | Input.Pointer (Move, p) -> Event.add Event.pointer_move (pointer p) event
   | Input.Pointer (Leave, p) -> Event.add Event.pointer_leave (pointer p) event
-  | Input.Before_edit { action = Insert_text; text = Some text; _ } ->
-      Event.add Event.before_input text event
+  | Input.Before_edit { action = Insert_text; text = Some text; ranges = [range]; _ } ->
+      let open Codemirror_ml_state in
+      let selection = View.Editor_view.state view |> Editor_state.selection |> Editor_selection.main in
+      if range.from = Selection_range.from selection && range.to_ = Selection_range.to_ selection then
+        Event.add Event.before_input text event
   | _ -> ()
 
 let overlay_box (r : Geometry.rect) : Overlay.box =
@@ -107,6 +110,7 @@ let overlays (surface : (_, _) Surface.t) (geometry : _ Geometry.t) input =
       handlers = (fun node (h : Overlay.handlers) ->
         if h.click = None && h.mouse_down = None && h.keydown = None
            && h.mouse_enter = None && h.mouse_leave = None && h.mouse_move = None
+           && h.scroll = None
         then fun () -> ()
         else
           let entry = (node, h) in
@@ -191,6 +195,7 @@ let overlays (surface : (_, _) Surface.t) (geometry : _ Geometry.t) input =
             | Pointer (Enter, _) -> Option.iter (fun f -> f ()) h.mouse_enter; false
             | Pointer (Leave, _) -> Option.iter (fun f -> f ()) h.mouse_leave; false
             | Pointer (Move, _) -> Option.iter (fun f -> f ()) h.mouse_move; false
+            | Scrolled -> Option.iter (fun f -> f ()) h.scroll; false
             | _ -> false
       in
       handled || Option.fold ~none:false ~some:(visit event) (surface.parent node)
@@ -202,15 +207,16 @@ let overlays (surface : (_, _) Surface.t) (geometry : _ Geometry.t) input =
     not delivery.default_prevented &&
     Option.fold ~none:false ~some:(visit delivery.event) delivery.target
   in
-  (Overlay.Mounts.update mounts, dispatch, (fun () -> Option.is_some !focused),
+  let bounds ~id = Option.bind (Overlay.Mounts.by_id mounts id) surface.rect |> Option.map rect in
+  (Overlay.Mounts.update mounts, dispatch, (fun () -> Option.is_some !focused), bounds,
    fun () -> Overlay.Mounts.clear mounts)
 
-let bind ?editor_node ?(keyboard_platform = Keymap.Other)
+let bind ?editor_node ?(keyboard_platform = Keymap.Other) ?compare_text
     ?(measure_blocks = fun _ -> []) ?scroll_into_view
     ?(destroy = fun () -> ()) (native : (_, _) Host.t) ~render =
   let { Host.clock; geometry; input; surface } = native in
   let content = surface.root Surface.Content in
-  let render_overlays, overlay_event, has_overlay_focus, destroy_overlays =
+  let render_overlays, overlay_event, has_overlay_focus, overlay_rect, destroy_overlays =
     overlays surface geometry input
   in
   let subscription = ref None in
@@ -285,11 +291,11 @@ let bind ?editor_node ?(keyboard_platform = Keymap.Other)
                    (event_key (name payload))
                    payload
                in
-               add_shared_event event payload;
-               let prevent_default =
-                 overlay_event delivery || View.Editor_view.handle_event view event
-               in
-               { Input.prevent_default; stop_propagation = false })))
+               add_shared_event view event payload;
+               if overlay_event delivery then { Input.prevent_default = true; stop_propagation = true }
+               else
+                 let prevent_default = View.Editor_view.handle_event view event in
+                 { Input.prevent_default; stop_propagation = Event.propagation_stopped event })))
   in
   let line_top pos =
     Option.bind !view_ref (fun view ->
@@ -332,6 +338,8 @@ let bind ?editor_node ?(keyboard_platform = Keymap.Other)
       adjust_scroll;
       render;
       render_overlays;
+      overlay_rect;
+      compare_text;
       set_attributes =
         (fun ~editor ~content:attrs ->
           Option.iter
@@ -378,7 +386,7 @@ let bind ?editor_node ?(keyboard_platform = Keymap.Other)
   in
   (host, bind_input)
 
-let bind_retained ?editor_node ?widgets ?keyboard_platform native =
+let bind_retained ?editor_node ?widgets ?keyboard_platform ?compare_text native =
   let make_renderer () = Editor_render.create ?widgets native in
   let renderer = ref (make_renderer ()) in
   let destroy () = Editor_render.destroy !renderer in
@@ -433,4 +441,4 @@ let bind_retained ?editor_node ?widgets ?keyboard_platform native =
     | block :: _ when block.range.from = range.from -> collect None blocks
     | _ -> []
   in
-  bind ?editor_node ?keyboard_platform ~measure_blocks ~destroy native ~render
+  bind ?editor_node ?keyboard_platform ?compare_text ~measure_blocks ~destroy native ~render

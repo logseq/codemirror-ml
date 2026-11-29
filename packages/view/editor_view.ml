@@ -43,6 +43,8 @@ type t = {
   mutable event_names : string list;
   mutable has_overlays : bool;
   mutable styles : Style_mod.t list list;
+  keymap_context : Keymap.context;
+  keymap_editor : Keymap.editor_id;
 }
 
 type view = t
@@ -125,6 +127,8 @@ let overlays : (t -> Overlay.t list, _) Facet.t = Facet.define_list ()
 let style_modules : (Style_mod.t list, Style_mod.t list list) Facet.t =
   Facet.define_list ()
 let now_ms t = t.host.now_ms ()
+let overlay_rect t = t.host.overlay_rect
+let compare_text t = t.host.compare_text
 let set_timeout t ~delay_ms callback =
   t.host.set_timeout ~delay_ms (fun () -> if not t.destroyed then callback ())
 let defer t callback =
@@ -213,7 +217,7 @@ let event_observers observers =
 let configure_events t =
   let names =
     List.sort_uniq String.compare
-      ("blur" :: "focus" :: "scroll" :: View_plugin.event_names t.plugins)
+      ("blur" :: "focus" :: "scroll" :: "keydown" :: View_plugin.event_names t.plugins)
   in
   if t.event_names <> names then (
     t.host.set_event_names names;
@@ -694,6 +698,8 @@ let create ?state ?doc ?selection ?extensions ?scroll_to ?dispatch_transactions
       event_names = [];
       has_overlays = false;
       styles = [];
+      keymap_context = Keymap.create_context ();
+      keymap_editor = Keymap.create_editor_id ();
     }
   in
   with_phase t Updating (fun () ->
@@ -745,7 +751,20 @@ let handle_event t event =
         | "scroll" -> schedule t
         | _ -> ()
       in
-      View_plugin.handle_event t.plugins ~report:(report t) ~observe t event
+      (View_plugin.handle_event t.plugins ~report:(report t) ~observe t event;
+       if not (View_event.default_prevented event) && not (View_event.propagation_stopped event) then
+         Option.iter (fun key ->
+             match Keymap.state_map ~platform:t.host.keyboard_platform t.state with
+             | Error (Keymap.Prefix_conflict key) ->
+                 report t "keymap" (Invalid_argument ("Conflicting shortcut " ^ key))
+             | Ok map ->
+                 let result = Keymap.dispatch_state map t.keymap_context
+                     ~now_ms:(t.host.now_ms ()) ~editor:t.keymap_editor key
+                     ~state:(fun () -> t.state)
+                     ~dispatch_transaction:(fun tr -> ignore (dispatch t tr)) in
+                 if result.prevent_default then View_event.prevent_default event;
+                 if result.stop_propagation then View_event.stop_propagation event)
+           (View_event.get View_event.keyboard event))
   in
   if t.phase = Idle then handle () else t.host.defer handle;
   View_event.default_prevented event

@@ -10,6 +10,7 @@ type handlers = {
   mouse_enter : (unit -> unit) option;
   mouse_leave : (unit -> unit) option;
   mouse_move : (unit -> unit) option;
+  scroll : (unit -> unit) option;
 }
 
 type tag = Text of Codemirror_ml_state.Utf16.t | Element of string
@@ -25,6 +26,7 @@ val element :
   ?on_click:(unit -> bool) -> ?on_mouse_down:(unit -> bool) ->
   ?on_keydown:(Keymap.event -> bool) -> ?on_mouse_enter:(unit -> unit) ->
   ?on_mouse_leave:(unit -> unit) -> ?on_mouse_move:(unit -> unit) ->
+  ?on_scroll:(unit -> unit) ->
   ?focus:bool -> ?reveal:bool -> ?anchor:int ->
   ?position:(measured -> position) ->
   string -> node list -> node
@@ -73,5 +75,6 @@ module Mounts : sig
     'node t
   val update : 'node t -> overlay list -> bool
   val roots : 'node t -> 'node list
+  val by_id : 'node t -> string -> 'node option
   val clear : 'node t -> unit
 end

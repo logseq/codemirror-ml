@@ -342,6 +342,7 @@ type editor_state = {
   active : active_source list;
   by_id : active_source Source_ids.t;
   dialog : dialog option;
+  compare_text : (int array -> int array -> int) option;
 }
 
 let active_sources state = state.active
@@ -381,7 +382,11 @@ let map_active changes = function
             Ready { ready with data; limit; range = (mapped_from, mapped_to) })
   | value -> value
 
-type publication = { values : editor_active Source_ids.t; time : float }
+type publication = {
+  values : editor_active Source_ids.t;
+  time : float;
+  compare_text : (int array -> int array -> int) option;
+}
 
 let publish_effect =
   Editor.State_effect.define
@@ -393,13 +398,13 @@ let publish_effect =
         })
     ()
 
-let publish ~time values =
+let publish ?compare_text ~time values =
   let values =
     List.fold_left
       (fun index (id, value) -> Source_ids.add id value index)
       Source_ids.empty values
   in
-  Editor.State_effect.of_ publish_effect { values; time }
+  Editor.State_effect.of_ publish_effect { values; time; compare_text }
 
 let selected_effect : int Editor.State_effect.key =
   Editor.State_effect.define ()
@@ -413,6 +418,7 @@ type editor_update = {
   transaction : (Editor.Editor_state.t, Editor.Change_desc.t) transaction;
   effects : source_effect list;
   published_at : float option;
+  compare_text : (int array -> int array -> int) option;
 }
 
 let interaction (config : Config.t) tr =
@@ -435,6 +441,7 @@ let editor_update config tr =
   let after = Transaction.state tr in
   let changes = Change_set.desc (Transaction.changes tr) in
   let published_at = ref None in
+  let compare_text = ref None in
   let effects =
     List.filter_map
       (fun entry ->
@@ -445,6 +452,7 @@ let editor_update config tr =
             Option.map
               (fun publication ->
                 published_at := Some publication.time;
+                compare_text := publication.compare_text;
                 Publish publication)
               (State_effect.get publish_effect entry))
       (Transaction.effects tr)
@@ -466,6 +474,7 @@ let editor_update config tr =
       };
     effects;
     published_at = !published_at;
+    compare_text = !compare_text;
   }
 
 let update_editor_active update ~id value =
@@ -484,16 +493,12 @@ let unicode : Filter.unicode =
     |> Codemirror_unicode.Case.to_lowercase |> Editor.Utf16.to_code_units
   in
   let upper text =
-    Array.map
-      (fun c ->
-        if (c >= 0x61 && c <= 0x7a) || (c >= 0xe0 && c <= 0xfe && c <> 0xf7)
-        then c - 0x20
-        else c)
-      text
+    Editor.Utf16.of_code_units text
+    |> Codemirror_unicode.Case.to_uppercase |> Editor.Utf16.to_code_units
   in
   { lowercase = lower; uppercase = upper }
 
-let rank_sources ~state (config : Config.t) active =
+let rank_sources ~state ~compare_text (config : Config.t) active =
   let anchor = ref max_int in
   let inputs =
     List.filter_map
@@ -513,9 +518,9 @@ let rank_sources ~state (config : Config.t) active =
   in
   ( !anchor,
     rank ~unicode ~strict:config.filter_strict
-      ~compare_completions:config.compare_completions inputs )
+      ~compare_completions:(Config.comparator config compare_text) inputs )
 
-let build_dialog ~state ~id ~time ~published (config : Config.t) previous active
+let build_dialog ~state ~id ~time ~published ~compare_text (config : Config.t) previous active
     =
   let pending = has_pending active in
   let disable previous =
@@ -524,7 +529,7 @@ let build_dialog ~state ~id ~time ~published (config : Config.t) previous active
   match previous with
   | Some previous when pending && not published -> Some (disable previous)
   | _ -> (
-      let anchor, ranked = rank_sources ~state config active in
+      let anchor, ranked = rank_sources ~state ~compare_text config active in
       match ranked with
       | [] -> if pending then Option.map disable previous else None
       | _ ->
@@ -564,7 +569,7 @@ let dialog_counter = Atomic.make 0
 
 let create_editor_state _ =
   let id = "cm-ac-" ^ string_of_int (Atomic.fetch_and_add dialog_counter 1) in
-  { id; active = []; by_id = Source_ids.empty; dialog = None }
+  { id; active = []; by_id = Source_ids.empty; dialog = None; compare_text = None }
 
 let map_dialog_anchor changes dialog =
   let anchor = map_position changes Default_association dialog.anchor in
@@ -614,6 +619,7 @@ let update_editor_state previous tr =
     else previous.dialog
   in
   let published = Option.is_some update.published_at in
+  let compare_text = if published then update.compare_text else previous.compare_text in
   let previous_values, values =
     let before = List.map (fun entry -> entry.value) previous.active in
     ( before,
@@ -635,7 +641,7 @@ let update_editor_state previous tr =
               (Transaction.annotation tr Transaction.time)
               ~default:0.
       in
-      build_dialog ~state ~id:previous.id ~time ~published config dialog active
+      build_dialog ~state ~id:previous.id ~time ~published ~compare_text config dialog active
     else if
       Option.fold ~none:false ~some:(fun dialog -> dialog.disabled) dialog
       && not (has_pending active)
@@ -652,7 +658,8 @@ let update_editor_state previous tr =
         active cleared
   in
   let dialog = select_effects (Transaction.effects tr) dialog in
-  if active == previous.active && dialog == previous.dialog then previous
+  if active == previous.active && dialog == previous.dialog
+     && Option.equal ( == ) compare_text previous.compare_text then previous
   else
     let by_id =
       if active == previous.active then previous.by_id
@@ -661,7 +668,7 @@ let update_editor_state previous tr =
           (fun index entry -> Source_ids.add (source_id entry) entry index)
           Source_ids.empty active
     in
-    { previous with active; by_id; dialog }
+    { previous with active; by_id; dialog; compare_text }
 
 let attrs state =
   let base = [ ("aria-autocomplete", "list") ] in

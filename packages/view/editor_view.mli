@@ -114,6 +114,8 @@ val set_state : t -> State.Editor_state.t -> (unit, update_error) result
 val destroy : t -> (unit, update_error) result
 val destroyed : t -> bool
 val now_ms : t -> float
+val overlay_rect : t -> id:string -> View_host.rect option
+val compare_text : t -> (int array -> int array -> int) option
 val log_exception : t -> string -> exn -> unit
 val has_overlay_focus : t -> bool
 val keyboard_platform : t -> Keymap.platform

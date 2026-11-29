@@ -71,6 +71,8 @@ type key_binding = {
 }
 
 val lint_keymap : key_binding list
+val keymap : key_binding list -> State.Extension.t
+(** Install lint view commands in the editor's keyboard event path. *)
 
 type tooltip = { span : Lint_core.range; diagnostics : diagnostic list }
 

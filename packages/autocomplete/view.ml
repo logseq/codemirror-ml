@@ -92,7 +92,8 @@ let move_completion_selection ~forward ?(by = Option) () view =
         match dialog.selected with
         | None -> if forward then 0 else last
         | Some index ->
-            let next = if forward then index + 1 else index - 1 in
+            let step = if by = Page then Tooltip.page_step view dialog else 1 in
+            let next = if forward then index + step else index - step in
             if next < 0 then if by = Page then 0 else last
             else if next > last then if by = Page then last else 0
             else next
@@ -400,7 +401,8 @@ and accept runner =
       if updated <> [] || disabled then
         ignore
           (dispatch_effect runner.view
-             (State.publish ~time:(now runner) updated))
+             (State.publish ?compare_text:(Editor_view.compare_text runner.view)
+                ~time:(now runner) updated))
 
 let start_update runner =
   runner.cancel_update <- None;
@@ -596,6 +598,8 @@ let default_keymap_extension =
   in
   keymap bindings
 
+let presentation = Tooltip.extension ~apply_option
+
 let autocompletion ?(config = Config.make ()) () =
   Editor.Extension.group
     [
@@ -603,5 +607,6 @@ let autocompletion ?(config = Config.make ()) () =
       Editor.State_field.extension State.field;
       Editor.Facet.of_ Config.facet config;
       Editor_view.Plugin.extension plugin;
+      presentation;
       Editor.Precedence.highest default_keymap_extension;
     ]

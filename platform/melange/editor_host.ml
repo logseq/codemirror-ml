@@ -145,6 +145,25 @@ let overlay_box r : Overlay.box =
   { left = Geometry.left r; top = Geometry.top r;
     right = Geometry.right r; bottom = Geometry.bottom r }
 
+type collation_cache
+external new_collation_cache : unit -> collation_cache = "WeakMap" [@@mel.new]
+external collation_get : collation_cache -> int array -> Utf16.t option = "get"
+[@@mel.send] [@@mel.return undefined_to_opt]
+external collation_set : collation_cache -> int array -> Utf16.t -> unit = "set" [@@mel.send]
+external locale_compare : Utf16.t -> Utf16.t -> int = "localeCompare" [@@mel.send]
+
+let compare_text () =
+  let cache = new_collation_cache () in
+  let convert units =
+    match collation_get cache units with
+    | Some text -> text
+    | None ->
+        let text = Result.get_ok (Utf16.of_code_units units) in
+        collation_set cache units text;
+        text
+  in
+  fun a b -> if a == b then 0 else locale_compare (convert a) (convert b)
+
 let pixel value = Printf.sprintf "%.3fpx" value
 
 let bind_overlays ~root ~editor ~scroller ~content ~caret_rect ~on_blur =
@@ -175,7 +194,7 @@ let bind_overlays ~root ~editor ~scroller ~content ~caret_rect ~on_blur =
       List.filter_map Fun.id
         [simple "click" h.click; simple "mousedown" h.mouse_down; keydown;
          observed "mouseenter" h.mouse_enter; observed "mouseleave" h.mouse_leave;
-         observed "mousemove" h.mouse_move]
+         observed "mousemove" h.mouse_move; observed "scroll" h.scroll]
     in
     fun () -> List.iter Input.remove subscriptions
   in
@@ -303,7 +322,13 @@ let bind_overlays ~root ~editor ~scroller ~content ~caret_rect ~on_blur =
           | _ -> ()));
     Overlay.Mounts.update mounts values
   in
-  (update, has_focus, fun () ->
+  let rect ~id =
+    Option.bind (Overlay.Mounts.by_id mounts id) node_rect
+    |> Option.map (fun box ->
+        ({ left = Geometry.left box; top = Geometry.top box;
+           right = Geometry.right box; bottom = Geometry.bottom box } : Core.rect))
+  in
+  (update, has_focus, rect, fun () ->
     Overlay.Mounts.clear mounts;
     Option.iter Input.remove !focusout;
     focusout := None)
@@ -349,7 +374,8 @@ let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
             (event_key name) payload
         in
         add_shared_event event payload;
-        if E.handle_event view event then Input.prevent_default raw
+        if E.handle_event view event then Input.prevent_default raw;
+        if Event.propagation_stopped event then Input.stop_propagation raw
   in
   let subscribe name =
     let target = event_target name in
@@ -556,7 +582,7 @@ let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
     Dom.set_scroll_top scroller after;
     Dom.scroll_top scroller <> before
   in
-  let render_overlays, has_overlay_focus, destroy_overlays =
+  let render_overlays, has_overlay_focus, overlay_rect, destroy_overlays =
     bind_overlays ~root ~editor ~scroller ~content ~caret_rect
       ~on_blur:(fun () ->
         Option.iter (fun view -> ignore (E.handle_event view (Event.plain "blur"))) !view)
@@ -583,6 +609,8 @@ let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
       measure_blocks;
       render;
       render_overlays;
+      overlay_rect;
+      compare_text = Some (compare_text ());
       mount_styles = (fun styles -> if styles <> [] then Style_mod_dom.mount root ?nonce styles);
       set_attributes =
         (fun ~editor:outer ~content:inner ->

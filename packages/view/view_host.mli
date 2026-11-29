@@ -65,6 +65,9 @@ type t = {
   render : render -> bool;  (** True if the document surface changed. *)
   render_overlays : Overlay.t list -> bool;
       (** Reconcile overlay membership. Return true if an overlay changed. *)
+  overlay_rect : id:string -> rect option;
+  compare_text : (int array -> int array -> int) option;
+      (** Locale collation over immutable UTF-16 code-unit arrays. *)
   mount_styles : Style_mod.t list -> unit;
   set_attributes :
     editor:View_attributes.t -> content:View_attributes.t -> unit;

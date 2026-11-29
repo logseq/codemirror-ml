@@ -35,3 +35,4 @@ val lint_gutter :
   ?config:Editor.gutter_config -> unit -> Codemirror_ml_state.Extension.t
 
 val lint_keymap : Editor.key_binding list
+val keymap : Editor.key_binding list -> Codemirror_ml_state.Extension.t

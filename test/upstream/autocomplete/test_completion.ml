@@ -919,6 +919,23 @@ module Editor_cases = struct
           change view ~insert:"woooooo" 0;
           accept view;
           expect "woooooo\n\npow" view);
+      scenario 423 "selects the first snippet field and makes ${0} the final stop"
+        (fun () -> [])
+        (fun view _ _ ->
+          Snippet.snippet (text "foo(${1:bar})${0}") view None ~from:0 ~to_:0;
+          expect "foo(bar)" view;
+          let main () = Editor_selection.main (Editor_state.selection (state view)) in
+          let range = main () in
+          let selected =
+            Editor_state.slice_doc (state view) ~from:(Selection_range.from range)
+              ~to_:(Selection_range.to_ range) ()
+          in
+          check_string "bar" (Utf16.to_utf8 selected);
+          check
+            (Snippet.next_snippet_field ~state:(state view)
+               ~dispatch:(fun tr -> check (Host.Editor_view.dispatch view tr = Ok ())));
+          let exit = main () in
+          check (Selection_range.is_empty exit && Selection_range.from exit = 8));
     ]
 
   let keyboard_completion () =

@@ -7,19 +7,23 @@ type t = {
   name : string;
   mutable payloads : payload list;
   mutable default_prevented : bool;
+  mutable propagation_stopped : bool;
 }
 
 let define name = { name; id = Key.create () }
 
 let create ?(default_prevented = false) (key : 'a key) value =
-  { name = key.name; payloads = [Payload (key, value)]; default_prevented }
+  { name = key.name; payloads = [Payload (key, value)]; default_prevented;
+    propagation_stopped = false }
 
 let plain ?(default_prevented = false) name =
-  { name; payloads = []; default_prevented }
+  { name; payloads = []; default_prevented; propagation_stopped = false }
 
 let name t = t.name
 let default_prevented t = t.default_prevented
 let prevent_default t = t.default_prevented <- true
+let propagation_stopped t = t.propagation_stopped
+let stop_propagation t = t.propagation_stopped <- true
 
 let add (key : 'a key) value t =
   if key.name <> t.name then invalid_arg "View_event.add";

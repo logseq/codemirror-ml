@@ -72,3 +72,4 @@ val make :
 
 val facet : (options, t) Editor.Facet.t
 val get : Editor.Editor_state.t -> t
+val comparator : t -> (int array -> int array -> int) option -> compare_completions

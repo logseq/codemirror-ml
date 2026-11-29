@@ -7,6 +7,7 @@
   codemirror-ml.state
   codemirror-ml.view
   codemirror-ml.language
+  codemirror-ml.regexp.native
   codemirror-ml.lezer_common))
 
 (melange.emit
@@ -18,6 +19,7 @@
   codemirror-ml.state
   codemirror-ml.view
   codemirror-ml.language
+  codemirror-ml.regexp.melange
   codemirror-ml.lezer_common
   codemirror-ml.language_clock_melange
   codemirror-ml.weak_identity_map_melange))

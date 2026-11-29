@@ -144,6 +144,7 @@ val update_editor_active :
   editor_update -> id:int -> editor_active -> editor_active
 
 val publish :
+  ?compare_text:(int array -> int array -> int) ->
   time:float -> (int * editor_active) list -> Codemirror_ml_state.State_effect.t
 
 val completion_status :

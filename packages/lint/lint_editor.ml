@@ -1171,6 +1171,44 @@ let lint_keymap =
     { key = "F8"; run = next_diagnostic; prevent_default = false };
   ]
 
+let keymap bindings =
+  let module K = View.Keymap in
+  let module Event = View.View_event in
+  let init view () =
+    let commands = Hashtbl.create (List.length bindings) in
+    let bindings =
+      List.mapi
+        (fun index binding ->
+          let key =
+            match K.parse_shortcut binding.key with
+            | Ok key -> key
+            | Error _ -> invalid_arg ("Invalid lint shortcut " ^ binding.key)
+          in
+          let id = string_of_int index in
+          Hashtbl.add commands id binding.run;
+          K.binding ~key ~run:id ~prevent_default:binding.prevent_default ())
+        bindings
+    in
+    match K.compile ~platform:(EV.keyboard_platform view) bindings with
+    | Error (K.Prefix_conflict key) -> invalid_arg ("Conflicting lint shortcut " ^ key)
+    | Ok map -> (commands, map, K.create_context (), K.create_editor_id ())
+  in
+  let keydown (commands, map, context, editor) view event =
+    match Event.get Event.keyboard event with
+    | None -> false
+    | Some key ->
+        let result =
+          K.dispatch map context ~now_ms:(EV.now_ms view) ~editor key
+            ~run:(fun id _ ->
+              if (Hashtbl.find commands id) view then K.Handled else K.Pass)
+        in
+        result.prevent_default
+  in
+  EV.Plugin.extension
+    (EV.Plugin.define init
+       ~spec:{ View.View_plugin.default_spec with
+               event_handlers = [ ("keydown", keydown) ] })
+
 type scheduler = {
   view : EV.t;
   mutable timer : unit -> unit;

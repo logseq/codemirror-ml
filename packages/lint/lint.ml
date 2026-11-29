@@ -15,3 +15,4 @@ let next_diagnostic = Editor.next_diagnostic
 let previous_diagnostic = Editor.previous_diagnostic
 let lint_gutter = Editor.lint_gutter
 let lint_keymap = Editor.lint_keymap
+let keymap = Editor.keymap

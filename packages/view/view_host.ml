@@ -57,6 +57,8 @@ type t = {
   measure_blocks : range -> Heightmap.measurement list;
   render : render -> bool;
   render_overlays : Overlay.t list -> bool;
+  overlay_rect : id:string -> rect option;
+  compare_text : (int array -> int array -> int) option;
   mount_styles : Style_mod.t list -> unit;
   set_attributes :
     editor:View_attributes.t -> content:View_attributes.t -> unit;
@@ -86,6 +88,8 @@ let inert =
     measure_blocks = (fun _ -> []);
     render = (fun _ -> false);
     render_overlays = (fun _ -> false);
+    overlay_rect = (fun ~id:_ -> None);
+    compare_text = None;
     mount_styles = (fun _ -> ());
     set_attributes = (fun ~editor:_ ~content:_ -> ());
     set_selection = (fun _ -> ());

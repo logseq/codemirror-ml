@@ -1404,8 +1404,18 @@
       "claims": [
         {
           "cases": "all",
-          "status": "blocked",
-          "reason": "One Mocha registration contains 38 scenarios. The current isolated completion and snippet fixtures cover portions of it. Scheduler, dialog and browser integration are still required for the full registration."
+          "status": "adapted",
+          "targets": [
+            "native",
+            "melange-node",
+            "melange-browser"
+          ],
+          "registration": {
+            "file": "test/upstream/autocomplete/test_registration.ml",
+            "binding": "registration",
+            "key": "title"
+          },
+          "reason": "The registration runs all 38 named scenarios. A controllable EditorView clock replaces wall-clock waits, and Chrome verifies both upstream DOM observations. See codemirror-autocomplete-scenario-coverage.json for named evidence."
         }
       ]
     },
@@ -1422,12 +1432,12 @@
             "melange-node"
           ],
           "registration": {
-            "file": "test/upstream/lint/test_diagnostic.ml",
+            "file": "test/upstream/lint/test_editor.ml",
             "binding": "upstream_cases",
             "key": "title",
             "prefix": "lint "
           },
-          "reason": "The diagnostic assertions run against the isolated diagnostic model. The fixture exercises marker segments and a simulated renderer for decoration assertions without an EditorView."
+          "reason": "The OCaml state field and transaction API exercise the same diagnostic assertions. The decoration cases directly inspect the typed decoration set and preserve ranges, severity and point widget projections."
         }
       ]
     },

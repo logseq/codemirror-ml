@@ -171,3 +171,9 @@ let combine (options : options list) =
 
 let facet = Editor.Facet.define ~combine ()
 let get state = Editor.Editor_state.facet state facet
+
+let comparator (config : t) compare_text =
+  match compare_text with
+  | Some compare when config.compare_completions == default_compare ->
+      (fun a b -> compare (Completion.sort_label a) (Completion.sort_label b))
+  | _ -> config.compare_completions

@@ -13,6 +13,8 @@ val add : 'a key -> 'a -> t -> unit
     must have the same event name as the existing event. *)
 val default_prevented : t -> bool
 val prevent_default : t -> unit
+val propagation_stopped : t -> bool
+val stop_propagation : t -> unit
 
 type pointer = { x : float; y : float; button : int }
 val keyboard : Keymap.event key
