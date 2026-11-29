@@ -1,15 +1,13 @@
 # codemirror-ml
 
 An OCaml port of CodeMirror 6 for native OCaml and JavaScript via Melange. The
-repository currently contains the build and smoke-test scaffold. Editor behavior,
-platform adapters, and upstream conformance tests are pending. The
+repository contains the build scaffold and portable runtime utilities. The
 [specification](docs/specification.md) defines the scope. The
 [parity matrix](docs/parity-matrix.md) tracks progress by package.
 
 ## Development
 
-CI uses OCaml 5.5.0, opam, and Node.js 24. Node.js is needed for the Melange
-runtime smoke test.
+CI uses OCaml 5.5.0, opam, and Node.js 24. Node.js runs the Melange tests.
 
 ```sh
 opam install . --deps-only --with-test
@@ -19,10 +17,11 @@ opam exec -- dune build @melange-compile
 opam exec -- dune build @melange-tests
 ```
 
-`dune runtest` and `dune build @native-tests` both run the native Alcotest
-smoke suite. `@melange-compile` emits JavaScript, and `@melange-tests` compiles
-and runs the generated program under Node.js. The smoke tests compile the
-shared library entry points and the corresponding adapter.
+`dune runtest` and `dune build @native-tests` run the native smoke and runtime
+utility tests. `@melange-compile` emits JavaScript, and `@melange-tests` compiles
+and runs the corresponding tests under Node.js. Run
+`opam exec -- dune build @style-mod-perf` for the portable style registry
+benchmark.
 
 Install OCamlFormat 0.29.0 with `opam install ocamlformat.0.29.0`, then run
 `opam exec -- dune build @fmt` to check formatting.
@@ -33,6 +32,9 @@ Install OCamlFormat 0.29.0 with `opam install ocamlformat.0.29.0`, then run
 | --- | --- | --- | --- |
 | `packages/state/` | `codemirror-ml.state` | `Codemirror_ml_state` | Native, bytecode, Melange |
 | `packages/view/` | `codemirror-ml.view` | `Codemirror_ml_view` | Native, bytecode, Melange |
+| `packages/crelt/` | `codemirror-ml.crelt` | `Crelt` | Native, bytecode, Melange |
+| `packages/style-mod/` | `codemirror-ml.style-mod` | `Style_mod` | Native, bytecode, Melange |
+| `packages/w3c-keyname/` | `codemirror-ml.w3c-keyname` | `W3c_keyname` | Native, bytecode, Melange |
 | `platform/native/` | `codemirror-ml.native` | `Codemirror_ml_native` | Native, bytecode |
 | `platform/melange/` | `codemirror-ml.melange` | `Codemirror_ml_melange` | Melange |
 

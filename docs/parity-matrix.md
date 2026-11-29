@@ -63,7 +63,7 @@ tracked separately below.
 
 The scaffold contains native and Melange smoke tests. Coverage for the
 runtime regexp primitive, Unicode primitives, streamparser/language slices,
-commands/search slices, rectangular selection, Lezer Common, Merge/Collab computation, State core, typed identity infrastructure, view input primitives, and autocomplete/lint cores are recorded below.
+commands/search slices, rectangular selection, Lezer Common, Merge/Collab computation, State core, typed identity infrastructure, view input primitives, autocomplete/lint cores, and runtime utility dependencies are recorded below.
 
 For each port, record the upstream tests and their corresponding OCaml tests,
 with the verification status on both platforms. Record the upstream package
@@ -479,6 +479,66 @@ In the 32,768-marker case, native measured approximately 250,000 edits/s
 and 43.8 kB of allocation per edit. The Melange run measured approximately
 44,000 edits/s. The dense traversal allocated approximately 119 kB per
 operation on native.
+
+### Runtime utility dependencies
+
+Versions follow the upstream npm lock. Each upstream runtime source maps to a
+single native, bytecode, and Melange Dune library within its package directory.
+
+| Upstream package | Release source | Upstream source → OCaml |
+| --- | --- | --- |
+| `crelt` | [1.0.7, `86f0f8a`](https://code.haverbeke.berlin/marijn/crelt/commit/86f0f8a7ebc3a8655aa55c307e5f2d97c72c2d46) | `index.js` → `packages/crelt/crelt.ml` (`Crelt`) |
+| `style-mod` | [4.1.5, `016e312`](https://code.haverbeke.berlin/marijn/style-mod/commit/016e312a96913014ac794434ab777cbd2c5c0344) | `src/style-mod.js` → `packages/style-mod/style_mod.ml` (`Style_mod`) |
+| `w3c-keyname` | [2.2.8, `5ea93b0`](https://github.com/marijnh/w3c-keyname/commit/5ea93b04bb62230c7de4165e3a9b5c840f05cd44) | `index.js` → `packages/w3c-keyname/w3c_keyname.ml` (`W3c_keyname`) |
+
+#### crelt
+
+The pinned release has no checked-in suite. The shared native and Melange
+contract in `packages/crelt/test/test_crelt.ml` covers 23 typed cases with
+expected host call sequences checked against the pinned npm package. These
+include element reuse, source-order attributes and properties, null omission,
+nested children, and partial progress when a host operation raises.
+
+`Crelt.create` takes a typed target, attributes and children. Host callbacks
+realize document creation and DOM mutations. A dynamic JavaScript adapter
+owns variadic argument classification, property enumeration and getters, and
+the exact timing of errors for unsupported dynamic children. These behaviors
+are outside the portable contract.
+
+#### style-mod
+
+All 13 cases from upstream `test/test-style-mod.js` map to entries with the
+same labels in `packages/style-mod/test/style_mod_test.ml`. The upstream suite
+passed at the pinned revision. Both native and Melange run the same OCaml
+cases plus a registry contract covering module identity, cascade order, and
+nonce updates. The repeatable `@style-mod-perf` benchmark measures no-op and
+reorder mounts at 1,000 and 10,000 modules on both runtimes, with allocation
+counters on native.
+
+The upstream file's `StyleModule` compiler and portable `StyleSet` order are
+kept in `Style_mod`. CSS input is a typed, ordered spec with serialized scalar
+values. Invalid nested properties return a typed error. Class names use the
+upstream prefix and sequence scoped to the OCaml runtime. The adapter must
+convert between UTF-8 OCaml strings and browser strings and attach a style sink
+with the upstream root and nonce lifecycle. `Style_mod.Registry` supplies the
+logical ordering and stylesheet text of the upstream `<style>` path.
+Document and ShadowRoot attachment, shared constructed stylesheets, and CSSOM
+`insertRule` behavior belong to the platform adapter and remain pending.
+
+#### w3c-keyname
+
+The pinned release has no checked-in suite. The shared contract in
+`packages/w3c-keyname/test/keyname_parity.ml` runs on native and Melange and
+covers the base and shifted lookups, browser detection, modifier branches,
+and UTF-16 key length. An additional differential run compared 451,977
+results per backend against the pinned npm release on native, bytecode, and
+Melange.
+
+The adapter provides navigator and keyboard-event data. On Melange, key and
+navigator strings use JavaScript string encoding; on native they use UTF-8
+with WTF-8 for isolated surrogates. Legacy tables are read-only lookup
+functions in OCaml. Dynamic JavaScript object and property coercion is
+outside the typed contract.
 
 ## Lezer Common
 

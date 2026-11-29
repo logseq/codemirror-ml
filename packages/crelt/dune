@@ -1,0 +1,10 @@
+(library
+ (name crelt)
+ (public_name codemirror-ml.crelt)
+ (modes native byte melange))
+
+(install
+ (package codemirror-ml)
+ (section doc)
+ (files
+  (LICENSE as crelt/LICENSE)))
