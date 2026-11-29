@@ -60,7 +60,25 @@ val coords_at_pos :
 val coords_for_char : t -> pos:int -> Geometry.rect option
 (** Measure the grapheme starting at [pos] when it is represented by text. *)
 
+val hit_test :
+  t ->
+  viewport:Codemirror_ml_view.View_host.range ->
+  precise:bool ->
+  line_order:
+    (int ->
+    Codemirror_ml_state.Text.line_bounds
+    * Codemirror_ml_view.Bidi.direction
+    * Codemirror_ml_view.Bidi.span array) ->
+  Codemirror_ml_view.View_host.point ->
+  Codemirror_ml_view.View_host.hit option
+(** Resolve a viewport point against rendered glyphs and block boxes. Virtual
+    gaps have no measured hit. Rendered lines outside the main viewport leave
+    the estimate to the view model. *)
+
 val line_element : t -> pos:int -> Dom.element option
+
+val block_element : t -> pos:int -> Dom.element option
+(** The rendered line or block widget for a document position. *)
 
 val measure_visible_line_heights :
   t -> from:int -> to_:int -> Codemirror_ml_view.Heightmap.measurement list

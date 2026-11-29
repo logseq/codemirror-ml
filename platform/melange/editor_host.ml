@@ -573,50 +573,6 @@ let base_style =
               ];
           ]))
 
-type caret_position
-
-external caret_node : caret_position -> Dom.node = "offsetNode" [@@mel.get]
-external caret_offset : caret_position -> int = "offset" [@@mel.get]
-
-external caret_range_start : Geometry.scratch -> Dom.node = "startContainer"
-[@@mel.get]
-
-external caret_range_offset : Geometry.scratch -> int = "startOffset"
-[@@mel.get]
-
-external caret_position_at :
-  Dom.document -> float -> float -> caret_position option
-  = "caretPositionFromPoint"
-[@@mel.send] [@@mel.return null_to_opt]
-
-external caret_range_at :
-  Dom.document -> float -> float -> Geometry.scratch option
-  = "caretRangeFromPoint"
-[@@mel.send] [@@mel.return null_to_opt]
-
-let has_caret_position : Dom.document -> bool =
-  [%mel.raw
-    {| document => typeof document.caretPositionFromPoint == "function" |}]
-
-let has_caret_range : Dom.document -> bool =
-  [%mel.raw {| document => typeof document.caretRangeFromPoint == "function" |}]
-
-let caret_at document x y =
-  if has_caret_position document then
-    Option.map
-      (fun position ->
-        { Dom.node = caret_node position; offset = caret_offset position })
-      (caret_position_at document x y)
-  else if has_caret_range document then
-    Option.map
-      (fun range ->
-        {
-          Dom.node = caret_range_start range;
-          offset = caret_range_offset range;
-        })
-      (caret_range_at document x y)
-  else None
-
 type retained = {
   host : Core.t;
   attach : E.t -> unit;
@@ -631,10 +587,15 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce () =
   let window = Dom.window document in
   let make_renderer () = Editor_render.create ?widgets ~root:content () in
   let renderer = ref (make_renderer ()) in
-  let destroy () = Editor_render.destroy !renderer in
+  let attached = ref None in
+  let destroy_renderer () = Editor_render.destroy !renderer in
+  let destroy () =
+    attached := None;
+    destroy_renderer ()
+  in
   let render (request : Core.render) =
     if Option.is_none request.changes then (
-      destroy ();
+      destroy_renderer ();
       renderer := make_renderer ());
     let changes =
       Option.map Codemirror_ml_state.Change_set.desc request.changes
@@ -655,16 +616,25 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce () =
   let dom_at_pos ~pos ~side = Editor_render.dom_at_pos !renderer ~pos ~side in
   let pos_from_dom point = Editor_render.pos_from_dom !renderer point in
   let position ~assoc pos = dom_at_pos ~pos ~side:assoc in
-  let hit_test ~precise:_ (p : Core.point) =
-    Option.bind (caret_at document p.x p.y) (fun point ->
-        Option.map
-          (fun pos ->
-            { Core.pos; assoc = (if point.offset > 0 then -1 else 1) })
-          (pos_from_dom point))
+  let hit_test ~precise p =
+    Option.bind !attached (fun view ->
+        Editor_render.hit_test !renderer ~viewport:(E.viewport view) ~precise
+          ~line_order:(E.measured_bidi_order view)
+          p)
   in
   let caret_rect ~assoc pos =
-    Option.map view_rect
-      (Editor_render.coords_at_pos !renderer ~pos ~side:assoc ())
+    let rect =
+      match !attached with
+      | None -> Editor_render.coords_at_pos !renderer ~pos ~side:assoc ()
+      | Some view ->
+          let pos, side, rtl =
+            Editor_coordinates.caret
+              (E.measured_bidi_order view pos)
+              ~pos ~side:assoc
+          in
+          Editor_render.coords_at_pos !renderer ~rtl ~pos ~side ()
+    in
+    Option.map view_rect rect
   in
   let grapheme_rect pos =
     Option.map view_rect (Editor_render.coords_for_char !renderer ~pos)
@@ -676,7 +646,7 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce () =
             if property (computed_style window line) "direction" = "rtl" then
               Core.Right_to_left
             else Left_to_right)
-          (Editor_render.line_element !renderer ~pos))
+          (Editor_render.block_element !renderer ~pos))
   in
   let measure_blocks (range : Core.range) =
     Editor_render.measure_visible_line_heights !renderer ~from:range.from
@@ -687,5 +657,9 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce () =
     bind ~root ~editor ~scroller ~content ~measure_blocks ~position
       ~pos_from_dom ~hit_test ~caret_rect ~grapheme_rect ~line_direction
       ~line_at ?covered ~destroy ~render ()
+  in
+  let attach view =
+    attach view;
+    attached := Some view
   in
   { host; attach; dom_at_pos; pos_from_dom }

@@ -39,6 +39,10 @@ val update :
 
 val tiles : 'node t -> 'node Tile.t list
 
+val first_block : 'node t -> skip:('node Tile.t -> bool) -> 'node Tile.t option
+(** Binary-search the rendered leaf blocks, including virtual gaps. [skip] must
+    be true for a prefix of those blocks in document order. *)
+
 type 'node target = { tile : 'node Tile.t; offset : int }
 
 val resolve_block : 'node t -> pos:int -> side:int -> 'node target option
@@ -48,6 +52,15 @@ val resolve : 'node t -> pos:int -> side:int -> 'node target option
     preceding content, positive affinity favors following content. Values
     outside [-1, 1] can look outward past point widgets. Unrendered gaps return
     [None] for positions strictly within them. *)
+
+val resolve_coordinates :
+  'node t ->
+  on_same_line:('node Tile.t -> 'node Tile.t -> bool) ->
+  pos:int ->
+  side:int ->
+  'node target option
+(** Resolve the geometry anchor, preferring visible tiles to widget buffers and
+    other hidden leaves when the two share a visual row. *)
 
 val find_handle : 'node t -> 'node -> 'node Tile.t option
 (** Look up a direct tile handle. Host ancestry, when available, belongs to the
