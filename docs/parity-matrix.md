@@ -261,16 +261,20 @@ for the reproducible commands and performance measurements.
 | Commands `test-history.ts` | 46 direct + 1 adapted / 47 | 46 direct + 1 adapted / 47 | [History traces and snapshot adaptation](../test/upstream/commands/test_history.ml) |
 | Commands `test-comment.ts` | 0/35 | 0/35 | Comment execution and language data are pending. |
 | Commands `webtest-commands.ts` | 0/57 | 0/57 | View, keyboard, and browser execution are pending. |
-| Search `test-cursor.ts` | 18/29 | 29/29 | [String cursor](../test/upstream/search/test_search_core.ml), [regexp cursor](../test/upstream/search/melange/test_regexp_upstream.ml) |
-| Search `test-query.ts` | 11/16 | 16/16 | [String queries](../test/upstream/search/test_search_core.ml), [regexp queries](../test/upstream/search/melange/test_regexp_upstream.ml) |
-| Search `test-selection-match.ts` | 4/4 | 4/4 | [Selection-match traces](../test/upstream/search/test_search_actions.ml) |
+| Search `test-cursor.ts` | 29/29 | 29/29 | [String cursor on the State rope](../test/upstream/search/test_search_core.ml), [production regexp cursor](../test/upstream/search/test_regexp_upstream.ml) |
+| Search `test-query.ts` | 16/16 | 16/16 | [String queries](../test/upstream/search/test_search_core.ml) and [regexp queries](../test/upstream/search/test_regexp_upstream.ml) against production State |
+| Search `test-selection-match.ts` | 4/4 | 4/4 | [Selection-match transactions](../test/upstream/search/test_search_actions.ml) |
 
 The 13 remaining state command cases require JavaScript syntax-aware
 indentation. The history JSON test runs as a typed snapshot round trip.
 Editor transaction, facet, filter, and JSON serialization adapters remain
-pending. The native search suite runs five additional regexp cursor policy
-groups with a typed test engine. The 16 Melange regexp tests use Node's
-ECMAScript engine. Native ECMAScript engine integration remains pending.
+pending. Search runs with the shared regexp interface backed by QuickJS in
+native builds and the host RegExp in Melange. The
+[regexp compatibility notes](../src/regex/README.md) track native capture-count,
+group-name, and nesting limits, plus engine differences such as a Unicode
+word-boundary match between surrogate units with `gu` flags. Both targets also run
+four [production search integration cases](../test/upstream/search/test_search_state.ml),
+five source-derived regexp cursor policy groups, and a regexp navigation trace.
 
 The view release has zero named rectangular-selection or crosshair cases. The
 [source-derived suite](../test/upstream/view/rectangular_selection/test_rectangular_selection.ml)
@@ -287,10 +291,15 @@ fallback ranges for the state layer to validate.
   algebra. `comment.ts` execution remains pending.
 - Search `cursor.ts` maps to `Search_cursor`. `regexp.ts` maps to
   `Regexp_cursor` and `Search_regexp`, separating portable cursor progression
-  from the typed engine contract. `search.ts` maps to `Search_core` and
-  `Search_actions`, separating query semantics from transaction plans.
-  `selection-match.ts` maps to `Selection_match`. `Search_text` is the
-  immutable UTF-16 text view consumed by these modules.
+  from the typed engine contract. `search.ts` maps to `Search_core`,
+  `Search_actions`, and `Search_state`. The split separates query semantics
+  and planning from the typed State field, query effect, and commands.
+  `selection-match.ts` maps to `Selection_match` and the State selection
+  commands in `Search_state`. `Search_text` exposes a bounded UTF-16 reader
+  over shared chunks of the production `Text` rope with indexed physical line
+  bounds. The [search benchmark](../test/perf/search/search_workloads.ml)
+  measures bounded literal and regexp searches and full literal scans at two
+  document sizes.
 - View `rectangular-selection.ts` maps to `Rectangular_selection` in the view
   package, including the crosshair reducer.
 
@@ -299,13 +308,10 @@ fallback ranges for the state layer to validate.
 - Wire command plans through the editor's change-by-range merge and selection
   normalization. Resolve bindings and dispatch commands through the view.
   Feed the actual dispatched transaction and replay token back to history.
-- Inject Unicode normalization, lowercase, grapheme boundaries, and active
-  language word classification. Adapt the regex engine's compiled pattern and
-  prepared subject to the cursor and provide physical line bounds for documents
-  with custom line separators. Map replace-next selections through the edit.
-- Connect search panels, scrolling, announcements, highlighting, and goto-line
-  through the view. Supply rectangle pointer hit tests and crosshair styling
-  from each host.
+- Connect search panels, custom view scroll effects, announcements, highlighting,
+  and `goto-line.ts` through the view. Match navigation and replacement already
+  dispatch State scroll requests when advancing to a match. Supply rectangle
+  pointer hit tests and crosshair styling from each host.
 
 ### View input primitives
 

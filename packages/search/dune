@@ -1,4 +1,5 @@
 (library
  (name codemirror_ml_search)
  (public_name codemirror-ml.search)
+ (libraries codemirror-ml.state codemirror-ml.unicode codemirror-ml.regexp)
  (modes native byte melange))

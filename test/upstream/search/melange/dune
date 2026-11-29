@@ -4,7 +4,7 @@
  (target output)
  (alias melange-compile)
  (module_systems commonjs)
- (libraries codemirror-ml.search melange.js))
+ (libraries codemirror-ml.search codemirror-ml.regexp.melange))
 
 (rule
  (alias melange-tests)
@@ -14,4 +14,5 @@
    (run node %{dep:output/test/upstream/search/melange/test_search_actions.js})
    (run node %{dep:output/test/upstream/search/melange/test_search_core.js})
    (run node %{dep:output/test/upstream/search/melange/test_regexp_cursor.js})
-   (run node %{dep:output/test/upstream/search/melange/test_regexp_upstream.js}))))
+   (run node %{dep:output/test/upstream/search/melange/test_regexp_upstream.js})
+   (run node %{dep:output/test/upstream/search/melange/test_search_state.js}))))

@@ -7,6 +7,7 @@ type string_cursor = Search_cursor.t
 val string_cursor :
   nfkd:(Search_text.t -> Search_text.t) ->
   ?normalize:(Search_text.t -> Search_text.t) ->
+  ?normalize_ascii:Search_cursor.ascii_normalization ->
   ?test:(string_match -> bool) ->
   ?from:int ->
   ?to_:int ->
@@ -83,6 +84,7 @@ val equal : 'context query -> 'context query -> bool
     by identity. *)
 
 val string_query_cursor :
+  ?normalize_ascii:Search_cursor.ascii_normalization ->
   ?from:int ->
   ?to_:int ->
   'context environment ->
@@ -103,6 +105,7 @@ val regexp_query_cursor :
     [Invalid_argument] for a string query or invalid bounds. *)
 
 val find_string :
+  ?normalize_ascii:Search_cursor.ascii_normalization ->
   'context environment ->
   'context query ->
   direction:direction ->

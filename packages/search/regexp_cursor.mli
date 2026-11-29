@@ -28,8 +28,7 @@ module Make (Engine : Engine) : sig
     ?line_at:(Search_text.t -> int -> Search_text.span) ->
     unit ->
     Engine.error Search_regexp.backend
-  (** By default LF separates lines. For documents using a custom line
-      separator or an indexed rope, supply the physical [line_at] operation
-      with a half-open content range. The end of a physical line is a
-      one-unit structural break unless it is the end of the document. *)
+  (** By default use [Search_text.line_at]. A custom [line_at] returns a
+      half-open content range. The end of a physical line is a one-unit
+      structural break unless it is the end of the document. *)
 end

@@ -4,6 +4,7 @@
 
 open Codemirror_ml_search
 open Search_actions
+module State = Codemirror_ml_state
 
 let span from to_ = { from; to_ }
 let selection anchor head = { anchor; head }
@@ -42,36 +43,26 @@ let ascii_matches doc query { from; to_ } =
         (Search_cursor.next cursor))
     ()
 
-let ascii_word_at doc position =
-  let is_word pos =
-    0 <= pos && pos < String.length doc &&
-    match doc.[pos] with 'a' .. 'z' -> true | _ -> false
-  in
-  if not (is_word position || is_word (position - 1)) then None
-  else
-    let rec before pos = if is_word (pos - 1) then before (pos - 1) else pos in
-    let rec after pos = if is_word pos then after (pos + 1) else pos in
-    Some (span (before position) (after position))
-
 let run_occurrence source expected =
   let document, ranges = fixture source in
   let expected_document, expected_ranges = fixture expected in
-  let change =
-    Codemirror_ml_search.Selection_match.next_occurrence
-      ~document_length:(String.length document) ~selections:ranges
-      ~main:(List.hd ranges) ~slice:(slice document) ~equal:String.equal
-      ~word_at:(ascii_word_at document) ~matches:(ascii_matches document)
+  let open State in
+  let state =
+    Editor_state.create ~doc:(Change.Set.String (Utf16.of_utf8 document))
+      ~selection:(Editor_selection.create
+          (List.map (fun { anchor; head } -> Selection_range.range ~anchor head) ranges))
+      ~extensions:(Facet.of_ Editor_state.allow_multiple_selections true) ()
   in
-  let result =
-    match change with
-    | No_occurrence -> ranges
-    | Expand_words selections -> selections
-    | Append_secondary { from; to_ } ->
-      List.sort (fun a b -> Int.compare a.anchor b.anchor)
-        (selection from to_ :: ranges)
+  let result = ref state in
+  let handled = Search_state.select_next_occurrence ~state
+      ~dispatch:(fun transaction -> result := Transaction.state transaction) in
+  let selected =
+    Editor_selection.ranges (Editor_state.selection !result)
+    |> List.map (fun range -> selection (Selection_range.anchor range) (Selection_range.head range))
   in
+  expect "occurrence command dispatch" (expected_ranges <> ranges) handled;
   expect ("word selection for " ^ source) (expected_document, expected_ranges)
-    (document, result)
+    (Utf16.to_utf8 (Editor_state.slice_doc !result ()), selected)
 
 let upstream_occurrence_cases =
   [

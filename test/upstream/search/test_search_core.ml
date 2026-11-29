@@ -1,11 +1,11 @@
 (* Direct ports from CodeMirror search's test-cursor.ts and test-query.ts at
    d1153bef. Copyright (C) 2018-2022 by Marijn Haverbeke and others.
-   MIT licensed. The normalization fixture models only code points used in
-   these cases. The expected decompositions were checked with Node's NFKD. *)
+   MIT licensed. *)
 
 open Codemirror_ml_search
 
 module Text = Search_text
+module State = Codemirror_ml_state
 open Search_core
 
 let units values = Text.of_code_units (Array.of_list values)
@@ -36,25 +36,11 @@ let upper_fixture =
         units [ Char.code (Char.uppercase_ascii (Char.chr code)) ]
     | code -> units [ code ])
 
-let nfkd_fixture text =
-  let rec loop index parts =
-    if index = Text.length text then join (List.rev parts)
-    else
-      let step, part =
-        match Text.get text index with
-        | 0x00E9 -> (1, units [ 0x0065; 0x0301 ])
-        | 0x00B4 -> (1, units [ 0x0020; 0x0301 ])
-        | 0x3322 -> (1, units [ 0x30BB; 0x30F3; 0x30C1 ])
-        | 0x334D -> (1, units [ 0x30E1; 0x30FC; 0x30C8; 0x30EB ])
-        | 0xD835
-          when index + 1 < Text.length text
-               && Text.get text (index + 1) = 0xDF0E ->
-            (2, units [ 0x03C3 ])
-        | code -> (1, units [ code ])
-      in
-      loop (index + step) (part :: parts)
-  in
-  loop 0 []
+let nfkd text =
+  Text.to_utf16 text |> Codemirror_unicode.Normalize.nfkd |> Text.of_utf16
+
+let document text =
+  State.Text.of_string ~line_separator:(State.Utf16.of_utf8 "\n") (Text.to_utf16 text)
 
 let cluster_break_ascii text position = function
   | Forward -> min (Text.length text) (position + 1)
@@ -72,7 +58,7 @@ let is_word_ascii cluster =
 
 let unicode =
   {
-    nfkd = nfkd_fixture;
+    nfkd;
     lowercase = lower_ascii;
     cluster_break = cluster_break_ascii;
   }
@@ -100,7 +86,8 @@ let expect_matches ?(overlap = false) cursor expected =
       (Printf.sprintf "expected [%s], got [%s]" (show expected) (show found))
 
 let precise ranges = List.map (fun (from, to_) -> (from, to_, true)) ranges
-let cursor = string_cursor ~nfkd:nfkd_fixture
+let cursor ?normalize ?test ?from ?to_ ~query text =
+  string_cursor ~nfkd ?normalize ?test ?from ?to_ ~query (Text.of_document (document text))
 
 let assert_text actual expected =
   if not (Text.equal actual expected) then failwith "different UTF-16 text"
@@ -122,10 +109,20 @@ let marked_doc marked =
     marked;
   (ascii (Buffer.contents content), List.rev !spans)
 
+let state_cursor ?from ?to_ doc spec =
+  match Search_state.get_document_cursor ?from ?to_ (document doc) spec with
+  | Ok next ->
+      fun () ->
+        (match next () with
+        | Some (Search_state.String matched) -> Some matched
+        | Some (Search_state.Regexp _) -> failwith "expected string match"
+        | None -> None)
+  | Error _ -> failwith "could not open string cursor"
+
 let check_query spec marked =
   let doc, spans = marked_doc marked in
   let found =
-    all next (string_query_cursor (environment doc) spec) []
+    all (fun next -> next ()) (state_cursor doc spec) []
     |> List.map (fun { Search_cursor.span = { from; to_ }; _ } -> (from, to_))
   in
   if found <> spans then
@@ -272,6 +269,11 @@ let after_first_match matched doc ({ from; to_ } : span) =
   assert_text matched (Text.slice doc ~from ~to_);
   from > 0
 
+let state_after_first_match matched state ({ from; to_ } : span) =
+  let original = State.Editor_state.slice_doc state ~from ~to_ () |> Text.of_utf16 in
+  assert_text matched original;
+  from > 0
+
 let upstream_query =
   [
     (* test-query.ts:18 *)
@@ -311,22 +313,19 @@ let upstream_query =
     (* test-query.ts:50 *)
     ( "properly applies by-word rules at the end of the search range",
       fun () ->
-        let cursor =
-          string_query_cursor ~from:0 ~to_:3
-            (environment (ascii "abcd"))
-            (query ~whole_word:true (ascii "abc"))
-        in
-        expect_matches cursor [] );
+        let next = state_cursor ~from:0 ~to_:3 (ascii "abcd")
+            (query ~whole_word:true (ascii "abc")) in
+        check (next () = None) "bounded search must use the outer word boundary" );
     (* test-query.ts:66 *)
     ( "can filter string matches with a test function",
       fun () ->
-        check_query (query ~test:after_first_match (ascii "ab")) "ab a[ab] [ab]"
+        check_query (query ~test:state_after_first_match (ascii "ab")) "ab a[ab] [ab]"
     );
     (* test-query.ts:76 *)
     ( "combines whole-word matches with a test function",
       fun () ->
         check_query
-          (query ~whole_word:true ~test:after_first_match (ascii "ab"))
+          (query ~whole_word:true ~test:state_after_first_match (ascii "ab"))
           "ab xab [ab]" );
   ]
 
