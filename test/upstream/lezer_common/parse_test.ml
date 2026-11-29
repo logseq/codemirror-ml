@@ -29,38 +29,39 @@ let test_utf16 () =
   let units = Input.Text.to_code_units lone in
   let copy = Input.Text.of_code_units units in
   units.(0) <- 0;
-  check "code-unit input owns an immutable copy"
-    (Input.Text.get copy 0 = 0xde00);
+  check "code-unit input owns an immutable copy" (Input.Text.get copy 0 = 0xde00);
   check "strict UTF-8 rejects surrogate encodings"
     (match Input.Text.of_utf8 "\237\184\128" with
-     | exception Invalid_argument _ -> true
-     | _ -> false)
+    | exception Invalid_argument _ -> true
+    | _ -> false)
 
 let test_fragments make_tree =
   let open Fragment in
   let tree = make_tree 1000 in
   let original = Fragment.add_tree ~partial:true tree in
   let changes =
-    [ { Fragment.from_a = 200; to_a = 220; from_b = 200; to_b = 207 };
-      { Fragment.from_a = 300; to_a = 310; from_b = 287; to_b = 300 } ]
+    [
+      { Fragment.from_a = 200; to_a = 220; from_b = 200; to_b = 207 };
+      { Fragment.from_a = 300; to_a = 310; from_b = 287; to_b = 300 };
+    ]
   in
   check "no changes preserve the entire collection"
     (Fragment.apply_changes original [] == original);
   (match Fragment.apply_changes original changes with
-  | [before; after] ->
+  | [ before; after ] ->
       check "change cuts the leading piece and opens its end"
         (before.from = 0 && before.to_ = 200 && before.offset = 0
-         && not before.open_start && before.open_end && before.tree == tree);
+       && (not before.open_start) && before.open_end && before.tree == tree);
       check "short gap is skipped and the trailing piece uses the final delta"
         (after.from = 300 && after.to_ = 990 && after.offset = 10
-         && after.open_start && after.open_end && after.tree == tree)
+       && after.open_start && after.open_end && after.tree == tree)
   | _ -> failwith "expected two surviving fragments");
   let prior = Fragment.add_tree ~fragments:original (make_tree 200) in
   check "adding a shorter tree retains earlier fragments extending beyond it"
-    (match prior, original with
-     | [fresh; retained], [old] ->
-         fresh.to_ = 200 && not fresh.open_end && retained == old
-     | _ -> false)
+    (match (prior, original) with
+    | [ fresh; retained ], [ old ] ->
+        fresh.to_ = 200 && (not fresh.open_end) && retained == old
+    | _ -> false)
 
 let test_parser make_tree =
   let input = Input.of_text (Input.Text.of_utf8 "a\240\159\152\128") in
@@ -69,18 +70,18 @@ let test_parser make_tree =
   let ranges_seen = ref [] in
   let parser =
     Parser.create (fun input _fragments ranges ->
-      ranges_seen := ranges;
-      let parsed_pos = ref 0 in
-      let stop = ref (Input.length input) in
-      Partial_parse.create
-        ~advance:(fun () ->
-          if !parsed_pos >= !stop then Partial_parse.Done tree
-          else (
-            incr parsed_pos;
+        ranges_seen := ranges;
+        let parsed_pos = ref 0 in
+        let stop = ref (Input.length input) in
+        Partial_parse.create
+          ~advance:(fun () ->
             if !parsed_pos >= !stop then Partial_parse.Done tree
-            else Partial_parse.More))
-        ~parsed_pos:(fun () -> !parsed_pos)
-        ~stop_at:(fun pos -> stop := pos))
+            else (
+              incr parsed_pos;
+              if !parsed_pos >= !stop then Partial_parse.Done tree
+              else Partial_parse.More))
+          ~parsed_pos:(fun () -> !parsed_pos)
+          ~stop_at:(fun pos -> stop := pos))
   in
   let wrapper_input = ref None in
   let wrapped =
@@ -113,19 +114,21 @@ let test_parser make_tree =
     | () -> false);
   check "advance returns the tree when reaching the lowered stop"
     (match Partial_parse.advance partial with
-     | Partial_parse.Done done_tree ->
-         done_tree == tree && Partial_parse.parsed_pos partial = 2
-     | Partial_parse.More -> false);
+    | Partial_parse.Done done_tree ->
+        done_tree == tree && Partial_parse.parsed_pos partial = 2
+    | Partial_parse.More -> false);
   ignore (Parser.start_parse ~ranges:[] parser input);
   check "an explicit empty range list parses the zero-width range at the start"
-    (match !ranges_seen with [ { Range.from = 0; to_ = 0 } ] -> true | _ -> false);
+    (match !ranges_seen with
+    | [ { Range.from = 0; to_ = 0 } ] -> true
+    | _ -> false);
   let ranges = [ Range.make ~from:0 ~to_:1; Range.make ~from:2 ~to_:3 ] in
   check "a synchronous parse advances to completion over the specified ranges"
     (Parser.parse ~ranges parser input == tree);
   check "disjoint ranges retain their absolute UTF-16 positions"
     (match !ranges_seen with
-     | [ { Range.from = 0; to_ = 1 }; { Range.from = 2; to_ = 3 } ] -> true
-     | _ -> false)
+    | [ { Range.from = 0; to_ = 1 }; { Range.from = 2; to_ = 3 } ] -> true
+    | _ -> false)
 
 let run ~make_tree =
   test_utf16 ();

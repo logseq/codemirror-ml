@@ -28,7 +28,75 @@ type inner_parse = {
   from : int;
 }
 
-type reusable_mount = { fragment : Fragment.t; mount : Tree.mount; pos : int }
+type overlay_ranges = Sorted of Range.t array | Unsorted of Range.t list
+
+type reusable_mount = {
+  fragment : Fragment.t;
+  mount : Tree.mount;
+  pos : int;
+  overlay_ranges : overlay_ranges option Lazy.t;
+}
+
+let index_ranges ranges =
+  let rec sorted previous = function
+    | [] -> true
+    | (r : Range.t) :: tail ->
+        previous <= r.from && r.from < r.to_ && sorted r.from tail
+  in
+  if sorted min_int ranges then Sorted (Array.of_list ranges)
+  else Unsorted ranges
+
+let iter_ranges_from ranges from to_ f =
+  match ranges with
+  | Unsorted ranges -> List.iter f ranges
+  | Sorted ranges ->
+      let rec seek low high =
+        if low = high then low
+        else
+          let middle = low + ((high - low) / 2) in
+          if ranges.(middle).from < from then seek (middle + 1) high
+          else seek low middle
+      in
+      let size = Array.length ranges in
+      let rec scan i =
+        if i < size && ranges.(i).from < to_ then (
+          f ranges.(i);
+          scan (i + 1))
+      in
+      scan (seek 0 size)
+
+(* The lookup index tracks covered positions independently of the order in
+   which ranges are appended to the overlay. Indexed intervals are disjoint. *)
+module Intervals = Map.Make (Int)
+
+let overlaps intervals from to_ =
+  match Intervals.find_last_opt (fun start -> start < to_) intervals with
+  | Some (_, finish) -> finish > from
+  | None -> false
+
+let add_interval intervals from to_ =
+  let from, to_, intervals =
+    match Intervals.find_last_opt (fun start -> start <= from) intervals with
+    | Some (start, finish) when finish >= from ->
+        (start, max finish to_, Intervals.remove start intervals)
+    | _ -> (from, to_, intervals)
+  in
+  let rec merge to_ intervals =
+    match Intervals.find_first_opt (fun start -> start >= from) intervals with
+    | Some (start, finish) when start <= to_ ->
+        merge (max to_ finish) (Intervals.remove start intervals)
+    | _ -> Intervals.add from to_ intervals
+  in
+  merge to_ intervals
+
+type overlay_index = Unindexed | Indexed of int Intervals.t | Irregular
+
+let index_interval index (range : Range.t) =
+  match index with
+  | Indexed intervals when range.from < range.to_ ->
+      Indexed (add_interval intervals range.from range.to_)
+  | Indexed _ -> Irregular
+  | _ -> index
 
 let stopped_inner : (Node_prop.tree_scope, int) Node_prop.t =
   Node_prop.create_tree ()
@@ -99,7 +167,7 @@ let find_cover_changes a b ~from ~to_ =
   loop [] min_int false a false b
 
 let enter_fragments mounts ranges =
-  let add acc ({ fragment; mount; pos } : reusable_mount) =
+  let add acc ({ fragment; mount; pos; _ } : reusable_mount) =
     let start =
       match mount.overlay with Some (r :: _) -> pos + r.from | _ -> pos
     in
@@ -219,20 +287,36 @@ type active_overlay = {
   target : mount_target;
   mutable depth : int;
   mutable reversed_ranges : Range.t list;
+  mutable covered_ranges : overlay_index;
 }
 
-type coverage = { ranges : Range.t list; mutable depth : int }
+type coverage = {
+  ranges : Range.t list;
+  mutable remaining : Range.t list;
+  mutable previous_from : int;
+  mutable depth : int;
+}
+
 type cover = Uncovered | Partial | Full
 
 let check_cover covered from to_ =
-  let rec check = function
-    | (r : Range.t) :: rest when r.from < to_ ->
-        if r.to_ <= from then check rest
-        else if r.from <= from && r.to_ >= to_ then Full
-        else Partial
-    | _ -> Uncovered
+  let rec skip = function
+    | (r : Range.t) :: rest when r.to_ <= from -> skip rest
+    | ranges -> ranges
   in
-  match covered with [] -> Uncovered | c :: _ -> check c.ranges
+  match covered with
+  | [] -> Uncovered
+  | c :: _ -> (
+      (* Preorder visits candidate start positions from left to right. *)
+      let remaining =
+        if from < c.previous_from then c.ranges else c.remaining
+      in
+      c.previous_from <- from;
+      c.remaining <- skip remaining;
+      match c.remaining with
+      | r :: _ when r.from < to_ ->
+          if r.from <= from && r.to_ >= to_ then Full else Partial
+      | _ -> Uncovered)
 
 type scan = {
   tree : Tree.t;
@@ -270,6 +354,9 @@ let find_mounts scan pos parser =
               | Some tree -> (
                   match Tree.prop tree Tree.mounted with
                   | Some mount when Parser_id.equal mount.parser parser ->
+                      let overlay_ranges =
+                        lazy (Option.map index_ranges mount.overlay)
+                      in
                       let rec collect acc = function
                         | (fragment : Fragment.t) :: more
                           when fragment.from < Syntax_node.to_ node ->
@@ -279,6 +366,7 @@ let find_mounts scan pos parser =
                                   fragment;
                                   mount;
                                   pos = Syntax_node.from node - fragment.offset;
+                                  overlay_ranges;
                                 }
                                 :: acc
                               else acc
@@ -296,27 +384,38 @@ let find_mounts scan pos parser =
 let reuse_overlay_ranges overlay from to_ =
   let first_match =
     List.find_map
-      (fun ({ fragment; mount; pos } : reusable_mount) ->
+      (fun ({ fragment; overlay_ranges; pos; _ } : reusable_mount) ->
         if fragment.from <= from && fragment.to_ >= to_ then
-          Option.map (fun ranges -> (pos, ranges)) mount.overlay
+          Option.map (fun ranges -> (pos, ranges)) (Lazy.force overlay_ranges)
         else None)
       overlay.mounts
   in
   Option.iter
     (fun (pos, ranges) ->
-      List.iter
-        (fun (r : Range.t) ->
+      (match overlay.covered_ranges with
+      | Unindexed ->
+          overlay.covered_ranges <-
+            List.fold_left index_interval (Indexed Intervals.empty)
+              overlay.reversed_ranges
+      | _ -> ());
+      let overlaps_existing from to_ =
+        match overlay.covered_ranges with
+        | Indexed intervals when from < to_ -> overlaps intervals from to_
+        | _ ->
+            List.exists
+              (fun (r : Range.t) -> r.from < to_ && r.to_ > from)
+              overlay.reversed_ranges
+      in
+      iter_ranges_from ranges (from - pos) (to_ - pos) (fun (r : Range.t) ->
           let start = r.from + pos and finish = r.to_ + pos in
           if
             start >= from && finish <= to_
-            && not
-                 (List.exists
-                    (fun (r : Range.t) -> r.from < finish && r.to_ > start)
-                    overlay.reversed_ranges)
-          then
-            overlay.reversed_ranges <-
-              Range.make ~from:start ~to_:finish :: overlay.reversed_ranges)
-        ranges)
+            && not (overlaps_existing start finish)
+          then (
+            let range = Range.make ~from:start ~to_:finish in
+            overlay.reversed_ranges <- range :: overlay.reversed_ranges;
+            overlay.covered_ranges <-
+              index_interval overlay.covered_ranges range)))
     first_match
 
 let collect_overlay_range overlay node from to_ =
@@ -328,6 +427,7 @@ let collect_overlay_range overlay node from to_ =
   in
   match range with
   | Some r when r.from < r.to_ ->
+      overlay.covered_ranges <- index_interval overlay.covered_ranges r;
       overlay.reversed_ranges <-
         (match overlay.reversed_ranges with
         | prev :: rest when prev.to_ = r.from ->
@@ -423,7 +523,14 @@ let scan_inner (nest : Syntax_node.t -> Input.t -> nested_parse option) input
                     | None -> false
                     | Some _ ->
                         if ranges <> [] then
-                          scan.covered <- { ranges; depth = 0 } :: scan.covered;
+                          scan.covered <-
+                            {
+                              ranges;
+                              remaining = ranges;
+                              previous_from = min_int;
+                              depth = 0;
+                            }
+                            :: scan.covered;
                         true
                   in
                   match overlay with
@@ -444,6 +551,7 @@ let scan_inner (nest : Syntax_node.t -> Input.t -> nested_parse option) input
                           target;
                           depth = 0;
                           reversed_ranges = [];
+                          covered_ranges = Unindexed;
                         }
                         :: scan.overlays;
                       true)

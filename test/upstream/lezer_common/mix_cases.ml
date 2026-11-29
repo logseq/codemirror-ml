@@ -1,6 +1,8 @@
 (* Ported from @lezer/common 1.5.7 test/test-mix.ts.
    Copyright (C) 2018-2021 by Marijn Haverbeke and others. MIT license. *)
 
+open Lezer_common
+
 let top = Node_type.define ~name:"Top" ~top:true 0
 let region = Node_type.define ~name:"Region" 1
 let inner = Node_type.define ~name:"Inner" 2
@@ -75,15 +77,10 @@ let inner_parser =
 let nests = ref 0
 
 let wrap =
-  Mixed_parse.parse_mixed (fun node _input ->
+  Mix.parse_mixed (fun node _input ->
       if Syntax_node.node_type node == region then (
         incr nests;
-        Some
-          {
-            Mixed_parse.parser = inner_parser;
-            overlay = None;
-            bracketed = false;
-          })
+        Some { Mix.parser = inner_parser; overlay = None; bracketed = false })
       else None)
 
 let start_mixed ?(wrapper = wrap) ?(fragments = []) doc =
@@ -207,11 +204,11 @@ let can_be_stopped_while_finding_nested_regions () =
 
 let keeps_overlay_ranges_when_finding_nested_regions_takes_several_steps () =
   let wrapper =
-    Mixed_parse.parse_mixed (fun node _input ->
+    Mix.parse_mixed (fun node _input ->
         if Syntax_node.node_type node == top then
           Some
             {
-              Mixed_parse.parser = inner_parser;
+              Mix.parser = inner_parser;
               overlay =
                 Some
                   (Predicate
@@ -244,11 +241,11 @@ let mounts_shared_hosts_without_mutating_the_base_tree () =
   in
   let outer = Parser.create (fun _ _ _ -> done_parse (fun () -> base)) in
   let wrapper =
-    Mixed_parse.parse_mixed (fun node _ ->
+    Mix.parse_mixed (fun node _ ->
         if Syntax_node.node_type node == region then
           Some
             {
-              Mixed_parse.parser = inner_parser;
+              Mix.parser = inner_parser;
               overlay = None;
               bracketed = Syntax_node.from node = 2;
             }
@@ -261,6 +258,35 @@ let mounts_shared_hosts_without_mutating_the_base_tree () =
   assert second.bracketed;
   assert (region_at base 0 == shared && region_at base 2 == shared);
   assert (Option.is_none (Tree.prop shared Tree.mounted))
+
+let preserves_ranges_when_overlay_descendants_are_reused () =
+  let calls = ref 0 in
+  let wrapper =
+    Mix.parse_mixed (fun node _ ->
+        if Syntax_node.node_type node == top then
+          Some
+            {
+              Mix.parser = inner_parser;
+              overlay =
+                Some
+                  (Predicate
+                     (fun _ ->
+                       incr calls;
+                       Include));
+              bracketed = false;
+            }
+        else None)
+  in
+  let regions = 200 in
+  let doc = many_regions regions in
+  let earlier = finish (start_mixed ~wrapper doc) in
+  assert (!calls = regions);
+  calls := 0;
+  let reused =
+    finish (start_mixed ~wrapper ~fragments:(Fragment.add_tree earlier) doc)
+  in
+  assert (!calls = 0);
+  assert ((require_mount earlier).overlay = (require_mount reused).overlay)
 
 let run () =
   [
@@ -275,6 +301,8 @@ let run () =
       keeps_overlay_ranges_when_finding_nested_regions_takes_several_steps );
     ( "mounts shared hosts without mutating the base tree",
       mounts_shared_hosts_without_mutating_the_base_tree );
+    ( "preserves ranges when overlay descendants are reused",
+      preserves_ranges_when_overlay_descendants_are_reused );
   ]
   |> List.iter (fun (name, test) ->
       try test ()

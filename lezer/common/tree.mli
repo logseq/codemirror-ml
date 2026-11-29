@@ -22,6 +22,7 @@ val make :
   t
 
 val empty : t
+
 val identity_hash : t -> int
 (** Stable hash for physically keyed tables. Compare keys with [(==)]. *)
 
@@ -138,6 +139,9 @@ module Tree_cursor : sig
   val iterate : ?leave:(t -> unit) -> enter:(t -> bool) -> t -> unit
 end
 
+(** Associates values with reused tree storage, independently of syntax node
+    wrappers. A map does not retain trees or packed buffers. Synchronize access
+    when sharing a map between domains. *)
 module Node_weak_map : sig
   type 'a t
 
@@ -147,6 +151,3 @@ module Node_weak_map : sig
   val cursor_set : 'a t -> cursor -> 'a -> unit
   val cursor_get : 'a t -> cursor -> 'a option
 end
-(** Associates values with reused tree storage, independently of syntax node
-    wrappers. A map does not retain trees or packed buffers. Synchronize access
-    when sharing a map between domains. *)

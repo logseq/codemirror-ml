@@ -16,7 +16,9 @@ let of_array array =
       in
       let stride = stride_for fanout in
       let children =
-        Array.init (1 + ((length - 1) / stride)) (fun i ->
+        Array.init
+          (1 + ((length - 1) / stride))
+          (fun i ->
             let offset = i * stride in
             build (start + offset) (min stride (length - offset)))
       in

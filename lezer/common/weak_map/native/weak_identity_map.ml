@@ -1,7 +1,4 @@
-type ('key, 'a) t = {
-  get : 'key -> 'a option;
-  set : 'key -> 'a -> unit;
-}
+type ('key, 'a) t = { get : 'key -> 'a option; set : 'key -> 'a -> unit }
 
 let create (type key) ?(hash = fun _ -> 0) () =
   let module Table = Ephemeron.K1.Make (struct

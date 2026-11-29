@@ -15,7 +15,8 @@ type prop_spec =
   | Binding of Node_prop.type_scope Node_prop.binding
   | Source of prop_source
 
-let define ?name ?(top = false) ?(skipped = false) ?(error = false) ?(props = []) id =
+let define ?name ?(top = false) ?(skipped = false) ?(error = false)
+    ?(props = []) id =
   (* Upstream sources see the properties installed by earlier sources on
      this same type. The store is only updated during definition. *)
   let node =
@@ -36,7 +37,9 @@ let define ?name ?(top = false) ?(skipped = false) ?(error = false) ?(props = []
         | Binding binding -> Some binding
         | Source source -> source node
       in
-      Option.iter (fun binding -> node.props <- Node_prop.set binding node.props) binding)
+      Option.iter
+        (fun binding -> node.props <- Node_prop.set binding node.props)
+        binding)
     props;
   node
 
@@ -53,17 +56,19 @@ type selector = Name of string | Id of int
 
 let matches node = function
   | Id id -> node.id = id
-  | Name name ->
+  | Name name -> (
       String.equal name node.name
-      || (match prop node Node_prop.group with
-         | Some groups -> List.exists (String.equal name) groups
-         | None -> false)
+      ||
+      match prop node Node_prop.group with
+      | Some groups -> List.exists (String.equal name) groups
+      | None -> false)
 
 (* JavaScript enumerates array-index property names before other names. *)
 let array_index key =
   let length = String.length key in
   if
-    length = 0 || length > 10 || (length > 1 && key.[0] = '0')
+    length = 0 || length > 10
+    || (length > 1 && key.[0] = '0')
     || not (String.for_all (function '0' .. '9' -> true | _ -> false) key)
   then None
   else
@@ -71,7 +76,7 @@ let array_index key =
     if Int64.compare index 4294967295L < 0 then Some index else None
 
 let compare_index (_, left) (_, right) =
-  match left, right with
+  match (left, right) with
   | Some left, Some right -> Int64.compare left right
   | Some _, None -> -1
   | None, Some _ -> 1
@@ -91,7 +96,9 @@ let match_ ?(accept = fun _ -> true) selectors =
   List.iter
     (fun (key, _) ->
       let value = Hashtbl.find entries key in
-      List.iter (fun name -> Hashtbl.replace direct name value) (String.split_on_char ' ' key))
+      List.iter
+        (fun name -> Hashtbl.replace direct name value)
+        (String.split_on_char ' ' key))
     (List.stable_sort compare_index keys);
   let lookup name =
     match Hashtbl.find_opt direct name with
@@ -114,6 +121,4 @@ let extend node sources =
             Some (Node_prop.set_combining binding store))
       None sources
   in
-  match props with
-  | None -> node
-  | Some props -> { node with props }
+  match props with None -> node | Some props -> { node with props }

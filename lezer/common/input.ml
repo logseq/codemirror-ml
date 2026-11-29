@@ -35,7 +35,6 @@ module Text = struct
     of_bytes (Bytes.to_string bytes)
 
   let to_code_units text = Array.init text.length (get text)
-
   let is_high_surrogate code = code >= 0xd800 && code <= 0xdbff
   let is_low_surrogate code = code >= 0xdc00 && code <= 0xdfff
 
@@ -63,7 +62,7 @@ module Text = struct
         if byte < 0x80 then (
           add byte;
           loop (pos + 1))
-        else (
+        else
           let count, first, minimum =
             if byte >= 0xc2 && byte <= 0xdf then (2, byte land 0x1f, 0x80)
             else if byte >= 0xe0 && byte <= 0xef then (3, byte land 0xf, 0x800)
@@ -75,16 +74,17 @@ module Text = struct
             code := (!code lsl 6) lor continuation (pos + i)
           done;
           let code = !code in
-          if code < minimum || code > 0x10ffff
-             || (not allow_surrogates
-                 && (is_high_surrogate code || is_low_surrogate code)) then
-            invalid ();
-          if code < 0x10000 then add code
-          else (
-            let scalar = code - 0x10000 in
-            add (0xd800 lor (scalar lsr 10));
-            add (0xdc00 lor (scalar land 0x3ff)));
-          loop (pos + count)))
+          if
+            code < minimum || code > 0x10ffff
+            || (not allow_surrogates)
+               && (is_high_surrogate code || is_low_surrogate code)
+          then invalid ();
+          (if code < 0x10000 then add code
+           else
+             let scalar = code - 0x10000 in
+             add (0xd800 lor (scalar lsr 10));
+             add (0xdc00 lor (scalar land 0x3ff)));
+          loop (pos + count))
     in
     loop 0;
     of_bytes (Buffer.contents units)
@@ -112,20 +112,20 @@ module Text = struct
         continuation code 0)
     in
     let rec loop pos =
-      if pos < text.length then (
+      if pos < text.length then
         let unit = get text pos in
         let next = pos + 1 in
-        if is_high_surrogate unit && next < text.length then (
+        if is_high_surrogate unit && next < text.length then
           let low = get text next in
           if is_low_surrogate low then (
             encode (0x10000 + ((unit - 0xd800) lsl 10) + (low - 0xdc00));
             loop (next + 1))
           else (
             encode unit;
-            loop next))
+            loop next)
         else (
           encode unit;
-          loop next))
+          loop next)
     in
     loop 0;
     Buffer.contents bytes
@@ -144,7 +144,8 @@ let create ~length ~line_chunks ~chunk ~read =
 let of_text text =
   let length = Text.length text in
   let read = Text.slice text in
-  create ~length ~line_chunks:false ~chunk:(fun ~from -> read ~from ~to_:length)
+  create ~length ~line_chunks:false
+    ~chunk:(fun ~from -> read ~from ~to_:length)
     ~read
 
 let length input = input.length

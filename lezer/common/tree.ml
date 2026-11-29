@@ -56,7 +56,9 @@ let make_with_slots type_ children length props =
   }
 
 let make ?(props = []) type_ children ~length =
-  make_with_slots type_ (Child_slots.of_array children) length
+  make_with_slots type_
+    (Child_slots.of_array children)
+    length
     (Node_prop.of_bindings props)
 
 let empty = make Node_type.none [||] ~length:0
@@ -221,21 +223,20 @@ let rec tree_child owner parent i dir pos boundary mode =
   else
     let offset, child = child parent.storage i in
     let start = parent.start + offset in
-    let repeat () =
-      tree_child owner parent (i + delta dir) dir pos boundary mode
-    in
+    let next_slot = i + delta dir in
     match child with
     | Buffer buffer ->
         if
           has mode exclude
           || not (check boundary pos start (start + Tree_buffer.length buffer))
-        then repeat ()
+        then tree_child owner parent next_slot dir pos boundary mode
         else
           let index =
             find_buffer_child buffer ~first:0 ~stop:(Tree_buffer.size buffer)
               dir (pos - start) boundary
           in
-          if index < 0 then repeat ()
+          if index < 0 then
+            tree_child owner parent next_slot dir pos boundary mode
           else
             In_buffer ({ buffer; owner; buffer_slot = i; base = start }, index)
     | Node storage ->
@@ -253,7 +254,7 @@ let rec tree_child owner parent i dir pos boundary mode =
           || (not (has mode anonymous))
              && Node_type.is_anonymous storage.type_
              && not (has_child storage)
-        then repeat ()
+        then tree_child owner parent next_slot dir pos boundary mode
         else
           let replacement =
             match mount with
@@ -904,7 +905,7 @@ module Node_weak_map = struct
 
   type 'a t = {
     trees : (tree, 'a) Weak_identity_map.t;
-    buffers : (Tree_buffer.t, (int, 'a) Hashtbl.t) Weak_identity_map.t;
+    buffers : (Tree_buffer.identity, (int, 'a) Hashtbl.t) Weak_identity_map.t;
   }
 
   let create () =
@@ -914,19 +915,22 @@ module Node_weak_map = struct
     }
 
   let set_buffer map buffer index value =
+    let identity = Tree_buffer.identity buffer in
     let values =
-      match Weak_identity_map.get map.buffers buffer with
+      match Weak_identity_map.get map.buffers identity with
       | Some values -> values
       | None ->
           let values = Hashtbl.create 4 in
-          Weak_identity_map.set map.buffers buffer values;
+          Weak_identity_map.set map.buffers identity values;
           values
     in
-    Hashtbl.replace values index value
+    Hashtbl.replace values (Tree_buffer.identity_index buffer index) value
 
   let get_buffer map buffer index =
-    Option.bind (Weak_identity_map.get map.buffers buffer) (fun values ->
-        Hashtbl.find_opt values index)
+    Option.bind
+      (Weak_identity_map.get map.buffers (Tree_buffer.identity buffer))
+      (fun values ->
+        Hashtbl.find_opt values (Tree_buffer.identity_index buffer index))
 
   let set map node value =
     match node with
@@ -1018,7 +1022,8 @@ let rewrite_nodes root updates =
       if start = stop then children
       else
         let from = Tree_buffer.from b start in
-        (from - offset, Buffer (Tree_buffer.slice b ~start ~stop ~offset:from))
+        ( from - offset,
+          Buffer (Tree_buffer.shared_slice b ~start ~stop ~offset:from) )
         :: children
     in
     let after, children =
@@ -1037,7 +1042,7 @@ let rewrite_nodes root updates =
                   [|
                     ( 0,
                       Buffer
-                        (Tree_buffer.slice b ~start:(index + 4) ~stop
+                        (Tree_buffer.shared_slice b ~start:(index + 4) ~stop
                            ~offset:from) );
                   |]
               in

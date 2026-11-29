@@ -28,7 +28,8 @@ let bench width =
   let updated = Tree.resolve ~side:Tree.Right !result position in
   if Syntax_node.prop updated prop <> Some true then failwith "missing rewrite";
   let edits_per_second = float_of_int iterations /. seconds in
-  Printf.printf "Local tree rewrite, %d siblings: %.0f edits/s" width edits_per_second;
+  Printf.printf "Local tree rewrite, %d siblings: %.0f edits/s" width
+    edits_per_second;
   if Sys.backend_type = Native then Printf.printf ", %.0f bytes/edit" per_edit;
   Printf.printf "\n%!";
   per_edit

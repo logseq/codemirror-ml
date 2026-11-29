@@ -2,10 +2,15 @@
 
 type t
 
-type create_parse = Input.t -> Fragment.t list -> Range.t list -> Partial_parse.t
+type create_parse =
+  Input.t -> Fragment.t list -> Range.t list -> Partial_parse.t
 
 type parse_wrapper =
-  Partial_parse.t -> Input.t -> Fragment.t list -> Range.t list -> Partial_parse.t
+  Partial_parse.t ->
+  Input.t ->
+  Fragment.t list ->
+  Range.t list ->
+  Partial_parse.t
 
 val create : create_parse -> t
 val id : t -> Parser_id.t
@@ -19,12 +24,15 @@ val create_parse : t -> create_parse
 (** Starts the concrete parser with already resolved arguments. *)
 
 val start_parse :
-  ?fragments:Fragment.t list -> ?ranges:Range.t list -> t -> Input.t ->
+  ?fragments:Fragment.t list ->
+  ?ranges:Range.t list ->
+  t ->
+  Input.t ->
   Partial_parse.t
-(** Starts an incremental parse. By default, the range covers the entire
-    input. Explicit ranges should be sorted, nonempty, and nonoverlapping.
-    An explicitly empty list is normalized to a single range from 0 to 0.
-    The returned tree starts at the first range's start. *)
+(** Starts an incremental parse. By default, the range covers the entire input.
+    Explicit ranges should be sorted, nonempty, and nonoverlapping. An
+    explicitly empty list is normalized to a single range from 0 to 0. The
+    returned tree starts at the first range's start. *)
 
 val parse :
   ?fragments:Fragment.t list -> ?ranges:Range.t list -> t -> Input.t -> Tree.t

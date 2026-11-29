@@ -1,11 +1,7 @@
 (* Adapted from Lezer Common 1.5.7, tree.ts. See LICENSE. *)
 type type_scope = |
 type tree_scope = |
-
-type _ scope =
-  | Type : type_scope scope
-  | Tree : tree_scope scope
-
+type _ scope = Type : type_scope scope | Tree : tree_scope scope
 type _ token = ..
 type (_, _) equality = Equal : ('a, 'a) equality
 
@@ -32,9 +28,18 @@ let make (type a) scope ?deserialize ?combine () : (_, a) t =
   let deserialize =
     match deserialize with
     | Some decode -> decode
-    | None -> fun _ -> invalid_arg "This node type doesn't define a deserialize function"
+    | None ->
+        fun _ ->
+          invalid_arg "This node type doesn't define a deserialize function"
   in
-  { id = Atomic.fetch_and_add next_id 1; scope; token = Key.Token; equal; deserialize; combine }
+  {
+    id = Atomic.fetch_and_add next_id 1;
+    scope;
+    token = Key.Token;
+    equal;
+    deserialize;
+    combine;
+  }
 
 let create ?deserialize ?combine () = make Type ?deserialize ?combine ()
 let create_tree ?deserialize ?combine () = make Tree ?deserialize ?combine ()
@@ -55,21 +60,22 @@ let empty = Store.empty
 let get (type scope a) (prop : (scope, a) t) store : a option =
   match Store.find_opt prop.id store with
   | None -> None
-  | Some (Binding (key, value)) ->
-      (match prop.equal key.token with Some Equal -> Some value | None -> None)
+  | Some (Binding (key, value)) -> (
+      match prop.equal key.token with Some Equal -> Some value | None -> None)
 
 let bindings store = List.map snd (Store.bindings store)
 let set (Binding (prop, _) as binding) store = Store.add prop.id binding store
 
 let set_combining (Binding (prop, value) as binding) store =
   match prop.combine with
-  | Some combine ->
-      (match get prop store with
+  | Some combine -> (
+      match get prop store with
       | Some old -> set (bind prop (combine old value)) store
       | None -> set binding store)
   | None -> set binding store
 
-let of_bindings bindings = List.fold_left (fun store binding -> set binding store) empty bindings
+let of_bindings bindings =
+  List.fold_left (fun store binding -> set binding store) empty bindings
 
 let split_names = String.split_on_char ' '
 let closed_by = create ~deserialize:split_names ()

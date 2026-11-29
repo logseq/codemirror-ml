@@ -1,12 +1,7 @@
 (* Ported from Lezer common's parse.ts (MIT).
    Copyright (C) 2018 by Marijn Haverbeke and others. *)
 
-type changed_range = {
-  from_a : int;
-  to_a : int;
-  from_b : int;
-  to_b : int;
-}
+type changed_range = { from_a : int; to_a : int; from_b : int; to_b : int }
 
 type t = {
   from : int;
@@ -30,15 +25,20 @@ let apply_changes ?(min_gap = 128) fragments changes =
     match fragments with
     | fragment :: rest when fragment.from < next_pos ->
         let acc =
-          if pos >= fragment.from || next_pos <= fragment.to_ || offset <> 0 then
+          if pos >= fragment.from || next_pos <= fragment.to_ || offset <> 0
+          then
             let from = max fragment.from pos - offset in
             let to_ = min fragment.to_ next_pos - offset in
             if from >= to_ then acc
             else
-              { from; to_; tree = fragment.tree;
+              {
+                from;
+                to_;
+                tree = fragment.tree;
                 offset = fragment.offset + offset;
                 open_start = fragment.open_start || open_start;
-                open_end = fragment.open_end || open_end }
+                open_end = fragment.open_end || open_end;
+              }
               :: acc
           else fragment :: acc
         in
@@ -61,8 +61,9 @@ let apply_changes ?(min_gap = 128) fragments changes =
     match changes with
     | [] -> List.rev acc
     | change :: rest ->
-        apply ~pos:change.to_a ~offset:(change.to_a - change.to_b) ~open_start:true
-          fragments rest acc
+        apply ~pos:change.to_a
+          ~offset:(change.to_a - change.to_b)
+          ~open_start:true fragments rest acc
   in
   match changes with
   | [] -> fragments

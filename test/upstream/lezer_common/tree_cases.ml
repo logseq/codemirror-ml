@@ -2,7 +2,6 @@
    Upstream commit 885cff0d1b1623eb4c684ae2dda0e14624cb4543. *)
 
 open Lezer_common
-
 module Cursor = Tree_cursor
 module Node = Syntax_node
 
@@ -40,12 +39,15 @@ let types =
 
 let id name =
   let node_type =
-    require_some name (Array.find_opt (fun kind -> Node_type.name kind = name) types)
+    require_some name
+      (Array.find_opt (fun kind -> Node_type.name kind = name) types)
   in
   Node_type.id node_type
 
 let repeat_id = Array.length types
-let node_set = Node_set.create (Array.append types [| Node_type.define repeat_id |])
+
+let node_set =
+  Node_set.create (Array.append types [| Node_type.define repeat_id |])
 
 type postfix_buffer = { mutable reversed_words : int list; mutable size : int }
 
@@ -74,7 +76,8 @@ let mk spec =
       | _ -> invalid_arg "unexpected tree fixture character")
     spec;
   Tree_build.build ~node_set ~top_id:0 ~max_buffer_length:10
-    ~min_repeat_type:repeat_id (Flat (to_words buffer))
+    ~min_repeat_type:repeat_id
+    (Flat (to_words buffer))
 
 let recur_tree =
   lazy
@@ -147,8 +150,10 @@ let can_get_children_by_group () =
 
 let can_get_single_children () =
   let node = Tree.top_node (mk "abc()") in
-  check "there is no bracket child" (Option.is_none (Node.get_child node (named "Br")));
-  equal_string "Pa" (node_name (require_some "Pa" (Node.get_child node (named "Pa"))))
+  check "there is no bracket child"
+    (Option.is_none (Node.get_child node (named "Br")));
+  equal_string "Pa"
+    (node_name (require_some "Pa" (Node.get_child node (named "Pa"))))
 
 let can_get_children_between_others () =
   let node = Tree.top_node (mk "aa(bb)[aabbcc]") in
@@ -170,26 +175,31 @@ let syntax_node_skips_anonymous_nodes () =
   let top = Tree.top_node anon_tree in
   equal_string "b" (node_name (last_child top));
   equal_string "a" (node_name (first_child top));
-  equal_string "b" (node_name (require_some "a child after 1" (Node.child_after top 1)))
+  equal_string "b"
+    (node_name (require_some "a child after 1" (Node.child_after top 1)))
 
 let allows_access_to_the_underlying_tree () =
   let rec sibling_named name node =
     if node_name node = name then node
-    else sibling_named name (require_some "a next sibling" (Node.next_sibling node))
+    else
+      sibling_named name
+        (require_some "a next sibling" (Node.next_sibling node))
   in
   let tree = mk "aaa[bbbbb(bb)bbbbbbb]aaa" in
   let bracket = sibling_named "Br" (first_child (Tree.top_node tree)) in
   let bracket_tree = require_some "a tree for Br" (Node.tree bracket) in
   equal_string "Br" (Node_type.name (Tree.node_type bracket_tree));
   let paren = sibling_named "Pa" (first_child bracket) in
-  check "the buffered Pa has no underlying tree" (Option.is_none (Node.tree paren));
+  check "the buffered Pa has no underlying tree"
+    (Option.is_none (Node.tree paren));
   equal_string "Pa(b,b)" (Tree.to_string (Node.to_tree paren));
   let child = first_child paren in
   equal_string "b" (node_name child);
   equal_string "b" (Tree.to_string (Node.to_tree child));
   equal_int 0 (Tree.child_count (Node.to_tree child))
 
-let simple_count = [ ("a", 7); ("b", 3); ("c", 3); ("Br", 3); ("Pa", 2); ("T", 1) ]
+let simple_count =
+  [ ("a", 7); ("b", 3); ("c", 3); ("Br", 3); ("Pa", 2); ("T", 1) ]
 
 let increment counts name =
   let count = Option.value ~default:0 (Hashtbl.find_opt counts name) in
@@ -198,7 +208,8 @@ let increment counts name =
 let check_count counts =
   List.iter
     (fun (name, expected) ->
-      equal_int expected (require_some ("a count for " ^ name) (Hashtbl.find_opt counts name)))
+      equal_int expected
+        (require_some ("a count for " ^ name) (Hashtbl.find_opt counts name)))
     simple_count
 
 let walk step cursor visit =
@@ -210,7 +221,10 @@ let walk step cursor visit =
 
 let iterates_over_all_nodes () =
   let counts = Hashtbl.create 6 and pos = ref 0 in
-  walk (fun cursor -> Cursor.next cursor) (Tree.cursor (simple ())) (fun cursor ->
+  walk
+    (fun cursor -> Cursor.next cursor)
+    (Tree.cursor (simple ()))
+    (fun cursor ->
       let from = Cursor.from cursor in
       check "cursor start positions are nondecreasing" (from >= !pos);
       pos := from;
@@ -219,7 +233,10 @@ let iterates_over_all_nodes () =
 
 let iterates_over_all_nodes_in_reverse () =
   let counts = Hashtbl.create 6 and pos = ref 100 in
-  walk (fun cursor -> Cursor.prev cursor) (Tree.cursor (simple ())) (fun cursor ->
+  walk
+    (fun cursor -> Cursor.prev cursor)
+    (Tree.cursor (simple ()))
+    (fun cursor ->
       let to_ = Cursor.to_ cursor in
       check "cursor end positions are nonincreasing" (to_ <= !pos);
       pos := to_;
@@ -279,8 +296,12 @@ let can_move_to_a_given_position () =
   let tree = recur () in
   let start = Tree.length tree lsr 1 in
   let cursor = Tree.cursor_at ~side:Tree.Right tree start in
-  walk (fun cursor -> Cursor.next cursor) cursor (fun cursor ->
-      check "cursor does not precede its starting position" (Cursor.from cursor >= start))
+  walk
+    (fun cursor -> Cursor.next cursor)
+    cursor
+    (fun cursor ->
+      check "cursor does not precede its starting position"
+        (Cursor.from cursor >= start))
 
 let can_move_into_a_parent_node () =
   let cursor = Tree.cursor_at (simple ()) 10 in
@@ -298,8 +319,10 @@ let can_move_to_a_specific_sibling () =
   equal_int 8 (Cursor.from cursor);
   check "found a child before 10" (Cursor.child_before cursor 10);
   equal_int 9 (Cursor.from cursor);
-  check "no child before 0" (not (Cursor.child_before (Tree.cursor (simple ())) 0));
-  check "no child after 100" (not (Cursor.child_after (Tree.cursor (simple ())) 100))
+  check "no child before 0"
+    (not (Cursor.child_before (Tree.cursor (simple ())) 0));
+  check "no child after 100"
+    (not (Cursor.child_after (Tree.cursor (simple ())) 100))
 
 let check_bracket_ancestry node =
   equal_string "Br" (node_name node);
@@ -313,7 +336,8 @@ let check_bracket_ancestry node =
   check "top node has no parent" (Option.is_none (Node.parent top))
 
 let can_produce_nodes () =
-  check_bracket_ancestry (Cursor.node (Tree.cursor_at ~side:Tree.Right (simple ()) 8))
+  check_bracket_ancestry
+    (Cursor.node (Tree.cursor_at ~side:Tree.Right (simple ()) 8))
 
 let can_produce_node_from_cursors_created_from_nodes () =
   let pa = last_child (Tree.top_node (simple ())) in
@@ -336,7 +360,8 @@ let reuses_nodes_in_buffers () =
   let node_parent = parent node in
   check "siblings share the same parent object" (sibling_parent == node_parent);
   ignore (Cursor.parent cursor);
-  check "moving to the parent reuses the parent object" (Cursor.node cursor == node_parent)
+  check "moving to the parent reuses the parent object"
+    (Cursor.node cursor == node_parent)
 
 let cursor_skips_anonymous_nodes () =
   let cursor = Tree.cursor anon_tree in
@@ -353,11 +378,13 @@ let stops_at_anonymous_nodes_when_configured_as_full () =
   let cursor = Tree.cursor ~mode anon_tree in
   Cursor.move_to cursor 1;
   check "cursor is on Node_type.none" (Cursor.node_type cursor == Node_type.none);
-  equal_int 2 (Tree.length (require_some "the anonymous tree" (Cursor.tree cursor)));
+  equal_int 2
+    (Tree.length (require_some "the anonymous tree" (Cursor.tree cursor)));
   ignore (Cursor.first_child cursor);
   equal_string "a" (cursor_name cursor);
   ignore (Cursor.parent cursor);
-  check "cursor returned to Node_type.none" (Cursor.node_type cursor == Node_type.none)
+  check "cursor returned to Node_type.none"
+    (Cursor.node_type cursor == Node_type.none)
 
 let can_match_on_nodes () =
   let node = Tree.resolve ~side:Tree.Right (simple ()) 10 in
@@ -376,7 +403,8 @@ let can_match_on_cursor () =
   for _ = 1 to 3 do
     ignore (Cursor.enter ~side:Tree.Left cursor 15)
   done;
-  check "cursor matches T/Pa/Br" (Cursor.match_context cursor [ "T"; "Pa"; "Br" ])
+  check "cursor matches T/Pa/Br"
+    (Cursor.match_context cursor [ "T"; "Pa"; "Br" ])
 
 (* A repeat of 300 ten-character nodes, with @lezer/lr-style look-ahead records
    recording a running maximum 2 past each node and 40 past the end. *)
@@ -392,7 +420,8 @@ let look_ahead_tree () =
   let length = count * 10 in
   append_record buffer (length + 40) length length (-4);
   Tree_build.build ~node_set ~top_id:0 ~max_buffer_length:16
-    ~min_repeat_type:repeat_id ~length (Flat (to_words buffer))
+    ~min_repeat_type:repeat_id ~length
+    (Flat (to_words buffer))
 
 let doesnt_over_state_the_look_ahead_of_balanced_repeat_nodes () =
   let checked = ref 0 in
@@ -405,7 +434,9 @@ let doesnt_over_state_the_look_ahead_of_balanced_repeat_nodes () =
         let limit = if stop = 3000 then 3040 else stop + 25 in
         let looked_to = stop + look_ahead in
         if looked_to > limit then
-          failwith (Printf.sprintf "look-ahead reaches %d beyond limit %d" looked_to limit));
+          failwith
+            (Printf.sprintf "look-ahead reaches %d beyond limit %d" looked_to
+               limit));
     Array.iter
       (function
         | offset, Tree.Node child -> scan child (pos + offset)
@@ -424,20 +455,24 @@ let cases =
     ("SyntaxNode › skips anonymous nodes", syntax_node_skips_anonymous_nodes);
     ( "SyntaxNode › allows access to the underlying tree",
       allows_access_to_the_underlying_tree );
-    ("SyntaxNode › getChild › can get children by group", can_get_children_by_group);
+    ( "SyntaxNode › getChild › can get children by group",
+      can_get_children_by_group );
     ("SyntaxNode › getChild › can get single children", can_get_single_children);
     ( "SyntaxNode › getChild › can get children between others",
       can_get_children_between_others );
     ("TreeCursor › iterates over all nodes", iterates_over_all_nodes);
-    ("TreeCursor › iterates over all nodes in reverse", iterates_over_all_nodes_in_reverse);
+    ( "TreeCursor › iterates over all nodes in reverse",
+      iterates_over_all_nodes_in_reverse );
     ("TreeCursor › works with internal iteration", works_with_internal_iteration);
-    ("TreeCursor › handles iterating out of bounds", handles_iterating_out_of_bounds);
+    ( "TreeCursor › handles iterating out of bounds",
+      handles_iterating_out_of_bounds );
     ( "TreeCursor › internal iteration can be limited to a range",
       internal_iteration_can_be_limited_to_a_range );
     ("TreeCursor › can leave nodes", can_leave_nodes);
     ("TreeCursor › can move to a given position", can_move_to_a_given_position);
     ("TreeCursor › can move into a parent node", can_move_into_a_parent_node);
-    ("TreeCursor › can move to a specific sibling", can_move_to_a_specific_sibling);
+    ( "TreeCursor › can move to a specific sibling",
+      can_move_to_a_specific_sibling );
     ("TreeCursor › can produce nodes", can_produce_nodes);
     ( "TreeCursor › can produce node from cursors created from nodes",
       can_produce_node_from_cursors_created_from_nodes );
@@ -480,7 +515,8 @@ let benchmark () =
       done;
       let elapsed = clock_ms () -. start in
       let per_ms = float_of_int !count /. elapsed in
-      Printf.printf "TreeCursor › isn't slow: %d nodes in %.0f ms (%.2f nodes/ms)\n%!"
+      Printf.printf
+        "TreeCursor › isn't slow: %d nodes in %.0f ms (%.2f nodes/ms)\n%!"
         !count elapsed per_ms;
       if per_ms <= 10_000. then
         failwith (Printf.sprintf "expected > 10000 nodes/ms, got %.2f" per_ms))
