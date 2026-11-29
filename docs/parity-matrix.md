@@ -1163,20 +1163,23 @@ All 24 cases (118 assertions) passed on native OCaml and on Melange with Node,
 along with nine supplemental invariants, via `dune runtest` and
 `dune build @melange-tests`.
 
-Of the 369 pinned View web cases, 214 have deterministic adaptations on both
-backends and 98 run in Chromium. The 57 remaining cases require the
-browser-input adapter. The [exact case inventory](view-web-case-coverage.md)
-records each upstream title, source line, status and corresponding suite.
-The generated OCaml coverage table counts the 98 Chromium cases and 24
-HeightMap cases together as 122 covered View cases. It records the 214
-adaptations and 57 browser-input blockers by upstream case ID.
+Of the 369 pinned View web cases, 98 run directly in Chromium and 260
+have adaptations. The adaptations include 19 composition cases and 27
+DOM-change cases exercised with synthetic Chromium input or a deterministic
+host. The 11 blocked composition cases require native IME node retention
+through decoration, widget, or browser-created wrapper changes. The
+[exact case inventory](view-web-case-coverage.md) records each upstream title,
+source line, status and corresponding suite. The generated OCaml coverage
+table counts the 98 direct Chromium cases and 24 HeightMap cases together as
+122 covered View cases.
 
 The Melange adapter uses the existing DOM and Style_mod host, including
 scoped editor and base themes. The tooltip suites exercise hover ordering and
-cancellation, placement, portal relocation, theme updates, and disposal. Native tooltip size
-changes use toolkit invalidation. Trusted IME transactions, DOM mutation
-readback and repair, and Firefox and Safari behavior remain open. A Chromium
-adapter contract verifies the fallback for a reduced VisualViewport. Real
+cancellation, placement, portal relocation, theme updates, and disposal. Native
+tooltip size changes use toolkit invalidation. Chromium fixtures cover DOM
+mutation readback and repair with synthetic input. Trusted IME transactions
+and Firefox and Safari behavior remain open. A Chromium adapter contract
+verifies the fallback for a reduced VisualViewport. Real
 mobile pinch and on-screen keyboard scenarios remain unverified. Native
 per-line text direction and inline virtual gap sizing need toolkit support.
 The pinned View test tree has no gutter case. A supplemental Chromium test
