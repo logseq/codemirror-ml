@@ -41,6 +41,9 @@ val of_bindings : 'scope binding list -> 'scope store
 
 val get : ('scope, 'a) t -> 'scope store -> 'a option
 
+val get_or : ('scope, 'a) t -> 'scope store -> default:'a -> 'a
+(** Retrieve a payload or return [default], without allocating an option. *)
+
 val bindings : 'scope store -> 'scope binding list
 (** Stored bindings in property creation order. *)
 
