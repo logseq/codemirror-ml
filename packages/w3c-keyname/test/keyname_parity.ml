@@ -106,7 +106,7 @@ let test_upstream_key_names () =
         "Escape" );
       ( "IE Shift with a BMP key",
         ie,
-        event ~key:({js|鍵|js}) ~key_code:65 ~shift_key:true (),
+        event ~key:{js|鍵|js} ~key_code:65 ~shift_key:true (),
         "A" );
       ( "IE Shift with a lone surrogate",
         ie,
@@ -114,12 +114,12 @@ let test_upstream_key_names () =
         "A" );
       ( "IE Shift with an astral key",
         ie,
-        event ~key:({js|😀|js}) ~key_code:65 ~shift_key:true (),
-        ({js|😀|js}) );
+        event ~key:{js|😀|js} ~key_code:65 ~shift_key:true (),
+        {js|😀|js} );
       ( "IE Shift with two code units",
         ie,
-        event ~key:({js|é©|js}) ~key_code:65 ~shift_key:true (),
-        ({js|é©|js}) );
+        event ~key:{js|é©|js} ~key_code:65 ~shift_key:true (),
+        {js|é©|js} );
       ("IE without Shift", ie, event ~key:"a" ~key_code:66 (), "a");
       ( "IE Shift with a named key",
         ie,

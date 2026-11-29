@@ -6,7 +6,8 @@
 
 (alias
  (name native-tests)
- (deps (alias runtest)))
+ (deps
+  (alias runtest)))
 
 (melange.emit
  (target output)

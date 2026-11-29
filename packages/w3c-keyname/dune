@@ -6,4 +6,5 @@
 (install
  (package codemirror-ml)
  (section doc)
- (files (LICENSE as w3c-keyname/LICENSE)))
+ (files
+  (LICENSE as w3c-keyname/LICENSE)))

@@ -2,3 +2,9 @@
  (name style_mod)
  (public_name codemirror-ml.style-mod)
  (modes native byte melange))
+
+(install
+ (package codemirror-ml)
+ (section doc)
+ (files
+  (LICENSE as style-mod/LICENSE)))

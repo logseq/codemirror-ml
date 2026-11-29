@@ -19,8 +19,8 @@ let javascript_strings =
 
 let rec prefix_matches text offset prefix index =
   index = String.length prefix
-  || (text.[offset + index] = prefix.[index]
-     && prefix_matches text offset prefix (index + 1))
+  || text.[offset + index] = prefix.[index]
+     && prefix_matches text offset prefix (index + 1)
 
 let starts_at text offset prefix =
   offset <= String.length text - String.length prefix
@@ -44,7 +44,7 @@ let ie_user_agent user_agent =
   let length = String.length user_agent in
   let digit_at index =
     index < length
-    && (match user_agent.[index] with '0' .. '9' -> true | _ -> false)
+    && match user_agent.[index] with '0' .. '9' -> true | _ -> false
   in
   let rec skip_digits index =
     if digit_at index then skip_digits (index + 1) else index
@@ -53,8 +53,7 @@ let ie_user_agent user_agent =
      current line contains a viable Trident prefix to scan it only once. *)
   let rec scan index trident =
     if index = length then false
-    else if starts_at user_agent index "MSIE " && digit_at (index + 5) then
-      true
+    else if starts_at user_agent index "MSIE " && digit_at (index + 5) then true
     else if trident && starts_at user_agent index "rv:" && digit_at (index + 3)
     then true
     else if is_line_terminator user_agent index then scan (index + 1) false
@@ -155,32 +154,32 @@ let base_names =
 let shift_names =
   let shift =
     name_table
-    [
-      (48, ")");
-      (49, "!");
-      (50, "@");
-      (51, "#");
-      (52, "$");
-      (53, "%");
-      (54, "^");
-      (55, "&");
-      (56, "*");
-      (57, "(");
-      (59, ":");
-      (61, "+");
-      (173, "_");
-      (186, ":");
-      (187, "+");
-      (188, "<");
-      (189, "_");
-      (190, ">");
-      (191, "?");
-      (192, "~");
-      (219, "{");
-      (220, "|");
-      (221, "}");
-      (222, "\"");
-    ]
+      [
+        (48, ")");
+        (49, "!");
+        (50, "@");
+        (51, "#");
+        (52, "$");
+        (53, "%");
+        (54, "^");
+        (55, "&");
+        (56, "*");
+        (57, "(");
+        (59, ":");
+        (61, "+");
+        (173, "_");
+        (186, ":");
+        (187, "+");
+        (188, "<");
+        (189, "_");
+        (190, ">");
+        (191, "?");
+        (192, "~");
+        (219, "{");
+        (220, "|");
+        (221, "}");
+        (222, "\"");
+      ]
   in
   for code = 65 to 90 do
     shift.(code) <- Some (String.make 1 (Char.chr code))
@@ -204,23 +203,25 @@ let single_utf16_unit key =
   else if length < 2 || length > 3 then false
   else
     let decoded = String.get_utf_8_uchar key 0 in
-    (Uchar.utf_decode_is_valid decoded && Uchar.utf_decode_length decoded = length)
+    Uchar.utf_decode_is_valid decoded
+    && Uchar.utf_decode_length decoded = length
     (* A three-byte WTF-8 surrogate denotes one UTF-16 code unit. *)
-    || (length = 3 && key.[0] = '\xED'
+    || length = 3
+       && key.[0] = '\xED'
        && (match key.[1] with '\xA0' .. '\xBF' -> true | _ -> false)
-       && (match key.[2] with '\x80' .. '\xBF' -> true | _ -> false))
+       && match key.[2] with '\x80' .. '\xBF' -> true | _ -> false
 
 let key_name ~browser event =
   let key = Option.value event.key ~default:"" in
   (* macOS Cmd+Shift and IE Shift can omit Shift's effect in .key. *)
   let ignore_key =
-    (browser.mac && event.meta_key && event.shift_key
-    && not event.ctrl_key && not event.alt_key)
+    browser.mac && event.meta_key && event.shift_key && (not event.ctrl_key)
+    && not event.alt_key
     || (browser.ie && event.shift_key && single_utf16_unit key)
     || key = "Unidentified"
   in
   let name =
-    if not ignore_key && key <> "" then key
+    if (not ignore_key) && key <> "" then key
     else
       let table = if event.shift_key then shift else base in
       match Option.bind event.key_code table with
