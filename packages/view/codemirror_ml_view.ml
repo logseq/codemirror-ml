@@ -6,3 +6,4 @@ module Pointer = Pointer
 module Clipboard = Clipboard
 module Decoration = Decoration
 module Heightmap = Heightmap
+module Theme = Theme

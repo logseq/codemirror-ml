@@ -55,3 +55,5 @@ module Registry : sig
       Ordering takes amortized time linear in the number of requested and
       visited modules. CSS is serialized only when module order changes. *)
 end
+
+module Style_spec = Style_spec

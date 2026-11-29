@@ -339,3 +339,5 @@ module Registry = struct
     in
     { css_text = place registry.root.next false modules; nonce }
 end
+
+module Style_spec = Style_spec
