@@ -87,7 +87,7 @@ implementation slices and their recorded runs.
 | --- | ---: | ---: | ---: | ---: |
 | state | 172 | 0 | 0 | 0 |
 | view | 24 | 0 | 0 | 369 |
-| language | 0 | 0 | 13 | 0 |
+| language | 4 | 2 | 7 | 0 |
 | commands | 94 | 1 | 105 | 0 |
 | search | 33 | 0 | 0 | 16 |
 | autocomplete | 0 | 0 | 1 | 0 |
@@ -105,7 +105,7 @@ implementation slices and their recorded runs.
 | lang-liquid | 0 | 0 | 0 | 26 |
 | lang-less | 0 | 0 | 0 | 21 |
 | lang-jinja | 0 | 0 | 0 | 37 |
-| **Total** | 323 | 33 | 147 | 696 |
+| **Total** | 327 | 35 | 141 | 696 |
 
 <!-- END GENERATED OCAML CASE COVERAGE -->
 
@@ -238,9 +238,10 @@ The language package exposes its State and Lezer integration through
 
 The two ParseContext cases use Common parsers and a controllable clock to
 verify document parsing, budgeted progress and fragment reuse. Their exact
-`Script(VariableDeclaration(...))` tree assertions, JavaScript grammar
-fixture and wall-clock thresholds depend on Lezer LR, the parser generator
-and the generated JavaScript grammar. They are not counted as direct ports.
+`Script(VariableDeclaration(...))` tree assertions and wall-clock thresholds
+require a generated JavaScript grammar and its external tokenizers. The
+language adapter already uses the integrated Lezer LR runtime and has a
+separate fixture for language data, parser wrappers and top-rule selection.
 The fold transactions and JSON assertions run without a view. The worker
 lifecycle, content attributes, fold placeholders, gutter interaction and
 line-block commands require the View host. See the

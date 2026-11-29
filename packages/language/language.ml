@@ -477,19 +477,11 @@ module Support = struct
   let extension bundle = bundle.extension
 end
 
-module type Lr_parser = sig
-  type t
-  type config
+module Lr_language = struct
+  module Lr = Lezer_lr.Parse
 
-  val as_parser : t -> Parser.t
-  val with_props : t -> Node_type.prop_source list -> t
-  val configure : t -> config -> t
-  val has_wrappers : t -> bool
-end
-
-module Lr_language (Lr : Lr_parser) = struct
   type language = t
-  type t = { language : language; parser : Lr.t }
+  type 'context t = { language : language; parser : 'context Lr.t }
 
   let create_from_data ?name data parser =
     {
@@ -505,15 +497,18 @@ module Lr_language (Lr : Lr_parser) = struct
       Node_prop.add language_data_prop (fun node ->
           if Node_type.is_top node then Some data else None)
     in
-    create_from_data ?name data (Lr.with_props parser [ source ])
+    create_from_data ?name data (Lr.configure ~props:[ source ] parser)
 
-  let configure ?name:next_name lang config =
+  let configure ?name:next_name ?props ?top ?tokenizers ?specializers
+      ?context_tracker ?dialect ?strict ?wrap ?buffer_length lang =
     let name =
       match next_name with
       | Some name when name <> "" -> name
       | _ -> name lang.language
     in
-    create_from_data ~name lang.language.data (Lr.configure lang.parser config)
+    create_from_data ~name lang.language.data
+      (Lr.configure ?props ?top ?tokenizers ?specializers ?context_tracker
+         ?dialect ?strict ?wrap ?buffer_length lang.parser)
 
   let language lang = lang.language
   let parser lang = lang.parser

@@ -510,44 +510,37 @@ let test_indent_on_input () =
     (check_doc "    x\n      }" (input "input.type" "x")
     && check_doc "    }\n      }" (input "input.paste" "}"))
 
-module Parser_adapter = struct
-  type config = { top : int; wrapped : bool }
-  type t = { config : config; nodes : Node_set.t }
-
-  let with_props t sources = { t with nodes = Node_set.extend t.nodes sources }
-  let configure t config = { t with config }
-  let has_wrappers t = t.config.wrapped
-
-  let as_parser t =
-    let top = Node_set.get t.nodes t.config.top in
-    parser_direct (fun input -> leaf top (Input.length input))
-end
-
-module Lr_language = Language.Lr_language (Parser_adapter)
-
 let test_lr_parser_adapter () =
-  let nodes =
-    Node_set.create
-      [|
-        Node_type.none;
-        node_type ~top:true 1 "Original";
-        node_type ~top:true 2 "Configured";
-        node_type 3 "Token";
-      |]
+  let module Lr = Lezer_lr.Parse in
+  let module Lr_language = Language.Lr_language in
+  (* The @lezer/generator named-tops fixture, also in the LR generator suite. *)
+  let spec =
+    Lr.spec ~version:14
+      ~states:
+        (Encoded "zOQOPOOOQOPOOOOOO'#C_'#C_OOOO'#C^'#C^OVOPOOOOOO'#C`'#C`QOOOOO")
+      ~state_data:(Encoded "[~OVQO~OWTO~O")
+      ~goto:(Encoded "bTPPUX_RSOQRORSPRUS") ~node_names:"⚠ X FOO B C Y"
+      ~max_term:8 ~repeat_node_count:0
+      ~token_data:(Encoded "c~RQ#U#VX#V#W^~^OV~~cOW~") ~tokenizers:[ Group 0 ]
+      ~top_rules:[ ("X", (0, 1)); ("Y", (1, 5)) ]
+      ~token_prec:0 ~skipped_nodes:[ 0 ] ()
   in
+  let parser = Result.fold ~ok:Fun.id ~error:failwith (Lr.deserialize spec) in
   let key = Data.key () in
   let original =
     Lr_language.define ~name:"fixture"
       ~language_data:(Data.set key true Data.empty)
-      Parser_adapter.{ config = { top = 1; wrapped = false }; nodes }
+      parser
   in
   let configured =
-    Lr_language.configure ~name:"" original { top = 2; wrapped = true }
+    Lr_language.configure ~name:"" ~top:"Y"
+      ~wrap:(fun parse _ _ _ -> parse)
+      original
   in
-  let token = Node_set.get (Lr_language.parser original).nodes 3 in
+  let token = Node_set.get (Lr.node_set (Lr_language.parser original)) 4 in
   let before = Lr_language.language original
   and after = Lr_language.language configured in
-  let editor = state "fixture" ~extensions:(Language.extension after) in
+  let editor = state "bc" ~extensions:(Language.extension after) in
   check
     "LR adapter keeps metadata and language name across parser configuration"
     (before != after
@@ -556,12 +549,15 @@ let test_lr_parser_adapter () =
     && (not (Language.allows_nesting before))
     && Language.allows_nesting after
     && Node_type.prop token Language.language_data_prop = None
-    && State.language_data_at editor key 0 = [ true ]
-    && Tree.to_string (Language.syntax_tree editor) = "Configured")
+    && State.language_data_at editor key 0 = [ true ]);
+  check "LR adapter parses with the new top rule"
+    (Tree.to_string (Language.syntax_tree editor) = "Y(B,C)")
+
+let adapted_upstream_cases =
+  [ (19, test_can_parse_a_document); (25, test_can_parse_incrementally) ]
 
 let () =
-  test_can_parse_a_document ();
-  test_can_parse_incrementally ();
+  List.iter (fun (_, run) -> run ()) adapted_upstream_cases;
   test_published_snapshot ();
   test_viewport_skips ();
   test_data_and_reconfiguration ();

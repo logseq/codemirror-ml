@@ -222,24 +222,39 @@ module Support : sig
   val extension : t -> Codemirror_ml_state.Extension.t
 end
 
-module type Lr_parser = sig
-  type t
-  type config
-
-  val as_parser : t -> Lezer_common.Parser.t
-  val with_props : t -> Lezer_common.Node_type.prop_source list -> t
-  val configure : t -> config -> t
-  val has_wrappers : t -> bool
-end
-
-module Lr_language (Lr : Lr_parser) : sig
+module Lr_language : sig
   type language = t
-  type t
+  type 'context t
 
-  val define : ?name:string -> ?language_data:Data.t -> Lr.t -> t
-  val configure : ?name:string -> t -> Lr.config -> t
-  val language : t -> language
-  val parser : t -> Lr.t
+  val define :
+    ?name:string ->
+    ?language_data:Data.t ->
+    'context Lezer_lr.Parse.t ->
+    'context t
+
+  val configure :
+    ?name:string ->
+    ?props:Lezer_common.Node_type.prop_source list ->
+    ?top:string ->
+    ?tokenizers:
+      ('context Lezer_lr.Stack.t Lezer_lr.Token.t
+      * 'context Lezer_lr.Stack.t Lezer_lr.Token.t)
+      list ->
+    ?specializers:
+      ('context Lezer_lr.Parse.specialize * 'context Lezer_lr.Parse.specialize)
+      list ->
+    ?context_tracker:'context Lezer_lr.Stack.tracker ->
+    ?dialect:string ->
+    ?strict:bool ->
+    ?wrap:Lezer_common.Parser.parse_wrapper ->
+    ?buffer_length:int ->
+    'context t ->
+    'context t
+  (** Configure the underlying LR parser while keeping the language's data
+      facet. By default, the language name is carried over. *)
+
+  val language : 'context t -> language
+  val parser : 'context t -> 'context Lezer_lr.Parse.t
 end
 
 module Parse_worker : sig

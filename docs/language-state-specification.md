@@ -20,9 +20,9 @@ compiles for native OCaml and Melange.
 - Region queries follow real tree children and mount overlays, returning
   document coordinates. An active root language covers the entire document,
   including content that has yet to be parsed.
-- Plain languages accept a Lezer Common parser. An LR adapter is parameterized
-  by a concrete parser and configuration type, with typed hooks for attaching
-  a top-node property, configuring the parser, and checking for wrappers.
+- Plain languages accept a Lezer Common parser. LR languages use the integrated
+  Lezer LR parser, preserving its context type across configuration, attaching
+  the data facet to top nodes, and deriving nesting from parser wrappers.
 
 ## Incremental parsing and host integration
 

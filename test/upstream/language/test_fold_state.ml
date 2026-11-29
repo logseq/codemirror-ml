@@ -56,6 +56,7 @@ let test_stores_fold_state_as_json () =
   in
   expect "4-7 8-11" state
 
-let () =
-  test_stores_fold_state ();
-  test_stores_fold_state_as_json ()
+let upstream_cases =
+  [ (15, test_stores_fold_state); (26, test_stores_fold_state_as_json) ]
+
+let () = List.iter (fun (_, run) -> run ()) upstream_cases

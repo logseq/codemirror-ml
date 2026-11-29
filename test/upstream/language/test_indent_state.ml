@@ -286,9 +286,11 @@ let cumulative_range_edits () =
     (Change_set.is_empty empty)
     "A reversed indentation range changed the document"
 
+let upstream_cases =
+  [ (44, tracks_indent_units); (59, errors_for_bad_indent_units) ]
+
 let () =
-  tracks_indent_units ();
-  errors_for_bad_indent_units ();
+  List.iter (fun (_, run) -> run ()) upstream_cases;
   service_precedence_and_fallback ();
   context_columns_and_simulated_breaks ();
   delimiter_strategies ();
