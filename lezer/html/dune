@@ -1,0 +1,15 @@
+(library
+ (name lezer_html)
+ (public_name codemirror-ml.lezer_html)
+ (modes native byte melange)
+ (libraries
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_highlight
+  codemirror-ml.lezer_lr
+  codemirror-ml.unicode)
+ (private_modules content highlighting parser_data tokens))
+
+(install
+ (package codemirror-ml)
+ (section doc)
+ (files (LICENSE.upstream as lezer/html/LICENSE.upstream)))
