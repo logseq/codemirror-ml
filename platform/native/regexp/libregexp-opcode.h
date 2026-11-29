@@ -69,5 +69,6 @@ DEF(negative_lookahead, 5) /* must come after */
 DEF(set_char_pos, 5) /* store the character position to a register */
 DEF(check_advance, 5) /* check that the register is different from the character position */
 DEF(prev, 1) /* go to the previous char */
+DEF(advance_unicode_search, 5) /* advance one code unit and jump to the next attempt */
 
 #endif /* DEF */

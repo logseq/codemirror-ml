@@ -540,6 +540,7 @@ static __maybe_unused void lre_dump_bytecode(const uint8_t *buf,
                 printf(" 0x%08x", val);
             break;
         case REOP_goto:
+        case REOP_advance_unicode_search:
         case REOP_split_goto_first:
         case REOP_split_next_first:
         case REOP_lookahead:
@@ -2715,9 +2716,14 @@ uint8_t *lre_compile(int *plen, char *error_msg, int error_msg_size,
            .  We do it without an explicit loop so that lock step
            thread execution will be possible in an optimized
            implementation */
-        re_emit_op_u32(s, REOP_split_goto_first, 1 + 5);
-        re_emit_op(s, REOP_any);
-        re_emit_op_u32(s, REOP_goto, -(5 + 1 + 5));
+        if (s->is_unicode) {
+            re_emit_op_u32(s, REOP_split_goto_first, 5);
+            re_emit_op_u32(s, REOP_advance_unicode_search, -(5 + 5));
+        } else {
+            re_emit_op_u32(s, REOP_split_goto_first, 1 + 5);
+            re_emit_op(s, REOP_any);
+            re_emit_op_u32(s, REOP_goto, -(5 + 1 + 5));
+        }
     }
     re_emit_op_u16(s, REOP_save_start, 0);
 
@@ -2941,12 +2947,17 @@ static no_inline int stack_realloc(REExecContext *s, size_t n)
 
 /* return 1 if match, 0 if not match or < 0 if error. */
 static intptr_t lre_exec_backtrack(REExecContext *s, uint8_t **capture,
-                                   const uint8_t *pc, const uint8_t *cptr)
+                                   const uint8_t *pc, const uint8_t *cptr,
+                                   const uint8_t *sticky_retry)
 {
     int opcode;
     int cbuf_type;
     uint32_t val, c, idx;
     const uint8_t *cbuf_end;
+    /* Only the search prefix or a sticky retry can reach the interior of
+       a surrogate pair. Assertions can succeed there, but atoms cannot
+       consume either half of the pair. */
+    const uint8_t *split_surrogate = sticky_retry;
     StackElem *sp, *bp, *stack_end;
 #ifdef DUMP_EXEC
     const uint8_t *pc_start = pc; /* TEST */
@@ -2957,6 +2968,16 @@ static intptr_t lre_exec_backtrack(REExecContext *s, uint8_t **capture,
     sp = s->stack_buf;
     bp = s->stack_buf;
     stack_end = s->stack_buf + s->stack_size;
+
+    if (sticky_retry) {
+        /* V8 tries the lead surrogate first and backtracks to lastIndex. */
+        sp[0].ptr = (uint8_t *)pc;
+        sp[1].ptr = (uint8_t *)sticky_retry;
+        sp[2].bp.val = 0;
+        sp[2].bp.type = RE_EXEC_STATE_SPLIT;
+        sp += 3;
+        bp = sp;
+    }
     
 #define CHECK_STACK_SPACE(n)                            \
     if (unlikely((stack_end - sp) < (n))) {             \
@@ -3102,7 +3123,7 @@ static intptr_t lre_exec_backtrack(REExecContext *s, uint8_t **capture,
             val = get_u16(pc);
             pc += 2;
         test_char:
-            if (cptr >= cbuf_end)
+            if (cptr >= cbuf_end || unlikely(cptr == split_surrogate))
                 goto no_match;
             GET_CHAR(c, cptr, cbuf_end, cbuf_type);
             if (opcode == REOP_char_i || opcode == REOP_char32_i) {
@@ -3146,6 +3167,7 @@ static intptr_t lre_exec_backtrack(REExecContext *s, uint8_t **capture,
             bp = sp;
             break;
         case REOP_goto:
+        jump_relative:
             val = get_u32(pc);
             pc += 4 + (int)val;
             if (lre_poll_timeout(s))
@@ -3172,26 +3194,41 @@ static intptr_t lre_exec_backtrack(REExecContext *s, uint8_t **capture,
                 goto no_match;
             break;
         case REOP_dot:
-            if (cptr == cbuf_end)
+            if (cptr == cbuf_end || unlikely(cptr == split_surrogate))
                 goto no_match;
             GET_CHAR(c, cptr, cbuf_end, cbuf_type);
             if (is_line_terminator(c))
                 goto no_match;
             break;
         case REOP_any:
-            if (cptr == cbuf_end)
+            if (cptr == cbuf_end || unlikely(cptr == split_surrogate))
                 goto no_match;
             GET_CHAR(c, cptr, cbuf_end, cbuf_type);
             break;
-        case REOP_space:
+        case REOP_advance_unicode_search:
             if (cptr == cbuf_end)
+                goto no_match;
+            if (cbuf_type == 0) {
+                cptr++;
+            } else {
+                const uint16_t *p = (const uint16_t *)cptr;
+                cptr += 2;
+                /* V8's UnanchoredAdvance tries every UTF-16 position,
+                   including the interior of a pair. */
+                if (unlikely(is_hi_surrogate(p[0])) && cptr < cbuf_end &&
+                    is_lo_surrogate(p[1]))
+                    split_surrogate = cptr;
+            }
+            goto jump_relative;
+        case REOP_space:
+            if (cptr == cbuf_end || unlikely(cptr == split_surrogate))
                 goto no_match;
             GET_CHAR(c, cptr, cbuf_end, cbuf_type);
             if (!lre_is_space(c))
                 goto no_match;
             break;
         case REOP_not_space:
-            if (cptr == cbuf_end)
+            if (cptr == cbuf_end || unlikely(cptr == split_surrogate))
                 goto no_match;
             GET_CHAR(c, cptr, cbuf_end, cbuf_type);
             if (lre_is_space(c))
@@ -3349,6 +3386,9 @@ static intptr_t lre_exec_backtrack(REExecContext *s, uint8_t **capture,
                 uint32_t c1, c2;
                 int i, n;
 
+                /* V8 guards even empty or unmatched backreferences. */
+                if (unlikely(cptr == split_surrogate))
+                    goto no_match;
                 n = get_u16(pc);
                 pc += 2;
                 pc1 = pc;
@@ -3405,7 +3445,7 @@ static intptr_t lre_exec_backtrack(REExecContext *s, uint8_t **capture,
 
                 n = get_u16(pc); /* n must be >= 1 */
                 pc += 2;
-                if (cptr >= cbuf_end)
+                if (cptr >= cbuf_end || unlikely(cptr == split_surrogate))
                     goto no_match;
                 GET_CHAR(c, cptr, cbuf_end, cbuf_type);
                 if (opcode == REOP_range_i) {
@@ -3446,7 +3486,7 @@ static intptr_t lre_exec_backtrack(REExecContext *s, uint8_t **capture,
 
                 n = get_u16(pc); /* n must be >= 1 */
                 pc += 2;
-                if (cptr >= cbuf_end)
+                if (cptr >= cbuf_end || unlikely(cptr == split_surrogate))
                     goto no_match;
                 GET_CHAR(c, cptr, cbuf_end, cbuf_type);
                 if (opcode == REOP_range32_i) {
@@ -3478,7 +3518,7 @@ static intptr_t lre_exec_backtrack(REExecContext *s, uint8_t **capture,
             break;
         case REOP_prev:
             /* go to the previous char */
-            if (cptr == s->cbuf)
+            if (cptr == s->cbuf || unlikely(cptr == split_surrogate))
                 goto no_match;
             PREV_CHAR(cptr, s->cbuf, cbuf_type);
             break;
@@ -3500,7 +3540,7 @@ int lre_exec(uint8_t **capture,
 {
     REExecContext s_s, *s = &s_s;
     int re_flags, i, ret;
-    const uint8_t *cptr;
+    const uint8_t *cptr, *sticky_retry = NULL;
 
     re_flags = lre_get_flags(bc_buf);
     s->is_unicode = (re_flags & (LRE_FLAG_UNICODE | LRE_FLAG_UNICODE_SETS)) != 0;
@@ -3523,11 +3563,13 @@ int lre_exec(uint8_t **capture,
     if (0 < cindex && cindex < clen && s->cbuf_type == 2) {
         const uint16_t *p = (const uint16_t *)cptr;
         if (is_lo_surrogate(*p) && is_hi_surrogate(p[-1])) {
+            if (re_flags & LRE_FLAG_STICKY)
+                sticky_retry = cptr;
             cptr = (const uint8_t *)(p - 1);
         }
     }
 
-    ret = lre_exec_backtrack(s, capture, bc_buf + RE_HEADER_LEN, cptr);
+    ret = lre_exec_backtrack(s, capture, bc_buf + RE_HEADER_LEN, cptr, sticky_retry);
 
     if (s->stack_buf != s->static_stack_buf)
         lre_realloc(s->opaque, s->stack_buf, 0);
