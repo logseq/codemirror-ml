@@ -269,54 +269,134 @@ let compare_start a b =
 let compare_end a b =
   compare_position a.to_ a.value.end_side b.to_ b.value.end_side
 
-type chunk = { ranges : range array; has_points : bool; end_pos : int }
-type layer = { chunks : chunk array; contains_points : bool }
+type chunk = { ranges : range array; end_pos : int }
+type layer = chunk array
 type set = layer list
 
 let none = []
 let chunk_size = 250
 
-let make_layer ranges =
-  let ranges = Array.of_list ranges in
-  let length = Array.length ranges in
-  let chunks =
-    Array.init
-      (((length - 1) / chunk_size) + 1)
-      (fun index ->
-        let start = index * chunk_size in
-        let count = min chunk_size (length - start) in
-        let ranges = Array.sub ranges start count in
-        let has_points =
-          Array.exists (fun range -> is_point range.value) ranges
-        in
-        { ranges; has_points; end_pos = ranges.(count - 1).to_ })
+type layer_builder = {
+  mutable last : range;
+  mutable size : int;
+  mutable reversed : range list;
+}
+
+let make_layer builder =
+  let rec skip_marks count ranges =
+    if count = 0 then Some ranges
+    else
+      match ranges with
+      | range :: rest when not (is_point range.value) ->
+          skip_marks (count - 1) rest
+      | _ -> None
   in
-  {
-    chunks;
-    contains_points = Array.exists (fun chunk -> chunk.has_points) chunks;
-  }
+  let rec fill array index = function
+    | range :: rest when index >= 0 ->
+        array.(index) <- range;
+        fill array (index - 1) rest
+    | rest -> rest
+  in
+  let rec collect size ranges chunks =
+    match ranges with
+    | [] -> Array.of_list chunks
+    | last :: _ -> (
+        let count = ((size - 1) mod chunk_size) + 1 in
+        (* Keep the original chunk boundaries and marks within point chunks
+           because their entries affect the upstream endpoint binary search. *)
+        match skip_marks count ranges with
+        | Some rest -> collect (size - count) rest chunks
+        | None ->
+            let entries = Array.make count last in
+            let rest = fill entries (count - 1) ranges in
+            let chunk = { ranges = entries; end_pos = last.to_ } in
+            collect (size - count) rest (chunk :: chunks))
+  in
+  collect builder.size builder.reversed []
+
+let ends_before_start ending starting =
+  compare_position ending.to_ ending.value.end_side starting.from
+    starting.value.start_side
+  <= 0
+
+let earliest_layer a b =
+  match (a, b) with
+  | Some a_layer, Some b_layer ->
+      if compare_end a_layer.last b_layer.last <= 0 then a else b
+  | None, _ -> b
+  | _, None -> a
+
+let refresh_layer tree index =
+  let left = 2 * index in
+  tree.(index) <- earliest_layer tree.(left) tree.(left + 1)
+
+let rec refresh_layers tree index =
+  if index > 0 then (
+    refresh_layer tree index;
+    refresh_layers tree (index / 2))
+
+let grow_layers tree =
+  let old_capacity = Array.length tree / 2 in
+  let capacity = 2 * old_capacity in
+  let grown = Array.make (2 * capacity) None in
+  Array.blit tree old_capacity grown capacity old_capacity;
+  for index = capacity - 1 downto 1 do
+    refresh_layer grown index
+  done;
+  grown
+
+let rec find_layer tree range index =
+  let left = 2 * index in
+  if left >= Array.length tree then index
+  else
+    match tree.(left) with
+    | Some builder when ends_before_start builder.last range ->
+        find_layer tree range left
+    | _ -> find_layer tree range (left + 1)
 
 let set ranges =
-  (* Greedily pack ranges into nonoverlapping layers in construction order.
-     Even marks affect packing, so filter them during cursor iteration. *)
-  let rec pack_layers layers = function
-    | [] -> List.rev layers
-    | first :: rest ->
-        let _, placed, remaining =
-          List.fold_left
-            (fun (previous, placed, remaining) range ->
-              if
-                compare_position range.from range.value.start_side previous.to_
-                  previous.value.end_side
-                >= 0
-              then (range, range :: placed, remaining)
-              else (previous, placed, range :: remaining))
-            (first, [ first ], []) rest
-        in
-        let layer = make_layer (List.rev placed) in
-        pack_layers (layer :: layers) (List.rev remaining)
+  (* Each subtree stores its earliest end. Descending left first finds the
+     lowest available layer without rescanning the overlapping layers. *)
+  let tree = ref [| None; None |] in
+  let size = ref 0 in
+  let add range =
+    let index =
+      match !tree.(1) with
+      | Some builder when ends_before_start builder.last range ->
+          let index = find_layer !tree range 1 in
+          (match !tree.(index) with
+          | Some builder ->
+              builder.last <- range;
+              builder.size <- builder.size + 1;
+              builder.reversed <- range :: builder.reversed
+          | None -> assert false);
+          index
+      | _ ->
+          if !size = Array.length !tree / 2 then tree := grow_layers !tree;
+          let index = (Array.length !tree / 2) + !size in
+          incr size;
+          !tree.(index) <- Some { last = range; size = 1; reversed = [ range ] };
+          index
+    in
+    refresh_layers !tree (index / 2)
   in
-  pack_layers [] (List.stable_sort compare_start ranges)
+  let rec sorted = function
+    | first :: (second :: _ as rest) ->
+        compare_start first second <= 0 && sorted rest
+    | _ -> true
+  in
+  List.iter add
+    (if sorted ranges then ranges else List.stable_sort compare_start ranges);
+  let layers = ref [] in
+  let capacity = Array.length !tree / 2 in
+  for index = capacity + !size - 1 downto capacity do
+    match !tree.(index) with
+    | Some builder ->
+        let layer = make_layer builder in
+        if Array.length layer > 0 then layers := layer :: !layers
+    | None -> assert false
+  done;
+  !layers
 
 type layer_cursor = {
   chunks : chunk array;
@@ -345,8 +425,7 @@ let rec next_point cursor =
   if cursor.chunk_index = Array.length cursor.chunks then cursor.current <- None
   else
     let chunk = cursor.chunks.(cursor.chunk_index) in
-    if (not chunk.has_points) || cursor.range_index = Array.length chunk.ranges
-    then (
+    if cursor.range_index = Array.length chunk.ranges then (
       next_chunk cursor;
       next_point cursor)
     else
@@ -356,17 +435,22 @@ let rec next_point cursor =
       if is_point range.value then cursor.current <- Some range
       else next_point cursor
 
+let rec find_chunk chunks pos low high =
+  if low = high then low
+  else
+    let mid = low + ((high - low) / 2) in
+    if chunks.(mid).end_pos < pos then find_chunk chunks pos (mid + 1) high
+    else find_chunk chunks pos low mid
+
 let seek_layer cursor pos side =
-  while
-    cursor.chunk_index < Array.length cursor.chunks
-    &&
-    let chunk = cursor.chunks.(cursor.chunk_index) in
-    chunk.end_pos < pos || not chunk.has_points
-  do
-    next_chunk cursor
-  done;
-  (if cursor.chunk_index < Array.length cursor.chunks then
-     let ranges = cursor.chunks.(cursor.chunk_index).ranges in
+  let chunks = cursor.chunks in
+  let length = Array.length chunks in
+  let current = cursor.chunk_index in
+  if current < length && chunks.(current).end_pos < pos then (
+    cursor.chunk_index <- find_chunk chunks pos (current + 1) length;
+    cursor.range_index <- 0);
+  (if cursor.chunk_index < length then
+     let ranges = chunks.(cursor.chunk_index).ranges in
      let index = find_end ranges pos side 0 (Array.length ranges) in
      cursor.range_index <- max cursor.range_index index);
   next_point cursor
@@ -388,32 +472,94 @@ let compare_cursor a b =
   | None, Some _ -> 1
   | None, None -> Int.compare a.rank b.rank
 
-let rec sift_down heap index =
+type merged_cursor = {
+  heap : layer_cursor array;
+  earliest_end : range option array;
+  has_ties : bool array;
+  mutable current : range option;
+}
+
+let earlier_end a b =
+  match (a, b) with
+  | Some a_range, Some b_range ->
+      if compare_end a_range b_range <= 0 then a else b
+  | None, _ -> b
+  | _, None -> a
+
+let tied_subtree merged (parent : layer_cursor) child =
+  merged.has_ties.(child)
+  || Option.is_some parent.current
+     && compare_cursor parent merged.heap.(child) = 0
+
+let refresh_heap merged index =
+  let heap = merged.heap in
+  let parent = heap.(index) in
   let left = (2 * index) + 1 in
   let right = left + 1 in
   let length = Array.length heap in
-  if left < length then
-    (* The source cursor selects the right child on ties. *)
-    let child =
-      if right < length && compare_cursor heap.(left) heap.(right) >= 0 then
-        right
-      else left
-    in
-    let parent = heap.(index) in
-    if compare_cursor parent heap.(child) >= 0 then (
-      heap.(index) <- heap.(child);
-      heap.(child) <- parent;
-      sift_down heap child)
+  let earliest = parent.current in
+  let earliest =
+    if left < length then earlier_end earliest merged.earliest_end.(left)
+    else earliest
+  in
+  merged.earliest_end.(index) <-
+    (if right < length then earlier_end earliest merged.earliest_end.(right)
+     else earliest);
+  merged.has_ties.(index) <-
+    (left < length && tied_subtree merged parent left)
+    || (right < length && tied_subtree merged parent right)
 
-let heapify heap =
-  for index = (Array.length heap / 2) - 1 downto 0 do
-    sift_down heap index
-  done
+let rec sift_down merged ~keys_changed index =
+  let heap = merged.heap in
+  let left = (2 * index) + 1 in
+  let right = left + 1 in
+  let length = Array.length heap in
+  (if left < length then
+     (* The source cursor selects the right child on ties. *)
+     let child =
+       if right < length && compare_cursor heap.(left) heap.(right) >= 0 then
+         right
+       else left
+     in
+     let parent = heap.(index) in
+     if
+       Option.is_some heap.(child).current
+       && compare_cursor parent heap.(child) >= 0
+     then (
+       heap.(index) <- heap.(child);
+       heap.(child) <- parent;
+       sift_down merged ~keys_changed child));
+  if keys_changed then refresh_heap merged index
 
-type cursor =
-  | Empty
-  | Single of layer_cursor
-  | Merged of { heap : layer_cursor array; mutable current : range option }
+let rec rotate_ties merged index =
+  if merged.has_ties.(index) then (
+    let left = (2 * index) + 1 in
+    let right = left + 1 in
+    let length = Array.length merged.heap in
+    if left < length then rotate_ties merged left;
+    if right < length then rotate_ties merged right;
+    (* Swapping equal keys does not change any cached endpoint or tie. *)
+    sift_down merged ~keys_changed:false index)
+
+let rec forward_heap merged index pos side =
+  let expires =
+    match merged.earliest_end.(index) with
+    | Some range -> end_before range pos side
+    | None -> false
+  in
+  (* A valid heap with unchanged keys only sifts on live ties. Preserve
+     those swaps by visiting affected subtrees in bottom-up heapify order. *)
+  if expires then (
+    let left = (2 * index) + 1 in
+    let right = left + 1 in
+    let length = Array.length merged.heap in
+    if left < length then forward_heap merged left pos side;
+    if right < length then forward_heap merged right pos side;
+    forward_layer merged.heap.(index) pos side;
+    sift_down merged ~keys_changed:true index)
+  else rotate_ties merged index
+
+type cursor = Empty | Single of layer_cursor | Merged of merged_cursor
 
 let current_point = function
   | Empty -> None
@@ -427,18 +573,18 @@ let advance = function
       let top = cursor.heap.(0) in
       cursor.current <- top.current;
       next_point top;
-      sift_down cursor.heap 0
+      sift_down cursor ~keys_changed:true 0
 
 let start_cursor sets from =
-  let layers =
-    List.mapi
-      (fun rank layers ->
-        List.filter_map
-          (fun layer ->
-            if layer.contains_points then (
+  let rec collect rank reversed = function
+    | [] -> List.rev reversed
+    | layers :: rest ->
+        let reversed =
+          List.fold_left
+            (fun acc chunks ->
               let cursor =
                 {
-                  chunks = layer.chunks;
+                  chunks;
                   rank;
                   chunk_index = 0;
                   range_index = 0;
@@ -446,19 +592,29 @@ let start_cursor sets from =
                 }
               in
               seek_layer cursor from min_int;
-              Some cursor)
-            else None)
-          layers)
-      sets
-    |> List.concat
+              cursor :: acc)
+            reversed layers
+        in
+        collect (rank + 1) reversed rest
   in
-  match layers with
+  match collect 0 [] sets with
   | [] -> Empty
   | [ cursor ] -> Single cursor
-  | _ ->
+  | layers ->
       let heap = Array.of_list layers in
-      heapify heap;
-      let cursor = Merged { heap; current = None } in
+      let merged =
+        {
+          heap;
+          earliest_end =
+            Array.map (fun (layer : layer_cursor) -> layer.current) heap;
+          has_ties = Array.make (Array.length heap) false;
+          current = None;
+        }
+      in
+      for index = (Array.length heap / 2) - 1 downto 0 do
+        sift_down merged ~keys_changed:true index
+      done;
+      let cursor = Merged merged in
       advance cursor;
       cursor
 
@@ -467,8 +623,7 @@ let forward cursor pos side =
   | Empty -> ()
   | Single cursor -> forward_layer cursor pos side
   | Merged merged -> (
-      Array.iter (fun layer -> forward_layer layer pos side) merged.heap;
-      heapify merged.heap;
+      forward_heap merged 0 pos side;
       match merged.current with
       | Some range when end_before range pos side -> advance cursor
       | _ -> ())

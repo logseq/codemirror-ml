@@ -494,3 +494,11 @@ along with nine supplemental invariants, via `dune runtest` and
 The 369 upstream browser cases, block wrappers, view lifecycle, automatic
 height-relevant decoration diffing, renderer measurement and oracle refresh
 policy, and widget lifecycle remain outside this slice.
+
+The [View performance suite](../test/perf/view/README.md) separates
+throughput from allocation reporting and shares its workloads between native
+OCaml and Melange. The timed edit uses a persistent arithmetic document
+adapter so the benchmark measures View work independently of the State text
+implementation. It keeps the local edit and measurement windows fixed while
+scaling the document. The decoration workloads cover dense overlap and both
+single-layer and multi-layer viewport sweeps.
