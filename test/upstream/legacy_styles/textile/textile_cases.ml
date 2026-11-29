@@ -12,6 +12,18 @@ let units values =
    records the consumed UTF-16 length and style, using "-" for null. *)
 let scenarios =
   [
+    ( "inline HTML backreferences",
+      [
+        (text "x <em>x</em>", "2:-|1:-|4:-|1:-|4:-");
+        (text "x <em>x</e>", "2:-|9:comment");
+        (text "x <em >x</em>", "2:-|11:comment");
+        (text "x <em ></em>", "2:-|1:-|4:-|1:-|4:-");
+        (text "x <a<a<a", "2:-|1:-|1:-|1:-|1:-|1:-|1:-");
+        (text "x <a<a<a>x</a>", "2:-|12:comment");
+        (text "x <em >x</EM>", "2:-|1:-|5:-|1:-|4:-");
+        (text "x <x >x\nx</x>", "2:-|11:comment");
+        (text "x <x >x>xx</x>", "2:-|12:comment");
+      ] );
     ( "plain",
       [
         (text "hello world 😀", "14:-");
