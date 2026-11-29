@@ -55,8 +55,13 @@ let create host ~root =
   }
 
 let tiles t = t.tiles
+let first_block t = Doc_view_index.first_block t.index
 let resolve_block t = Doc_view_index.resolve_block t.index
-let resolve t = Doc_view_index.resolve t.index
+let resolve t ~pos ~side = Doc_view_index.resolve t.index ~pos ~side ()
+
+let resolve_coordinates t ~on_same_line ~pos ~side =
+  Doc_view_index.resolve t.index ~on_same_line ~pos ~side ()
+
 let find_handle t node = Hashtbl.find_opt t.handles (t.host.key node)
 
 type edit = { from_a : int; to_a : int; from_b : int; to_b : int }

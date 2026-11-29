@@ -22,15 +22,22 @@ let build tiles =
   in
   Array.of_list (List.rev (List.fold_left blocks [] tiles))
 
-let first_ending_at_or_after tile_at length pos =
+let first_index length skip =
   let rec search low high =
     if low = high then low
     else
       let mid = low + ((high - low) / 2) in
-      if Tile.to_ (tile_at mid) < pos then search (mid + 1) high
-      else search low mid
+      if skip mid then search (mid + 1) high else search low mid
   in
   search 0 length
+
+let first_block (blocks : _ t) ~skip =
+  let length = Array.length blocks in
+  let index = first_index length (fun index -> skip blocks.(index).tile) in
+  if index = length then None else Some blocks.(index).tile
+
+let first_ending_at_or_after tile_at length pos =
+  first_index length (fun index -> Tile.to_ (tile_at index) < pos)
 
 let choose ~side before after =
   match (before, after) with
@@ -104,7 +111,19 @@ let resolve_block t ~pos ~side =
       { tile = block.tile; offset = pos - Tile.from block.tile })
     (block_target t ~pos ~side)
 
-let resolve t ~pos ~side =
+let inline_sides tile =
+  match Tile.content tile with
+  | Tile.Widget { placement = Point { after }; _ } -> (not after, after)
+  | Tile.Buffer `Before -> (true, false)
+  | Tile.Buffer `After | Tile.Break -> (false, true)
+  | _ -> (false, false)
+
+let hidden tile =
+  match Tile.content tile with
+  | Tile.Buffer _ | Tile.Break | Tile.Widget { value = None; _ } -> true
+  | _ -> false
+
+let resolve t ?on_same_line ~pos ~side () =
   Option.map
     (fun (block : _ block) ->
       let leaves = block.leaves in
@@ -117,18 +136,23 @@ let resolve t ~pos ~side =
           let from = Tile.from tile and to_ = Tile.to_ tile in
           if from > pos then choose ~side before after
           else
-            let is_before, is_after =
-              match Tile.content tile with
-              | Tile.Widget { placement = Point { after }; _ } ->
-                  (not after, after)
-              | Tile.Buffer `Before -> (true, false)
-              | Tile.Buffer `After | Tile.Break -> (false, true)
-              | _ -> (false, false)
+            let is_before, is_after = inline_sides tile in
+            let eligible_after =
+              (to_ > pos || (is_after && side <= 1))
+              &&
+              match (after, on_same_line) with
+              | None, _ -> true
+              | Some previous, Some on_same_line when hidden previous ->
+                  let _, points_after = inline_sides previous in
+                  (side > 0 && not points_after) || on_same_line previous tile
+              | _ -> false
             in
-            if Option.is_none after && (to_ > pos || (is_after && side <= 1))
-            then scan (index + 1) before (Some tile)
-            else if from < pos || (is_before && side >= -1) then
-              scan (index + 1) (Some tile) after
+            if eligible_after then scan (index + 1) before (Some tile)
+            else if
+              from < pos
+              || is_before && side >= -1
+                 && (Option.is_none on_same_line || not (hidden tile))
+            then scan (index + 1) (Some tile) after
             else scan (index + 1) before after
       in
       let tile = Option.value (scan first None None) ~default:block.tile in

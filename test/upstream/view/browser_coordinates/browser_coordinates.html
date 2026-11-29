@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CodeMirror coordinates and direction</title>
+<script type="importmap">
+  {
+    "imports": {
+      "codemirror-ml.melange/": "./output/node_modules/codemirror-ml.melange/",
+      "codemirror-ml.state/": "./output/node_modules/codemirror-ml.state/",
+      "codemirror-ml.style-mod/": "./output/node_modules/codemirror-ml.style-mod/",
+      "codemirror-ml.typed_key/": "./output/node_modules/codemirror-ml.typed_key/",
+      "codemirror-ml.unicode/": "./output/node_modules/codemirror-ml.unicode/",
+      "codemirror-ml.view/": "./output/node_modules/codemirror-ml.view/",
+      "melange/": "./output/node_modules/melange/",
+      "melange.js/": "./output/node_modules/melange.js/"
+    }
+  }
+</script>
+<body>
+<script type="module">
+  const result = "codemirror-ml browser host result"
+  try {
+    const { run } = await import("./output/test/upstream/view/browser_coordinates/browser_coordinates.mjs")
+    console.log(result, "passed", run())
+  } catch (error) {
+    console.log(result, "failed", [error?.cause?._1, error?.stack].filter(Boolean).join("\n")
+      || JSON.stringify(error) || String(error))
+  }
+</script>

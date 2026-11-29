@@ -151,6 +151,13 @@ val pos_and_side_at_coords :
 val pos_at_coords : ?precise:bool -> t -> View_host.point -> int option
 val text_direction : t -> Bidi.direction
 val text_direction_at : t -> int -> Bidi.direction
+
+val measured_bidi_order :
+  t -> int -> State.Text.line_bounds * Bidi.direction * Bidi.span array
+(** The base direction and visual spans for a host geometry read. Uses the
+    current layout and reads per-line direction without flushing a frame. Lines
+    over the bidi length limit do not need to be materialized. *)
+
 val bidi_spans : t -> State.Text.line -> Bidi.span array
 
 val move_by_char :

@@ -742,24 +742,34 @@ let viewport_line_blocks t = View_layout.viewport_line_blocks t.layout
 let content_height t = View_layout.content_height t.layout
 let text_direction t = View_layout.direction t.layout
 
-let text_direction_at t pos =
+let measured_text_direction_at t pos =
   let viewport = viewport t in
   if
     (not (Editor_state.facet t.state per_line_text_direction))
     || pos < viewport.from || pos > viewport.to_
   then text_direction t
-  else (
-    read_measured t;
+  else
     match t.host.line_direction pos with
     | Some Right_to_left -> Bidi.Rtl
     | Some Left_to_right -> Bidi.Ltr
-    | None -> text_direction t)
+    | None -> text_direction t
 
-let line_order t (line : State.Text.line) =
+let text_direction_at t pos =
+  let viewport = viewport t in
+  if
+    Editor_state.facet t.state per_line_text_direction
+    && viewport.from <= pos && pos <= viewport.to_
+  then read_measured t;
+  measured_text_direction_at t pos
+
+let line_order ?(read = true) t (line : State.Text.line) =
   if line.to_ - line.from > Bidi.max_bidi_line then
     (text_direction t, Bidi.trivial_order (line.to_ - line.from))
   else
-    let direction = text_direction_at t line.from in
+    let direction =
+      if read then text_direction_at t line.from
+      else measured_text_direction_at t line.from
+    in
     let sources = Editor_state.facet t.state bidi_isolated_ranges in
     let isolates =
       if sources = [] then []
@@ -803,6 +813,21 @@ let line_order t (line : State.Text.line) =
           spans
     in
     (direction, spans)
+
+let measured_bidi_order t pos =
+  let doc = Editor_state.doc t.state in
+  let (line : State.Text.line_bounds) = State.Text.line_bounds_at doc pos in
+  let length = line.to_ - line.from in
+  let direction, spans =
+    if length > Bidi.max_bidi_line then
+      (measured_text_direction_at t line.from, Bidi.trivial_order length)
+    else
+      let direction, spans =
+        line_order ~read:false t (State.Text.line doc line.number)
+      in
+      (direction, Array.copy spans)
+  in
+  (line, direction, spans)
 
 let bidi_spans t line = Array.copy (snd (line_order t line))
 
