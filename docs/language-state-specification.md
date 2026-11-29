@@ -53,6 +53,9 @@ compiles for native OCaml and Melange.
 - Indentation combines real State facets and typed Lezer node strategies.
   Service precedence distinguishes defer, skip and a column result including
   zero. Range indentation reuses the context with preceding line overrides.
+  Input indentation uses a State transaction filter. A typed metadata
+  predicate checks the new line prefix, and matching typing or completion
+  appends the selected lines' indentation changes sequentially.
 - Fold effects and persistent fold ranges use State and Lezer Common. Their
   transaction mapping and JSON shape are available without a UI. Placeholder
   widgets, gutter interaction and line-block commands need the view host.

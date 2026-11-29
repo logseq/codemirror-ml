@@ -1,0 +1,7 @@
+(library
+ (name language_clock_melange)
+ (public_name codemirror-ml.language_clock_melange)
+ (modes melange)
+ (implements language_clock)
+ (preprocess
+  (pps melange.ppx)))

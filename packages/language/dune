@@ -6,4 +6,7 @@
   codemirror-ml.lezer_highlight
   codemirror-ml.streamparser
   codemirror-ml.style-mod
-  codemirror-ml.view))
+  codemirror-ml.view
+  codemirror-ml.state
+  codemirror-ml.lezer_common
+  language_clock))

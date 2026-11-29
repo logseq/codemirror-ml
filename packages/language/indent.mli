@@ -107,8 +107,8 @@ val continued_indent :
 val get_indentation :
   ?tree:(unit -> Lezer_common.Tree.t) -> Indent_context.t -> int -> int option
 (** Consult services, then the syntax tree if they all defer. The optional tree
-    supplier defaults to the empty tree and is only called when needed. [None]
-    means the indentation could not be determined. *)
+    supplier overrides the editor's published language tree and is only called
+    when needed. [None] means the indentation could not be determined. *)
 
 val get_indentation_at :
   ?tree:(unit -> Lezer_common.Tree.t) -> Editor_state.t -> int -> int option
@@ -122,3 +122,13 @@ val indent_range :
   Codemirror_ml_state.Change_set.t
 (** Indent the lines containing [from] through [to_], inclusive. Later queries
     see newly inferred indentation on earlier changed lines. *)
+
+val indent_on_input_rule : (Text.t -> bool) Language.Data.key
+(** Add a match predicate to the language data. It receives the line prefix
+    ending at the main selection head after input. For an upstream regular
+    expression, supply a predicate using the configured expression and retain
+    its match state across calls. *)
+
+val indent_on_input : unit -> Codemirror_ml_state.Extension.t
+(** Reindent lines with resulting selection heads after matching typed input
+    or completion. The rule is read from the original main head. *)

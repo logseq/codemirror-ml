@@ -9,6 +9,9 @@ module Facet = Codemirror_ml_state.Facet
 module Doc = Codemirror_ml_state.Text
 module Column = Codemirror_ml_state.Column
 module Change_set = Codemirror_ml_state.Change_set
+module Selection = Codemirror_ml_state.Editor_selection
+module Selection_range = Codemirror_ml_state.Selection_range
+module Transaction = Codemirror_ml_state.Transaction
 module Node = Lezer_common.Syntax_node
 module Node_prop = Lezer_common.Node_prop
 module Node_type = Lezer_common.Node_type
@@ -341,15 +344,12 @@ let syntax_indentation context tree pos =
   in
   indent_for (Some stack) context pos
 
-let empty_tree () = Tree.empty
-
-let get_indentation ?(tree = empty_tree) context pos =
-  let services =
-    Editor_state.facet (Indent_context.state context) indent_service
-  in
+let get_indentation ?tree context pos =
+  let state = Indent_context.state context in
+  let services = Editor_state.facet state indent_service in
   let rec find = function
     | [] ->
-        let tree = tree () in
+        let tree = match tree with Some provide -> provide () | None -> Language.syntax_tree state in
         if Tree.length tree >= pos then syntax_indentation context tree pos
         else None
     | service :: rest -> (
@@ -363,10 +363,26 @@ let get_indentation ?(tree = empty_tree) context pos =
 let get_indentation_at ?tree state pos =
   get_indentation ?tree (Indent_context.create state) pos
 
-let indent_range ?(tree = empty_tree) state ~from ~to_ =
+let indentation_change (line : Doc.line) length normalized =
+  if Text.equal (Text.sub line.text 0 length) normalized then None
+  else
+    Some
+      (Change_set.Edit
+         {
+           from = line.from;
+           to_ = Some (line.from + length);
+           insert = Some (Change_set.String normalized);
+         })
+
+let indent_range ?tree state ~from ~to_ =
   let doc = Editor_state.doc state in
-  let tree = lazy (tree ()) in
-  let get_tree () = Lazy.force tree in
+  let tree =
+    Option.map
+      (fun provide ->
+        let tree = lazy (provide ()) in
+        fun () -> Lazy.force tree)
+      tree
+  in
   let updated = Hashtbl.create 16 in
   let context =
     Indent_context.create ~override_indentation:(Hashtbl.find_opt updated) state
@@ -378,23 +394,74 @@ let indent_range ?(tree = empty_tree) state ~from ~to_ =
     else
       let line = Doc.line_at doc pos in
       let changes =
-        match get_indentation ~tree:get_tree context line.from with
+        match get_indentation ?tree context line.from with
         | None -> changes
         | Some indent ->
             let length = whitespace_length line.text in
             let indent = if length = Text.length line.text then 0 else indent in
-            let normalized = render ~columns:indent in
-            if Text.equal (Text.sub line.text 0 length) normalized then changes
-            else (
-              Hashtbl.replace updated line.from indent;
-              Change_set.Edit
-                {
-                  from = line.from;
-                  to_ = Some (line.from + length);
-                  insert = Some (Change_set.String normalized);
-                }
-              :: changes)
+            (match indentation_change line length (render ~columns:indent) with
+            | None -> changes
+            | Some change ->
+                Hashtbl.replace updated line.from indent;
+                change :: changes)
       in
       collect changes (line.to_ + 1)
   in
   Editor_state.changes state (Change_set.Specs (collect [] from))
+
+let indent_on_input_rule = Language.Data.key ()
+let dont_indent_beyond = 200
+
+let input_filter tr =
+  let unchanged = Editor_state.Transaction tr in
+  if not (Transaction.doc_changed tr)
+     || not (Transaction.is_user_event tr "input.type" || Transaction.is_user_event tr "input.complete")
+  then unchanged
+  else
+    let main_head selection = Selection_range.head (Selection.main selection) in
+    let start = Transaction.start_state tr in
+    let rules =
+      Editor_state.language_data_at start indent_on_input_rule
+        (main_head (Editor_state.selection start))
+    in
+    match rules with
+    | [] -> unchanged
+    | rules ->
+        let doc = Transaction.new_doc tr in
+        let head = main_head (Transaction.new_selection tr) in
+        let line = Doc.line_at doc head in
+        if head - line.from > dont_indent_beyond then unchanged
+        else
+          let prefix = Doc.slice_string doc ~from:line.from ~to_:head () in
+          if not (List.exists (fun rule -> rule prefix) rules) then unchanged
+          else
+            let state = Transaction.state tr in
+            let context = Indent_context.create state in
+            let rec collect changes last = function
+              | [] -> List.rev changes
+              | range :: rest ->
+                  let line = Doc.line_at doc (Selection_range.head range) in
+                  if line.from = last then collect changes last rest
+                  else
+                    let change =
+                      Option.bind (get_indentation context line.from) (fun columns ->
+                          indentation_change line (whitespace_length line.text)
+                            (state_indent_string state ~columns))
+                    in
+                    let changes =
+                      match change with Some change -> change :: changes | None -> changes
+                    in
+                    collect changes line.from rest
+            in
+            let selection = Editor_state.selection state in
+            match collect [] (-1) (Selection.ranges selection) with
+            | [] -> unchanged
+            | changes ->
+                Editor_state.Specs
+                  [
+                    Transaction.as_spec tr;
+                    Transaction.spec ~changes:(Change_set.Specs changes)
+                      ~sequential:true ();
+                  ]
+
+let indent_on_input () = Facet.of_ Editor_state.transaction_filter input_filter

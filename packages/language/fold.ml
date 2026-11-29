@@ -4,7 +4,7 @@
 open Codemirror_ml_state
 open Lezer_common
 
-type range = { from : int; to_ : int }
+type range = Range.t = { from : int; to_ : int }
 type service = Editor_state.t -> int -> int -> range option
 type node_folder = Syntax_node.t -> Editor_state.t -> range option
 
@@ -55,14 +55,16 @@ let syntax_folding state tree ~line_start ~line_end =
     in
     scan None (Some (Tree.resolve_stack ~side:Tree.Right tree line_end))
 
-let foldable state ~tree ~line_start ~line_end =
+let foldable ?tree state ~line_start ~line_end =
   match
     List.find_map
       (fun service -> service state line_start line_end)
       (Editor_state.facet state fold_service)
   with
   | Some _ as result -> result
-  | None -> syntax_folding state tree ~line_start ~line_end
+  | None ->
+      let tree = match tree with Some tree -> tree | None -> Language.syntax_tree state in
+      syntax_folding state tree ~line_start ~line_end
 
 let map_range range changes =
   let from = Change_desc.map_pos changes ~assoc:1 range.from in
