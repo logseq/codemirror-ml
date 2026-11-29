@@ -1,0 +1,23 @@
+(test
+ (name run_merge_split)
+ (package codemirror-ml)
+ (modes native)
+ (modules run_merge_split)
+ (libraries codemirror-ml.merge codemirror-ml.state codemirror-ml.view))
+
+(rule
+ (target run_merge_split_melange.ml)
+ (action (copy run_merge_split.ml %{target})))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (modules run_merge_split_melange)
+ (module_systems commonjs)
+ (libraries codemirror-ml.merge codemirror-ml.state codemirror-ml.view))
+
+(rule
+ (alias melange-tests)
+ (deps (alias melange-compile))
+ (action
+  (run node %{dep:output/test/upstream/merge_split/run_merge_split_melange.js})))
