@@ -230,3 +230,35 @@ let find_string env spec ~direction ~selection =
   match found with
   | Some { Search_cursor.span; _ } when span = selection -> None
   | _ -> found
+
+let find_regexp backend env spec ~direction ~selection =
+  validate_range "Search_core.find_regexp" env.doc selection;
+  let length = Text.length env.doc and chunk_size = 10_000 in
+  let first from to_ =
+    Result.map (fun next -> next ()) (regexp_query_cursor backend ~from ~to_ env spec)
+  in
+  let last from to_ =
+    let rec attempt start =
+      match regexp_query_cursor backend ~from:start ~to_ env spec with
+      | Error _ as error -> error
+      | Ok next ->
+        let rec scan previous =
+          match next () with
+          | None -> previous
+          | Some _ as found -> scan found
+        in
+        let found = scan None in
+        if start = from then Ok found
+        else
+          match found with
+          | Some (match_ : regexp_match) when match_.span.from - start > 10 -> Ok found
+          | _ -> attempt (max from (start - chunk_size))
+    in
+    attempt (max from (to_ - chunk_size))
+  in
+  let wrap current wrapped =
+    match current with Ok None -> wrapped () | _ -> current
+  in
+  match direction with
+  | Forward -> wrap (first selection.to_ length) (fun () -> first 0 selection.from)
+  | Backward -> wrap (last 0 selection.from) (fun () -> last selection.to_ length)

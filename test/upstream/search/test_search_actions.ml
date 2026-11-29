@@ -2,7 +2,8 @@
    at d1153bef3f36e9576108f928f0bc3251ff7ba4c9.
    Copyright (C) 2018-2021 Marijn Haverbeke and others. MIT license. *)
 
-open Codemirror_ml_search.Search_actions
+open Codemirror_ml_search
+open Search_actions
 
 let span from to_ = { from; to_ }
 let selection anchor head = { anchor; head }
@@ -30,15 +31,16 @@ let fixture source =
 
 let slice doc { from; to_ } = String.sub doc from (to_ - from)
 
+let ascii text =
+  Search_text.of_code_units (Array.init (String.length text) (fun i -> Char.code text.[i]))
+
 let ascii_matches doc query { from; to_ } =
-  let length = String.length query in
-  let rec next pos () =
-    if length = 0 || pos + length > to_ then Seq.Nil
-    else if String.sub doc pos length = query then
-      Seq.Cons (span pos (pos + length), next (pos + length))
-    else next (pos + 1) ()
-  in
-  next from
+  let cursor = Search_cursor.create ~nfkd:Fun.id ~from ~to_ ~query:(ascii query) (ascii doc) in
+  Seq.unfold
+    (fun () ->
+      Option.map (fun (match_ : Search_cursor.string_match) -> match_.span, ())
+        (Search_cursor.next cursor))
+    ()
 
 let ascii_word_at doc position =
   let is_word pos =
@@ -89,28 +91,23 @@ let upstream_occurrence_cases =
       "<one>two <one> onethree", "<one>two <one> <one>three" ];
   ]
 
-module Units = struct
-  type t = int array
-
-  let length = Array.length
-  let get = Array.get
-  let slice units ~from ~to_ = Array.sub units from (to_ - from)
-  let concat = Array.concat
-  let of_ascii text = Array.init (String.length text) (fun i -> Char.code text.[i])
-end
-
-module Replacements = Replacement (Units)
-
 let replacement_grammar () =
-  let unquoted = Units.of_ascii "$$ $& $12 $2 $003 $00 $<a> $9 $999999999999999999999" in
-  let captures = [| Some (Units.of_ascii "first"); None; Some [| 0xD800 |] |] in
-  let expanded = Replacements.expand_regex ~unquoted { full_match = [| 0xD83E; 0xDDEC |]; captures } in
-  let expected =
-    Units.concat
-      [ Units.of_ascii "$ "; [| 0xD83E; 0xDDEC |]; Units.of_ascii " first2 undefined ";
-        [| 0xD800 |]; Units.of_ascii " $00 $<a> $9 $999999999999999999999" ]
+  let template = ascii "$$ $& $12 $2 $003 $00 $<a> $9 $999999999999999999999" in
+  let unquoted = Search_core.unquote ~literal:false template in
+  let units = Search_text.of_code_units in
+  let capture text = Some { Search_regexp.text; span = None } in
+  let captures = [| capture (ascii "first"); None; capture (units [| 0xD800 |]) |] in
+  let matched = units [| 0xD83E; 0xDDEC |] in
+  let expanded =
+    expand_regex ~unquoted
+      { span = span 0 2; matched; captures; named_captures = []; input = matched; input_offset = 0 }
   in
-  expect "dollar grammar and UTF-16 captures" expected expanded
+  let expected =
+    Search_text.concat
+      [ ascii "$ "; matched; ascii " first2 undefined ";
+        units [| 0xD800 |]; ascii " $00 $<a> $9 $999999999999999999999" ]
+  in
+  if not (Search_text.equal expected expanded) then failwith "dollar grammar and UTF-16 captures"
 
 let replacement_plans () =
   let first = { span = span 1 3; precise = true; content = "x" } in

@@ -3,8 +3,6 @@ type span = Selection_match.span = { from : int; to_ : int }
 type selection = Selection_match.selection = { anchor : int; head : int }
 
 type 'a matched = { span : span; precise : bool; content : 'a }
-type 'text regex_match = { full_match : 'text; captures : 'text option array }
-(** [captures.(0)] represents capture group 1. [None] is an unmatched group. *)
 
 type 'text edit = { span : span; insert : 'text }
 type 'text replace_next_plan =
@@ -33,23 +31,10 @@ val replace_all :
 (** [matches] must be the query's nonoverlapping matches in document order,
     using the original document. Empty output means the command declines. *)
 
-module type Text = sig
-  type t
-
-  val length : t -> int
-  val get : t -> int -> int
-  val slice : t -> from:int -> to_:int -> t
-  val concat : t list -> t
-  val of_ascii : string -> t
-end
-(** All positions and units passed to [Text] are UTF-16. Implementations must
-    preserve isolated surrogates, including when a slice cuts a pair. *)
-
-module Replacement (Text : Text) : sig
-  val expand_regex : unquoted:Text.t -> Text.t regex_match -> Text.t
-  (** Expand dollar escapes on an already unquoted template. The same query
-      unquote operation is used for both regex and string replacements. *)
-end
+val expand_regex : unquoted:Search_text.t -> Search_regexp.t -> Search_text.t
+(** Expand dollar escapes on a template decoded by [Search_core.unquote].
+    Unmatched capture groups interpolate as [undefined], and capture text
+    preserves all UTF-16 code units. *)
 
 
 val select_selection_matches :

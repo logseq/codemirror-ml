@@ -3,6 +3,8 @@
    MIT licensed. The normalization fixture models only code points used in
    these cases. The expected decompositions were checked with Node's NFKD. *)
 
+open Codemirror_ml_search
+
 module Text = Search_text
 open Search_core
 

@@ -2,7 +2,7 @@
    d1153bef3f36e9576108f928f0bc3251ff7ba4c9.
    Copyright (C) 2018-2021 Marijn Haverbeke and others. MIT license. *)
 
-type span = { from : int; to_ : int }
+type span = Search_text.span = { from : int; to_ : int }
 type selection = { anchor : int; head : int }
 type occurrence =
   | No_occurrence

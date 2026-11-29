@@ -6,7 +6,6 @@ type span = Selection_match.span = { from : int; to_ : int }
 
 type selection = Selection_match.selection = { anchor : int; head : int }
 type 'a matched = { span : span; precise : bool; content : 'a }
-type 'text regex_match = { full_match : 'text; captures : 'text option array }
 type 'text edit = { span : span; insert : 'text }
 
 type 'text replace_next_plan =
@@ -35,18 +34,13 @@ let replace_all ~read_only ~matches ~replacement =
       [] matches
     |> List.rev
 
-module type Text = sig
-  type t
+let unmatched_capture =
+  let literal = "undefined" in
+  Search_text.of_code_units
+    (Array.init (String.length literal) (fun i -> Char.code literal.[i]))
 
-  val length : t -> int
-  val get : t -> int -> int
-  val slice : t -> from:int -> to_:int -> t
-  val concat : t list -> t
-  val of_ascii : string -> t
-end
-
-module Replacement (Text : Text) = struct
-  let expand_regex ~unquoted { full_match; captures } =
+let expand_regex ~unquoted ({ matched; captures; _ } : Search_regexp.t) =
+    let module Text = Search_text in
     let length = Text.length unquoted and capture_count = Array.length captures in
     let dollar = Char.code '$' and ampersand = Char.code '&' in
     let zero = Char.code '0' and nine = Char.code '9' in
@@ -72,7 +66,7 @@ module Replacement (Text : Text) = struct
       else
         let following = Text.get unquoted (pos + 1) in
         if following = dollar || following = ampersand then
-          let insert = if following = dollar then slice pos (pos + 1) else full_match in
+          let insert = if following = dollar then slice pos (pos + 1) else matched in
           scan (pos + 2) (pos + 2) (insert :: slice start pos :: parts)
         else if is_digit (pos + 1) then
           let stop = digit_end (pos + 1) in
@@ -81,14 +75,13 @@ module Replacement (Text : Text) = struct
           else
             let insert =
               match captures.(group - 1) with
-              | Some capture -> capture
-              | None -> Text.of_ascii "undefined"
+              | Some capture -> capture.Search_regexp.text
+              | None -> unmatched_capture
             in
             scan suffix stop (insert :: slice start pos :: parts)
         else scan start (pos + 1) parts
     in
     scan 0 0 []
-end
 
 let selection_span { anchor; head } = { from = min anchor head; to_ = max anchor head }
 

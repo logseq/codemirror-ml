@@ -1,4 +1,4 @@
-type span = { from : int; to_ : int }
+type span = Search_text.span = { from : int; to_ : int }
 (** A zero-based, half-open UTF-16 range in an editor document. *)
 
 type selection = { anchor : int; head : int }

@@ -111,3 +111,13 @@ val find_string :
 (** Navigates a string query starting from the indicated selection. Searches
     wrap at the document boundary and suppress the original selected span.
     Raises [Invalid_argument] for a regexp query or an invalid selection. *)
+
+val find_regexp :
+  'error Search_regexp.backend ->
+  'context environment ->
+  'context query ->
+  direction:direction ->
+  selection:span ->
+  (regexp_match option, 'error) result
+(** Navigates a regexp query with the upstream forward wrap and backward
+    chunk policies. Backend compilation errors are propagated. *)
