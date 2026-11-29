@@ -243,7 +243,26 @@ let mumps () =
       ];
     ]
 
+let check_end_of_line () =
+  let token_at_end parser line =
+    let stream = Stream.create ~tab_size:4 ~indent_unit:2 (text line) in
+    Stream.skip_to_end stream;
+    Stream.set_start stream (Stream.pos stream);
+    parser.Parser.token stream (parser.start_state 2)
+  in
+  assert (token_at_end Apl.apl "" = Some "keyword");
+  assert (token_at_end Apl.apl "a" = Some "keyword");
+  assert (token_at_end Troff.troff "" = None);
+  assert (token_at_end Z80.z80 "" = None);
+  assert (token_at_end Z80.ez80 "" = None);
+  assert (token_at_end Mumps.mumps "" = Some "tag");
+  assert (token_at_end Mumps.mumps "a" = Some "operator");
+  match token_at_end Brainfuck.brainfuck "" with
+  | exception Invalid_argument _ -> ()
+  | _ -> failwith "Brainfuck upstream rejects tokenization at end of line"
+
 let () =
+  check_end_of_line ();
   brainfuck ();
   brainfuck_copy ();
   apl ();

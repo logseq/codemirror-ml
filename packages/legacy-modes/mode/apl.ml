@@ -36,7 +36,8 @@ let number_part unit = ascii_word unit || unit = 0x2e
 let identifier_part unit = ascii_word unit || unit = 0x24
 
 let token stream () =
-  if Stream.eat_space stream || Stream.eol stream then None
+  if Stream.eat_space stream then None
+  else if Stream.eol stream then Some "keyword"
   else
     let line = Stream.string stream and pos = Stream.pos stream in
     let unit = Text.get line pos in

@@ -6,9 +6,10 @@ open Mode
 type state = { mutable comment_line : bool }
 
 let token stream state =
-  if Stream.eat_space stream || Stream.eol stream then None
+  if Stream.eat_space stream then None
   else (
     if Stream.sol stream then state.comment_line <- false;
+    if Stream.eol stream then invalid_arg "Brainfuck.token: end of line";
     let pos = Stream.pos stream in
     let unit = Text.get (Stream.string stream) pos in
     Stream.set_pos stream (pos + 1);
