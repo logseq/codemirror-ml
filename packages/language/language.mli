@@ -160,6 +160,12 @@ val language_data_prop :
   (Lezer_common.Node_prop.type_scope, data_facet) Lezer_common.Node_prop.t
 (** Attach the data facet to the language's top node type. *)
 
+val bracket_matching_handle :
+  ( Lezer_common.Node_prop.type_scope,
+    Lezer_common.Syntax_node.t -> Lezer_common.Syntax_node.t option )
+  Lezer_common.Node_prop.t
+(** Choose the part of a syntax node that activates bracket matching. *)
+
 type sublanguage_kind = Extend | Replace
 
 type sublanguage = {

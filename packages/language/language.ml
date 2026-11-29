@@ -198,6 +198,7 @@ let define_language_facet ?base () =
     ()
 
 let language_data_prop = Node_prop.create ()
+let bracket_matching_handle = Node_prop.create ()
 
 type sublanguage_kind = Extend | Replace
 
