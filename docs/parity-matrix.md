@@ -98,7 +98,7 @@ implementation slices and their recorded runs.
 | search | 49 | 0 | 0 | 0 |
 | autocomplete | 0 | 1 | 0 | 0 |
 | lint | 0 | 7 | 0 | 0 |
-| collab | 0 | 8 | 15 | 1 |
+| collab | 0 | 9 | 15 | 0 |
 | merge | 0 | 31 | 0 | 0 |
 | lsp-client | 0 | 27 | 0 | 0 |
 | lang-javascript | 22 | 0 | 0 | 0 |
@@ -111,7 +111,7 @@ implementation slices and their recorded runs.
 | lang-liquid | 26 | 0 | 0 | 0 |
 | lang-less | 21 | 0 | 0 | 0 |
 | lang-jinja | 37 | 0 | 0 | 0 |
-| **Total** | 788 | 384 | 26 | 1 |
+| **Total** | 788 | 385 | 26 | 0 |
 
 <!-- END GENERATED OCAML CASE COVERAGE -->
 
@@ -1128,7 +1128,11 @@ See the [production State integration specification](research/codemirror-merge-c
 Both runtimes also run three supplemental Merge diff cases and two State
 chunk cases covering UTF-16 edits, chunk sharing, and overlapping windows.
 The Collab fixtures apply updates through production State transactions and
-the Commands history adapter. Supplemental cases cover dropped and shifted
+the Commands history adapter. The randomized authority case replaces
+`Math.random` with 100 fixed OCaml seeds. Each schedule checks peer and
+authority convergence after final delivery, and a failure prints the seed,
+initial document, and executed event trace. The pinned test runs in the
+upstream Node lane. Supplemental cases cover dropped and shifted
 effects, absent versus present-empty effects, and UTF-16 edits through
 receive and acknowledgement. Collab still needs delivery and dispatch in a
 host editor and end-to-end client integration tests.

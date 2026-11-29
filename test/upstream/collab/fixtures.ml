@@ -341,6 +341,8 @@ let run_case name f =
     Printf.printf "ok - %s\n%!" name
   with failure -> failwith (name ^ ": " ^ Printexc.to_string failure)
 
+let randomized_case = ("rebasing collab works for random input", randomized)
+
 let run () =
   List.iter
     (fun (name, initial, expected, events) ->
@@ -349,6 +351,7 @@ let run () =
           List.iter (step state) events;
           flush state (Some expected)))
     scripted;
-  run_case "rebasing collab works for random input" randomized;
+  let name, run = randomized_case in
+  run_case name run;
   run_case "authority rebasing maps optional effects in the updated coordinates"
     authority_effects

@@ -2640,14 +2640,24 @@
           ],
           "status": "blocked",
           "reason": "Requires editor transactions and history's rebased inverse."
+        },
+        {
+          "cases": [
+            "cm6:f7288c2c84033a6d617fb8863960808e58e2992f1c47ffcd4e68f39ba5612c1f"
+          ],
+          "status": "adapted",
+          "targets": [
+            "native",
+            "melange-node"
+          ],
+          "registration": {
+            "file": "test/upstream/collab/fixtures.ml",
+            "binding": "randomized_case",
+            "key": "title"
+          },
+          "reason": "Replaces Math.random with fixed OCaml seeds while retaining 100 schedules of 10–109 events, three peer IDs, three candidate changes per editing event, and the final send/receive and document-convergence checks. On failure the fixture prints the seed, initial document and executed event trace."
         }
-      ],
-      "review": {
-        "reason": "The randomized fixture is an imperative run_case call with deterministic OCaml seeds. Expose or extract the named registration with its test-only change algebra and peer simulator adaptation.",
-        "files": [
-          "test/upstream/collab/fixtures.ml"
-        ]
-      }
+      ]
     },
     {
       "package": "merge",
