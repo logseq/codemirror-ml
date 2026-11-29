@@ -102,6 +102,11 @@ and hit the recursion limit on another 11. Both OCaml backends returned
 valid reconstructing changes for all 16,000 pairs. Full mixed UTF-16 shape
 parity remains open.
 
+A generated Melange/Node comparison also matched 80 initial Chunk builds
+and 480 incremental updates against the pinned JavaScript implementation.
+The authority loop processed 100,000 submitted and 100,000 intervening
+updates in a Melange/Node stack test with constant-cost fixture operations.
+
 The OCaml diff returns precision with each call and requires an injected
 clock for nonzero timeouts. This replaces upstream process-wide scratch state
 and `diffIsPrecise()`. An override starts with precise output, while the
@@ -115,3 +120,10 @@ unchanged list tail when the remaining coordinates are unchanged. The
 list still traverses chunks up to the last affected region and updates
 coordinates in the suffix when the document length changes. Document editing,
 rope sharing and full UI invalidation will need separate integration checks.
+
+On repeated seed matches, Diff builds a linear extension index for a seed
+after direct extensions scan a full range's worth of units. The matching
+order and first-occurrence tie rule are unchanged. With two distinct
+endpoints around 32,000 matching spaces, this reduced a stress run of
+the raw diff from seconds to milliseconds on both runtimes. The timeout
+still follows the upstream checkpoints and is a best-effort budget.

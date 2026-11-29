@@ -121,7 +121,8 @@ let index_extensions pattern_len pattern_at text_len text_at =
   in
   let rec extend pos count =
     if
-      count < pattern_len && pos + count < len
+      count < pattern_len
+      && pos + count < len
       && pattern_at count = unit_at (pos + count)
     then extend pos (count + 1)
     else count
@@ -158,13 +159,17 @@ let find_match a from_a to_a b from_b to_b ~size ~min_size =
           let prefix_len = to_a - stop and suffix_len = start - from_a in
           let indexed_after =
             lazy
-              (index_extensions prefix_len (fun i -> code a (stop + i))
-                 text_len (fun i -> code b (from_b + i)))
+              (index_extensions prefix_len
+                 (fun i -> code a (stop + i))
+                 text_len
+                 (fun i -> code b (from_b + i)))
           in
           let indexed_before =
             lazy
-              (index_extensions suffix_len (fun i -> code a (start - 1 - i))
-                 text_len (fun i -> code b (to_b - 1 - i)))
+              (index_extensions suffix_len
+                 (fun i -> code a (start - 1 - i))
+                 text_len
+                 (fun i -> code b (to_b - 1 - i)))
           in
           (* Extend sparse matches directly. Once extensions have scanned a
              full range's worth of units, index the remaining candidates. *)
@@ -180,9 +185,12 @@ let find_match a from_a to_a b from_b to_b ~size ~min_size =
               let after =
                 if stop = to_b then 0
                 else
-                  let matched = Lazy.force indexed_after (after_seed - from_b) in
+                  let matched =
+                    Lazy.force indexed_after (after_seed - from_b)
+                  in
                   if
-                    matched > 0 && matched < min prefix_len (to_b - after_seed)
+                    matched > 0
+                    && matched < min prefix_len (to_b - after_seed)
                     && not (valid_index a (stop + matched))
                   then matched - 1
                   else matched
@@ -190,7 +198,8 @@ let find_match a from_a to_a b from_b to_b ~size ~min_size =
               let before =
                 let matched = Lazy.force indexed_before (to_b - found) in
                 if
-                  matched > 0 && matched < min suffix_len (found - from_b)
+                  matched > 0
+                  && matched < min suffix_len (found - from_b)
                   && not (valid_index a (start - matched))
                 then matched - 1
                 else matched
@@ -200,18 +209,18 @@ let find_match a from_a to_a b from_b to_b ~size ~min_size =
           iter_matches a start seed_length b from_b to_b (fun found ->
               let after_seed = found + seed_length in
               let upper =
-                seed_length + min prefix_len (to_b - after_seed)
+                seed_length
+                + min prefix_len (to_b - after_seed)
                 + min suffix_len (found - from_b)
               in
               (match !best with
               | Some (_, _, previous) when previous >= upper -> ()
-              | previous ->
+              | previous -> (
                   let before, after = extend found after_seed in
                   let matched = seed_length + after + before in
-                  (match previous with
+                  match previous with
                   | Some (_, _, size) when size >= matched -> ()
-                  | _ ->
-                      best := Some (start - before, found - before, matched)));
+                  | _ -> best := Some (start - before, found - before, matched)));
               true);
           search stop)
       in
