@@ -36,6 +36,8 @@ val style_modules : (Style_mod.t, Style_mod.t list) State.Facet.t
 val current_panels : t -> Panel_ui.t list
 val panel_has_focus : ?field:string -> t -> string -> bool
 val focus_panel : t -> string -> Panel_ui.focus -> unit
+val defer : t -> (unit -> unit) -> unit
+(** Run after the current host callback while the view is alive. *)
 
 val keymap : (key_binding list, Keymap.state_keymaps) State.Facet.t
 

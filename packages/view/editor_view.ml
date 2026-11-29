@@ -82,6 +82,10 @@ let panel_has_focus ?field t id =
 let focus_panel t id focus =
   if not t.destroyed then t.host.focus_panel id focus
 
+let defer t callback =
+  if not t.destroyed then
+    t.host.defer (fun () -> if not t.destroyed then callback ())
+
 let take_scroll_target t =
   let target = t.scroll_target in
   t.scroll_target <- None;
