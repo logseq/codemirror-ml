@@ -2,7 +2,7 @@
    2d2511920a7201ba65e3a9d86e5bd941aef8dc25.
    Copyright (C) 2018-2021 by Marijn Haverbeke and others (MIT). *)
 
-open History_core
+open Codemirror_ml_commands.History
 
 (* A small, array-backed state algebra for running the history traces without
    EditorState. Section composition and rebase follow @codemirror/state 6.7.6
@@ -437,7 +437,7 @@ module Fixture = struct
         tr.old_comments
 end
 
-module History = History_core.Make (Fixture)
+module History = Codemirror_ml_commands.History.Make (Fixture)
 open Fixture
 
 type view = {

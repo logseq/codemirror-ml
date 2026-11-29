@@ -1,5 +1,5 @@
 (tests
- (names test_command_descriptor test_command_pure_edit)
+ (names test_command_descriptor test_command_pure_edit test_history)
  (package codemirror-ml)
  (modes native)
  (libraries codemirror-ml.commands))
