@@ -299,11 +299,14 @@ Filename and name matching retain upstream declaration-order scans.
 
 All 143 entries can be discovered now. A native or Melange host instantiates
 `Make (Async)` and can pass a resolver for any of the 138 distinct requests to
-`languages ~load ()`. The default resolver reports `Unavailable` for all 143 entries at
-this revision. Provider integration and parser behavior remain pending for
-all entries. The shared suite uses a real stream-backed support fixture to
-verify deferred execution, shared pending loads, cached success and retry
-after a recoverable error.
+`languages ~load ()`. Hosts can also use
+`codemirror-ml.language_data.builtin` to load the bundled Java, JSON and WAST
+support directly. The bundled catalog accepts a fallback resolver for
+remaining modern languages and named legacy modes. The shared suite uses
+a stream-backed support fixture to verify deferred execution, shared
+pending loads, cached success and retry after a recoverable error. It loads
+the bundled support into production editor states and checks their parser
+roots and UTF-16 lengths.
 
 The pinned release registers zero upstream Node and zero browser cases. One
 local contract suite runs on native and Melange/Node. It checks all 143

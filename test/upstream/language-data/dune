@@ -4,7 +4,10 @@
  (modes native)
  (libraries
   codemirror-ml.language_data
+  codemirror-ml.language_data.builtin
   codemirror-ml.language
+  codemirror-ml.lezer_common
+  codemirror-ml.state
   codemirror-ml.streamparser
   codemirror-ml.unicode))
 
@@ -19,7 +22,10 @@
  (module_systems commonjs)
  (libraries
   codemirror-ml.language_data
+  codemirror-ml.language_data.builtin
   codemirror-ml.language
+  codemirror-ml.lezer_common
+  codemirror-ml.state
   codemirror-ml.streamparser
   codemirror-ml.unicode
   codemirror-ml.language_clock_melange

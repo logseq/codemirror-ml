@@ -1,0 +1,10 @@
+(library
+ (name codemirror_ml_language_data_builtin)
+ (public_name codemirror-ml.language_data.builtin)
+ (modes native byte melange)
+ (libraries
+  codemirror-ml.lang-java
+  codemirror-ml.lang-json
+  codemirror-ml.lang-wast
+  codemirror-ml.language
+  codemirror-ml.language_data))
