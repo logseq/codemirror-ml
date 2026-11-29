@@ -142,6 +142,8 @@ external clipboard_data : [ `Clipboard ] event -> transfer option = "clipboardDa
 [@@mel.get] [@@mel.return null_to_opt]
 external drag_data : [ `Drag ] event -> transfer option = "dataTransfer"
 [@@mel.get] [@@mel.return null_to_opt]
+external input_transfer : [ `Text_input ] event -> transfer option = "dataTransfer"
+[@@mel.get] [@@mel.return nullable]
 external get_data : transfer -> mime:string -> Utf16.t = "getData" [@@mel.send]
 external set_data : transfer -> mime:string -> Utf16.t -> unit = "setData" [@@mel.send]
 external set_effect_allowed : transfer -> string -> unit = "effectAllowed" [@@mel.set]
