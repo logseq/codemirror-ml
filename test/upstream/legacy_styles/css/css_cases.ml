@@ -147,7 +147,12 @@ let () =
     ]
   in
   List.iter
-    (fun (export, parser, line_comment) ->
+    (fun (export, (parser : _ Mode.t), line_comment) ->
+      let empty = Stream.create ~tab_size:4 ~indent_unit:3 Mode.Text.empty in
+      if
+        parser.token empty (parser.start_state 3) <> Some "tag"
+        || Stream.pos empty <> 0
+      then failwith ("Incorrect direct empty-stream token for " ^ export);
       check_cases
         (if export = "s_css" then "scss" else export)
         parser

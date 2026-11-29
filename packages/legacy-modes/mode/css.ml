@@ -283,7 +283,8 @@ let token_base ch stream state =
       if is_url_function (Stream.current stream) then
         state.lexer <- Parenthesized;
       token (Some "variableName.function") Variable
-  | _ when escaped_word ch ->
+  | _ when ch < 0 || escaped_word ch ->
+      (* At EOL, the upstream regexp sees the string "undefined". *)
       consume stream escaped_word;
       token (Some "property") Word
   | _ -> token None Unknown
