@@ -1045,6 +1045,13 @@ tiles incrementally and zero in the rebuild on both runtimes. These
 measurements use the same integer host. Chromium DOM identity is tested
 separately.
 
+A standalone Chromium 154 coordinate probe used the first 64 positions and
+ran 12,000 hit-test and caret-rectangle pairs per batch after a 5,000-pair
+warm-up. Three batches yielded medians of 243.2 ms on 120 short lines,
+1,123.5 ms on a 16K-unit line, and 1,120.3 ms on a 1M-unit line. Post-GC
+heap deltas were +75,504, +45,148 and +2,396 bytes respectively. The probe
+measured the rendered window and did not collect an upstream baseline.
+
 The [View performance suite](../test/perf/view/README.md) separates
 throughput from allocation reporting and shares its workloads between native
 OCaml and Melange. The timed edit uses a persistent arithmetic document
