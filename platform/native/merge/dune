@@ -1,0 +1,10 @@
+(library
+ (name codemirror_ml_native_merge)
+ (public_name codemirror-ml.native-merge)
+ (modes native byte)
+ (private_modules gutter_surface)
+ (libraries
+  codemirror-ml.state
+  codemirror-ml.view
+  codemirror-ml.merge
+  codemirror-ml.native))

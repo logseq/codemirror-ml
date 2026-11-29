@@ -1,0 +1,18 @@
+(test
+ (name native_merge_contract)
+ (modules native_merge_contract)
+ (package codemirror-ml)
+ (modes native)
+ (libraries codemirror-ml.native-merge))
+
+(test
+ (name native_split_contract)
+ (modules native_split_contract)
+ (package codemirror-ml)
+ (modes native)
+ (libraries codemirror-ml.native-merge))
+
+(alias
+ (name native-tests)
+ (deps
+  (alias runtest)))
