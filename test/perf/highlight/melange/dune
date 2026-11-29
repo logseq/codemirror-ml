@@ -4,4 +4,7 @@
  (module_systems commonjs)
  (preprocess
   (pps melange.ppx))
- (libraries highlight_perf codemirror-ml.weak_identity_map_melange))
+ (libraries
+  highlight_perf
+  codemirror-ml.language_clock_melange
+  codemirror-ml.weak_identity_map_melange))

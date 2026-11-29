@@ -11,6 +11,7 @@
  (libraries
   codemirror-ml.language
   codemirror-ml.streamparser
+  codemirror-ml.language_clock_melange
   codemirror-ml.weak_identity_map_melange))
 
 (rule

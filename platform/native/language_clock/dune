@@ -1,0 +1,6 @@
+(library
+ (name language_clock_native)
+ (package codemirror-ml)
+ (modes native byte)
+ (implements language_clock)
+ (libraries unix))

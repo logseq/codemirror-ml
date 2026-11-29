@@ -192,8 +192,13 @@
       "claims": [
         {
           "cases": "all",
-          "status": "blocked",
-          "reason": "Fold state effects, decoration ranges and serialized field integration are pending."
+          "status": "covered",
+          "targets": ["native", "melange-node"],
+          "registration": {
+            "file": "test/upstream/language/test_fold_state.ml",
+            "binding": "upstream_cases",
+            "key": "line"
+          }
         }
       ]
     },
@@ -204,8 +209,13 @@
       "claims": [
         {
           "cases": "all",
-          "status": "blocked",
-          "reason": "StreamLanguage-to-Lezer integration, parser checkpoints, ranged parsing and viewport state are pending."
+          "status": "covered",
+          "targets": ["native", "melange-node"],
+          "registration": {
+            "file": "test/upstream/language/test_stream_language.ml",
+            "binding": "upstream_cases",
+            "key": "line"
+          }
         }
       ]
     },
@@ -215,9 +225,31 @@
       "commit": "21a38068286652eceb17d8e02da88cbed52f8263",
       "claims": [
         {
-          "cases": "all",
-          "status": "blocked",
-          "reason": "Full cases need EditorState indentation facets or ParseContext with the JavaScript grammar. The isolated indentation fixtures exercise portions of two cases."
+          "cases": [
+            "cm6:b8e707067ab4bf1bf51a8ee965b6ab501a731e78b7f69df806a70e070ccfd306",
+            "cm6:d3605e3adc380fb8d5dbf52b8d895abbe7d4227abdc9dd41f4ff16ede79135f5"
+          ],
+          "status": "adapted",
+          "reason": "Lezer Common parsers and a controllable clock preserve assertions about ParseContext completion, progress across a time budget, and fragment reuse through edits. The exact syntax tree and LR wall-clock path require the generated JavaScript grammar.",
+          "targets": ["native", "melange-node"],
+          "registration": {
+            "file": "test/upstream/language/test_language_state.ml",
+            "binding": "adapted_upstream_cases",
+            "key": "line"
+          }
+        },
+        {
+          "cases": [
+            "cm6:dff3c8efdf3792730a3033ac07f603c3492b98aeeef18c2431dae012a5ce5a24",
+            "cm6:6e8a94c5eca786da28b49f0bfb11a1bb6628ca7102582ef68e913fb04f83573e"
+          ],
+          "status": "covered",
+          "targets": ["native", "melange-node"],
+          "registration": {
+            "file": "test/upstream/language/test_indent_state.ml",
+            "binding": "upstream_cases",
+            "key": "line"
+          }
         }
       ]
     },

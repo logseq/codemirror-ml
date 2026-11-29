@@ -1,7 +1,7 @@
 (** Parser access to document text in UTF-16 code-unit coordinates. *)
 
 module Text : sig
-  type t
+  type t = Codemirror_unicode.Utf16.t
   (** An immutable sequence of UTF-16 code units. A slice can contain either
       half of a surrogate pair or an isolated surrogate. *)
 
