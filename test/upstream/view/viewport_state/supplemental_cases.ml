@@ -55,6 +55,18 @@ let tall_document_coordinate_conversion () =
     ((V.line_block_at_height view (endpoint.top +. 1.)).from = 900
     && (V.element_at_height view (endpoint.top +. 1.)).from = 900)
 
+let moved_widget_preserves_total_height () =
+  let state = state "a\nb\nc\nd" in
+  let view = V.create state ~decorations:(widget 1 30.) in
+  let _, next, flags = update view state ~decorations:(widget 5 30.) [] in
+  expect "moving a widget preserves total height"
+    (equal_float (V.document_height view) (V.document_height next));
+  expect "the second line moves up by the widget height"
+    (equal_float
+       ((V.line_block_at view 2).top -. 30.)
+       (V.line_block_at next 2).top);
+  expect "moving a widget sets the height flag" flags.height_changed
+
 let preserves_utf16_offsets_around_selection () =
   let units = Array.make 20_000 0x61 in
   units.(10_000) <- 0xd800;
@@ -84,6 +96,7 @@ let tests =
       diff_and_point_visibility );
     ( "tall document height conversion preserves rendered blocks",
       tall_document_coordinate_conversion );
+    ("moving a widget sets the height flag", moved_widget_preserves_total_height);
     ( "long-line selection windows retain lone surrogates",
       preserves_utf16_offsets_around_selection );
   ]

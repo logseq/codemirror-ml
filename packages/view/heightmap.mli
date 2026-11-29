@@ -90,6 +90,16 @@ val apply_changes :
     document. If wrapping metrics change, refresh the layout estimates via
     [measure] with [force:true]. *)
 
+val apply_changes_with_flag :
+  t ->
+  old_doc:Document.t ->
+  oracle:oracle ->
+  decorations:Decoration.set list ->
+  changed_range list ->
+  t * bool
+(** Like [apply_changes], with a flag for local height or block shape changes
+    even if the document's total height stays the same. *)
+
 val measure :
   t ->
   oracle:oracle ->
