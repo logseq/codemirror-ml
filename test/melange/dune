@@ -1,7 +1,8 @@
 (melange.emit
  (target output)
  (alias melange-compile)
- (module_systems commonjs)
+ (module_systems commonjs (es6 mjs))
+ (preprocess (pps melange.ppx))
  (libraries
   codemirror-ml.state
   codemirror-ml.view
@@ -12,4 +13,14 @@
  (deps
   (alias melange-compile))
  (action
-  (run node %{dep:output/test/melange/smoke.js})))
+  (progn
+   (run node %{dep:output/test/melange/smoke.js})
+   (run node %{dep:output/test/melange/utf16_host.js}))))
+
+(rule
+ (alias melange-browser-tests)
+ (deps
+  (env_var CHROME_BIN)
+  (alias melange-compile))
+ (action
+  (run node %{dep:run_browser.cjs} %{dep:browser_host.html})))

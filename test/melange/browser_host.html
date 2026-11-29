@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CodeMirror Melange browser host contract</title>
+<script type="importmap">
+  {
+    "imports": {
+      "codemirror-ml.melange/": "./output/node_modules/codemirror-ml.melange/",
+      "melange/": "./output/node_modules/melange/",
+      "melange.js/": "./output/node_modules/melange.js/"
+    }
+  }
+</script>
+<body>
+<pre id="result" data-status="pending"></pre>
+<script type="module">
+  const result = document.getElementById("result")
+  try {
+    const { run } = await import("./output/test/melange/browser_host.mjs")
+    await run()
+    result.dataset.status = "passed"
+    result.textContent = "codemirror-ml Melange browser host contract passed"
+  } catch (error) {
+    result.dataset.status = "failed"
+    result.textContent = error?.stack || JSON.stringify(error) || String(error)
+  }
+  console.log("codemirror-ml browser host result", result.dataset.status, result.textContent)
+</script>
