@@ -161,9 +161,9 @@ module Make (A : Algebra) = struct
   let push b config event =
     let size = b.size + 1 and depth = min_depth config in
     if size - 20 > depth then
-      (* The upstream slice retains minDepth + 2 previous slots when it
+      (* The upstream slice retains minDepth + 1 previous slots when it
          crosses its 20-event pruning threshold. *)
-      let keep = max 0 (depth + 2) in
+      let keep = max 0 (depth + 1) in
       { events = event :: take keep b.events; size = keep + 1; sentinel = None }
     else { b with events = event :: b.events; size }
 
@@ -480,3 +480,163 @@ module Make (A : Algebra) = struct
     Result.bind (restore_branch Undo snapshot.done_events) (fun done_ ->
         Result.map (fresh done_) (restore_branch Redo snapshot.undone_events))
 end
+
+module State = Codemirror_ml_state
+open State
+
+let isolate_history : isolation Annotation.key = Annotation.define ()
+
+let inverted_effects :
+    (Transaction.t -> State_effect.t list,
+     (Transaction.t -> State_effect.t list) list) Facet.t =
+  Facet.define_list ()
+
+module Production = Make (struct
+  type document = Text.t
+  type changes = Change_set.t
+  type mapping = Change_desc.t
+  type selection = Editor_selection.t
+  type state_effect = State_effect.t
+  type transaction = Transaction.t
+
+  let changes = Transaction.changes
+  let before_document tr = Editor_state.doc (Transaction.start_state tr)
+  let before_selection tr = Editor_state.selection (Transaction.start_state tr)
+  let sets_selection tr = Option.is_some (Transaction.selection tr)
+  let time_ms tr = Option.value (Transaction.annotation tr Transaction.time) ~default:0.
+  let user_event tr = Transaction.annotation tr Transaction.user_event
+  let add_to_history tr = Transaction.annotation tr Transaction.add_to_history <> Some false
+  let isolation tr = Transaction.annotation tr isolate_history
+  let changes_empty = Change_set.is_empty
+  let describe = Change_set.desc
+  let iter_changed_ranges f changes =
+    Change_set.iter_changed_ranges changes (fun from_before to_before from_after to_after ->
+        f { from_before; to_before; from_after; to_after })
+  let invert_changes = Change_set.invert
+  let invert_mapping = Change_desc.inverted
+  let compose_changes = Change_set.compose
+  let compose_mappings = Change_desc.compose
+  let map_changes changes mapping = Change_set.map changes mapping
+  let map_before mapping changes = Change_desc.map mapping ~before:true changes
+  let selection_equal a b = Editor_selection.equal a b ()
+  let selection_shape selection =
+    List.map Selection_range.is_empty (Editor_selection.ranges selection)
+  let map_selection association selection mapping =
+    let assoc = match association with Associate_before -> -1 | Associate_after -> 1 in
+    Editor_selection.map selection ~assoc mapping
+  let invert_effects tr =
+    Editor_state.facet (Transaction.start_state tr) inverted_effects
+    |> List.concat_map (fun invert -> invert tr)
+  let map_effect = State_effect.map
+end)
+
+type t = Production.t
+type config = Production.config
+
+let configure = Production.configure
+let combine_config = Production.combine_config
+let default_config = Production.default_config
+let history_config = Facet.define ~combine:combine_config ()
+let from_history : Production.replay Annotation.key = Annotation.define ()
+
+let event_to_json (event : Production.saved_event) =
+  let fields =
+    match event.edit with
+    | None -> []
+    | Some edit ->
+        [ "changes", Change_set.to_json edit.inverse_changes ]
+        @ (match edit.deferred_mapping with
+           | None -> []
+           | Some mapping -> [ "mapped", Change_desc.to_json mapping ])
+        @ [ "startSelection", Editor_selection.to_json edit.start_selection ]
+  in
+  Json.Object (fields @ [ "selectionsAfter",
+    Json.Array (List.map Editor_selection.to_json event.selections_after) ])
+
+let to_json value =
+  let snapshot = Production.snapshot value in
+  Json.Object [
+    "done", Json.Array (List.map event_to_json snapshot.done_events);
+    "undone", Json.Array (List.map event_to_json snapshot.undone_events);
+  ]
+
+let invalid_json () = invalid_arg "Invalid JSON representation of history"
+
+let event_of_json = function
+  | Json.Object fields ->
+      let edit =
+        match List.assoc_opt "changes" fields with
+        | None | Some Json.Null -> None
+        | Some changes ->
+            let start_selection =
+              match List.assoc_opt "startSelection" fields with
+              | Some selection -> Editor_selection.of_json selection
+              | None -> invalid_json ()
+            in
+            let deferred_mapping =
+              match List.assoc_opt "mapped" fields with
+              | None | Some Json.Null -> None
+              | Some mapping -> Some (Change_desc.of_json mapping)
+            in
+            Some { Production.inverse_changes = Change_set.of_json changes;
+                   deferred_mapping; start_selection }
+      in
+      let selections_after =
+        match List.assoc_opt "selectionsAfter" fields with
+        | Some (Json.Array selections) -> List.map Editor_selection.of_json selections
+        | _ -> invalid_json ()
+      in
+      { Production.edit; selections_after }
+  | _ -> invalid_json ()
+
+let of_json = function
+  | Json.Object fields ->
+      let branch name =
+        match List.assoc_opt name fields with
+        | Some (Json.Array events) -> List.map event_of_json events
+        | _ -> invalid_json ()
+      in
+      (match Production.restore { done_events = branch "done"; undone_events = branch "undone" } with
+       | Ok value -> value
+       | Error _ -> invalid_json ())
+  | _ -> invalid_json ()
+
+let history_field =
+  State_field.define ~create:(fun _ -> Production.empty)
+    ~update:(fun value tr ->
+      let config = Editor_state.facet (Transaction.state tr) history_config in
+      match Transaction.annotation tr from_history with
+      | Some replay -> Production.record_replay config replay tr
+      | None -> Production.record config value tr)
+    ~to_json:(fun value _ -> to_json value)
+    ~from_json:(fun json _ -> of_json json) ()
+
+let history ?(config = default_config) () =
+  Extension.group [ State_field.extension history_field; Facet.of_ history_config config ]
+
+let command direction mode ~state ~dispatch =
+  match Production.plan direction mode ~read_only:(Editor_state.read_only state)
+          ~selection:(Editor_state.selection state) (Editor_state.field_opt state history_field) with
+  | None -> false
+  | Some request ->
+      let changes, selection, effects =
+        match request.action with
+        | Production.Selection selection -> None, selection, []
+        | Production.Edit edit -> Some (Change_set.Set edit.changes), edit.selection, edit.effects
+      in
+      let tr = Editor_state.update state [Transaction.spec ?changes ~selection ~effects
+          ~annotations:[Annotation.of_ from_history request.replay]
+          ~filter:request.filter ~scroll_into_view:request.scroll_into_view
+          ~user_event:request.user_event ()] in
+      dispatch tr;
+      true
+
+let undo = command Undo Changes_only
+let redo = command Redo Changes_only
+let undo_selection = command Undo Selection_first
+let redo_selection = command Redo Selection_first
+let undo_depth state = Production.depth Undo (Editor_state.field_opt state history_field)
+let redo_depth state = Production.depth Redo (Editor_state.field_opt state history_field)
+let can_undo_selection state = Production.has_selection Undo (Editor_state.field_opt state history_field)
+let can_redo_selection state = Production.has_selection Redo (Editor_state.field_opt state history_field)
+let history_keymap = Command_descriptor.history_keymap

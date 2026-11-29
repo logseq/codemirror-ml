@@ -1,4 +1,5 @@
 (library
  (name codemirror_ml_commands)
  (public_name codemirror-ml.commands)
+ (libraries codemirror-ml.state)
  (modes native byte melange))
