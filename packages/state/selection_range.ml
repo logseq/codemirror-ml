@@ -8,7 +8,7 @@ type t = {
   direction : direction;
   assoc : int;
   bidi_level : int option;
-  goal_column : int option;
+  goal_column_px : float option;
 }
 
 let from range = range.from
@@ -19,22 +19,27 @@ let is_empty range = range.from = range.to_
 let assoc range = range.assoc
 let is_undirectional range = range.direction = Undirectional
 let bidi_level range = range.bidi_level
-let goal_column range = range.goal_column
+let goal_column_px range = range.goal_column_px
+let goal_column range = Option.map int_of_float range.goal_column_px
+
+let resolve_goal goal_column = function
+  | Some _ as goal -> goal
+  | None -> Option.map float_of_int goal_column
 
 let normalize_assoc side = if side < 0 then -1 else if side > 0 then 1 else 0
 let bidi_level_for_create = Option.map (min 6)
 
-let cursor ?(assoc = 0) ?bidi_level ?goal_column pos =
+let cursor ?(assoc = 0) ?bidi_level ?goal_column ?goal_column_px pos =
   {
     from = pos;
     to_ = pos;
     direction = Forward;
     assoc = normalize_assoc assoc;
     bidi_level = bidi_level_for_create bidi_level;
-    goal_column;
+    goal_column_px = resolve_goal goal_column goal_column_px;
   }
 
-let range ?goal_column ?bidi_level ?(assoc = 0) ~anchor head =
+let range ?goal_column ?goal_column_px ?bidi_level ?(assoc = 0) ~anchor head =
   let direction = if head < anchor then Backward else Forward in
   let assoc =
     if assoc <> 0 || anchor = head then normalize_assoc assoc
@@ -47,11 +52,11 @@ let range ?goal_column ?bidi_level ?(assoc = 0) ~anchor head =
     direction;
     assoc;
     bidi_level = bidi_level_for_create bidi_level;
-    goal_column;
+    goal_column_px = resolve_goal goal_column goal_column_px;
   }
 
 let undirectional ~from to_ =
-  { from; to_; direction = Undirectional; assoc = 0; bidi_level = Some 0; goal_column = None }
+  { from; to_; direction = Undirectional; assoc = 0; bidi_level = Some 0; goal_column_px = None }
 
 let map range ?(assoc = -1) changes =
   let from, to_ =
@@ -72,7 +77,7 @@ let extend selection ?(assoc = 0) ?to_ from =
     range ~assoc ~anchor head
 
 let equal left right ?(include_assoc = false) () =
-  anchor left = anchor right && head left = head right && left.goal_column = right.goal_column
+  anchor left = anchor right && head left = head right && left.goal_column_px = right.goal_column_px
   && (not include_assoc || not (is_empty left) || left.assoc = right.assoc)
 
 let to_json selection =

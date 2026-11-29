@@ -921,11 +921,21 @@ let line_order t (line : State.Text.line) =
 
 let bidi_spans t line = Array.copy (snd (line_order t line))
 
+let cursor_atoms t =
+  List.map (fun source -> source t) (Editor_state.facet t.state atomic_ranges)
+
 let skip_atoms t ~old_pos next =
-  let ranges =
-    List.map (fun source -> source t) (Editor_state.facet t.state atomic_ranges)
-  in
-  Cursor.skip_atoms ranges ~old_pos next
+  Cursor.skip_atoms (cursor_atoms t) ~old_pos next
+
+let skip_atomic_for_deletion t ~forward pos =
+  let pos = ref pos in
+  List.iter
+    (fun (Atomic_ranges ranges) ->
+      State.Range_set.between ranges ~from:!pos ~to_:!pos (fun from to_ _ ->
+          if from < !pos && !pos < to_ then pos := (if forward then to_ else from);
+          true))
+    (cursor_atoms t);
+  !pos
 
 let move_by_char ?by t ~start ~forward =
   Cursor.move_by_char ?by ~doc:(Editor_state.doc t.state)
@@ -938,13 +948,6 @@ let move_by_group t ~start ~forward =
   in
   Cursor.move_by_group ~categorize ~doc:(Editor_state.doc t.state)
     ~line_order:(line_order t) ~start ~forward
-  |> skip_atoms t ~old_pos:start
-
-let move_to_line_boundary t ~start ~forward =
-  let block = line_block_at t (State.Selection_range.head start) in
-  Cursor.line_boundary ~from:block.from
-    ~to_:(View_state.block_end block)
-    ~forward
   |> skip_atoms t ~old_pos:start
 
 let length t = State.Text.length (Editor_state.doc t.state)
@@ -973,3 +976,211 @@ let pos_at_coords ?precise t point =
   Option.map
     (fun hit -> hit.View_host.pos)
     (pos_and_side_at_coords ?precise t point)
+
+(* Cursor geometry adapted from CodeMirror View 6.44.2 (MIT, see LICENSE). *)
+let default_line_height t = (View_layout.metrics t.layout).line_height
+let wrapping t = (View_layout.metrics t.layout).line_wrapping
+
+let document_top t =
+  match View_layout.sample t.layout with
+  | Some sample -> sample.document_origin.y
+  | None -> 0.
+
+let motion_geometry t =
+  read_measured t;
+  match t.host.motion_geometry () with
+  | Some geometry -> geometry
+  | None ->
+      let editor_rect, content_rect, scroll_client_height =
+        match View_layout.sample t.layout with
+        | Some sample ->
+            let top =
+              sample.document_origin.y -. (sample.padding_top *. sample.scale.y)
+            in
+            let left = sample.document_origin.x in
+            ( sample.viewport,
+              ({ left; top; right = left +. (sample.content_width *. sample.scale.x);
+                 bottom = top +. (sample.content_height +. sample.padding_top
+                                    +. sample.padding_bottom) *. sample.scale.y }
+                : View_host.rect),
+              sample.editor_size.y )
+        | None ->
+            let rect : View_host.rect =
+              { left = 0.; right = infinity; top = 0.;
+                bottom = View_layout.document_height t.layout }
+            in
+            (rect, rect, rect.bottom)
+      in
+      { editor_rect; content_rect; scroll_rect = editor_rect; scroll_client_height;
+        scroll_height = content_rect.bottom -. content_rect.top;
+        window_inner_height = editor_rect.bottom -. editor_rect.top }
+
+let word_boundaries t text = t.host.word_boundaries text
+
+type scroll_margins = { top : float; bottom : float }
+
+let scroll_margins : (t -> scroll_margins option, _) Facet.t =
+  Facet.define_list ()
+
+let block_at t pos side =
+  let line = line_block_at t pos in
+  match line.content with
+  | Composite blocks ->
+      let rec find best = function
+        | [] -> best
+        | (block : View_state.block_info) :: _ when block.from > pos -> best
+        | block :: rest ->
+            let to_ = View_state.block_end block in
+            if to_ < pos then find best rest
+            else if block.from < pos && pos < to_ then Some block
+            else
+              let best =
+                match (block.content, best) with
+                | _, None -> Some block
+                | Text _, Some previous -> (
+                    match previous.View_state.content with
+                    | Text _ when not (if side < 0 then block.from < pos else to_ > pos) ->
+                        best
+                    | _ -> Some block)
+                | _ -> best
+              in
+              find best rest
+      in
+      Option.value (find None blocks) ~default:line
+  | _ -> line
+
+let move_to_line_boundary ?(include_wrap = true) t ~start ~forward =
+  let module Range = State.Selection_range in
+  let pos = Range.head start and assoc = Range.assoc start in
+  let block = block_at t pos (if assoc = 0 then -1 else assoc) in
+  let wrapped =
+    match block.content with
+    | Text line_breaks when include_wrap && (wrapping t || line_breaks > 0) ->
+        let pos = if assoc < 0 && pos > block.from then pos - 1 else pos in
+        Option.bind (coords_at_pos t pos) (fun coords ->
+            let editor = (motion_geometry t).editor_rect in
+            let rtl = text_direction_at t block.from = Bidi.Rtl in
+            let x = if forward <> rtl then editor.right -. 1. else editor.left +. 1. in
+            let y = (coords.top +. coords.bottom) /. 2. in
+            Option.map (fun (hit : View_host.hit) -> Range.cursor ~assoc:hit.assoc hit.pos)
+              (pos_and_side_at_coords t { x; y }))
+    | _ -> None
+  in
+  match wrapped with
+  | Some cursor -> cursor
+  | None ->
+      Cursor.line_boundary ~from:block.from ~to_:(View_state.block_end block)
+        ~forward
+
+let vertical_hit t ~content ~document_top ~forward (point : View_host.point) =
+  let metrics = View_layout.metrics t.layout in
+  let doc_height = View_layout.document_height t.layout in
+  let visible = viewport t in
+  let rec scan y : View_host.hit =
+    if y < 0. then { pos = 0; assoc = 1 }
+    else if y > doc_height then { pos = length t; assoc = -1 }
+    else
+      let block = View_layout.element_at_height t.layout y in
+      let to_ = View_state.block_end block
+      and bottom = View_state.block_bottom block in
+      let offscreen = visible.from >= to_ || visible.to_ <= block.from in
+      match block.content with
+      | Text _ ->
+          let hit =
+            if offscreen then None
+            else t.host.hit_test ~precise:false { point with y = y +. document_top }
+          in
+          (match hit with
+          | Some hit when hit.pos >= block.from && hit.pos <= to_ -> hit
+          | _ ->
+              let caret =
+                coords_at_pos ~assoc:(if forward then -1 else 1) t
+                  (if forward then to_ else block.from)
+              in
+              if
+                (not offscreen)
+                && Option.exists
+                     (fun (rect : View_host.rect) ->
+                       if forward then rect.bottom < y +. document_top
+                       else rect.top > y +. document_top)
+                     caret
+              then next block.top bottom
+              else
+                let visual_column =
+                  if offscreen && Option.is_some (View_layout.sample t.layout) then
+                    Float.round ((point.x -. content.View_host.left) *. metrics.char_width)
+                  else Float.round ((point.x -. content.left) /. metrics.char_width)
+                in
+                let wrap_offset =
+                  if metrics.line_wrapping && block.height > metrics.line_height *. 1.5 then
+                    Float.floor
+                      ((y -. block.top -. (metrics.line_height -. metrics.text_height) *. 0.5)
+                      /. metrics.text_height)
+                    *. metrics.line_length
+                  else 0.
+                in
+                let column =
+                  min (float_of_int max_int /. 2.)
+                    (max 0. (visual_column +. wrap_offset))
+                  |> int_of_float
+                in
+                let text =
+                  State.Text.slice_string (Editor_state.doc t.state) ~from:block.from ~to_ ()
+                in
+                let offset =
+                  State.Column.find_column ~tab_size:(Editor_state.tab_size t.state) ~column text
+                  |> Option.value ~default:block.length
+                in
+                { pos = block.from + offset; assoc = (if offset = 0 then 1 else -1) })
+      | _ -> next block.top bottom
+  and next top bottom =
+    let half = max 0.5 (metrics.text_height /. 2.) in
+    scan (if forward then bottom +. half else top -. half)
+  in
+  scan (point.y -. document_top)
+
+let move_vertically ?distance t ~start ~forward =
+  let module Range = State.Selection_range in
+  let pos = Range.head start and assoc = Range.assoc start in
+  let next =
+    if pos = (if forward then length t else 0) then Range.cursor ~assoc pos
+    else
+      let { View_host.content_rect = content; _ } = motion_geometry t in
+      let document_top = document_top t in
+      let metrics = View_layout.metrics t.layout in
+      let caret_assoc =
+        if assoc <> 0 then assoc
+        else if (if Range.is_empty start then forward else Range.from start = pos) then 1
+        else -1
+      in
+      let goal, start_y =
+        match coords_at_pos ~assoc:caret_assoc t pos with
+        | Some rect -> (rect.left -. content.left, if forward then rect.bottom else rect.top)
+        | None ->
+            let block = line_block_at t pos in
+            ( min (content.right -. content.left)
+                (metrics.char_width *. float_of_int (pos - block.from)),
+              document_top +. if forward then View_state.block_bottom block else block.top )
+      in
+      let goal = Option.value (Range.goal_column_px start) ~default:goal in
+      let half_text = max 1. (Float.floor (metrics.text_height /. 2.)) in
+      let distance = Option.value distance ~default:half_text in
+      let direction = if forward then 1. else -1. in
+      let rec scan distance =
+        let y = start_y +. (direction *. distance) in
+        let hit =
+          vertical_hit t ~content ~document_top ~forward { x = content.left +. goal; y }
+        in
+        if (if forward then y > content.bottom else y < content.top) then
+          Range.cursor ~assoc:hit.assoc hit.pos
+        else
+          match coords_at_pos ~assoc:hit.assoc t hit.pos with
+          | Some rect
+            when (let mid = (rect.top +. rect.bottom) /. 2. in
+                  if forward then mid <= start_y else mid >= start_y) ->
+              scan (distance +. half_text)
+          | _ -> Range.cursor ~assoc:hit.assoc ~goal_column_px:goal hit.pos
+      in
+      scan distance
+  in
+  skip_atoms t ~old_pos:start next

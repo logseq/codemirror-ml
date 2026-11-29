@@ -1,0 +1,6 @@
+(test
+ (name command_view_cases)
+ (modules command_view_cases webtest_commands_cases)
+ (package codemirror-ml)
+ (modes native)
+ (libraries codemirror-ml.commands codemirror-ml.view codemirror-ml.state))

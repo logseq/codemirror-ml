@@ -3,6 +3,7 @@
 
 open Codemirror_ml_state
 open Command_pure_edit
+module Indent = Codemirror_ml_language.Indent
 
 module Planner_text = struct
   type t = { doc : Text.t; mutable cached_line : Text.line option }
@@ -73,19 +74,29 @@ let indentation_service = Facet.define_list ()
 let matching_bracket_gap = Facet.define_list ()
 let announce = State_effect.define ()
 
-let default_indent_unit = Utf16.of_utf8 "  "
 let indent_unit_facet =
   Facet.define
-    ~combine:(function [] -> default_indent_unit | unit :: _ -> unit)
-    ~compare:Utf16.equal ()
+    ~combine:(function [] -> None | unit :: _ -> Some unit)
+    ~compare:(Option.equal Utf16.equal) ()
 
 let indent_unit unit =
   Edit.indentation ~tab_size:1 ~unit:(Planner_text.of_units unit)
   |> Result.map (fun _ -> Facet.of_ indent_unit_facet unit)
 
+let state_indent_unit state =
+  match Editor_state.facet state indent_unit_facet with
+  | Some unit -> unit
+  | None ->
+      let unit = Indent.get_state_indent_unit state in
+      Indent.state_indent_string state ~columns:unit
+
 let indentation state =
-  let unit = Editor_state.facet state indent_unit_facet |> Planner_text.of_units in
+  let unit = Planner_text.of_units (state_indent_unit state) in
   Edit.indentation ~unit ~tab_size:(Editor_state.tab_size state)
+
+let indentation_width state =
+  state_indent_unit state
+  |> Column.count_column ~tab_size:(Editor_state.tab_size state)
 
 let assoc_of_int assoc = if assoc < 0 then Before else if assoc > 0 then After else Neutral
 let int_of_assoc = function Before -> -1 | Neutral -> 0 | After -> 1
@@ -212,6 +223,11 @@ let select_line ~state ~dispatch =
   in
   dispatch_selection ~scroll:false state dispatch (Editor_selection.create ranges)
 
+let selected_line_spans state =
+  let doc = Planner_text.of_doc (Editor_state.doc state) in
+  Edit.selected_line_blocks doc (planner_ranges (Editor_state.selection state))
+  |> List.map (fun block -> block.block_span)
+
 let simplify_selection ~state ~dispatch =
   let original = Editor_state.selection state in
   match Editor_selection.ranges original with
@@ -220,7 +236,7 @@ let simplify_selection ~state ~dispatch =
       dispatch_selection state dispatch (Editor_selection.single (Selection_range.head range))
   | _ -> dispatch_selection state dispatch (Editor_selection.as_single original)
 
-let group_services state doc at =
+let group_services state doc at skip_atomic =
   let classify_cluster = lazy (Editor_state.char_categorizer state at) in
   (* A range always uses its starting language data. Cache classifications
      of repeated single-unit ASCII clusters within that range. *)
@@ -250,9 +266,10 @@ let group_services state doc at =
   { cluster_break = (fun ~line ~pos direction ->
         cluster_break ~direction (Planner_text.text_line doc line.number) pos);
     categorize;
-    skip_atomic = (fun ~pos _ -> pos) }
+    skip_atomic = (fun ~pos direction -> skip_atomic ~forward:(forward direction) pos) }
 
-let delete_group direction ~state ~dispatch =
+let delete_group_with ~skip_atomic ~announce_view ~forward:forward_ ~state ~dispatch =
+  let direction = if forward_ then Forward else Backward in
   if Editor_state.read_only state then false
   else
     let doc = Planner_text.of_doc (Editor_state.doc state) in
@@ -260,7 +277,7 @@ let delete_group direction ~state ~dispatch =
     let ranges =
       Editor_state.change_by_range state (fun original ->
           let range = planner_range original in
-          let services = group_services state doc range.head in
+          let services = group_services state doc range.head skip_atomic in
           let edit, positional = Edit.delete_group services direction doc range in
           (match positional with
           | Some Forward -> event := "delete.forward"
@@ -272,13 +289,18 @@ let delete_group direction ~state ~dispatch =
     !changed
     && let effects =
          if !event = "delete.selection" then
-           [ State_effect.of_ announce (Editor_state.phrase state "Selection deleted") ]
+           let phrase = Editor_state.phrase state "Selection deleted" in
+           let effects = [ State_effect.of_ announce phrase ] in
+           Option.fold ~none:effects ~some:(fun emit -> emit phrase :: effects) announce_view
          else []
        in
        dispatch_ranges state dispatch ranges ~event:!event ~scroll:true ~effects ()
 
-let delete_group_backward = delete_group Backward
-let delete_group_forward = delete_group Forward
+let delete_group ~forward =
+  delete_group_with ~skip_atomic:(fun ~forward:_ pos -> pos) ~announce_view:None ~forward
+
+let delete_group_backward = delete_group ~forward:false
+let delete_group_forward = delete_group ~forward:true
 
 let delete_trailing_whitespace ~state ~dispatch =
   if Editor_state.read_only state then false
@@ -416,10 +438,19 @@ let newline_and_indent ~at_line_end ~state ~dispatch =
         (* The source checks adjacent brackets in the rendered document. A
            configured separator can itself contain part or all of the pair. *)
         if has_custom_break && rendered_ascii_brackets state pos then Some { from = pos; to_ = pos }
-        else List.find_map (fun service -> service state ~pos) matches
+        else
+          match List.find_map (fun service -> service state ~pos) matches with
+          | Some _ as span -> span
+          | None -> Command_syntax.matching_bracket_gap state ~pos
       in
       let indent_at_break break =
-        List.find_map (fun service -> service state (Simulated_break break)) services
+        match List.find_map (fun service -> service state (Simulated_break break)) services with
+        | Some _ as columns -> columns
+        | None ->
+            Indent.get_indentation
+              (Indent.Indent_context.create ~simulate_break:break.pos
+                 ~simulate_double_break:break.double state)
+              break.pos
       in
       let ranges =
         Editor_state.change_by_range state (fun original ->
@@ -469,7 +500,12 @@ let plan_indent_selection state config doc ranges =
   let services = Editor_state.facet state indentation_service in
   let service ~line ~previous =
     let request = Selected_line { line_start = line.line_span.from; previous } in
-    List.find_map (fun service -> service state request) services
+    match List.find_map (fun service -> service state request) services with
+    | Some _ as columns -> columns
+    | None ->
+        Indent.get_indentation
+          (Indent.Indent_context.create ~override_indentation:(fun line_start -> previous ~line_start) state)
+          line.line_span.from
   in
   Edit.indent_selection config service doc ranges
 
@@ -486,6 +522,10 @@ let insert_tab ~state ~dispatch =
   else
     dispatch_ranges state dispatch (Editor_state.replace_selection state tab)
       ~event:"input" ~scroll:true ()
+
+let cursor_matching_bracket = Command_syntax.cursor_matching_bracket
+let select_matching_bracket = Command_syntax.select_matching_bracket
+let select_parent_syntax = Command_syntax.select_parent_syntax
 
 let find descriptor =
   let open Command_descriptor in
@@ -518,6 +558,9 @@ let find descriptor =
   | IndentMore -> Some indent_more
   | IndentLess -> Some indent_less
   | InsertTab -> Some insert_tab
+  | CursorMatchingBracket -> Some cursor_matching_bracket
+  | SelectMatchingBracket -> Some select_matching_bracket
+  | SelectParentSyntax -> Some select_parent_syntax
   | ToggleComment -> Some Comment.toggle_comment
   | ToggleLineComment -> Some Comment.toggle_line_comment
   | LineComment -> Some Comment.line_comment
@@ -532,13 +575,13 @@ let find descriptor =
   | CursorSyntaxLeft | CursorSyntaxRight | CursorLineUp | CursorLineDown | CursorPageUp
   | CursorPageDown | CursorLineBoundaryForward | CursorLineBoundaryBackward
   | CursorLineBoundaryLeft | CursorLineBoundaryRight | CursorLineStart | CursorLineEnd
-  | CursorMatchingBracket | SelectMatchingBracket | SelectCharLeft | SelectCharRight
+  | SelectCharLeft | SelectCharRight
   | SelectCharForward | SelectCharBackward | SelectGroupLeft | SelectGroupRight
   | SelectGroupForward | SelectGroupBackward | SelectGroupForwardWin | SelectSubwordForward
   | SelectSubwordBackward | SelectSyntaxLeft | SelectSyntaxRight | SelectLineUp | SelectLineDown
   | SelectPageUp | SelectPageDown | SelectLineBoundaryForward | SelectLineBoundaryBackward
   | SelectLineBoundaryLeft | SelectLineBoundaryRight | SelectLineStart | SelectLineEnd
-  | SelectParentSyntax | AddCursorAbove | AddCursorBelow | DeleteCharBackward
+  | AddCursorAbove | AddCursorBelow | DeleteCharBackward
   | DeleteCharBackwardStrict | DeleteCharForward | DeleteGroupForwardWin | DeleteToLineEnd
   | DeleteToLineStart | DeleteLineBoundaryBackward | DeleteLineBoundaryForward
   | DeleteLine | ToggleTabFocusMode | TemporarilySetTabFocusMode
