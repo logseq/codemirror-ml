@@ -98,6 +98,9 @@ module Syntax_node : sig
   val resolve_inner : ?side:side -> t -> int -> t
   val enter_unfinished_nodes_before : t -> int -> t
   val match_context : t -> string list -> bool
+  val match_context_reversed : t -> string list -> bool
+  (** Like [match_context], with the direct parent first. Use this to reuse a
+      precompiled path without reversing it for every node. *)
 
   val get_child :
     ?before:Node_type.selector ->
@@ -136,6 +139,9 @@ module Tree_cursor : sig
   val prev : ?enter:bool -> t -> bool
   val move_to : ?side:side -> t -> int -> unit
   val match_context : t -> string list -> bool
+  val match_context_reversed : t -> string list -> bool
+  (** Like [match_context], with the direct parent first. Use this to reuse a
+      precompiled path without reversing it for every cursor position. *)
   val iterate : ?leave:(t -> unit) -> enter:(t -> bool) -> t -> unit
 end
 
