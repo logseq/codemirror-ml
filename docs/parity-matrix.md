@@ -63,7 +63,7 @@ tracked separately below.
 
 The scaffold contains native and Melange smoke tests. Coverage for the
 runtime regexp primitive, Unicode primitives, streamparser/language slices,
-commands/search slices, rectangular selection, Lezer Common, and Merge/Collab computation are recorded below.
+commands/search slices, rectangular selection, Lezer Common, Merge/Collab computation, State core, and typed identity infrastructure are recorded below.
 
 For each port, record the upstream tests and their corresponding OCaml tests,
 with the verification status on both platforms. Record the upstream package
@@ -72,6 +72,82 @@ reason for any module merge or split. Record any approved omission
 with the upstream test file and name, the reason, the equivalent invariant
 covered, and the approval reference.
 
+
+### State core
+
+`packages/state` exposes `codemirror-ml.state` and the
+`Codemirror_ml_state` namespace. These modules correspond to revision
+6.7.6 of upstream State.
+
+| Upstream source | OCaml modules | Reason for a split or adaptation |
+| --- | --- | --- |
+| `index.ts` | `Codemirror_ml_state` | Public package namespace |
+| `text.ts` | `Text` | Text, logical lines, and cursors share one interface. Long logical lines use a private rope of bounded UTF-16 chunks. |
+| `change.ts` | `Change.Desc`, `Change.Set` (`Change_desc`, `Change_set`) | Separate description and payload-bearing types use the same private `Change_sections` algorithms. |
+| `selection.ts` | `Selection`, `Editor_selection`, `Selection_range` | A nonempty selection and one range have separate interfaces under the selection module. |
+| `rangeset.ts` | `Range_set`, `Range_value`, `Range` | Typed values carry a comparison family. Builder, cursors, spans, and comparison stay in Range_set. |
+| `state.ts`, `extension.ts` | `Editor_state` | The editor config uses labeled arguments, and `Editor_state.command` carries the state and typed transaction dispatch. |
+| `facet.ts` | `Facet`, `State_field`, `Compartment`, `Extension`, `Precedence` | Public identities have explicit types. A private `State_core` implementation shares the recursive state, field, facet, and transaction representation. |
+| `transaction.ts` | `Transaction`, `Annotation`, `State_effect` | Typed keys separate effect and annotation payloads. Transaction specs keep the distinctions between selection, effects, and annotations. |
+| `config.ts` | `Config` | Heterogeneous values use typed field keys and explicit equality. Conflicts return `Result.t`. |
+| `char.ts`, `charcategory.ts`, `column.ts` | `Char`, `Char_category`, `Column` | Code-point, grapheme, and column operations reuse the shared Unicode types. |
+
+The following cases use the exact titles from the upstream case ledger. Dune
+runs a shared OCaml test suite through both the native compiler and Melange.
+
+| Upstream test | OCaml test under `test/upstream/state/` | Native | Melange/Node |
+| --- | --- | ---: | ---: |
+| `test-change.ts` | `test_change.ml` | 40/40 | 40/40 |
+| `test-charcategory.ts` | `test_char_category.ml` | 3/3 | 3/3 |
+| `test-facet.ts` | `test_facet.ml` | 22/22 | 22/22 |
+| `test-rangeset.ts` | `test_range_set.ml` | 47/47 | 47/47 |
+| `test-selection.ts` | `test_selection.ml` | 4/4 | 4/4 |
+| `test-state.ts` | `test_editor_state.ml` | 27/27 | 27/27 |
+| `test-text.ts` | `test_text.ml` | 29/29 | 29/29 |
+| Total upstream | | **172/172** | **172/172** |
+| Supplemental | UTF-16 surrogates and sharing, mapping, and config composition | 5/5 | 5/5 |
+
+`dune build @state-benchmarks` runs an opt-in native benchmark and checks
+facet recomputation counts. In one run, local editing allocated 6,028 bytes per
+edit at 4,096 lines and 6,220 at 65,536 lines. Change composition allocated
+684 bytes per input edit at 1,024 and 8,192 input edits per set. Splitting a
+single 524,288-unit line at 256 positions fell from about 1.06 MB per edit to
+3.8 KB per edit once ChangeSet stopped materializing the original line.
+Construction of 8,192 fully overlapping ranges fell from 25.5 µs to 0.64 µs
+per range with indexed first-fit layer placement. In 2,000 alternating no-op
+and document-changing updates, the document-dependent provider ran 1,001
+times (including creation), and its facet combined twice (definition default
+and creation). Timing measurements depend on the machine.
+
+The shared state engine uses an injectable float millisecond clock and
+defaults to zero. Callers can pass `wall_clock_ms` from the native or Melange
+adapter to use wall-clock time. Arbitrary boxed values use OCaml identity as
+the default facet and field comparison, so callers that need value comparison
+supply it explicitly. Language data names are generative typed keys. JSON
+values use the OCaml `Json` tree with lossless UTF-16 strings. Out-of-order
+RangeSet builder inputs are rejected according to the documented sorted input
+contract. RangeSet updates and mapping spills can still visit many layers
+when ranges overlap heavily.
+
+## Typed identity spike
+
+| Upstream source module | OCaml spike module | Identity coverage |
+| --- | --- | --- |
+| [`state/src/transaction.ts`](https://code.haverbeke.berlin/codemirror/state/src/commit/651084c8a322b3a19b2bb3e00eee7d4a61d641af/src/transaction.ts) | `Codemirror_ml_state_typed_key.Transaction` | State effect and annotation types |
+| [`state/src/facet.ts`](https://code.haverbeke.berlin/codemirror/state/src/commit/651084c8a322b3a19b2bb3e00eee7d4a61d641af/src/facet.ts) | `Codemirror_ml_state_typed_key.Facet` | Facet output, state field and compartment types |
+| [`view/src/extension.ts`](https://code.haverbeke.berlin/codemirror/view/src/commit/139478818ccfd18b2625d3b6a7e5449087065225/src/extension.ts) | `Codemirror_ml_view_typed_key.Extension` | View plugin definition identity and instance value type |
+
+The spike extracts a shared OCaml `Codemirror_ml_typed_key` primitive used by
+both packages. Upstream relies on JavaScript identities. The OCaml primitive
+provides a type-equality witness so each source module can recover its own
+heterogeneous values without a cast. The State and View libraries can absorb
+their corresponding modules as the full port lands.
+
+The State port owns facet input and output capabilities and extension ordering.
+The View port owns per-editor plugin lookup and lifecycle in `Editorview`.
+Coverage consists of one shared positive identity and typed-recovery suite
+covering six families and five compile-fail fixtures on both Native OCaml and
+Melange. Upstream conformance cases ported by this spike: zero.
 
 ## JavaScript runtime primitive
 
