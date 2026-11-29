@@ -19,14 +19,16 @@ let rec fresh_uid () =
   if Atomic.compare_and_set next_uid id (id + 1) then id else fresh_uid ()
 
 module Make () : S = struct
-  type 'a t = { uid : int; witness : 'a Type.Id.t }
+  type 'a t = { identity : int ref; witness : 'a Type.Id.t }
   type packed = Pack : 'a t * 'a -> packed
 
-  let create () = { uid = fresh_uid (); witness = Type.Id.make () }
-  let uid key = key.uid
+  let create () = { identity = ref (fresh_uid ()); witness = Type.Id.make () }
+  let uid key = !(key.identity)
 
+  (* Separate Melange bundles can mint the same UID and extension tag.
+     Only keys sharing the fresh reference may use the typed witness. *)
   let same left right =
-    if left.uid = right.uid then
+    if left.identity == right.identity then
       Type.Id.provably_equal left.witness right.witness
     else None
 

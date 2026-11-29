@@ -63,7 +63,7 @@ covered, and the approval reference.
 | Upstream source module | OCaml spike module | Identity coverage |
 | --- | --- | --- |
 | [`state/src/transaction.ts`](https://code.haverbeke.berlin/codemirror/state/src/commit/651084c8a322b3a19b2bb3e00eee7d4a61d641af/src/transaction.ts) | `Codemirror_ml_state_typed_key.Transaction` | State effect and annotation types |
-| [`state/src/facet.ts`](https://code.haverbeke.berlin/codemirror/state/src/commit/651084c8a322b3a19b2bb3e00eee7d4a61d641af/src/facet.ts) | `Codemirror_ml_state_typed_key.Facet` | Facet output, state field and compartment types |
+| [`state/src/facet.ts`](https://code.haverbeke.berlin/codemirror/state/src/commit/651084c8a322b3a19b2bb3e00eee7d4a61d641af/src/facet.ts) | `Codemirror_ml_state_typed_key.Facet` | Facet, state field and compartment types |
 | [`view/src/extension.ts`](https://code.haverbeke.berlin/codemirror/view/src/commit/139478818ccfd18b2625d3b6a7e5449087065225/src/extension.ts) | `Codemirror_ml_view_typed_key.Extension` | View plugin definition identity and instance value type |
 
 The spike extracts a shared OCaml `Codemirror_ml_typed_key` primitive used by
@@ -75,5 +75,6 @@ their corresponding modules as the full port lands.
 The State port owns facet input and output capabilities and extension ordering.
 The View port owns per-editor plugin lookup and lifecycle in `Editorview`.
 Coverage consists of one shared positive identity and typed-recovery suite
-covering six families and five compile-fail fixtures on both Native OCaml and
-Melange. Upstream conformance cases ported by this spike: zero.
+covering six families and five compile-fail fixtures on both native OCaml and
+Melange. A Node regression test checks witness isolation between two separately
+loaded Melange bundles. The spike ports zero upstream conformance cases.

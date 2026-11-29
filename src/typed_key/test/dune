@@ -24,7 +24,9 @@
   ; Node resolves the emitted node_modules tree relative to the entry point.
   (sandbox none))
  (action
-  (run node %{dep:output/src/typed_key/test/identity.js})))
+  (progn
+   (run node %{dep:output/src/typed_key/test/identity.js})
+   (run node %{dep:isolated_runtimes.cjs} output/node_modules))))
 
 (rule
  (alias runtest)
