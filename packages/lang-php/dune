@@ -1,0 +1,9 @@
+(library
+ (name codemirror_ml_lang_php)
+ (public_name codemirror-ml.lang-php)
+ (modes native byte melange)
+ (libraries
+  codemirror-ml.language
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_lr
+  codemirror-ml.lezer_php))
