@@ -76,4 +76,6 @@ let () =
   List.iter (run Legacy.Diff.diff) Fixtures.diff;
   List.iter (run Legacy.Asciiarmor.ascii_armor) Fixtures.asciiarmor;
   List.iter (run Legacy.Properties.properties) Fixtures.properties;
-  List.iter (run Legacy.Protobuf.protobuf) Fixtures.protobuf
+  List.iter (run Legacy.Protobuf.protobuf) Fixtures.protobuf;
+  List.iter (run Legacy.Toml.toml) Fixtures.toml;
+  List.iter (run Legacy.Yaml.yaml) Fixtures.yaml
