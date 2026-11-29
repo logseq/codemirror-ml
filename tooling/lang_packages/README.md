@@ -82,6 +82,26 @@ Lezer's encoded term and extend bits with a default of `-1`.
 An asset with unresolved slots needs typed OCaml registrations before
 deserialization. No JavaScript runs when an OCaml consumer reads the data.
 
+## Emit OCaml parser modules
+
+After exporting the inventory, run the emitter to generate or verify the
+checked-in parser data for JSON, Java, the Lezer grammar language, and WAST.
+
+```sh
+node tooling/lang_packages/generate_ocaml.mjs ../codemirror-lr-data
+node tooling/lang_packages/generate_ocaml.mjs ../codemirror-lr-data --check
+```
+
+The emitter verifies the asset hash and writes paired `.ml` and `.mli`
+files. The generated descriptor retains compact tables and names each
+required property source, tokenizer, context tracker, or external
+specializer as a typed argument. Static word specializers match UTF-16 code
+units directly. Wrapper code supplies the exported bindings and deserializes
+the descriptor once. Subsequent parser configurations share the tables.
+
+To emit a different inventory asset, supply its relative asset path and the
+output stem after the asset directory.
+
 ## Inventory
 
 All counts come from the pinned release oracle. All 24 packages have zero
@@ -130,6 +150,20 @@ metadata, nested parse configuration, completions, lint, commands, and theme
 behavior are adapter work. Markdown needs its handwritten incremental
 parser and extensions. Legacy modes need stream state and token styles.
 One Dark needs editor style and highlight precedence on both targets.
+
+## Lezer dependency test corpus
+
+The dependency test corpus records expected trees and UTF-16 node spans
+from the pinned JSON, Java, and Lezer parsers. It also includes the
+official grammar sources used by the Lezer test runner.
+
+```sh
+node tooling/lang_packages/generate_grammar_cases.mjs \
+  ../codemirror-language-oracle ../codemirror-lezer-sources --check
+```
+
+Omit `--check` to regenerate the checked-in corpus. Use the prepared
+inventory workspace to resolve the pinned JavaScript packages.
 
 ## Implementation order
 

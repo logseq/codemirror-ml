@@ -3,8 +3,14 @@
 
 open Codemirror_ml_state
 
-type block_tokens = { opening : Utf16.t; closing : Utf16.t }
-type tokens = { line : Utf16.t option; block : block_tokens option }
+type block_tokens = Editor_state.Language_data.block_comment = {
+  opening : Utf16.t;
+  closing : Utf16.t;
+}
+type tokens = Editor_state.Language_data.comment_tokens = {
+  line : Utf16.t option;
+  block : block_tokens option;
+}
 
 val tokens : tokens Editor_state.Language_data.key
 (** The first value provided by language data after the line or range start

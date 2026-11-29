@@ -12,6 +12,7 @@ from upstream_inventory import BEGIN, END, counts, matrix_table, release_cases
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = "test/oracle/codemirror-upstream-manifest.json"
 LEDGER = "test/oracle/codemirror-ocaml-coverage.json"
+LANGUAGE_INVENTORY = "test/oracle/codemirror-language-packages.json"
 MATRIX = "docs/parity-matrix.md"
 COVERAGE_BEGIN = "<!-- BEGIN GENERATED OCAML CASE COVERAGE -->"
 COVERAGE_END = "<!-- END GENERATED OCAML CASE COVERAGE -->"
@@ -300,7 +301,7 @@ def check_claim(root, claim, selected, suite, cache, mapped, registrations):
 
 
 def validate_ledger(root, ledger, packages, suites):
-    fields(ledger, ("schema_version", "suites"), ("supplemental",))
+    fields(ledger, ("schema_version", "suites"), ("supplemental", "lezer_dependency_suites"))
     require(type(ledger["schema_version"]) is int and ledger["schema_version"] == 1,
             "unsupported coverage ledger schema_version")
     require(isinstance(ledger["suites"], list), "suites must be an array")
@@ -336,9 +337,53 @@ def validate_ledger(root, ledger, packages, suites):
     return mapped, reviews
 
 
+def registered_titles(root, registration, tokens):
+    fields(registration, ("file", "binding"))
+    path = source_file(root, registration["file"])
+    binding = nonempty(registration["binding"], "binding")
+    if path not in tokens:
+        tokens[path] = ocaml_tokens(path.read_text(encoding="utf-8"))
+    names = registrants(tokens[path], binding, "title")
+    require(names and all(len(lines) == 1 for lines in names.values()),
+            f"{binding}: expected unique registered titles")
+    return [{"title": title, "line": lines[0]} for title, lines in names.items()]
+
+
+def validate_lezer_dependencies(root, entries):
+    group = "lezer_dependency_suites"
+    require(isinstance(entries, list), f"{group} must be an array")
+    if not entries:
+        return []
+    pins = {
+        entry["npm_package"]: entry["commit"]
+        for entry in load_json(root / LANGUAGE_INVENTORY)["lezer_packages"]
+    }
+    seen, results, tokens = set(), [], {}
+    for index, entry in enumerate(entries):
+        try:
+            fields(entry, ("package", "commit", "targets", "registration", "case_count"))
+            package = nonempty(entry["package"], "package")
+            require(package in pins and entry["commit"] == pins[package],
+                    f"expected a pinned package commit for {package}")
+            targets = unique_strings(entry["targets"], "targets")
+            require(set(targets) <= set(TARGETS), "unknown target")
+            registration = entry["registration"]
+            cases = registered_titles(root, registration, tokens)
+            identity = package, registration["file"], registration["binding"]
+            require(identity not in seen, f"duplicate suite {identity}")
+            seen.add(identity)
+            count = entry["case_count"]
+            require(type(count) is int and len(cases) == count,
+                    f"{identity}: case_count {count} differs from {len(cases)} registered titles")
+            results.append({**entry, "cases": cases})
+        except LedgerError as exc:
+            raise LedgerError(f"{LEDGER} {group}[{index}]: {exc}") from exc
+    return results
+
+
 def validate_supplemental(root, entries, packages):
     require(isinstance(entries, list), "supplemental must be an array")
-    supplemental = {}
+    supplemental, tokens = {}, {}
     for entry in entries:
         fields(entry, ("package", "commit", "targets", "registration", "scope", "gap"))
         package = nonempty(entry["package"], "supplemental.package")
@@ -347,18 +392,10 @@ def validate_supplemental(root, entries, packages):
         require(package not in supplemental, f"duplicate supplemental package {package}")
         targets = unique_strings(entry["targets"], "targets")
         require(set(targets) <= set(TARGETS), f"unknown targets: {targets}")
-        registration = entry["registration"]
-        fields(registration, ("file", "binding"))
-        path = source_file(root, registration["file"])
-        binding = nonempty(registration["binding"], "binding")
-        names = registrants(ocaml_tokens(path.read_text(encoding="utf-8")), binding, "title")
-        require(names and all(len(lines) == 1 for lines in names.values()),
-                f"supplemental {package}: expected unique registered titles")
+        cases = registered_titles(root, entry["registration"], tokens)
         nonempty(entry["scope"], "scope")
         nonempty(entry["gap"], "gap")
-        supplemental[package] = {
-            **entry, "cases": [{"title": title, "line": lines[0]} for title, lines in names.items()],
-        }
+        supplemental[package] = {**entry, "cases": cases}
     return supplemental
 
 
@@ -431,6 +468,9 @@ def validate(root, write_matrix=False):
     for package in report["packages"]:
         if package["package"] in supplemental:
             package["supplemental"] = supplemental[package["package"]]
+    report["lezer_dependency_suites"] = validate_lezer_dependencies(
+        root, ledger.get("lezer_dependency_suites", [])
+    )
     start, stop = section(matrix, COVERAGE_BEGIN, COVERAGE_END)
     expected = f"\n\n{coverage_table(report)}\n\n"
     if matrix[start:stop] != expected:

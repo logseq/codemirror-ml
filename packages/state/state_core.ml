@@ -1085,9 +1085,12 @@ module Language_data = struct
   type value = Value : 'a key * 'a -> value
   type side = Before | At | After
   type provider = editor_state -> int -> side -> value list list
+  type block_comment = { opening : Utf16.t; closing : Utf16.t }
+  type comment_tokens = { line : Utf16.t option; block : block_comment option }
 
   let word_chars : Utf16.t key = Typed_key.create ()
   let indent_on_input : (Utf16.t -> bool) key = Typed_key.create ()
+  let comment_tokens : comment_tokens key = Typed_key.create ()
 
   let get (type a) (key : a key) (Value (other, value)) : a option =
     match Typed_key.equal key other with

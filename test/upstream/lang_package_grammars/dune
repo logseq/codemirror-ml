@@ -1,0 +1,34 @@
+(test
+ (name grammar_cases)
+ (package codemirror-ml)
+ (modes native)
+ (libraries
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_lr
+  codemirror-ml.lezer_json
+  codemirror-ml.lezer_java
+  codemirror-ml.lezer_grammar))
+
+(alias
+ (name native-tests)
+ (deps
+  (alias runtest)))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (module_systems commonjs)
+ (libraries
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_lr
+  codemirror-ml.lezer_json
+  codemirror-ml.lezer_java
+  codemirror-ml.lezer_grammar
+  codemirror-ml.weak_identity_map_melange))
+
+(rule
+ (alias melange-tests)
+ (deps
+  (alias melange-compile))
+ (action
+  (run node %{dep:output/test/upstream/lang_package_grammars/grammar_cases.js})))

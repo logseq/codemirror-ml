@@ -5,9 +5,12 @@ Copyright (c) 2026 Logseq contributors
 CodeMirror upstream copyright notices:
 
 Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others (Lezer Common, Highlight, and LR)
+Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others (Lezer grammar language)
 Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 Copyright (C) 2018-2022 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 Copyright (C) 2018-2023 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
+Copyright (C) 2020 by Marijn Haverbeke <marijn@haverbeke.berlin> and others (Lezer Java)
+Copyright (C) 2020 by Marijn Haverbeke <marijn@haverbeke.berlin>, Arun Srinivasan <rulfzid@gmail.com>, and others (Lezer JSON)
 Copyright (C) 2024 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 Copyright (C) 2025 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 

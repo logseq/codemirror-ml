@@ -45,11 +45,17 @@ type ('view, 'node) diagnostic = {
 
 type create_error = Invalid_range
 
+let make ~mark_class ~source ~render_message ~actions ~severity ~message original =
+  let id = { hash = Atomic.fetch_and_add serial 1 } in
+  { id; original; severity; message; mark_class; source; render_message; actions }
+
 let create ?mark_class ?source ?render_message ?(actions = []) ~severity ~message original =
   if original.from < 0 || original.to_ < original.from then Result.Error Invalid_range
-  else
-    let id = { hash = Atomic.fetch_and_add serial 1 } in
-    Ok { id; original; severity; message; mark_class; source; render_message; actions }
+  else Ok (make ~mark_class ~source ~render_message ~actions ~severity ~message original)
+
+let create_reported_point ~severity ~message position =
+  make ~mark_class:None ~source:None ~render_message:None ~actions:[] ~severity
+    ~message { from = position; to_ = position }
 
 type document = { length : int; is_line_break : int -> bool }
 

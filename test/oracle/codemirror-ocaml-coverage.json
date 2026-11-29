@@ -11,6 +11,92 @@
       },
       "scope": "The pinned package registers no upstream tests. The shared contract suite verifies all 143 catalog rows and typed requests, all declared names and extensions, all 8 filename predicates, fuzzy discovery, and deferred loading, caching and retry with a fixture.",
       "gap": "No catalog entry has a built-in language provider at this revision. Parser construction and behavior require the 22 modern language packages or the legacy-modes exports designated by the catalog."
+    },
+    {
+      "package": "lang-java",
+      "commit": "a75c10204fccf9b42d1172208a5eb7799a54c11e",
+      "targets": ["native", "melange-node"],
+      "registration": {
+        "file": "test/upstream/lang_java/java_cases.ml",
+        "binding": "cases"
+      },
+      "scope": "Two parser and highlighting reference cases and three editor API cases covering comment metadata, indentation and folding.",
+      "gap": "Wrapper API behavior is verified with selected references on native and Melange/Node. The raw parser corpus is listed separately."
+    },
+    {
+      "package": "lang-json",
+      "commit": "ef0c630e5f3735f3c8c1c3d39ea10cde0046cc85",
+      "targets": ["native", "melange-node"],
+      "registration": {
+        "file": "test/upstream/lang_json/test_lang_json.ml",
+        "binding": "cases"
+      },
+      "scope": "One parser reference, three editor API cases, and thirty lint oracle cases from the pinned Node v24.21.0 JSON.parse, including UTF-16 and quoted-offset behavior.",
+      "gap": "Diagnostic wording is pinned to Node/V8. Browser-specific wording and the shared close-brackets extension are outside this verification."
+    },
+    {
+      "package": "lang-lezer",
+      "commit": "b963aba946a100f1210ded02f4b39bef40019c12",
+      "targets": ["native", "melange-node"],
+      "registration": {
+        "file": "test/upstream/lang_lezer/lang_lezer_cases.ml",
+        "binding": "cases"
+      },
+      "scope": "Two reference parser cases for contextual highlights, error recovery and UTF-16 offsets, plus one editor API case for comments, folding and input-triggered reindentation.",
+      "gap": "Wrapper API behavior is verified with selected references on native and Melange/Node. The raw parser corpus and workspace grammar check are listed separately."
+    },
+    {
+      "package": "lang-wast",
+      "commit": "3739cffcc59c4c0a443ef78329a2b281fe71ab7c",
+      "targets": ["native", "melange-node"],
+      "registration": {
+        "file": "test/upstream/lang_wast/lang_wast_cases.ml",
+        "binding": "cases"
+      },
+      "scope": "Two reference parses, one wrapper API case and one editor comment command integration case.",
+      "gap": "Automatic bracket insertion requires the shared close-brackets extension."
+    }
+  ],
+  "lezer_dependency_suites": [
+    {
+      "package": "@lezer/json",
+      "commit": "a48f95d0d403b8b13f14d466216bf017dacd7a34",
+      "targets": ["native", "melange-node"],
+      "registration": {
+        "file": "test/upstream/lang_package_grammars/grammar_data.ml",
+        "binding": "json"
+      },
+      "case_count": 24
+    },
+    {
+      "package": "@lezer/java",
+      "commit": "76c6ff8ca0a565be9fbe813b07ea1407d3f4c1f0",
+      "targets": ["native", "melange-node"],
+      "registration": {
+        "file": "test/upstream/lang_package_grammars/grammar_data.ml",
+        "binding": "java"
+      },
+      "case_count": 113
+    },
+    {
+      "package": "@lezer/lezer",
+      "commit": "bd0f0b1b20eaebb680119865400a4b7f5c56602e",
+      "targets": ["native", "melange-node"],
+      "registration": {
+        "file": "test/upstream/lang_package_grammars/grammar_data.ml",
+        "binding": "lezer"
+      },
+      "case_count": 23
+    },
+    {
+      "package": "@lezer/lezer",
+      "commit": "bd0f0b1b20eaebb680119865400a4b7f5c56602e",
+      "targets": ["native", "melange-node"],
+      "registration": {
+        "file": "test/upstream/lang_package_grammars/grammar_data.ml",
+        "binding": "workspace_grammars"
+      },
+      "case_count": 14
     }
   ],
   "suites": [

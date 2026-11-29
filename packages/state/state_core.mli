@@ -171,9 +171,12 @@ module Editor_state : sig
     type value = Value : 'a key * 'a -> value
     type side = Before | At | After
     type provider = t -> int -> side -> value list list
+    type block_comment = { opening : Utf16.t; closing : Utf16.t }
+    type comment_tokens = { line : Utf16.t option; block : block_comment option }
 
     val word_chars : Utf16.t key
     val indent_on_input : (Utf16.t -> bool) key
+    val comment_tokens : comment_tokens key
   end
 
   (** Without a host-supplied clock, timestamps default to [0.]. The clock is

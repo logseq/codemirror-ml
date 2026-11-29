@@ -195,3 +195,9 @@ The report establishes source mappings. Dune runner wiring, test execution,
 and equivalence of assertions require separate evidence. Historical CSV
 results, supplemental fixtures, upstream support files, and scenarios
 inside a single registration are outside the case totals.
+
+The optional `lezer_dependency_suites` array records parser dependencies'
+test registrations. Each entry records the package, pinned commit, targets,
+registration file and binding, and case count. The validator checks these
+pins against the language inventory, and the JSON report includes each
+registered case title and line number.
