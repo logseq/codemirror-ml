@@ -328,10 +328,16 @@ let rec find_line doc target offset number =
 let describe_line (from, to_, number, text) =
   { from; to_; number; text = Line_content.to_utf16 text }
 
-let line_at doc pos =
+let find_line_at doc pos =
   if pos < 0 || pos > doc.length then
     invalid_arg (Printf.sprintf "Invalid position %d in document of length %d" pos doc.length);
-  describe_line (find_line doc (Position pos) 0 1)
+  find_line doc (Position pos) 0 1
+
+let line_at doc pos = describe_line (find_line_at doc pos)
+
+let line_bounds_at doc pos =
+  let from, to_, _, _ = find_line_at doc pos in
+  (from, to_)
 
 let find_line_number doc number =
   if number < 1 || number > doc.lines then

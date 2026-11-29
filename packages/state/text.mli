@@ -35,6 +35,10 @@ val line_at : t -> int -> line
     belongs to the previous line. A position outside the document raises
     [Invalid_argument]. *)
 
+val line_bounds_at : t -> int -> int * int
+(** Return the containing line's start and exclusive text end without
+    materializing its contents. Positions follow the same rules as [line_at]. *)
+
 val line_length : line -> int
 
 val replace : t -> from:int -> to_:int -> t -> t
