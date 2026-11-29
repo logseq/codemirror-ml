@@ -17,6 +17,8 @@ type event =
   | Checked of string * bool
   | Click of string
   | Submit
+  | Form_submit of (string -> State.Utf16.t option)
+      (** Read a submitted text field when the result is processed. *)
   | Key of string option * Keymap.event
       (** The optional name identifies a text field receiving the key. *)
 

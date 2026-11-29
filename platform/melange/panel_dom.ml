@@ -122,13 +122,14 @@ let control t panel key model =
   in
   let control =
     match model with
-    | Model.Text { name; _ } ->
+    | Model.Text { name; value = initial; _ } ->
         let input = make "input" in
         set input "type" "text";
         set input "name" name;
         set input "id" (panel.field_id name);
         set input "class" "cm-textfield";
         if not panel.form then set input "form" "";
+        if panel.form then set_value input (native_string initial);
         let changed _ =
           ignore (emit panel (Text_changed (name, state_string (value input))))
         in
@@ -141,8 +142,9 @@ let control t panel key model =
                 if not panel.form then set input "placeholder" (display_string label);
                 if main then set input "main-field" "true"
                 else Dom.remove_attribute input "main-field";
-                let text = native_string text in
-                if value input <> text then set_value input text
+                if not panel.form then (
+                  let text = native_string text in
+                  if value input <> text then set_value input text)
             | _ -> ())
     | Model.Checkbox { name; _ } ->
         let wrapper = make "label" and input = make "input" in
@@ -253,9 +255,20 @@ let make_panel t model =
   let panel =
     { root; body; field_id = (fun name -> prefix ^ name); form; model; controls = []; listeners = [] }
   in
-  let submit () =
-    read_form panel;
-    ignore (emit panel Submit)
+let submit () =
+    let fields = panel.controls in
+    let read name =
+      List.find_map
+        (fun control ->
+          match (control.key, control.field) with
+          | Text field, Some (_, input) when name = field ->
+              Some (state_string (value input))
+          | _ -> None)
+        fields
+    in
+    if not (emit panel (Form_submit read)) then (
+      read_form panel;
+      ignore (emit panel Submit))
   in
   let keydown raw =
     if form then (

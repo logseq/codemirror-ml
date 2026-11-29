@@ -97,7 +97,7 @@ let change = State_effect.define ()
 let dispatch ?selection view effects =
   ignore (Editor_view.dispatch_specs view [ Transaction.spec ?selection ~effects () ])
 
-let finish ~is_current view dialog ~submit =
+let finish ~is_current view dialog ~read =
   if Editor_view.panel_has_focus view panel_id then Editor_view.focus view;
   if not dialog.done_ then (
     dialog.done_ <- true;
@@ -108,7 +108,7 @@ let finish ~is_current view dialog ~submit =
         Editor_view.defer view (fun () ->
             if is_current view then dispatch view [ close ]);
         Editor_view.defer view (fun () ->
-            match (if submit then parse dialog.value else None) with
+            match Option.bind (read ()) parse with
             | None -> dispatch view [ close ]
             | Some address ->
                 let pos = position dialog.doc dialog.start_line address in
@@ -119,20 +119,22 @@ let panel ~is_current dialog view : Panel_ui.t =
   let on_event event =
     if not (is_current view) then false
     else
-      let done_ ~submit =
-        finish ~is_current view dialog ~submit;
+      let done_ read =
+        finish ~is_current view dialog ~read;
         true
       in
+      let cancel () = None and submit () = Some dialog.value in
       match event with
       | Panel_ui.Text_changed (name, value) when name = line_field ->
           dialog.value <- value;
           true
-      | Click name when name = close_button -> done_ ~submit:false
-      | Submit -> done_ ~submit:true
+      | Click name when name = close_button -> done_ cancel
+      | Submit -> done_ submit
+      | Form_submit read -> done_ (fun () -> read line_field)
       | Key (field, event) when field <> Some close_button -> (
           match Keymap.key_name event.key with
-          | "Escape" -> done_ ~submit:false
-          | "Enter" -> done_ ~submit:true
+          | "Escape" -> done_ cancel
+          | "Enter" -> done_ submit
           | _ -> false)
       | _ -> false
   in

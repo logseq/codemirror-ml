@@ -14,6 +14,7 @@ type event =
   | Checked of string * bool
   | Click of string
   | Submit
+  | Form_submit of (string -> State.Utf16.t option)
   | Key of string option * Keymap.event
 
 type t = {
