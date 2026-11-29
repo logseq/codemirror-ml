@@ -465,7 +465,9 @@ and token_base stream state =
         else if eat stream digit then ignore (eat stream digit)
         else ignore (take stream);
         Styled "variableName.special"
-    | _ when word_start unit ->
+    (* On an exhausted stream, the upstream identifier regexp tests
+       JavaScript's string coercion of undefined. *)
+    | _ when unit < 0 || word_start unit ->
         ignore (eat_while stream word_unit);
         ignore (eat stream suffix);
         if eat stream (is ':') then Styled "atom" else Word
