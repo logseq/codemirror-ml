@@ -29,9 +29,8 @@ module Input = Lezer_common.Input
 
 type cached_chunk = { from : int; to_ : int; text : Input.Text.t }
 
-let empty = Input.Text.of_code_units [||]
-let line_break = Input.Text.of_code_units [| 0x0a |]
-let convert text = Input.Text.of_code_units (Utf16.to_code_units text)
+let empty = Utf16.empty
+let line_break = Utf16.of_utf8 "\n"
 
 let create doc =
   let length = Text.length doc in
@@ -50,7 +49,7 @@ let create doc =
         let cursor = Text.Cursor.next ~skip:(from - previous.to_) cursor in
         let text =
           if Text.Cursor.line_break cursor then line_break
-          else convert (Text.Cursor.value cursor)
+          else Text.Cursor.value cursor
         in
         cached := { from; to_ = from + Input.Text.length text; text };
         text
@@ -63,6 +62,6 @@ let create doc =
       if from >= previous.from && to_ <= previous.to_ then
         Input.Text.slice previous.text ~from:(from - previous.from)
           ~to_:(to_ - previous.from)
-      else convert (Text.slice_string doc ~from ~to_ ())
+      else Text.slice_string doc ~from ~to_ ()
   in
   Input.create ~length ~line_chunks:true ~chunk ~read

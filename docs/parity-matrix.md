@@ -218,25 +218,38 @@ direct upstream tests.
 
 ### Streamparser and language slices
 
-Native and Melange each pass eight supplemental Streamparser cases, five
-supplemental Language cases, and isolated portions of two upstream Language
-cases. Full upstream Language coverage remains at 0 of 13 cases.
+The language package exposes its State and Lezer integration through
+`Codemirror_ml_language`. Native and Melange execute the same fixtures.
 
 | Upstream source | OCaml correspondence | Native | Melange (Node) |
 | --- | --- | --- | --- |
 | `streamparser/src/stringstream.ts` | `codemirror-ml.streamparser` → `String_stream`. Its `Text` aliases the shared lossless `Utf16` type. Column counting stays here because the upstream stream counts UTF-16 units, including paired surrogates. | 8 supplemental cases pass | 8 supplemental cases pass |
 | `streamparser/src/index.ts` | The Dune package wrapper re-exports `String_stream` and `Stream_parser`. The latter holds the typed callback configuration extracted from the TypeScript entry point. | Built | Built |
 | `language/src/stream-parser.ts` | `codemirror-ml.language` → `Stream_parser` for the progress guard and `String_stream` re-export. | 1 supplemental case passes | 1 supplemental case passes |
-| `language/src/indent.ts` | `codemirror-ml.language` → `Indent` for priority-ordered unit validation, width and rendering. | 2 isolated case portions pass | 2 isolated case portions pass |
-| `language/src/language.ts` | `codemirror-ml.language` → `Language.Description` for language matching and load caching, and `Language.Data` for typed metadata contributions and base precedence. | 4 supplemental cases pass | 4 supplemental cases pass |
+| `language/src/indent.ts` | `Indent` implements State services, Lezer strategies, range edits and input transactions. Input rules use typed UTF-16 match predicates. | 2 upstream cases and supplemental tests pass | Same |
+| `language/src/fold.ts` | `Fold` uses State effects and persistent `Range_set` values for headless fold storage and lookup. View will project these ranges to decorations. | 2 upstream cases pass | Same |
+| `language/src/language.ts` | `Language` provides State facets, immutable tree snapshots, nested language data, descriptions, and the host-facing worker. `Parse_context` holds resumable parsing and fragments. `Doc_input` adapts persistent editor text. | Supplemental tests pass, including 2 adapted ParseContext cases | Same |
 
-The indentation tests carry the assertions from `test/test-syntax.ts` L44
-(“tracks indent units”) and L59 (“errors for bad indent units”). Their
-`EditorState` construction and facet wiring remain pending. See the
-[language case map](research/codemirror-language-test-mapping.md) for all 13
-full cases and the tree, transaction and view requirements for each.
-An additional local differential with the upstream `EditorState` verified
-332 indentation configurations and 10,336 rendered strings.
+| Upstream suite | OCaml tests in `test/upstream/language/` | Native | Melange (Node) |
+| --- | --- | ---: | ---: |
+| `test-fold.ts` | `test_fold_state.ml` | 2/2 | 2/2 |
+| `test-syntax.ts` | `test_indent_state.ml`, `test_language_state.ml` | 2/4 direct, 2 adapted | 2/4 direct, 2 adapted |
+| `test-stream-parser.ts` | StreamLanguage driver fixtures | Pending | Pending |
+
+The two ParseContext cases use Common parsers and a controllable clock to
+verify document parsing, budgeted progress and fragment reuse. Their exact
+`Script(VariableDeclaration(...))` tree assertions, JavaScript grammar
+fixture and wall-clock thresholds depend on Lezer LR, the parser generator
+and the generated JavaScript grammar. They are not counted as direct ports.
+The fold transactions and JSON assertions run without a view. The worker
+lifecycle, content attributes, fold placeholders, gutter interaction and
+line-block commands require the View host. See the
+[language case map](research/codemirror-language-test-mapping.md) for the
+individual case names and dependencies.
+
+Additional upstream differential runs verified 332 indentation
+configurations, 10,336 rendered strings and 40,000 DocInput chunk and read
+operations.
 
 `String_stream` takes positive integer tab sizes. Its regex and Unicode
 lowercase matcher callbacks require the corresponding host behavior for upstream
@@ -252,9 +265,9 @@ metadata and token-merging flag when building Lezer trees.
 `Language.Description` takes typed adapters for ECMAScript UTF-16 text
 operations and serialized async execution. The native and Melange tests use
 controllable async completions and verify first-match order, shared in-flight
-loads, cached success and retry after failure. `Language.Data` currently
-operates on already ordered contributions. EditorState facets and Lezer
-mounted-language queries will supply the contributions by position.
+loads, cached success and retry after failure. `Language.Data` uses generative
+State keys. EditorState facets and Lezer mounted-language queries supply
+ordered contributions by position.
 
 Run `dune build --force @streamparser-perf` to measure repeated-prefix substring
 search, repeated indentation queries and token slicing with advancing columns

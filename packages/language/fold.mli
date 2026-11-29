@@ -20,10 +20,14 @@ val fold_inside : Syntax_node.t -> range option
     error, extend the fold to the end of the parent. *)
 
 val foldable :
-  ?tree:Tree.t -> Editor_state.t -> line_start:int -> line_end:int -> range option
-(** Return the first service result or a syntax fold covering the line end.
-    The optional tree overrides the editor's potentially incomplete syntax
-    tree snapshot. *)
+  ?tree:Tree.t ->
+  Editor_state.t ->
+  line_start:int ->
+  line_end:int ->
+  range option
+(** Return the first service result or a syntax fold covering the line end. The
+    optional tree overrides the editor's potentially incomplete syntax tree
+    snapshot. *)
 
 val fold_effect : range State_effect.key
 (** Add a fold for a nonempty range in the transaction's resulting document. *)

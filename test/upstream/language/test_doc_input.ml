@@ -6,7 +6,7 @@ let check_document label lines =
   let doc = Text.of_lines (List.map Utf16.of_code_units lines) in
   let expected =
     let rec separate = function
-      | [] | [ _ ] as last -> last
+      | ([] | [ _ ]) as last -> last
       | line :: rest -> line :: [| 0x0a |] :: separate rest
     in
     separate lines
@@ -39,7 +39,9 @@ let check_document label lines =
   let read from to_ =
     let actual = Input.read input ~from ~to_ in
     let start = clip from in
-    check_slice start (max start (clip to_)) actual
+    check_slice start
+      (max start (clip to_))
+      actual
       (Printf.sprintf "wrong read from %d to %d" from to_)
   in
   read 0 length;
@@ -63,11 +65,23 @@ let check_document label lines =
   read (-3) (length + 9);
   read (length + 3) (length + 9)
 
+let check_shared_chunk () =
+  let doc = Text.of_lines [ Utf16.of_utf8 "let x = 42" ] in
+  let stored_line = (Text.line_at doc 0).text in
+  if Input.chunk (Doc_input.create doc) ~from:0 != stored_line then
+    failwith "contiguous DocInput chunk should share editor line storage"
+
 let () =
+  check_shared_chunk ();
   check_document "empty" [ [||] ];
   check_document "UTF-16 and structural breaks"
-    [ [||]; [| 0x61; 0xd83d; 0xde00; 0xd800; 0x0a; 0x62 |];
-      [||]; [| 0xdc00 |]; [||] ];
+    [
+      [||];
+      [| 0x61; 0xd83d; 0xde00; 0xd800; 0x0a; 0x62 |];
+      [||];
+      [| 0xdc00 |];
+      [||];
+    ];
   check_document "branched document"
     (List.init 1100 (fun i ->
          if i mod 11 = 0 then [||] else [| 0x61; i; 0x62 |]));

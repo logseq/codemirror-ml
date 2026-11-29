@@ -9,6 +9,7 @@ type service = Editor_state.t -> int -> int -> range option
 type node_folder = Syntax_node.t -> Editor_state.t -> range option
 
 let fold_service : (service, service list) Facet.t = Facet.define_list ()
+
 let fold_node_prop : (Node_prop.type_scope, node_folder) Node_prop.t =
   Node_prop.create ()
 
@@ -16,7 +17,8 @@ let fold_inside node =
   match (Syntax_node.first_child node, Syntax_node.last_child node) with
   | Some first, Some last when Syntax_node.to_ first < Syntax_node.from last ->
       let to_ =
-        if Node_type.is_error (Syntax_node.node_type last) then Syntax_node.to_ node
+        if Node_type.is_error (Syntax_node.node_type last) then
+          Syntax_node.to_ node
         else Syntax_node.from last
       in
       Some { from = Syntax_node.to_ first; to_ }
@@ -42,11 +44,16 @@ let syntax_folding state tree ~line_start ~line_end =
           else if Option.is_some found && from < line_start then found
           else
             let found =
-              match Node_type.prop (Syntax_node.node_type node) fold_node_prop with
-              | Some fold when to_ < length - 50 || complete || not (is_unfinished node) ->
-                  (match fold node state with
+              match
+                Node_type.prop (Syntax_node.node_type node) fold_node_prop
+              with
+              | Some fold
+                when to_ < length - 50 || complete || not (is_unfinished node)
+                -> (
+                  match fold node state with
                   | Some { from; to_ } as candidate
-                    when from >= line_start && from <= line_end && to_ > line_end ->
+                    when from >= line_start && from <= line_end
+                         && to_ > line_end ->
                       candidate
                   | _ -> found)
               | _ -> found
@@ -63,7 +70,9 @@ let foldable ?tree state ~line_start ~line_end =
   with
   | Some _ as result -> result
   | None ->
-      let tree = match tree with Some tree -> tree | None -> Language.syntax_tree state in
+      let tree =
+        match tree with Some tree -> tree | None -> Language.syntax_tree state
+      in
       syntax_folding state tree ~line_start ~line_end
 
 let map_range range changes =
@@ -101,7 +110,8 @@ let clear_touched_folds folded ~from ~to_ =
 let update_folded folded tr =
   let changes = Change_set.desc (Transaction.changes tr) in
   let folded =
-    if Transaction.is_user_event tr "delete" && not (Range_set.is_empty folded) then (
+    if Transaction.is_user_event tr "delete" && not (Range_set.is_empty folded)
+    then (
       let remaining = ref folded in
       Change_desc.iter_changed_ranges changes (fun from to_ _ _ ->
           remaining := clear_touched_folds !remaining ~from ~to_);
@@ -114,11 +124,13 @@ let update_folded folded tr =
       (fun ((folded, pending) as acc) state_effect ->
         match State_effect.get fold_effect state_effect with
         | Some ({ from; to_ } as range) ->
-            if exists_between folded ~from ~to_:from (fun a b -> a = from && b = to_)
+            if
+              exists_between folded ~from ~to_:from (fun a b ->
+                  a = from && b = to_)
             then acc
             else (folded, range :: pending)
-        | None ->
-            (match State_effect.get unfold_effect state_effect with
+        | None -> (
+            match State_effect.get unfold_effect state_effect with
             | Some { from; to_ } ->
                 let folded =
                   Range_set.update ~filter_from:from ~filter_to:to_
@@ -129,7 +141,9 @@ let update_folded folded tr =
             | None -> acc))
       (folded, []) (Transaction.effects tr)
   in
-  let folded = Range_set.update ~add:(List.rev_map stored_range pending) folded in
+  let folded =
+    Range_set.update ~add:(List.rev_map stored_range pending) folded
+  in
   match Transaction.selection tr with
   | None -> folded
   | Some selection ->
@@ -138,7 +152,8 @@ let update_folded folded tr =
 
 let to_json folded state =
   let positions = ref [] in
-  Range_set.between folded ~from:0 ~to_:(Text.length (Editor_state.doc state))
+  Range_set.between folded ~from:0
+    ~to_:(Text.length (Editor_state.doc state))
     (fun from to_ _ ->
       positions := Json.Int to_ :: Json.Int from :: !positions;
       true);
@@ -161,7 +176,9 @@ let from_json json _state =
         decode (stored_range { from; to_ } :: ranges) rest
     | _ -> invalid_json ()
   in
-  match json with Json.Array positions -> decode [] positions | _ -> invalid_json ()
+  match json with
+  | Json.Array positions -> decode [] positions
+  | _ -> invalid_json ()
 
 let fold_state =
   State_field.define
@@ -169,4 +186,5 @@ let fold_state =
     ~update:update_folded ~to_json ~from_json ()
 
 let folded_ranges state =
-  Option.value ~default:Range_set.empty (Editor_state.field_opt state fold_state)
+  Option.value ~default:Range_set.empty
+    (Editor_state.field_opt state fold_state)

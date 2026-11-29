@@ -7,7 +7,9 @@ module Fold = Codemirror_ml_language.Fold
 let doc = Change_set.String (Utf16.of_utf8 "1\n2\n3\n4\n5\n6\n7\n8\n")
 
 let create () =
-  Editor_state.create ~doc ~extensions:(State_field.extension Fold.fold_state) ()
+  Editor_state.create ~doc
+    ~extensions:(State_field.extension Fold.fold_state)
+    ()
 
 let apply state effects =
   Editor_state.update state [ Transaction.spec ~effects () ]
@@ -15,8 +17,8 @@ let apply state effects =
 
 let ranges state =
   let result = ref [] in
-  Range_set.between (Editor_state.field state Fold.fold_state) ~from:0
-    ~to_:100_000_000 (fun from to_ _ ->
+  Range_set.between (Editor_state.field state Fold.fold_state)
+    ~from:0 ~to_:100_000_000 (fun from to_ _ ->
       result := Printf.sprintf "%d-%d" from to_ :: !result;
       true);
   String.concat " " (List.rev !result)
@@ -49,7 +51,9 @@ let test_stores_fold_state_as_json () =
       ]
   in
   let fields = [ ("fold", State_field.Field Fold.fold_state) ] in
-  let state = Editor_state.from_json ~fields (Editor_state.to_json ~fields state) in
+  let state =
+    Editor_state.from_json ~fields (Editor_state.to_json ~fields state)
+  in
   expect "4-7 8-11" state
 
 let () =

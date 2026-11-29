@@ -1,6 +1,7 @@
 (** The incremental parser context from CodeMirror's [language.ts]. *)
 
 type t
+
 type readiness = ((unit, exn) result -> unit) -> unit
 (** A host readiness source. Report settlement once on the editor's event loop.
     Callbacks may also settle inline for already-resolved work. *)
@@ -11,7 +12,8 @@ val create :
   Codemirror_ml_state.Editor_state.t ->
   viewport:Lezer_common.Range.t ->
   t
-(** The optional clock supports deterministic budgets and host clock injection. *)
+(** The optional clock supports deterministic budgets and host clock injection.
+*)
 
 val state : t -> Codemirror_ml_state.Editor_state.t
 val tree : t -> Lezer_common.Tree.t
@@ -25,6 +27,7 @@ val work : ?upto:int -> t -> stop:(unit -> bool) -> bool
     parse can be resumed. *)
 
 val work_for : ?upto:int -> t -> timeout_ms:float -> bool
+
 val take_tree : t -> unit
 (** Finish the active partial parse at its current frontier and save the tree
     and open fragments. *)
@@ -53,8 +56,8 @@ val is_done : t -> int -> bool
     position. *)
 
 val current : unit -> t option
-(** The current context while invoking a parser, scoped to its editor domain.
-    A single context is owned by one editor event loop. *)
+(** The current context while invoking a parser, scoped to its editor domain. A
+    single context is owned by one editor event loop. *)
 
 val take_readiness : t -> readiness list
 (** Drain the pending nested-parser readiness sources for a host worker. *)

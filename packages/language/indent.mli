@@ -130,5 +130,5 @@ val indent_on_input_rule : (Text.t -> bool) Language.Data.key
     its match state across calls. *)
 
 val indent_on_input : unit -> Codemirror_ml_state.Extension.t
-(** Reindent lines with resulting selection heads after matching typed input
-    or completion. The rule is read from the original main head. *)
+(** Reindent lines with resulting selection heads after matching typed input or
+    completion. The rule is read from the original main head. *)
