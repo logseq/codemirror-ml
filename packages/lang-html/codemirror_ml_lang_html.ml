@@ -14,3 +14,5 @@ let html_completion_source_with ?extra_tags ?extra_global_attributes () =
   match (extra_tags, extra_global_attributes) with
   | None, None -> html_completion_source
   | _ -> Complete.source (Schema.create ?extra_tags ?extra_global_attributes ())
+
+let auto_close_tags_handler = Auto_close.handler

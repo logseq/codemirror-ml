@@ -54,3 +54,8 @@ the editor input handler and respects composition, read-only state,
 selections, void tags, and an already present `>`. The handler contributes
 the typed insertion transaction followed by the completion transaction
 with the upstream selection and user event.
+
+The handler is available as `auto_close_tags_handler`. Bind it to the
+HTML language and register it with `Editor_view.input_handler` once the
+canonical editor-input integration at `4c51839` is available to the
+language branch.

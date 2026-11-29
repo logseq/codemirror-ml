@@ -32,3 +32,13 @@ val html_completion_source_with :
   Codemirror_ml_autocomplete.Editor.source
 (** Create a completion source with additional tags or global attributes.
     Supplied entries replace existing entries with the same name. *)
+
+val auto_close_tags_handler :
+  Codemirror_ml_language.Language.t ->
+  Codemirror_ml_view.Editor_view.t ->
+  Codemirror_ml_view.Domchange.edit ->
+  default:(unit -> Codemirror_ml_state.Transaction.t) ->
+  bool
+(** Complete the typed HTML tag for the active language. When handled, dispatch
+    the default insertion followed by the completion transaction. This function
+    has the editor input-handler signature after binding a language. *)
