@@ -272,6 +272,17 @@ let splices_agree_with_full_rebuild () =
       )
   done
 
+let height_change_is_per_block () =
+  let oracle = from_lines [ 4; 4 ] in
+  let map, _ =
+    H.measure (plain oracle) ~oracle ~from:0 [ measure 14.; measure 14. ]
+  in
+  let updated, changed =
+    H.measure map ~oracle ~from:0 [ measure 14.0006; measure 14.0006 ]
+  in
+  check "aggregate growth does not count as an individual block change"
+    ((not changed) && equal (H.height updated) 28.0012)
+
 let cases =
   [
     ("UTF-16 document geometry adapter", adapter_uses_utf16_geometry);
@@ -279,6 +290,7 @@ let cases =
       preserves_sparse_runs_and_snapshots );
     ( "Repeated disjoint edits preserve nearby measurements",
       repeated_changes_preserve_measures_and_length );
+    ("Height-change threshold applies per block", height_change_is_per_block);
     ("Leading space and gap estimation", leading_space_and_gaps);
     ( "Wrapping metric refresh and inclusive enumeration",
       wrapping_force_and_iteration );

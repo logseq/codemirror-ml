@@ -488,8 +488,9 @@ workstream responsibilities.
 
 All 24 display-free cases in [`test/test-heightmap.ts`](https://code.haverbeke.berlin/codemirror/view/src/commit/139478818ccfd18b2625d3b6a7e5449087065225/test/test-heightmap.ts)
 have counterparts in [`test_height_map.ml`](../test/upstream/view/test_height_map.ml).
-All 24 cases (118 assertions) passed on native OCaml and on Melange with Node, along with eight
-supplemental invariants, via `dune runtest` and `dune build @melange-tests`.
+All 24 cases (118 assertions) passed on native OCaml and on Melange with Node,
+along with nine supplemental invariants, via `dune runtest` and
+`dune build @melange-tests`.
 The 369 upstream browser cases, block wrappers, view lifecycle, automatic
 height-relevant decoration diffing, renderer measurement and oracle refresh
 policy, and widget lifecycle remain outside this slice.
