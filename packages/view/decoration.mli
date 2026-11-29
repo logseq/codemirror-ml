@@ -95,6 +95,9 @@ val set : range list -> set
 (** Ranges are sorted by start offset and side. Equal starts preserve input
     order within each nonoverlapping layer. *)
 
+val point_ranges : set -> t Codemirror_ml_state.Range_set.t
+(** The persistent point projection used by viewport spans and height diffs. *)
+
 val iter_height_spans :
   set list ->
   from:int ->

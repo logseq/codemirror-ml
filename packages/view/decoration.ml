@@ -271,9 +271,51 @@ let compare_end a b =
 
 type chunk = { ranges : range array; end_pos : int }
 type layer = chunk array
-type set = layer list
+type set = {
+  layers : layer list;
+  projected : t Codemirror_ml_state.Range_set.t option Atomic.t;
+}
 
-let none = []
+let none =
+  { layers = []; projected = Atomic.make (Some Codemirror_ml_state.Range_set.empty) }
+
+let point_kind = Codemirror_ml_state.Range_value.create_kind ~equal
+
+let build_point_ranges layers =
+  let open Codemirror_ml_state in
+  let project layer =
+    let builder = Range_set.Builder.create () in
+    Array.iter
+      (fun (chunk : chunk) ->
+        Array.iter
+          (fun (range : range) ->
+            let value = range.value in
+            if is_point value then (
+              let mode : Change_desc.map_mode =
+                match map_mode value with
+                | Track_del -> Track_del
+                | Track_before -> Track_before
+                | Track_after -> Track_after
+              in
+              let value =
+                Range_value.create ~kind:point_kind ~start_side:value.start_side
+                  ~end_side:value.end_side ~map_mode:mode ~point:true value
+              in
+              Range_set.Builder.add builder ~from:range.from ~to_:range.to_ value))
+          chunk.ranges)
+      layer;
+    Range_set.Builder.finish builder
+  in
+  Range_set.join (List.map project layers)
+
+let rec point_ranges set =
+  match Atomic.get set.projected with
+  | Some projected -> projected
+  | None ->
+      let projected = build_point_ranges set.layers in
+      if Atomic.compare_and_set set.projected None (Some projected) then projected
+      else point_ranges set
+
 let chunk_size = 250
 
 type layer_builder = {
@@ -396,7 +438,9 @@ let set ranges =
         if Array.length layer > 0 then layers := layer :: !layers
     | None -> assert false
   done;
-  !layers
+  match !layers with
+  | [] -> none
+  | layers -> { layers; projected = Atomic.make None }
 
 type layer_cursor = {
   chunks : chunk array;
@@ -578,7 +622,7 @@ let advance = function
 let start_cursor sets from =
   let rec collect rank reversed = function
     | [] -> List.rev reversed
-    | layers :: rest ->
+    | { layers; _ } :: rest ->
         let reversed =
           List.fold_left
             (fun acc chunks ->
