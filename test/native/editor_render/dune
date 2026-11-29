@@ -1,0 +1,9 @@
+(test
+ (name test_editor_render)
+ (package codemirror-ml)
+ (modes native)
+ (libraries codemirror-ml.native codemirror-ml.state codemirror-ml.view))
+
+(alias
+ (name native-tests)
+ (deps (alias runtest)))
