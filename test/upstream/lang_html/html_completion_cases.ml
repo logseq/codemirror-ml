@@ -8,60 +8,28 @@ open Lezer_common
 module Domchange = Codemirror_ml_view.Domchange
 module Editor_view = Codemirror_ml_view.Editor_view
 module Language = Codemirror_ml_language.Language
+module Node = Syntax_node
 
 let text = Utf16.of_utf8
 let as_string codes = Utf16.to_utf8 (Utf16.of_code_units codes)
 
-let fixture_language =
-  let data_facet = Language.define_language_facet () in
-  let rec make_tree top (Reference_trees.N (id, name, from, to_, children)) =
-    let props =
-      if top then
-        [
-          Node_type.Binding
-            (Node_prop.bind Language.language_data_prop data_facet);
-        ]
-      else []
-    in
-    let term = Node_type.define ~name ~top ~error:(id = 0) ~props id in
-    let children =
-      List.map
-        (fun (Reference_trees.N (_, _, start, _, _) as child) ->
-          (start - from, Tree.Node (make_tree false child)))
-        children
-      |> Array.of_list
-    in
-    Tree.make term children ~length:(to_ - from)
-  in
-  let parser =
-    Parser.create (fun input _fragments _ranges ->
-        let doc =
-          Input.read input ~from:0 ~to_:(Input.length input) |> Utf16.to_utf8
+let create_state ?(support = html ()) ?source doc pos =
+  let completion =
+    match source with
+    | None -> Extension.empty
+    | Some source ->
+        let data =
+          Language.Data.set Editor.language_data source Language.Data.empty
         in
-        let snapshot =
-          match List.assoc_opt doc Reference_trees.snapshots with
-          | Some snapshot -> snapshot
-          | None -> failwith ("missing pinned HTML fixture: " ^ doc)
-        in
-        let tree = make_tree true snapshot in
-        Partial_parse.create
-          ~advance:(fun () -> Partial_parse.Done tree)
-          ~parsed_pos:(fun () -> Tree.length tree)
-          ~stop_at:(fun _ -> ()))
-  in
-  Language.create ~name:"html" data_facet parser
-
-let create_state ?(source = html_completion_source) doc pos =
-  let data =
-    Language.Data.set Editor.language_data source Language.Data.empty
+        Facet.of_ (Language.data (Language.Support.language support)) data
   in
   Editor_state.create ~doc:(Change_set.String doc)
     ~selection:(Editor_selection.single pos)
     ~extensions:
       (Extension.group
          [
-           Language.extension fixture_language;
-           Facet.of_ (Language.data fixture_language) data;
+           completion;
+           Language.Support.extension support;
            Facet.of_ Language.parse_clock (fun () -> 0.);
          ])
     ()
@@ -331,23 +299,17 @@ let html_auto_close_cases =
             let edit =
               { Domchange.replaced = { from_ = pos; to_ = pos }; inserted }
             in
-            let base =
-              Editor_state.update state
-                [
-                  Editor_state.replace_selection state
-                    (Change_set.Text inserted);
-                ]
-            in
             let handled =
-              auto_close_tags_handler fixture_language view edit
-                ~default:(fun () -> base)
+              Editor_view.apply_input_edit view
+                ~new_main:(Some (Selection_range.cursor (pos + 1)))
+                ~composition_span_after:None edit
             in
             (match (expected, !dispatched) with
             | Some (output, cursor), [ first; completion ] ->
-                assert handled;
-                assert (first == base);
+                assert (handled = Editor_view.Handled);
+                assert (Transaction.start_state first == state);
                 assert (
-                  Transaction.start_state completion == Transaction.state base);
+                  Transaction.start_state completion == Transaction.state first);
                 assert (Transaction.is_user_event completion "input.complete");
                 assert (Transaction.scroll_into_view completion);
                 let state = Editor_view.state view in
@@ -357,9 +319,10 @@ let html_auto_close_cases =
                   Selection_range.head
                     (Editor_selection.main (Editor_state.selection state))
                   = cursor)
-            | None, [] ->
-                assert (not handled);
-                assert (Editor_view.state view == state)
+            | None, [ first ] ->
+                assert (handled = Editor_view.Applied);
+                assert (Transaction.start_state first == state);
+                assert (not (Transaction.is_user_event first "input.complete"))
             | _ -> failwith ("unexpected HTML auto-close dispatch for " ^ marked));
             assert (Editor_view.destroy view = Ok ()))
           [
@@ -369,6 +332,79 @@ let html_auto_close_cases =
             ("<div><div|</div>", ">", Some ("<div><div></div></div>", 10));
             ("<em|</em>", ">", None);
             ("<br|", ">", None);
+            ("<script>let a=1|</script>", ">", None);
+          ] );
+  ]
+
+let html_parser_cases =
+  [
+    ( "HTML production trees match pinned node types and UTF-16 spans",
+      fun () ->
+        let rec snapshot node =
+          let rec children = function
+            | None -> []
+            | Some node -> snapshot node :: children (Node.next_sibling node)
+          in
+          Reference_trees.N
+            ( Node_type.id (Node.node_type node),
+              Node.name node,
+              Node.from node,
+              Node.to_ node,
+              children (Node.first_child node) )
+        in
+        List.iter
+          (fun (doc, expected) ->
+            let tree = Language.syntax_tree (create_state (text doc) 0) in
+            if snapshot (Tree.top_node tree) <> expected then
+              failwith
+                (Printf.sprintf "tree for %S: %s" doc (Tree.to_string tree)))
+          Reference_trees.snapshots );
+    ( "HTML mounts typed script, CSS and attribute parsers at reference ranges",
+      fun () ->
+        let check support doc expected =
+          let tree =
+            Language.syntax_tree (create_state ~support (text doc) 0)
+          in
+          let rec contains node ((name, from, to_) as expected) =
+            Node.name node = name
+            && Node.from node = from
+            && Node.to_ node = to_
+            || Option.exists
+                 (fun parent -> contains parent expected)
+                 (Node.parent node)
+          in
+          List.iter
+            (fun (pos, ((name, _, _) as expected)) ->
+              if not (contains (Tree.resolve_inner tree pos) expected) then
+                failwith
+                  (Printf.sprintf "missing %s at %d: %s" name pos
+                     (Tree.to_string tree)))
+            expected
+        in
+        let bundle = configure_html () in
+        let support = configured_support bundle in
+        assert (
+          Language.Support.language support
+          == Language.Lr_language.language (configured_lr_language bundle));
+        check support
+          "💡<script type=\"text/typescript\">let x: number = \
+           1</script><style>.a { color: red }</style><div style=\"color: red\" \
+           onclick=\"go()\">x</div>"
+          [
+            (40, ("TypeAnnotation", 38, 46));
+            (72, ("StyleSheet", 66, 83));
+            (104, ("Styles", 103, 113));
+            (125, ("Script", 124, 128));
+          ];
+        check support
+          "<script type=\"text/jsx\"><A/></script><script \
+           type=\"text/typescript-jsx\"><A x={1 as number}/></script><script \
+           type=\"application/ld+json\">{\"x\":1}</script><script \
+           type=\"text/plain\">x</script>"
+          [
+            (25, ("JSXElement", 24, 28));
+            (85, ("TypeName", 83, 89));
+            (140, ("SingleExpression", 136, 143));
           ] );
   ]
 
@@ -376,8 +412,10 @@ let () =
   run html_completion_cases;
   run supplemental_completion_cases;
   run html_auto_close_cases;
+  run html_parser_cases;
   Printf.printf
     "HTML language: %d completion registrations and %d supplemental cases passed\n"
     (List.length html_completion_cases)
     (List.length supplemental_completion_cases
-    + List.length html_auto_close_cases)
+    + List.length html_auto_close_cases
+    + List.length html_parser_cases)

@@ -168,13 +168,16 @@ let complete_attr_name doc schema tree ~from ~to_ =
        (candidate ~kind:kind_property)
        (Schema.attribute_names schema tag))
 
-(* The whitespace and punctuation excluded by the upstream unquoted-value
-   predicate. JavaScript's \s includes BOM and excludes NEL. *)
+(* JavaScript's \s includes BOM and excludes NEL. *)
+let is_space = function
+  | 0x09 | 0x0a | 0x0b | 0x0c | 0x0d | 0x20 | 0xa0 | 0x1680 | 0x2028 | 0x2029
+  | 0x202f | 0x205f | 0x3000 | 0xfeff ->
+      true
+  | c -> c >= 0x2000 && c <= 0x200a
+
 let is_unquoted_value = function
-  | 0x09 | 0x0a | 0x0b | 0x0c | 0x0d | 0x20 | 0x22 | 0x27 | 0x3c | 0x3d | 0x3e
-  | 0xa0 | 0x1680 | 0x2028 | 0x2029 | 0x202f | 0x205f | 0x3000 | 0xfeff ->
-      false
-  | c -> c < 0x2000 || c > 0x200a
+  | 0x22 | 0x27 | 0x3c | 0x3d | 0x3e -> false
+  | c -> not (is_space c)
 
 let double_quote = Utf16.of_utf8 "\""
 let single_quote = Utf16.of_utf8 "'"
