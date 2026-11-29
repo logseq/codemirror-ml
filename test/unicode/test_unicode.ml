@@ -302,6 +302,24 @@ let casing () =
       (0xd800, 0xd800);
     ]
 
+let uppercase () =
+  List.iter
+    (fun (source, expected) ->
+      check "ECMAScript uppercase" true
+        (Utf16.equal expected (Case.to_uppercase source)))
+    [
+      (Utf16.empty, Utf16.empty);
+      (utf8 "UpperCase 123!", utf8 "UPPERCASE 123!");
+      (utf8 "Straße ẞ ﬃ", utf8 "STRASSE ẞ FFI");
+      (utf8 "iıİi\u{0307}", utf8 "IIİI\u{0307}");
+      (utf8 "ΐ\u{0345}σς", utf8 "Ι\u{0308}\u{0301}ΙΣΣ");
+      (utf8 "\u{10428}\u{16ebb}", utf8 "\u{10400}\u{16ea0}");
+      ( units [ 0x61; 0xd801; 0x62; 0xdc28; 0xd801; 0xdc28; 0xdc00 ],
+        units [ 0x41; 0xd801; 0x42; 0xdc28; 0xd801; 0xdc00; 0xdc00 ] );
+      ( Utf16.sub (units [ 0xd801; 0xdc28; 0x61; 0xd801; 0xdc28 ]) 1 3,
+        units [ 0xdc28; 0x41; 0xd801 ] );
+    ]
+
 let () =
   run "UTF-16 packed sequence" packed_sequence;
   run "UTF-8 round-trip" utf8_round_trip;
@@ -321,4 +339,5 @@ let () =
   run "extender table" extender_table;
   run "columns" columns;
   run "Unicode 17 normalization" normalization;
-  run "ECMAScript lowercase and Unicode simple folding" casing
+  run "ECMAScript lowercase and Unicode simple folding" casing;
+  run "ECMAScript uppercase" uppercase

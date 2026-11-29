@@ -8,6 +8,8 @@ val event_key : string -> Input.event View.View_event.key
 
 val bind :
   ?editor_node:'node ->
+  ?keyboard_platform:View.Keymap.platform ->
+  ?compare_text:(int array -> int array -> int) ->
   ?measure_blocks:(View.View_host.range -> View.Heightmap.measurement list) ->
   ?scroll_into_view:
     (View.Scroll_target.t -> [ `Unavailable | `Unchanged | `Scrolled ]) ->
@@ -24,6 +26,8 @@ val bind_retained :
   ?native_text_input:bool ->
   ?after_render:
     (View.View_host.render -> 'node Editor_render.Mounted.t list -> unit) ->
+  ?keyboard_platform:View.Keymap.platform ->
+  ?compare_text:(int array -> int array -> int) ->
   ('custom, 'node) Host.t ->
   View.View_host.t * (View.Editor_view.t -> unit)
 (** Bind the host's content root to the retained document renderer.

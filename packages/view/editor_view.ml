@@ -52,6 +52,7 @@ type t = {
   mutable event_names : string list;
   mutable current_panels : Panel_ui.t list;
   mutable current_styles : Style_mod.t list;
+  mutable has_overlays : bool;
 }
 
 type view = t
@@ -164,10 +165,23 @@ let line_wrapping =
 let plugin_sources : (t View_plugin.source, _) Facet.t =
   Facet.define ~combine:View_plugin.unique ~compare:View_plugin.same_sources ()
 
+let overlays : (t -> Overlay.t list, _) Facet.t = Facet.define_list ()
+let now_ms t = t.host.now_ms ()
+let overlay_rect t = t.host.overlay_rect
+let compare_text t = t.host.compare_text
+let set_timeout t ~delay_ms callback =
+  t.host.set_timeout ~delay_ms (fun () -> if not t.destroyed then callback ())
+let defer t callback =
+  t.host.defer (fun () -> if not t.destroyed then callback ())
+
 let report t context exn =
   match Editor_state.facet t.state exception_sink with
   | [] -> t.report_exception context exn
   | sink :: _ -> sink exn
+
+let log_exception = report
+let has_overlay_focus t = not t.destroyed && t.host.has_overlay_focus ()
+let keyboard_platform t = t.host.keymap_platform
 
 module Plugin = struct
   type ('arg, 'value) t = {
@@ -348,6 +362,20 @@ let map_bidi_cache t changes =
             })
       t.bidi_cache
 
+let render_overlays t =
+  let sources = Editor_state.facet t.state overlays in
+  if sources = [] && not t.has_overlays then false
+  else
+    let next =
+      List.concat_map (fun source ->
+          try source t with exn ->
+            report t "overlay source" exn;
+            [])
+        sources
+    in
+    t.has_overlays <- next <> [];
+    t.host.render_overlays next
+
 let render t ~changes =
   let sources = Editor_state.facet t.state decorations in
   let outer = Editor_state.facet t.state outer_decorations in
@@ -363,7 +391,7 @@ let render t ~changes =
       in
       Some (fun rank -> rank >= Array.length authority || authority.(rank))
   in
-  t.host.render
+  let drawn = t.host.render
     {
       state = t.state;
       changes;
@@ -381,6 +409,8 @@ let render t ~changes =
       allow_block;
       gap_rect = View_layout.gap_rect t.layout (Editor_state.doc t.state);
     }
+  in
+  render_overlays t || drawn
 
 let update_attributes t =
   let attrs facet base =
@@ -660,7 +690,9 @@ and measure t =
       let scrolled =
         with_phase t Updating (fun () ->
             let redrawn =
-              if View_update.is_empty update then false
+              if View_update.is_empty update then (
+                ignore (render_overlays t);
+                false)
               else (
                 update_plugins t (Some update);
                 ignore (update_attributes t);
@@ -774,6 +806,7 @@ let create ?state ?doc ?selection ?extensions ?scroll_to ?dispatch_transactions
       event_names = [];
       current_panels = [];
       current_styles = [];
+      has_overlays = false;
     }
   in
   with_phase t Updating (fun () ->
@@ -817,23 +850,6 @@ let focus t =
   if not t.destroyed then (
     t.host.focus ();
     t.host.defer (fun () -> sync_focus t))
-
-let handle_event t event =
-  let handle () =
-    if not t.destroyed then
-      let observe () =
-        match View_event.name event with
-        | "focus" ->
-            t.last_focus_time <- Some (t.host.now_ms ());
-            t.host.defer (fun () -> sync_focus t)
-        | "blur" -> t.host.defer (fun () -> sync_focus t)
-        | "scroll" -> schedule t
-        | _ -> ()
-      in
-      View_plugin.handle_event t.plugins ~report:(report t) ~observe t event
-  in
-  if t.phase = Idle then handle () else t.host.defer handle;
-  View_event.default_prevented event
 
 let tab_focus_mode t =
   match t.tab_mode with
@@ -889,6 +905,33 @@ let handle_keydown t (event : Keymap.event) =
     if name = "Escape" && not result.prevent_default then
       set_tab_focus_mode t (`For_ms 2_000.);
     result)
+
+let handle_event t event =
+  let handle () =
+    if not t.destroyed then (
+      let observe () =
+        match View_event.name event with
+        | "focus" ->
+            t.last_focus_time <- Some (t.host.now_ms ());
+            t.host.defer (fun () -> sync_focus t)
+        | "blur" -> t.host.defer (fun () -> sync_focus t)
+        | "scroll" -> schedule t
+        | _ -> ()
+      in
+      View_plugin.handle_event t.plugins ~report:(report t) ~observe t event;
+      if
+        not (View_event.default_prevented event)
+        && not (View_event.propagation_stopped event)
+      then
+        Option.iter
+          (fun key ->
+            let result = handle_keydown t key in
+            if result.prevent_default then View_event.prevent_default event;
+            if result.stop_propagation then View_event.stop_propagation event)
+          (View_event.get View_event.keyboard event))
+  in
+  if t.phase = Idle then handle () else t.host.defer handle;
+  View_event.default_prevented event
 
 let read_measured t =
   match t.phase with

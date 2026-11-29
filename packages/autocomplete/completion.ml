@@ -168,3 +168,189 @@ let insert_completion_text ~slice ~to_text ~change_by_range ~main text ~from ~to
         { edit = Some { from = at; to_; insert }; selection = { anchor = cursor; head = cursor } })
   in
   { changes; scroll_into_view = true; user_event = "input.complete" }
+
+module Editor = Codemirror_ml_state
+module View = Codemirror_ml_view
+module Regexp = Codemirror_regexp
+
+type editor_completion = (View.Editor_view.t, View.Overlay.node) t
+type editor_context = (Editor.Editor_state.t, View.Editor_view.t) context
+
+type editor_result =
+  ( Editor.Editor_state.t,
+    View.Editor_view.t,
+    View.Overlay.node,
+    Editor.Change_desc.t )
+  source_result
+
+type producer = editor_context -> editor_result option answer
+type editor_source = { id : int; run : producer }
+
+let source_counter = Atomic.make 0
+let source run = { id = Atomic.fetch_and_add source_counter 1; run }
+let source_id source = source.id
+let run_source source = source.run
+
+let language_data : editor_source Editor.Editor_state.Language_data.key =
+  Editor.Typed_key.create ()
+
+let picked_completion : editor_completion Editor.Annotation.key =
+  Editor.Annotation.define ()
+
+let start_effect : activation Editor.State_effect.key =
+  Editor.State_effect.define ()
+
+let close_effect : unit Editor.State_effect.key = Editor.State_effect.define ()
+
+let cursor state =
+  Editor.Editor_state.selection state
+  |> Editor.Editor_selection.main |> Editor.Selection_range.from
+
+let slice state ~from ~to_ =
+  Editor.Editor_state.slice_doc state ~from ~to_ ()
+  |> Editor.Utf16.to_code_units
+
+let line_start state pos =
+  (Editor.Text.line_bounds_at (Editor.Editor_state.doc state) pos).from
+
+let complete_from_editor_list options =
+  source (complete_from_list ~slice ~line_start options)
+
+type matched_text = { from : int; to_ : int; text : text }
+
+let anchored ~both ?flags pattern =
+  let n = Array.length pattern in
+  let add_start = both && (n = 0 || pattern.(0) <> Char.code '^') in
+  let add_end = n = 0 || pattern.(n - 1) <> Char.code '$' in
+  let chars s = Array.init (String.length s) (fun i -> Char.code s.[i]) in
+  let pattern =
+    if not (add_start || add_end) then pattern
+    else
+      Array.concat
+        [
+          chars (if add_start then "^(?:" else "(?:");
+          pattern;
+          chars (if add_end then ")$" else ")");
+        ]
+  in
+  Regexp.compile ?flags (Regexp.Utf16.of_code_units pattern)
+
+type before_pattern = Regexp.t
+
+let compile_match_before ?flags pattern = anchored ~both:false ?flags pattern
+
+let match_before pattern context =
+  let start = max (line_start context.state context.pos) (context.pos - 250) in
+  let text = slice context.state ~from:start ~to_:context.pos in
+  match Regexp.exec pattern (Regexp.Utf16.of_code_units text) with
+  | None, _ -> None
+  | Some m, _ ->
+      let offset = (Regexp.span m).start in
+      Some
+        {
+          from = start + offset;
+          to_ = context.pos;
+          text = Array.sub text offset (Array.length text - offset);
+        }
+
+let compile_valid_for ?flags pattern =
+  let length = Array.length pattern in
+  let reuse_index =
+    length > 0
+    && pattern.(0) = Char.code '^'
+    && pattern.(length - 1) = Char.code '$'
+  in
+  Result.map
+    (fun expression ->
+      let last_index = ref 0 in
+      fun text ~from:_ ~to_:_ _state ->
+        let matched, next =
+          Regexp.exec ~last_index:!last_index expression
+            (Regexp.Utf16.of_code_units text)
+        in
+        if reuse_index then last_index := next;
+        Option.is_some matched)
+    (anchored ~both:true ?flags pattern)
+
+type token = { extent : matched_text; node_type : Lezer_common.Node_type.t }
+
+let syntax_node context =
+  let tree = Codemirror_ml_language.Language.syntax_tree context.state in
+  Lezer_common.Tree.resolve_inner ~side:Left tree context.pos
+
+let token_before names context =
+  let module Node = Lezer_common.Tree.Syntax_node in
+  let rec find node =
+    if List.mem (Node.name node) names then
+      let from = Node.from node in
+      let to_ = context.pos in
+      Some
+        {
+          extent = { from; to_; text = slice context.state ~from ~to_ };
+          node_type = Node.node_type node;
+        }
+    else Option.bind (Node.parent node) find
+  in
+  find (syntax_node context)
+
+let gate ~when_inside names producer =
+  let module Node = Lezer_common.Tree.Syntax_node in
+  source (fun context ->
+      let rec inside node =
+        List.mem (Node.name node) names
+        || (not (Lezer_common.Node_type.is_top (Node.node_type node)))
+           && Option.fold ~none:false ~some:inside (Node.parent node)
+      in
+      if inside (syntax_node context) = when_inside then producer.run context
+      else Immediate None)
+
+let if_in = gate ~when_inside:true
+let if_not_in = gate ~when_inside:false
+
+let insert_editor_text ?picked state text ~from ~to_ =
+  let open Editor in
+  let main = Editor_selection.main (Editor_state.selection state) in
+  let main_from = Selection_range.from main in
+  let from_offset = from - main_from and to_offset = to_ - main_from in
+  let prefix ~from ~to_ = Editor_state.slice_doc state ~from ~to_ () in
+  let main_prefix = lazy (prefix ~from ~to_) in
+  let inserted = Editor_state.to_text state (Utf16.of_code_units text) in
+  let change =
+    Editor_state.change_by_range state (fun range ->
+        let range_from = Selection_range.from range in
+        let start = range_from + from_offset
+        and stop = range_from + to_offset in
+        if
+          range != main && from <> to_
+          && not
+               (Utf16.equal
+                  (prefix ~from:start ~to_:stop)
+                  (Lazy.force main_prefix))
+        then { range; changes = None; effects = [] }
+        else
+          let stop =
+            if to_ = main_from then Selection_range.to_ range else stop
+          in
+          {
+            range = Selection_range.cursor (start + Text.length inserted);
+            changes =
+              Some
+                (Change_set.Edit
+                   {
+                     from = start;
+                     to_ = Some stop;
+                     insert = Some (Change_set.Text inserted);
+                   });
+            effects = [];
+          })
+  in
+  let annotations =
+    match picked with
+    | None -> []
+    | Some item -> [ Annotation.of_ picked_completion item ]
+  in
+  [
+    change;
+    Transaction.spec ~annotations ~scroll_into_view:true
+      ~user_event:"input.complete" ();
+  ]

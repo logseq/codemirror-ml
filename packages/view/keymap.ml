@@ -30,6 +30,19 @@ let key_of_name = function
 
 let key_name = function Space -> " " | Character name | Named name -> name
 
+let key_of_utf16 value =
+  let module U = Codemirror_ml_state.Utf16 in
+  match U.to_utf8_result value with
+  | Ok name -> key_of_name name
+  | Error _ when U.length value = 1 ->
+      let unit = U.get value 0 in
+      Character
+        (String.init 3 (function
+           | 0 -> Char.chr 0xed
+           | 1 -> Char.chr (0x80 lor ((unit lsr 6) land 0x3f))
+           | _ -> Char.chr (0x80 lor (unit land 0x3f))))
+  | Error _ -> Named "Unidentified"
+
 type stroke = key * modifier list
 type shortcut = stroke * stroke list
 

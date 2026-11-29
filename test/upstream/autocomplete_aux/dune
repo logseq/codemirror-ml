@@ -1,0 +1,31 @@
+(test
+ (name editor_cases)
+ (package codemirror-ml)
+ (modes native)
+ (libraries
+  codemirror-ml.autocomplete
+  codemirror-ml.state
+  codemirror-ml.view
+  codemirror-ml.language
+  codemirror-ml.regexp.native
+  codemirror-ml.lezer_common))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (module_systems commonjs)
+ (libraries
+  codemirror-ml.autocomplete
+  codemirror-ml.state
+  codemirror-ml.view
+  codemirror-ml.language
+  codemirror-ml.regexp.melange
+  codemirror-ml.lezer_common
+  codemirror-ml.language_clock_melange
+  codemirror-ml.weak_identity_map_melange))
+
+(rule
+ (alias melange-tests)
+ (deps
+  (alias melange-compile))
+ (action (run node %{dep:output/test/upstream/autocomplete_aux/editor_cases.js})))

@@ -48,6 +48,7 @@ let mapping index values code emit =
 
 let decompose = mapping Ucd_data.nfkd_index Ucd_data.nfkd_values
 let lowercase = mapping Ucd_data.lowercase_index Ucd_data.lowercase_values
+let uppercase = mapping Ucd_data.uppercase_index Ucd_data.uppercase_values
 
 let simple_fold code =
   let offset = find Ucd_data.simple_fold ~stride:6 code key_after in

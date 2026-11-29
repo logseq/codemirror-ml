@@ -63,6 +63,7 @@ let transform line =
         [
           to_hex (Normalize.nfkd text);
           to_hex (Case.to_lowercase text);
+          to_hex (Case.to_uppercase text);
           Option.fold ~none:"" ~some:(Printf.sprintf "%x") folded;
         ]
   | "G" -> navigation text

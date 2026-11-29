@@ -81,23 +81,33 @@ let create ?widgets host =
         (fun ~block widget ->
           if virtual_gap widget then make Surface.Element
           else
-            make
-              (from_custom (Option.bind widgets (fun w -> w.mount ~block widget))));
+            match Decoration.Widget.attributes widget with
+            | None -> make (from_custom (Option.bind widgets (fun w -> w.mount ~block widget)))
+            | Some attrs ->
+                let handle = make Surface.Element in
+                surface.set_attributes handle.node attrs;
+                handle);
       update_widget =
         (fun handle ~previous widget ->
           if virtual_gap previous then virtual_gap widget
           else if virtual_gap widget then false
           else
-            match
-              Option.bind widgets (fun w -> w.update handle.node ~previous widget)
-            with
-            | None -> false
-            | Some custom ->
-                surface.update handle.node (Surface.Custom custom);
-                true);
+            match Decoration.Widget.attributes previous, Decoration.Widget.attributes widget with
+            | Some _, Some attrs ->
+                surface.set_attributes handle.node attrs;
+                true
+            | Some _, None | None, Some _ -> false
+            | None, None ->
+                (match Option.bind widgets (fun w -> w.update handle.node ~previous widget) with
+                | None -> false
+                | Some custom ->
+                    surface.update handle.node (Surface.Custom custom);
+                    true));
       destroy_widget =
         (fun handle widget ->
-          if not (virtual_gap widget) then
+          if not (virtual_gap widget)
+             && Option.is_none (Decoration.Widget.attributes widget)
+          then
             Option.iter (fun w -> w.destroy handle.node widget) widgets);
     }
   in

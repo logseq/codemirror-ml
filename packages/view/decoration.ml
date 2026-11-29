@@ -12,9 +12,10 @@ module Widget = struct
     payload : payload option;
     equal_payload : payload -> bool;
     accepts_payload : payload -> bool;
+    attributes : View_attributes.t option;
   }
 
-  let make ?(estimated_height = -1.) ?(line_breaks = 0) payload equal_payload
+  let make ?(estimated_height = -1.) ?(line_breaks = 0) ?attributes payload equal_payload
       accepts_payload =
     {
       identity = ref ();
@@ -23,6 +24,7 @@ module Widget = struct
       payload;
       equal_payload;
       accepts_payload;
+      attributes;
     }
 
   let create ?estimated_height ?line_breaks () =
@@ -30,6 +32,7 @@ module Widget = struct
 
   let estimated_height t = t.estimated_height
   let line_breaks t = t.line_breaks
+  let attributes t = t.attributes
 
   let same_family a b =
     a.identity == b.identity
@@ -55,8 +58,8 @@ module Widget = struct
   struct
     type payload += Content of Content.t
 
-    let create ?estimated_height ?line_breaks content =
-      make ?estimated_height ?line_breaks (Some (Content content))
+    let create ?estimated_height ?line_breaks ?attributes content =
+      make ?estimated_height ?line_breaks ?attributes (Some (Content content))
         (function Content other -> Content.equal content other | _ -> false)
         (function Content _ -> true | _ -> false)
 

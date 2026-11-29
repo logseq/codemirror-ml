@@ -68,6 +68,7 @@ val focus_change_effect :
 
 val editor_attributes : (attributes, attributes list) State.Facet.t
 val content_attributes : (attributes, attributes list) State.Facet.t
+val overlays : (t -> Overlay.t list, (t -> Overlay.t list) list) State.Facet.t
 val decorations : (decoration_source, decoration_source list) State.Facet.t
 
 val outer_decorations :
@@ -146,6 +147,14 @@ val dispatch_specs :
 val set_state : t -> State.Editor_state.t -> (unit, update_error) result
 val destroy : t -> (unit, update_error) result
 val destroyed : t -> bool
+val now_ms : t -> float
+val overlay_rect : t -> id:string -> View_host.rect option
+val compare_text : t -> (int array -> int array -> int) option
+val log_exception : t -> string -> exn -> unit
+val has_overlay_focus : t -> bool
+val keyboard_platform : t -> Keymap.platform
+val set_timeout : t -> delay_ms:float -> (unit -> unit) -> (unit -> unit)
+val defer : t -> (unit -> unit) -> unit
 val viewport : t -> View_host.range
 val visible_ranges : t -> View_host.range list
 val render_ranges : t -> View_host.range list

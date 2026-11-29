@@ -1,0 +1,266 @@
+{
+  "schema_version": 1,
+  "upstream": {
+    "package": "autocomplete",
+    "commit": "5e4c57ab8d0bfd0a8428c6c129741f4a47faa8fc",
+    "path": "test/webtest-autocomplete.ts",
+    "registration": {
+      "id": "cm6:44c7d7225b779c39214b125ffd675270dc6570f1bfabf8fb52a22eefd08405a1",
+      "line": 133,
+      "title": "autocomplete works"
+    }
+  },
+  "fixtures": {
+    "editor_view": {
+      "file": "test/upstream/autocomplete/test_completion.ml",
+      "binding": "Editor_cases.scenarios",
+      "key": "upstream_line"
+    },
+    "snippet_core": {
+      "file": "test/upstream/autocomplete/test_snippet.ml",
+      "binding": "upstream_zero_stop"
+    },
+    "browser_dom": {
+      "file": "test/melange/autocomplete_lint/browser_editor.ml",
+      "binding": "pinned_dom"
+    }
+  },
+  "adapted_targets": [
+    "native",
+    "melange-node",
+    "melange-browser"
+  ],
+  "scenarios": [
+    {
+      "title": "prefers by-word matches",
+      "line": 138,
+      "status": "adapted",
+      "fixture": "editor_view"
+    },
+    {
+      "title": "can merge multiple sources",
+      "line": 140,
+      "status": "adapted",
+      "fixture": "editor_view"
+    },
+    {
+      "title": "only shows prefix matches for single-letter queries",
+      "line": 142,
+      "status": "adapted",
+      "fixture": "editor_view"
+    },
+    {
+      "title": "doesn't allow split matches for two-letter queries",
+      "line": 144,
+      "status": "adapted",
+      "fixture": "editor_view"
+    },
+    {
+      "title": "prefers case-matched completions",
+      "line": 146,
+      "status": "adapted",
+      "fixture": "editor_view"
+    },
+    {
+      "title": "allows everything for empty patterns",
+      "line": 148,
+      "status": "adapted",
+      "fixture": "editor_view"
+    },
+    {
+      "title": "sorts alphabetically when score is equal",
+      "line": 150,
+      "status": "adapted",
+      "fixture": "editor_view"
+    },
+    {
+      "title": "sorts by sortText when given",
+      "line": 152,
+      "status": "adapted",
+      "fixture": "editor_view"
+    },
+    {
+      "title": "removes duplicate options",
+      "line": 155,
+      "status": "adapted",
+      "fixture": "editor_view"
+    },
+    {
+      "title": "handles all-uppercase words",
+      "line": 157,
+      "status": "adapted",
+      "fixture": "editor_view"
+    },
+    {
+      "title": "penalizes by-word matches with gaps",
+      "line": 159,
+      "status": "adapted",
+      "fixture": "editor_view"
+    },
+    {
+      "title": "prefers shorter options",
+      "line": 161,
+      "status": "adapted",
+      "fixture": "editor_view"
+    },
+    {
+      "title": "will eagerly populate the result list when a source is slow",
+      "line": 165,
+      "status": "adapted",
+      "fixture": "editor_view"
+    },
+    {
+      "title": "starts completion on input",
+      "line": 174,
+      "status": "adapted",
+      "fixture": "editor_view"
+    },
+    {
+      "title": "further narrows completions on input",
+      "line": 179,
+      "status": "adapted",
+      "fixture": "editor_view"
+    },
+    {
+      "title": "doesn't abort on backspace",
+      "line": 190,
+      "status": "adapted",
+      "fixture": "editor_view"
+    },
+    {
+      "title": "can backspace out entire word when explicit",
+      "line": 199,
+      "status": "adapted",
+      "fixture": "editor_view"
+    },
+    {
+      "title": "stops explicit completion on non-spanning input",
+      "line": 208,
+      "status": "adapted",
+      "fixture": "editor_view"
+    },
+    {
+      "title": "stops explicit completion when backspacing past start",
+      "line": 219,
+      "status": "adapted",
+      "fixture": "editor_view"
+    },
+    {
+      "title": "stops explicit completions for non-matching input",
+      "line": 231,
+      "status": "adapted",
+      "fixture": "editor_view"
+    },
+    {
+      "title": "resets selection after refinement",
+      "line": 240,
+      "status": "adapted",
+      "fixture": "editor_view",
+      "browser_dom_fixture": "browser_dom"
+    },
+    {
+      "title": "calls sources again when necessary",
+      "line": 250,
+      "status": "adapted",
+      "fixture": "editor_view"
+    },
+    {
+      "title": "always calls span-less sources",
+      "line": 257,
+      "status": "adapted",
+      "fixture": "editor_view"
+    },
+    {
+      "title": "adjust completions when changes happen during query",
+      "line": 268,
+      "status": "adapted",
+      "fixture": "editor_view"
+    },
+    {
+      "title": "doesn't cancel completions when deleting before they finish",
+      "line": 277,
+      "status": "adapted",
+      "fixture": "editor_view"
+    },
+    {
+      "title": "preserves the dialog on irrelevant changes",
+      "line": 286,
+      "status": "adapted",
+      "fixture": "editor_view",
+      "browser_dom_fixture": "browser_dom"
+    },
+    {
+      "title": "replaces entire selected ranges",
+      "line": 298,
+      "status": "adapted",
+      "fixture": "editor_view"
+    },
+    {
+      "title": "replaces inverted ranges",
+      "line": 309,
+      "status": "adapted",
+      "fixture": "editor_view"
+    },
+    {
+      "title": "can cover range beyond cursor",
+      "line": 320,
+      "status": "adapted",
+      "fixture": "editor_view"
+    },
+    {
+      "title": "complete from list",
+      "line": 330,
+      "status": "adapted",
+      "fixture": "editor_view"
+    },
+    {
+      "title": "complete from nonalphabetic list",
+      "line": 341,
+      "status": "adapted",
+      "fixture": "editor_view"
+    },
+    {
+      "title": "calls abort handlers",
+      "line": 353,
+      "status": "adapted",
+      "fixture": "editor_view"
+    },
+    {
+      "title": "supports unfitered completions",
+      "line": 370,
+      "status": "adapted",
+      "fixture": "editor_view"
+    },
+    {
+      "title": "will complete for multiple cursors",
+      "line": 378,
+      "status": "adapted",
+      "fixture": "editor_view"
+    },
+    {
+      "title": "will not complete for multiple cursors if prefix doesn't match",
+      "line": 390,
+      "status": "adapted",
+      "fixture": "editor_view"
+    },
+    {
+      "title": "can synchronously update results",
+      "line": 401,
+      "status": "adapted",
+      "fixture": "editor_view"
+    },
+    {
+      "title": "preserves completion position when changes happen",
+      "line": 412,
+      "status": "adapted",
+      "fixture": "editor_view"
+    },
+    {
+      "title": "selects the first snippet field and makes ${0} the final stop",
+      "line": 423,
+      "status": "adapted",
+      "fixture": "editor_view",
+      "supplemental_fixture": "snippet_core"
+    }
+  ]
+}

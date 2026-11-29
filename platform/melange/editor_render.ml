@@ -222,6 +222,10 @@ let create ?widgets ~root () =
   let mount_widget ~block widget =
     match (View.View_state.line_gap_widget widget, widgets) with
     | Some gap, _ -> new_element "div" (gap_attributes gap)
+    | None, _ when Option.is_some (Decoration.Widget.attributes widget) ->
+        let attrs = Option.get (Decoration.Widget.attributes widget) in
+        new_element (if block then "div" else "span")
+          (("contenteditable", "false") :: attrs)
     | None, Some host -> (
         match host.mount widget with
         | None -> placeholder ~block
@@ -249,6 +253,15 @@ let create ?widgets ~root () =
           (Dom.as_element node.dom);
         true
     | Some _, None | None, Some _ -> false
+    | None, None when Option.is_some (Decoration.Widget.attributes previous)
+                    || Option.is_some (Decoration.Widget.attributes widget) ->
+        (match Decoration.Widget.attributes previous, Decoration.Widget.attributes widget with
+        | Some _, Some attrs ->
+            Option.iter
+              (fun element -> set_attributes node element (("contenteditable", "false") :: attrs))
+              (Dom.as_element node.dom);
+            true
+        | _ -> false)
     | None, None -> (
         match (widgets, node.custom) with
         | Some host, Some element -> host.update element ~previous widget

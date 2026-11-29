@@ -30,6 +30,7 @@ val bind :
   ?scroll_into_view:
     (View.Scroll_target.t -> [ `Unavailable | `Unchanged | `Scrolled ]) ->
   ?destroy:(unit -> unit) ->
+  ?nonce:Js.String.t ->
   render:(View.View_host.render -> bool) ->
   unit ->
   View.View_host.t * (View.Editor_view.t -> unit)

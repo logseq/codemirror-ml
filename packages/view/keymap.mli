@@ -15,6 +15,7 @@ val key_of_name : string -> key
     surrogate. [Space] is an alias for the literal space key. *)
 
 val key_name : key -> string
+val key_of_utf16 : Codemirror_ml_state.Utf16.t -> key
 
 type stroke
 type shortcut

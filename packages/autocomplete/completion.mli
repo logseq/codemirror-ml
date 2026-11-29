@@ -145,3 +145,73 @@ val insert_completion_text :
     is shared across edits. The range mapper composes edits and
     selections exactly as the host's [changeByRange]; each returned selection
     is relative to its own edit. [is_main] denotes identity, not range equality. *)
+
+type editor_completion =
+  (Codemirror_ml_view.Editor_view.t, Codemirror_ml_view.Overlay.node) t
+
+type editor_context =
+  (Codemirror_ml_state.Editor_state.t, Codemirror_ml_view.Editor_view.t) context
+
+type editor_result =
+  ( Codemirror_ml_state.Editor_state.t,
+    Codemirror_ml_view.Editor_view.t,
+    Codemirror_ml_view.Overlay.node,
+    Codemirror_ml_state.Change_desc.t )
+  source_result
+
+type producer = editor_context -> editor_result option answer
+type editor_source
+
+val source : producer -> editor_source
+(** Construct a source identity. Reuse this handle in language data and
+    configurations so edits can retain its pending or completed query. *)
+
+val source_id : editor_source -> int
+val run_source : editor_source -> producer
+
+val language_data :
+  editor_source Codemirror_ml_state.Editor_state.Language_data.key
+
+val complete_from_editor_list : editor_completion list -> editor_source
+val picked_completion : editor_completion Codemirror_ml_state.Annotation.key
+val start_effect : activation Codemirror_ml_state.State_effect.key
+val close_effect : unit Codemirror_ml_state.State_effect.key
+val cursor : Codemirror_ml_state.Editor_state.t -> int
+val slice : Codemirror_ml_state.Editor_state.t -> from:int -> to_:int -> text
+
+type matched_text = { from : int; to_ : int; text : text }
+type before_pattern
+
+val compile_match_before :
+  ?flags:string ->
+  text ->
+  (before_pattern, Codemirror_regexp.compile_error) result
+
+val match_before : before_pattern -> editor_context -> matched_text option
+(** Search at most the last 250 code units of the logical line. The expression
+    is end-anchored, following CodeMirror's anchoring rules. *)
+
+val compile_valid_for :
+  ?flags:string ->
+  text ->
+  ( text -> from:int -> to_:int -> Codemirror_ml_state.Editor_state.t -> bool,
+    Codemirror_regexp.compile_error )
+  result
+(** Compile a validity predicate with both ends anchored. Expressions already
+    anchored at both ends retain the lastIndex of global or sticky matches. *)
+
+type token = { extent : matched_text; node_type : Lezer_common.Node_type.t }
+
+val token_before : string list -> editor_context -> token option
+val if_in : string list -> editor_source -> editor_source
+val if_not_in : string list -> editor_source -> editor_source
+
+val insert_editor_text :
+  ?picked:editor_completion ->
+  Codemirror_ml_state.Editor_state.t ->
+  text ->
+  from:int ->
+  to_:int ->
+  Codemirror_ml_state.Transaction.spec list
+(** Dispatch the returned specs together. The main and matching secondary ranges
+    are updated in one transaction. *)

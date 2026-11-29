@@ -18,6 +18,7 @@ module Measure = Measure
 module Scroll_target = Scroll_target
 module Panel = Panel
 module Panel_ui = Panel_ui
+module Overlay = Overlay
 module Gutter = Gutter
 module Layer = Layer
 module Draw_selection = Draw_selection

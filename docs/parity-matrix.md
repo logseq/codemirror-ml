@@ -90,7 +90,7 @@ implementation slices and their recorded runs.
 | language | 11 | 2 | 0 | 0 |
 | commands | 152 | 48 | 0 | 0 |
 | search | 49 | 0 | 0 | 0 |
-| autocomplete | 0 | 0 | 1 | 0 |
+| autocomplete | 0 | 1 | 0 | 0 |
 | lint | 0 | 7 | 0 | 0 |
 | collab | 0 | 8 | 15 | 1 |
 | merge | 0 | 17 | 0 | 14 |
@@ -105,7 +105,7 @@ implementation slices and their recorded runs.
 | lang-liquid | 0 | 0 | 0 | 26 |
 | lang-less | 0 | 0 | 0 | 21 |
 | lang-jinja | 0 | 0 | 0 | 37 |
-| **Total** | 409 | 159 | 124 | 507 |
+| **Total** | 409 | 160 | 123 | 507 |
 
 <!-- END GENERATED OCAML CASE COVERAGE -->
 
@@ -590,26 +590,27 @@ catch-all list per scope. Pending chords retain a compiled prefix node and
 replay their path when the compiled map changes. Host text extraction and
 JavaScript allocation are outside the benchmark.
 
-### Autocomplete core
+### Autocomplete
 
-`codemirror-ml.autocomplete` mirrors the upstream source modules. The core
-logic remains in the same source modules as upstream. Extensions, effects
-and View code will be wired to those modules during editor integration.
-
-| Upstream source | OCaml module | Core coverage and remaining integration |
+| Upstream source | OCaml module in `Codemirror_ml_autocomplete` | Editor integration |
 | --- | --- | --- |
-| `completion.ts` | `Codemirror_ml_autocomplete.Completion` | Completion, context and result types, static-list source, commit-character precedence, insertion plan. Syntax-tree source gates, general regex context helpers, source identity caching and transaction effects require editor integration. |
-| `filter.ts` | `Codemirror_ml_autocomplete.Filter` | Strict and fuzzy matching, scores and UTF-16 highlight spans. |
-| `state.ts` | `Codemirror_ml_autocomplete.State` | Per-source range and result updates, ranking, section order, deduplication and application dispatch. Completion field publication, dialog state and extension wiring remain. |
-| `snippet.ts` | `Codemirror_ml_autocomplete.Snippet` | Parsing, insertion, linked selection, field navigation, pointer hit testing and tracked range mapping. The host installs extensions and renders fields. |
-| `config.ts`, `view.ts`, `tooltip.ts`, `theme.ts`, `word.ts`, `closebrackets.ts`, `index.ts` | Pending | Facets, completion commands and scheduling, UI, word completion, bracket closing and package exports. |
+| `completion.ts` | `Completion` | Typed source, context and result contracts, static lists, syntax-tree gates, regexp helpers and picked annotations. |
+| `filter.ts` | `Filter` | Strict and fuzzy matching, scores and UTF-16 highlight spans. |
+| `state.ts`, `config.ts` | `State`, `Config` | Field publication and replay, range tracking, ranking, selection and config facets. |
+| `view.ts` | `View` | Queries, cancellation, stale-result rejection, keymaps, commit characters and application. |
+| `tooltip.ts`, `theme.ts` | `Tooltip`, `Theme` | Windowed listbox, ARIA, retained rows, selected-row reveal, sections and measured completion info. |
+| `snippet.ts` | `Snippet` | Parser, transaction effects, linked fields, decorations, pointer selection and command navigation. |
+| `word.ts`, `closebrackets.ts` | `Word`, `Closebrackets` | Bounded document word completion, text-input pairing and paired Backspace command. |
+| `index.ts` | `Codemirror_ml_autocomplete` | Dune's library namespace exposes the typed modules. |
 
-The 38 upstream scenarios run inside a single Mocha case. The shared OCaml
-fixtures in `test/upstream/autocomplete/test_completion.ml` adapt 31 bodies
-covering ranking, source and result updates, static lists and application.
-`test/upstream/autocomplete/test_snippet.ml` adapts the upstream snippet
-case for selecting the first field and using `${0}` as the final stop. The
-native and Melange runners use the same fixtures. [Pinned upstream test](https://code.haverbeke.berlin/codemirror/autocomplete/src/commit/5e4c57ab8d0bfd0a8428c6c129741f4a47faa8fc/test/webtest-autocomplete.ts)
+One upstream Mocha registration contains 38 named scenarios. All 38 run
+through EditorView in native OCaml, Melange/Node and Melange/Chrome, using a
+controllable clock for deterministic asynchronous cases. Chrome also checks
+both upstream DOM observations directly: the selected option's text after
+refinement (line 240) and tooltip identity across an edit before the completion
+range (line 286). The pinned final-stop scenario (line 423) also runs against
+the snippet reducer. The scenario ledger records exact upstream titles,
+lines and fixture links. [Pinned upstream test](https://code.haverbeke.berlin/codemirror/autocomplete/src/commit/5e4c57ab8d0bfd0a8428c6c129741f4a47faa8fc/test/webtest-autocomplete.ts) · [Scenario ledger](../test/oracle/codemirror-autocomplete-scenario-coverage.json)
 
 Supplemental coverage includes eight completion fixtures and eleven snippet
 fixtures. `test_completion_match.ml` adds 32 matcher fixture groups with
@@ -617,29 +618,31 @@ fixtures. `test_completion_match.ml` adds 32 matcher fixture groups with
 scenarios already counted above. The remaining 24 cover strict matching,
 case folding, score boundaries, UTF-16 spans and matcher reuse.
 
-| Pending upstream scenario | Required integration |
-| --- | --- |
-| will eagerly populate the result list when a source is slow | Independently publish completed and pending query results in the view plugin. |
-| resets selection after refinement | Reconcile the current dialog selection and assert rendered ARIA selection. |
-| adjust completions when changes happen during query | Schedule and publish a slow query across transactions. The core fixture checks typing replay and reranking of a mapped result. |
-| doesn't cancel completions when deleting before they finish | Keep a pending query across Backspace and requery when needed. The core fixture checks that replay requests a fresh span-less result. |
-| preserves the dialog on irrelevant changes | Preserve tooltip DOM identity across an unrelated transaction. |
-| calls abort handlers | Deliver abort callbacks and expose the aborted flag from the scheduler. |
+The shared Unicode library provides full-string case conversion for UTF-16
+matching, including isolated surrogates. Melange uses JavaScript
+`localeCompare`; native hosts can provide a matching comparator and
+otherwise use case-folded UTF-16 ordering. State supplies transaction
+classification, biased position mapping, range composition, line-separator
+normalization, picked annotations and snippet selections.
 
-Shared adapter contracts use UTF-16 code units, including isolated
-surrogates. The host provides ECMAScript full-string case conversion for
-matching and a locale comparator over completion sort labels. It also
-supplies transaction classification, biased position mapping and range
-composition, line-separator normalization, picked annotations, and snippet
-selection normalization. Completion matching and snippet editing can use
-these same contracts in a native view or a browser view.
+The retained Chrome fixture also verifies measured keyboard paging, mouse
+application, bracket insertion and Backspace, and closing on focus loss.
+The list window uses explicit clickable overflow rows. Upstream uses CSS
+pseudo-elements and hit-tests list padding against row bounds. Completion
+info and tooltip placement use shared host geometry. Cross-engine styling,
+clipping, IME and touch input have no live coverage here. Native selected-row
+reveal requires a scrollable overlay surface and the current native adapter
+does not scroll it.
 
 The completion reducer preserves ready-state identity when an unrelated
 edit leaves the range and mapped result unchanged. The `needs_rerank`
 predicate mirrors upstream invalidation using result identity, range
 touches, selection and publication. Ranking uses linear temporary storage
 for stable sorting and compaction. Ordered section indices bound lookup
-cost even when names share long prefixes. Multi-range application shares
+cost even when names share long prefixes. Tooltip rendering caches the
+rendered window and avoids reconciling its rows on unrelated transactions.
+Word completion scans at most 50,000 UTF-16 units and keeps at most 2,000
+unique words. Multi-range application shares
 the converted payload and reads the main prefix at most once. Literal
 matching uses a linear substring search and the upstream approximate scan
 limit. Snippet mapping shares unchanged ranges, and checks explicit
@@ -661,30 +664,32 @@ prefix slices and one converted 1,024-unit payload for 256 edits on a
 virtual ten-million-unit document.
 
 On arm64 macOS with OCaml 5.5.0 and Node 24.21.0, ranking 8,000 candidates
-produced about 383 operations/s and 2.69 MB of native GC allocation per
-operation, and 153 operations/s in Melange. The native strict same-prefix
-workload allocated 88 bytes per candidate. Parsing and instantiating 4,000
-same-name nested fields took about 1.1 ms and allocated 5.6 MB per operation
-on native. That workload took about 63 ms before lazy coordinate shifts.
+produced about 401 operations/s and 2.69 MB of native GC allocation per
+operation, and 187 operations/s in Melange. Application across 256 cursors
+produced 54,523 native and 28,842 Melange operations/s. The native strict
+same-prefix workload allocated 88 bytes per candidate. These measurements
+exercise computation outside host rendering and async scheduling.
 
-### Lint core
+### Lint
 
-| Upstream source | OCaml module | Core coverage and remaining integration |
+| Upstream source | OCaml modules in `Codemirror_ml_lint` | Responsibilities |
 | --- | --- | --- |
-| `lint/src/lint.ts` | `Codemirror_ml_lint.Lint` | Diagnostic identity, severity, actions, content marker segmentation and mapping, traversal, position resolution and navigation. Linter scheduling, gutter, panel, tooltips, commands and decorations in View remain pending. |
+| `lint/src/lint.ts` | `Lint`, `Lint_core`, `Lint_editor`, `Lint_style` | Public exports, persistent diagnostic storage and mapping, typed editor integration and style rules. The split lets the diagnostic model run without a view. |
 
-Both native and Melange run all seven isolated upstream diagnostic cases
-and ten supplemental cases in `test/upstream/lint/test_diagnostic.ml`.
-The supplemental cases exercise diagnostic identity, overlap seams and
-same-position ordering, position mapping for actions, points and clipped
-ranges, UTF-16 offsets, navigation and a localized-edit work bound.
-[Pinned upstream test](https://code.haverbeke.berlin/codemirror/lint/src/commit/f71583124fa13052d0ac1c5ead5813448a429353/test/test-lint.ts)
+All seven pinned Node cases run on native and Melange/Node. The editor
+fixtures test the production lint state field and typed decoration set.
+The pure diagnostic runner additionally runs the seven original
+adaptations and ten supplemental checks. Deterministic host fixtures cover
+panel, hover, gutter and scheduling behavior. The Chrome fixture covers
+inline range and point markers, gutter hover, panel focus and keyboard
+navigation, action dispatch and focus restoration. There is no live native
+UI or mobile browser coverage. [Pinned upstream test](https://code.haverbeke.berlin/codemirror/lint/src/commit/f71583124fa13052d0ac1c5ead5813448a429353/test/test-lint.ts) · [Retained browser fixtures](../test/melange/autocomplete_lint/browser_editor.ml)
 
-The document adapter supplies the length and logical line-break lookup.
-The change adapter implements biased `Simple` and `TrackDel` position
-mappings and `touchesRange` classifications. The host dispatches actions
-using the resolved current range and renders diagnostic decorations. The
-typed constructor returns `Invalid_range` for negative or inverted bounds.
+Editor integration includes timed and cancellable sources, batched publication,
+stale-result rejection, configurable filters, navigation and actions at the
+latest resolved diagnostic range. The State adapter supplies biased
+`Simple` and `TrackDel` mappings and logical line-break lookup. The typed
+constructor returns `Invalid_range` for negative or inverted bounds.
 Publication handles endpoints beyond the current document length.
 
 Position mapping shares untouched subtrees and applies a constant offset to
@@ -692,6 +697,9 @@ uniformly shifted subtrees. Ordered traversal tracks active identities with
 scratch storage proportional to the maximum simultaneous membership. Dense
 publication still stores each marker's membership and rendering can generate
 many distinct segments. Action lookup by identity can scan the marker set.
+The local-insertion benchmark uses 504 position mappings and 9 range
+queries at 4,096 markers, and 508 mappings and 17 queries at 32,768 markers.
+These measurements cover persistent diagnostic storage and mapping.
 
 Run `dune exec test/perf/lint/native_runner.exe`,
 `dune build @lint-melange-perf` and `dune build @lint-melange-allocation` to

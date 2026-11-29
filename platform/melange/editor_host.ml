@@ -9,6 +9,8 @@ module E = View.Editor_view
 module State = Codemirror_ml_state
 module Range = State.Selection_range
 module Pointer = View.Pointer
+module U = State.Utf16
+module Overlay = View.Overlay
 
 type event =
   | Plain of [ `Plain ] Input.event
@@ -37,6 +39,12 @@ external request_frame : Dom.window -> (float -> unit) -> int
 [@@mel.send]
 
 external cancel_frame : Dom.window -> int -> unit = "cancelAnimationFrame"
+[@@mel.send]
+
+external set_window_timeout : Dom.window -> (unit -> unit) -> float -> int = "setTimeout"
+[@@mel.send]
+
+external clear_window_timeout : Dom.window -> int -> unit = "clearTimeout"
 [@@mel.send]
 
 external defer : (unit -> unit) -> unit = "queueMicrotask"
@@ -98,6 +106,8 @@ external computed_style : Dom.window -> Dom.element -> style
 [@@mel.send]
 
 external property : style -> string -> string = "getPropertyValue" [@@mel.send]
+external inline_style : Dom.element -> style = "style" [@@mel.get]
+external set_style : style -> string -> string -> unit = "setProperty" [@@mel.send]
 
 let px value fallback =
   let length = String.length value in
@@ -125,6 +135,224 @@ let sync_attributes element previous next =
       if List.assoc_opt name previous <> Some value then
         Dom.set_attribute element name value)
     next
+
+let to_dom text =
+  match Utf16.of_code_units (U.to_code_units text) with
+  | Ok text -> text
+  | Error _ -> invalid_arg "Editor_host overlay text"
+
+let add_shared_event keys event = function
+  | Keyboard raw when Event.name event = "keydown" && not (Input.is_composing raw) ->
+      Event.add Event.keyboard (Key_event.normalize keys raw) event
+  | Mouse raw ->
+      let add key =
+        let { Input.x; y; button; _ } = Input.mouse raw in
+        Event.add key { Event.x; y; button } event
+      in
+      (match Event.name event with
+      | "pointerdown" -> add Event.pointer_down
+      | "pointermove" -> add Event.pointer_move
+      | "pointerleave" -> add Event.pointer_leave
+      | _ -> ())
+  | Text_input raw when Event.name event = "beforeinput"
+                        && Input.input_type raw = "insertText"
+                        && not (Input.is_composing raw) ->
+      Option.iter (fun data ->
+          Event.add Event.before_input (U.of_code_units (Utf16.to_code_units data)) event)
+        (Input.input_data raw)
+  | _ -> ()
+
+let overlay_box r : Overlay.box =
+  { left = Geometry.left r; top = Geometry.top r;
+    right = Geometry.right r; bottom = Geometry.bottom r }
+
+type collation_cache
+external new_collation_cache : unit -> collation_cache = "WeakMap" [@@mel.new]
+external collation_get : collation_cache -> int array -> Utf16.t option = "get"
+[@@mel.send] [@@mel.return undefined_to_opt]
+external collation_set : collation_cache -> int array -> Utf16.t -> unit = "set" [@@mel.send]
+external locale_compare : Utf16.t -> Utf16.t -> int = "localeCompare" [@@mel.send]
+
+let compare_text () =
+  let cache = new_collation_cache () in
+  let convert units =
+    match collation_get cache units with
+    | Some text -> text
+    | None ->
+        let text = Result.get_ok (Utf16.of_code_units units) in
+        collation_set cache units text;
+        text
+  in
+  fun a b -> if a == b then 0 else locale_compare (convert a) (convert b)
+
+let pixel value = Printf.sprintf "%.3fpx" value
+
+let bind_overlays ~root ~editor ~scroller ~content ~caret_rect ~on_blur =
+  let document = Dom.document_of_root root in
+  let window = Dom.window document in
+  let editor_node = Dom.node_of_element editor
+  and scroller_node = Dom.node_of_element scroller in
+  let node_rect node = Option.map Geometry.element_box (Dom.as_element node) in
+  let focusout = ref None in
+  let add_callbacks element (h : Overlay.handlers) =
+    let node = Dom.node_of_element element in
+    let target = Dom.target_of_node node in
+    let handled raw result =
+      if result then (Input.prevent_default raw; Input.stop_propagation raw)
+    in
+    let simple name = Option.map (fun run ->
+        Input.listen target (Input.plain name)
+          (fun raw -> if not (Input.default_prevented raw) then handled raw (run ())))
+    in
+    let observed name = Option.map (fun run ->
+        Input.listen target (Input.plain name) (fun _ -> run ())) in
+    let keydown = Option.map (fun run ->
+        Input.listen target Input.keydown (fun raw ->
+            if not (Input.default_prevented raw) then handled raw (run (keyboard raw))))
+        h.keydown
+    in
+    let subscriptions =
+      List.filter_map Fun.id
+        [simple "click" h.click; simple "mousedown" h.mouse_down; keydown;
+         observed "mouseenter" h.mouse_enter; observed "mouseleave" h.mouse_leave;
+         observed "mousemove" h.mouse_move; observed "scroll" h.scroll]
+    in
+    fun () -> List.iter Input.remove subscriptions
+  in
+  let ops : Dom.node Overlay.Retained.ops =
+    {
+      create = (function
+        | Overlay.Element tag -> Dom.node_of_element (Dom.create_element document tag)
+        | Overlay.Text text -> Dom.node_of_text (Dom.create_text document (to_dom text)));
+      text = (fun node text ->
+        Option.iter (fun node -> Dom.set_text node (to_dom text)) (Dom.as_text node));
+      attributes = (fun node ~previous attrs ->
+        Option.iter (fun element -> sync_attributes element previous attrs) (Dom.as_element node));
+      handlers = (fun node handlers ->
+        match Dom.as_element node with
+        | None -> fun () -> ()
+        | Some element -> add_callbacks element handlers);
+      insert = (fun ~parent ~before child -> Dom.insert_before parent child ~before);
+      detach = (fun node -> Option.iter (fun parent -> Dom.remove_child parent node) (Dom.parent node));
+      release = (fun _ -> ());
+      focus = (fun node ->
+        Option.iter (Dom.focus ~prevent_scroll:true) (Dom.as_element node));
+      reveal = (fun node ->
+        match node_rect node, Option.bind (Dom.parent node) Dom.as_element with
+        | Some rect, Some parent when scroll_height parent > client_height parent ->
+            let box = Geometry.element_box parent in
+            let delta =
+              if Geometry.top rect < Geometry.top box then Geometry.top rect -. Geometry.top box
+              else max 0. (Geometry.bottom rect -. Geometry.bottom box)
+            in
+            if delta <> 0. then Dom.set_scroll_top parent (Dom.scroll_top parent +. delta)
+        | _ -> ());
+    }
+  in
+  let mount slot =
+    let element = Dom.create_element document "div" in
+    let node = Dom.node_of_element element in
+    let class_name, parent, before =
+      match slot with
+      | Overlay.Tooltip _ -> "cm-ml-tooltipMount", editor_node, None
+      | Panel `Top -> "cm-panels cm-panels-top", editor_node, Some scroller_node
+      | Panel `Bottom -> "cm-panels cm-panels-bottom", editor_node, None
+      | Gutter `Before -> "cm-gutters cm-gutters-before", scroller_node, Some (Dom.node_of_element content)
+      | Gutter `After -> "cm-gutters cm-gutters-after", scroller_node, None
+    in
+    Dom.set_attribute element "class" class_name;
+    Dom.insert_before parent node ~before;
+    node
+  in
+  let layout slot mounted ~anchor_node =
+    let node = Overlay.Retained.root mounted in
+    match slot with
+    | Overlay.Tooltip anchor ->
+        let element = Option.get (Dom.as_element node) in
+        let style = inline_style element in
+        set_style style "position" "fixed";
+        set_style style "z-index" "100";
+        let target =
+          match Option.bind anchor_node node_rect with
+          | Some bounds -> Some (overlay_box bounds)
+          | None -> Option.map (fun (r : Core.rect) ->
+              ({ left = r.left; top = r.top; right = r.right; bottom = r.bottom } : Overlay.box))
+              (caret_rect ~assoc:0 anchor.pos)
+        in
+        let placement =
+          match window, target with
+          | Some window, Some target ->
+              let viewport : Overlay.box =
+                { left = 0.; top = 0.; right = inner_width window; bottom = inner_height window }
+              in
+              let scroller = overlay_box (Geometry.element_box scroller) in
+              if target.bottom < scroller.top || target.top > scroller.bottom then None
+              else
+                let size = overlay_box (Geometry.element_box element) in
+                Overlay.place_tooltip anchor ~viewport ~target
+                  ~width:(size.right -. size.left) ~height:(size.bottom -. size.top)
+          | _ -> None
+        in
+        (match placement with
+        | None -> set_style style "visibility" "hidden"
+        | Some (box, above) ->
+            set_style style "visibility" "";
+            set_style style "left" (pixel box.left);
+            set_style style "top" (pixel box.top);
+            let class_name = if above then "cm-tooltip-above" else "cm-tooltip-below" in
+            Dom.set_attribute element "class" ("cm-ml-tooltipMount " ^ class_name));
+        Option.iter (fun window ->
+            let space : Overlay.box =
+              { left = 0.; top = 0.; right = inner_width window; bottom = inner_height window }
+            in
+            Overlay.Retained.position mounted ~space
+              ~bounds:(fun node -> Option.map overlay_box (node_rect node)))
+          window
+    | Overlay.Panel _ -> ()
+    | Overlay.Gutter _ ->
+        let parent = Option.get (Dom.as_element node) in
+        set_style (inline_style parent) "position" "relative";
+        let top = Geometry.top (Geometry.element_box parent) in
+        let rows = ref [] in
+        Overlay.Retained.iter_anchors mounted (fun node pos ->
+            match Dom.as_element node, caret_rect ~assoc:1 pos with
+            | Some element, Some box -> rows := (element, box) :: !rows
+            | Some element, None ->
+                set_style (inline_style element) "visibility" "hidden"
+            | _ -> ());
+        List.iter (fun (element, (box : Core.rect)) ->
+            let style = inline_style element in
+            set_style style "visibility" "";
+            set_style style "position" "absolute";
+            set_style style "top" (pixel (box.top -. top));
+            set_style style "height" (pixel (box.bottom -. box.top))) !rows
+  in
+  let mounts = Overlay.Mounts.create ops ~mount ~layout in
+  let has_focus () =
+    Option.fold ~none:false ~some:(fun element ->
+        let node = Dom.node_of_element element in
+        List.exists (fun parent -> Dom.contains parent node) (Overlay.Mounts.roots mounts))
+      (Dom.active_element root)
+  in
+  let update values =
+    if values <> [] && Option.is_none !focusout then
+      focusout := Some (Input.listen (Dom.target_of_node editor_node)
+        (Input.plain "focusout") (fun raw ->
+          match Option.bind (Input.target raw) Dom.node_of_target with
+          | Some node when not (Dom.contains (Dom.node_of_element content) node) -> on_blur ()
+          | _ -> ()));
+    Overlay.Mounts.update mounts values
+  in
+  let rect ~id =
+    Option.bind (Overlay.Mounts.by_id mounts id) node_rect
+    |> Option.map (fun box ->
+        ({ left = Geometry.left box; top = Geometry.top box;
+           right = Geometry.right box; bottom = Geometry.bottom box } : Core.rect))
+  in
+  (update, has_focus, rect, fun () ->
+    Overlay.Mounts.clear mounts;
+    Option.iter Input.remove !focusout;
+    focusout := None)
 
 type input_events = {
   names : string list;
@@ -207,28 +435,23 @@ let bind_host ~root ~editor ~scroller ~content ?input_events ?nonce
               ~on_prevent_default:(fun () -> Input.prevent_default raw)
               (event_key name) payload
           in
-          let event =
-            match payload with
-            | Text_input input when name = "beforeinput" -> (
-                match Input.input_type input with
-                | "historyUndo" -> Event.with_payload E.history_input `Undo event
-                | "historyRedo" -> Event.with_payload E.history_input `Redo event
-                | _ -> event)
-            | _ -> event
-          in
+          (match payload with
+          | Text_input input when name = "beforeinput" -> (
+              match Input.input_type input with
+              | "historyUndo" -> Event.add E.history_input `Undo event
+              | "historyRedo" -> Event.add E.history_input `Redo event
+              | _ -> ())
+          | _ -> ());
+          add_shared_event keys event payload;
+          if not outside_pointer then ignore (E.handle_event view event);
+          if Event.propagation_stopped event then Input.stop_propagation raw;
           if
-            ((not outside_pointer) && E.handle_event view event)
-            || Option.fold ~none:false
-                 ~some:(fun input ->
-                   (not (Input.default_prevented raw))
-                   && input.handle view name payload)
+            not (Input.default_prevented raw)
+            && not (Event.propagation_stopped event)
+            && Option.fold ~none:false
+                 ~some:(fun input -> input.handle view name payload)
                  input_events
           then Input.prevent_default raw
-          else
-            match payload with
-            | Keyboard raw when name = "keydown" && not (Input.is_composing raw) ->
-                Key_event.apply (E.handle_keydown view (Key_event.normalize keys raw)) raw
-            | _ -> ()
   in
   let subscribe name =
     let target = event_target name in
@@ -239,6 +462,9 @@ let bind_host ~root ~editor ~scroller ~content ?input_events ?nonce
     | "mousedown" -> on Input.mousedown (fun event -> Mouse event)
     | "mousemove" -> on Input.mousemove (fun event -> Mouse event)
     | "mouseup" -> on Input.mouseup (fun event -> Mouse event)
+    | "pointerdown" -> on Input.pointerdown (fun event -> Mouse event)
+    | "pointermove" -> on Input.pointermove (fun event -> Mouse event)
+    | "pointerleave" -> on Input.pointerleave (fun event -> Mouse event)
     | "touchstart" -> on Input.touchstart (fun event -> Touch event)
     | "touchmove" -> on Input.touchmove (fun event -> Touch event)
     | "touchend" -> on Input.touchend (fun event -> Touch event)
@@ -465,6 +691,11 @@ let bind_host ~root ~editor ~scroller ~content ?input_events ?nonce
     Dom.set_scroll_top scroller after;
     Dom.scroll_top scroller <> before
   in
+  let render_overlays, has_overlay_focus, overlay_rect, destroy_overlays =
+    bind_overlays ~root ~editor ~scroller ~content ~caret_rect
+      ~on_blur:(fun () ->
+        Option.iter (fun view -> ignore (E.handle_event view (Event.plain "blur"))) !view)
+  in
   let host =
     {
       Core.request_frame =
@@ -474,6 +705,13 @@ let bind_host ~root ~editor ~scroller ~content ?input_events ?nonce
           | Some window ->
               let id = request_frame window (fun _ -> callback ()) in
               fun () -> cancel_frame window id);
+      set_timeout =
+        (fun ~delay_ms callback ->
+          match window with
+          | None -> fun () -> ()
+          | Some window ->
+              let id = set_window_timeout window callback delay_ms in
+              fun () -> clear_window_timeout window id);
       defer;
       now_ms;
       keymap_platform = Key_event.platform keys;
@@ -497,6 +735,9 @@ let bind_host ~root ~editor ~scroller ~content ?input_events ?nonce
       word_boundaries;
       measure_blocks;
       render;
+      render_overlays;
+      overlay_rect;
+      compare_text = Some (compare_text ());
       set_attributes =
         (fun ~editor:outer ~content:inner ->
           sync_attributes editor !editor_attrs outer;
@@ -506,6 +747,7 @@ let bind_host ~root ~editor ~scroller ~content ?input_events ?nonce
       set_selection;
       set_event_names;
       has_focus;
+      has_overlay_focus;
       focus =
         (fun () ->
           Dom.focus ~prevent_scroll:true content;
@@ -532,6 +774,7 @@ let bind_host ~root ~editor ~scroller ~content ?input_events ?nonce
             subscriptions;
           Hashtbl.clear subscriptions;
           Panel_dom.destroy panels;
+          destroy_overlays ();
           destroy ());
     }
   in
@@ -1243,6 +1486,7 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce
               false)
             else (
               if (not synthetic) && code <> 229 then force_flush view;
+              E.observe_selection_origin view View.Domchange.Keyboard;
               true)
         | Dispatch -> true)
     | Composition _ ->
@@ -1283,9 +1527,6 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce
       !transfer
   in
   let handle view name = function
-    | Keyboard _ when name = "keydown" ->
-        E.observe_selection_origin view View.Domchange.Keyboard;
-        false
     | Text_input raw when name = "beforeinput" ->
         if not (Input.is_composing raw) then end_composition view;
         let kind = Input.input_type raw in
