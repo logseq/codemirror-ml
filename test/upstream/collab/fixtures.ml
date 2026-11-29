@@ -1,109 +1,98 @@
 (* Adapted from @codemirror/collab 6.1.1, test/test-rebasing-collab.ts, at
-   bf7e21fc94eca5fdea5212cadc8be725bd72d3df.
+   b793fbc1992bdcad24e7c366b12b4c1e8d245327.
    Copyright (C) 2018-2021 by Marijn Haverbeke and others, MIT License. *)
 
 open Collab
-module Change = Change_model
-module Rebase = Make (Change.Ops)
-
-type wire_update = (Change.t, Change.state_effect) update
-
-type peer = {
-  mutable doc : string;
-  mutable version : int;
-  mutable pending : Change.t list;
-}
+open Codemirror_ml_state
+module History = Codemirror_ml_commands.State_history
 
 type scenario = {
-  start : string;
-  mutable doc : string;
+  start : Text.t;
+  mutable doc : Text.t;
   mutable accepted : wire_update list;
-  mutable peers : (string * peer) list;
+  mutable peers : (string * Editor_state.t ref) list;
 }
 
-let start doc = { start = doc; doc; accepted = []; peers = [] }
+let doc_string doc = Utf16.to_utf8 (Text.to_string doc)
+
+let start initial =
+  let doc =
+    Text.of_lines (List.map Utf16.of_utf8 (String.split_on_char '\n' initial))
+  in
+  { start = doc; doc; accepted = []; peers = [] }
 
 let peer scenario id =
   match List.assoc_opt id scenario.peers with
   | Some peer -> peer
   | None ->
-      let peer = { doc = scenario.start; version = 0; pending = [] } in
+      let extensions =
+        Extension.group [ History.history (); collab ~client_id:id () ]
+      in
+      let peer =
+        ref
+          (Editor_state.create ~doc:(Change_set.Text scenario.start) ~extensions
+             ~clock:(fun () -> 1_000_000.)
+             ())
+      in
       scenario.peers <- scenario.peers @ [ (id, peer) ];
       peer
 
 let update ?effects client_id changes = { client_id; changes; effects }
 
 let descriptor (entry : wire_update) =
-  { client_id = entry.client_id; desc = Change.Ops.describe entry.changes }
+  { client_id = entry.client_id; desc = Change_set.desc entry.changes }
 
 let unwrap = function Ok value -> value | Error reason -> failwith reason
 
-let send scenario id (peer : peer) =
-  let proposed = List.map (update id) peer.pending in
-  let over = List.drop peer.version scenario.accepted in
+let send scenario state =
+  let proposed =
+    List.map (fun local -> local.update) (sendable_updates state)
+  in
+  let over = List.drop (get_synced_version state) scenario.accepted in
   let accepted =
-    unwrap (Rebase.rebase_updates proposed ~over:(List.map descriptor over))
+    unwrap (rebase_updates proposed ~over:(List.map descriptor over))
   in
   List.iter
-    (fun entry -> scenario.doc <- Change.apply entry.changes scenario.doc)
+    (fun entry -> scenario.doc <- Change_set.apply entry.changes scenario.doc)
     accepted;
   scenario.accepted <- scenario.accepted @ accepted
 
-(* This peer model only implements the text convergence part of receiving.
-   A peer replays foreign edits and acknowledges its own local prefix. *)
-let receive scenario id (peer : peer) =
-  let over = List.drop peer.version scenario.accepted in
-  let pending, incoming =
-    List.fold_left
-      (fun (pending, incoming) (entry : wire_update) ->
-        match pending with
-        | own :: rest when String.equal entry.client_id id ->
-            ( rest,
-              Option.map
-                (fun changes -> Change.map ~before:true changes own)
-                incoming )
-        | _ ->
-            let changes =
-              match incoming with
-              | None -> entry.changes
-              | Some before -> Change.compose before entry.changes
-            in
-            (pending, Some changes))
-      (peer.pending, None) over
-  in
-  peer.version <- peer.version + List.length over;
-  match incoming with
-  | None -> peer.pending <- pending
-  | Some incoming ->
-      let incoming, mapped =
-        List.fold_left_map
-          (fun remote local ->
-            ( Change.map ~before:true remote local,
-              Change.map ~before:false local remote ))
-          incoming pending
-      in
-      peer.pending <- mapped;
-      peer.doc <- Change.apply incoming peer.doc
+let receive scenario peer =
+  match List.drop (get_synced_version !peer) scenario.accepted with
+  | [] -> ()
+  | over -> peer := Transaction.state (receive_updates !peer over)
 
 type event =
   | Send
   | Receive
+  | Undo
   | Append of string
   | Edit of (int * int * string) list
 
-let edit (peer : peer) specs =
-  let changes = Change.of_specs (String.length peer.doc) specs in
-  if not (Change.empty changes) then (
-    peer.doc <- Change.apply changes peer.doc;
-    peer.pending <- peer.pending @ [ changes ])
+let edits specs =
+  Change_set.Specs
+    (List.map
+       (fun (from, to_, text) ->
+         Change_set.Edit
+           { from; to_ = Some to_; insert = Some (String (Utf16.of_utf8 text)) })
+       specs)
+
+let edit peer specs =
+  peer :=
+    Transaction.state
+      (Editor_state.update !peer [ Transaction.spec ~changes:(edits specs) () ])
+
+let doc_length state = Text.length (Editor_state.doc state)
 
 let step scenario (id, event) =
   let peer = peer scenario id in
   match event with
-  | Send -> send scenario id peer
-  | Receive -> receive scenario id peer
+  | Send -> send scenario !peer
+  | Receive -> receive scenario peer
+  | Undo ->
+      Option.iter (fun tr -> peer := Transaction.state tr) (History.undo !peer)
   | Append text ->
-      let pos = String.length peer.doc in
+      let pos = doc_length !peer in
       edit peer [ (pos, pos, text) ]
   | Edit specs -> edit peer specs
 
@@ -112,14 +101,16 @@ let check_doc label expected actual =
     failwith (Printf.sprintf "%s: expected %S, got %S" label expected actual)
 
 let flush scenario expected =
-  List.iter (fun (id, peer) -> send scenario id peer) scenario.peers;
-  let expected = Option.value ~default:scenario.doc expected in
-  check_doc "authority" expected scenario.doc;
+  List.iter (fun (_, peer) -> send scenario !peer) scenario.peers;
+  let doc = doc_string scenario.doc in
+  let expected = Option.value ~default:doc expected in
+  check_doc "authority" expected doc;
   List.iter
     (fun (id, peer) ->
-      receive scenario id peer;
-      check_doc ("peer " ^ id) expected peer.doc;
-      if peer.pending <> [] then failwith ("unconfirmed updates for peer " ^ id))
+      receive scenario peer;
+      check_doc ("peer " ^ id) expected (doc_string (Editor_state.doc !peer));
+      if sendable_updates !peer <> [] then
+        failwith ("unconfirmed updates for peer " ^ id))
     scenario.peers
 
 let send id = (id, Send)
@@ -220,6 +211,17 @@ let scripted =
         send "a";
         insert "a" 2 "?";
       ] );
+    ( "properly undoes rebased changes",
+      "one two",
+      "? two",
+      [
+        replace "a" 4 7 "three";
+        replace "b" 0 3 "?";
+        send "b";
+        send "a";
+        receive "a";
+        ("a", Undo);
+      ] );
   ]
 
 let describe_event (id, event) =
@@ -227,6 +229,7 @@ let describe_event (id, event) =
     match event with
     | Send -> "send"
     | Receive -> "receive"
+    | Undo -> "undo"
     | Append text -> Printf.sprintf "append %S" text
     | Edit specs ->
         "edit "
@@ -264,7 +267,7 @@ let randomized () =
         let kind = pick 6 in
         let event =
           if kind < 4 then
-            let length = String.length (peer scenario id).doc in
+            let length = doc_length !(peer scenario id) in
             (id, Edit (List.init 3 (fun _ -> change length)))
           else if kind = 4 then send id
           else receive id
@@ -275,45 +278,62 @@ let randomized () =
       flush scenario None
     with failure ->
       failwith
-        (Printf.sprintf "seed %d, start %S\n%s\n%s" seed scenario.start
+        (Printf.sprintf "seed %d, start %S\n%s\n%s" seed
+           (doc_string scenario.start)
            (String.concat "\n" (List.rev_map describe_event !events))
            (Printexc.to_string failure))
   done
 
 let authority_effects () =
-  let doc = "abcdef" in
-  let foreign = update "b" (Change.of_specs 6 [ (2, 3, "") ]) in
+  let doc = Text.of_string (Utf16.of_utf8 "abcdef") in
+  let changes length specs = Change_set.of_spec ~length (edits specs) in
+  let mark =
+    State_effect.define
+      ~map:(fun (label, pos) desc ->
+        Change_desc.map_pos_tracked desc ~assoc:1 ~mode:Track_after pos
+        |> Option.map (fun pos -> (label, pos)))
+      ()
+  in
+  let marks values = List.map (State_effect.of_ mark) values in
+  let foreign = update "b" (changes 6 [ (2, 3, "") ]) in
   let first =
     update "a"
-      ~effects:[ ("inserted", 1); ("deleted", 3); ("moved", 5) ]
-      (Change.of_specs 6 [ (1, 1, "X") ])
+      ~effects:(marks [ ("inserted", 1); ("deleted", 3); ("moved", 5) ])
+      (changes 6 [ (1, 1, "X") ])
   in
-  let identity = Change.of_specs 7 [] in
+  let identity = Change_set.empty 7 in
   let proposed =
     [
       first;
       update "a" identity;
       update "a" ~effects:[] identity;
-      update "a" ~effects:[ ("deleted", 3) ] identity;
+      update "a" ~effects:(marks [ ("deleted", 3) ]) identity;
     ]
   in
-  let mapped =
-    unwrap (Rebase.rebase_updates proposed ~over:[ descriptor foreign ])
+  let mapped = unwrap (rebase_updates proposed ~over:[ descriptor foreign ]) in
+  let mapped_effects =
+    List.map
+      (fun entry -> Option.map (List.map (State_effect.get mark)) entry.effects)
+      mapped
   in
-  let mapped_effects = List.map (fun entry -> entry.effects) mapped in
   if
     mapped_effects
-    <> [ Some [ ("inserted", 1); ("moved", 4) ]; None; Some []; Some [] ]
+    <> [
+         Some [ Some ("inserted", 1); Some ("moved", 4) ];
+         None;
+         Some [];
+         Some [];
+       ]
   then
     failwith
       "expected effect order, rebased positions, deletion, and optional effects";
   let final =
     List.fold_left
-      (fun text entry -> Change.apply entry.changes text)
-      (Change.apply foreign.changes doc)
+      (fun text entry -> Change_set.apply entry.changes text)
+      (Change_set.apply foreign.changes doc)
       mapped
   in
-  check_doc "authority" "aXbdef" final
+  check_doc "authority" "aXbdef" (doc_string final)
 
 let run_case name f =
   try

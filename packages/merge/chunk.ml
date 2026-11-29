@@ -271,9 +271,7 @@ module State_chunks = Make (struct
   type t = State.Text.t
 
   let length = State.Text.length
-
   let line_at = State.Text.line_bounds_at
-
   let slice doc ~from ~to_ = State.Text.slice_string doc ~from ~to_ ()
 end)
 

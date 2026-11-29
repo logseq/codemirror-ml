@@ -1,5 +1,4 @@
 open Codemirror_merge
-
 module State = Codemirror_ml_state
 
 let line_width = 41
@@ -36,12 +35,11 @@ let fixture_units line_count =
     ((line_count * line_width) - 1)
     (fun pos ->
       if pos mod line_width = line_width - 1 then 10
-      else Char.code 'a' + ((pos lxor (pos lsr 8)) mod 26))
+      else Char.code 'a' + (pos lxor (pos lsr 8) mod 26))
 
 let other_edits line_count =
   [
-    ((10 * line_width) + 11, '!');
-    (((line_count - 11) * line_width) + 11, '?');
+    ((10 * line_width) + 11, '!'); (((line_count - 11) * line_width) + 11, '?');
   ]
 
 let update_edits line_count =
@@ -174,7 +172,11 @@ let check_long_line ?allocated_bytes ~now_ms width =
   let from = 5 + (width / 2) in
   let spec =
     State.Change_set.Edit
-      { from; to_ = Some (from + 1); insert = Some (String (Utf16.of_utf8 "!")) }
+      {
+        from;
+        to_ = Some (from + 1);
+        insert = Some (String (Utf16.of_utf8 "!"));
+      }
   in
   let set = State.Change_set.of_spec ~length:(State.Text.length a) spec in
   let b = State.Change_set.apply set a in
@@ -184,11 +186,14 @@ let check_long_line ?allocated_bytes ~now_ms width =
   (match update () with
   | [ chunk ] ->
       require
-        (chunk.from_a = 5 && chunk.to_a = width + 6
-         && chunk.from_b = 5 && chunk.to_b = width + 6)
+        (chunk.from_a = 5
+        && chunk.to_a = width + 6
+        && chunk.from_b = 5
+        && chunk.to_b = width + 6)
         "incremental chunk bounds must cover the entire long line"
   | _ -> failwith "expected one chunk for the long line");
-  require (update () = Chunk.build a b)
+  require
+    (update () = Chunk.build a b)
     "long-line incremental and full builds disagreed";
   (match allocated_bytes with
   | None -> ()
@@ -197,7 +202,8 @@ let check_long_line ?allocated_bytes ~now_ms width =
       ignore (update ());
       let allocated = bytes () -. before in
       require (allocated < 65_536.)
-        "incremental update allocated more than 64 KiB for a local long-line edit");
+        "incremental update allocated more than 64 KiB for a local long-line \
+         edit");
   Printf.printf "State.Text, %d-unit line, one-unit replacement\n" width;
   measure ?allocated_bytes ~now_ms ~slice_counts:false "update_b"
     update_iterations update
@@ -207,8 +213,8 @@ let run ?allocated_bytes ~now_ms () =
     (run_fixture ?allocated_bytes ~now_ms ~slice_counts:false "State.Text"
        state_fixture);
   let volumes =
-    run_fixture ?allocated_bytes ~now_ms ~slice_counts:true "Instrumented adapter"
-      adapter_fixture
+    run_fixture ?allocated_bytes ~now_ms ~slice_counts:true
+      "Instrumented adapter" adapter_fixture
   in
   let volume = List.hd volumes in
   require

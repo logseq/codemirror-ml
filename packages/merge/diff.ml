@@ -219,7 +219,8 @@ let find_match a from_a to_a b from_b to_b ~size ~min_size =
               in
               (before, after)
           in
-          iter_matches a start seed_length b (start_in_b start) to_b (fun found ->
+          iter_matches a start seed_length b (start_in_b start) to_b
+            (fun found ->
               let after_seed = found + seed_length in
               let upper =
                 seed_length

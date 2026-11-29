@@ -24,6 +24,7 @@ module Core = History.Make (struct
   let before_document tr = Editor_state.doc (Transaction.start_state tr)
   let before_selection tr = Editor_state.selection (Transaction.start_state tr)
   let sets_selection tr = Option.is_some (Transaction.selection tr)
+
   let time_ms tr =
     Option.value (Transaction.annotation tr Transaction.time) ~default:0.
 

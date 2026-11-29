@@ -330,7 +330,9 @@ let describe_line (from, to_, number, text) =
 
 let find_line_at doc pos =
   if pos < 0 || pos > doc.length then
-    invalid_arg (Printf.sprintf "Invalid position %d in document of length %d" pos doc.length);
+    invalid_arg
+      (Printf.sprintf "Invalid position %d in document of length %d" pos
+         doc.length);
   find_line doc (Position pos) 0 1
 
 let line_at doc pos = describe_line (find_line_at doc pos)

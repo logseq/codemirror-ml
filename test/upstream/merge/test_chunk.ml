@@ -4,7 +4,6 @@
 
 open Codemirror_merge
 open Chunk
-
 module State = Codemirror_ml_state
 
 module Text = struct
@@ -236,7 +235,8 @@ let preserves_utf16_in_incremental_updates () =
   equal "A increment matches build" (Chunk.build a b) after_a;
   let b, changes = edit b in
   let after_b = Chunk.update_b after_a ~a ~b ~changes in
-  equal "UTF-16 bounds after B" [ (0, 7, 0, 7); (2617, 2625, 2617, 2625) ]
+  equal "UTF-16 bounds after B"
+    [ (0, 7, 0, 7); (2617, 2625, 2617, 2625) ]
     (List.map bounds after_b);
   equal "B increment matches build" (Chunk.build a b) after_b
 

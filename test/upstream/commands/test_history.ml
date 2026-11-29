@@ -1246,7 +1246,8 @@ let state_history_case () =
       ()
   in
   let marker_field =
-    State_field.define ~create:(fun _ -> None)
+    State_field.define
+      ~create:(fun _ -> None)
       ~update:(fun previous tr ->
         match
           List.find_map (State_effect.get marker) (Transaction.effects tr)
@@ -1292,8 +1293,11 @@ let state_history_case () =
   in
   let str value = Change_set.String (Utf16.of_utf8 value) in
   let state =
-    Editor_state.create ~doc:(str "word") ~selection:(Editor_selection.single 1)
-      ~extensions ~clock:(fun () -> 2000.) ()
+    Editor_state.create ~doc:(str "word")
+      ~selection:(Editor_selection.single 1)
+      ~extensions
+      ~clock:(fun () -> 2000.)
+      ()
   in
   let insert ?(annotations = []) ?(effects = []) ?selection at text state =
     let changes =
@@ -1331,9 +1335,11 @@ let state_history_case () =
     state
     |> insert ~selection:(Editor_selection.single 5) 4 "a"
     |> insert ~selection:(Editor_selection.single 6) 5 "b"
-    |> insert ~annotations:[ Annotation.of_ State_history.isolate_history Full ]
+    |> insert
+         ~annotations:[ Annotation.of_ State_history.isolate_history Full ]
          ~effects:[ State_effect.of_ marker (Some 6) ]
-         ~selection:(Editor_selection.single 7) 6 "c"
+         ~selection:(Editor_selection.single 7)
+         6 "c"
     |> receive 0 "R"
   in
   check_state "Rwordabc" 8 (Some 7) state;
@@ -1361,7 +1367,10 @@ let () =
   run_cases "history / JSON" [ snapshot_case ];
   run_cases "history / supplemental" supplemental_cases;
   run_cases "history / State integration"
-    [ ("rebases grouped and isolated history on both branches", state_history_case) ];
+    [
+      ( "rebases grouped and isolated history on both branches",
+        state_history_case );
+    ];
   Printf.printf
     "Passed %d direct upstream history cases, 1 adapted snapshot case, %d \
      supplemental cases, and 1 State integration case\n\
