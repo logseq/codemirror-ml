@@ -1,0 +1,14 @@
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (module_systems (es6 mjs))
+ (libraries codemirror-ml.melange))
+
+(rule
+ (alias melange-browser-tests)
+ (deps
+  (env_var CHROME_BIN)
+  (alias melange-compile))
+ (action
+  (run node %{dep:../../../../melange/run_browser.cjs}
+   %{dep:browser_scroll.html})))

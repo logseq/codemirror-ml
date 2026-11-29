@@ -1,0 +1,9 @@
+(test
+ (name native_scroll_test)
+ (package codemirror-ml)
+ (modes native)
+ (libraries codemirror-ml.native))
+
+(alias
+ (name native-tests)
+ (deps (alias runtest)))
