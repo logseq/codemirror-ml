@@ -264,6 +264,253 @@ let check_idl () =
       (Mode.text "", []);
     ]
 
+let yacas_indent parser state input =
+  parser.Parser.indent state (Mode.text input) ~unit_width:3
+
+let check_yacas () =
+  let parser = Legacy.Yacas.yacas in
+  let check_document lines =
+    let state = parser.start_state 2 in
+    List.iter
+      (fun (line, expected, indent) ->
+        check_tokens parser state (Mode.text line) expected;
+        List.iter
+          (fun (input, delta) ->
+            let expected = Option.map (fun indent -> indent + delta) indent in
+            assert (yacas_indent parser state input = expected))
+          [
+            ("", 0);
+            ("]", -3);
+            ("];", -3);
+            ("}", -3);
+            ("};", -3);
+            (")", 0);
+            (");", -3);
+            ("]; ", 0);
+          ])
+      lines
+  in
+  List.iter check_document
+    [
+      [
+        ( "For (i, 1, 3) [",
+          [
+            (4, "variableName.function");
+            (1, "bracket");
+            (1, "variable");
+            (1, "operator");
+            (1, "");
+            (1, "number");
+            (1, "operator");
+            (1, "");
+            (1, "number");
+            (1, "bracket");
+            (1, "");
+            (1, "bracket");
+          ],
+          Some 3 );
+        ( "  a_b := .25e+2 ;",
+          [
+            (2, "");
+            (3, "variableName.special");
+            (1, "");
+            (1, "operator");
+            (1, "operator");
+            (1, "");
+            (6, "number");
+            (1, "");
+            (1, "operator");
+          ],
+          Some 3 );
+        ("];", [ (1, "bracket"); (1, "operator") ], Some 0);
+        ( "for()",
+          [ (3, "variableName.function"); (1, "bracket"); (1, "bracket") ],
+          Some 0 );
+        ( "For$()",
+          [ (4, "variableName.function"); (1, "bracket"); (1, "bracket") ],
+          Some 0 );
+      ];
+      [
+        ( "While(f())",
+          [
+            (5, "variableName.function");
+            (1, "bracket");
+            (1, "variableName.function");
+            (1, "bracket");
+            (1, "bracket");
+            (1, "bracket");
+          ],
+          Some 3 );
+        ( "  ToStdout()",
+          [
+            (2, ""); (8, "variableName.function"); (1, "bracket"); (1, "bracket");
+          ],
+          Some 6 );
+        (";", [ (1, "operator") ], Some 0);
+        ( "For(a) While(b)",
+          [
+            (3, "variableName.function");
+            (1, "bracket");
+            (1, "variable");
+            (1, "bracket");
+            (1, "");
+            (5, "variableName.function");
+            (1, "bracket");
+            (1, "variable");
+            (1, "bracket");
+          ],
+          Some 6 );
+        (";", [ (1, "operator") ], Some 0);
+      ];
+      [
+        ( "{[(x]",
+          [
+            (1, "bracket");
+            (1, "bracket");
+            (1, "bracket");
+            (1, "variable");
+            (1, "bracket");
+          ],
+          Some 9 );
+        (")", [ (1, "bracket") ], Some 6);
+        ("]", [ (1, "bracket") ], Some 3);
+        ("}", [ (1, "bracket") ], Some 0);
+      ];
+      [
+        ("\"hello \\\"!\\", [ (11, "string") ], None);
+        ("  ", [ (2, "") ], None);
+        ( "  world\" + 1",
+          [
+            (2, "");
+            (6, "string");
+            (1, "");
+            (1, "operator");
+            (1, "");
+            (1, "number");
+          ],
+          Some 0 );
+        ("/* open*", [ (8, "comment") ], None);
+        ("/ still comment", [ (15, "comment") ], None);
+        ( "  */ // done",
+          [ (2, ""); (2, "comment"); (1, ""); (7, "comment") ],
+          Some 0 );
+      ];
+      [
+        ( "5 # 4\t# 123. 1e+ -2 .5 2.e-1",
+          [
+            (3, "qualifier");
+            (1, "");
+            (1, "number");
+            (1, "");
+            (1, "operator");
+            (1, "");
+            (4, "number");
+            (1, "");
+            (1, "number");
+            (1, "variable");
+            (1, "operator");
+            (1, "");
+            (1, "operator");
+            (1, "number");
+            (1, "");
+            (2, "number");
+            (1, "");
+            (5, "number");
+          ],
+          Some 0 );
+        ( "_pat $a_b' a_b_c 4_x _ ' + /; \\ @@",
+          [
+            (4, "variableName.special");
+            (1, "");
+            (5, "variableName.special");
+            (1, "");
+            (3, "variableName.special");
+            (2, "variableName.special");
+            (1, "");
+            (1, "number");
+            (2, "variableName.special");
+            (1, "");
+            (1, "operator");
+            (1, "");
+            (1, "variable");
+            (1, "");
+            (1, "operator");
+            (1, "");
+            (1, "operator");
+            (1, "operator");
+            (1, "");
+            (1, "operator");
+            (1, "");
+            (1, "operator");
+            (1, "operator");
+          ],
+          Some 0 );
+      ];
+    ];
+  let state = parser.start_state 2 in
+  let check line tokens = check_tokens parser state (Mode.text line) tokens in
+  check "For(x) { /*"
+    [
+      (3, "variableName.function");
+      (1, "bracket");
+      (1, "variable");
+      (1, "bracket");
+      (1, "");
+      (1, "bracket");
+      (1, "");
+      (2, "comment");
+    ];
+  let copy = parser.copy_state state in
+  parser.blank_line copy 2;
+  check "*/ } ;"
+    [ (2, "comment"); (1, ""); (1, "bracket"); (1, ""); (1, "operator") ];
+  assert (yacas_indent parser state "" = Some 0);
+  assert (yacas_indent parser copy "" = None);
+  check_tokens parser copy (Mode.text "*/ }")
+    [ (2, "comment"); (1, ""); (1, "bracket") ];
+  assert (yacas_indent parser copy "" = Some 3);
+  assert (yacas_indent parser state "" = Some 0);
+  let check_zero_width line start =
+    let stream = Stream.create ~tab_size:4 ~indent_unit:2 line in
+    if start > 0 then (
+      assert (parser.token stream state = None);
+      assert (Stream.pos stream = start));
+    Stream.set_start stream start;
+    for _ = 1 to 10 do
+      assert (parser.token stream state = Some "error");
+      assert (Stream.pos stream = start)
+    done
+  in
+  check_zero_width (Mode.text "  \u{2028}é") 3;
+  check_zero_width (units [| 0xd800 |]) 0;
+  check_zero_width (units [| 0 |]) 0;
+  let stream = Stream.create ~tab_size:4 ~indent_unit:2 (Mode.text "(") in
+  Stream.set_pos stream 1;
+  assert (parser.token stream state = Some "bracket");
+  assert (Stream.pos stream = 1);
+  assert (yacas_indent parser state "" = Some 0);
+  assert (parser.name = "yacas");
+  assert parser.merge_tokens;
+  let data = Option.get parser.language_data in
+  assert (List.length data = 2);
+  assert (data_value Mode.indent_on_input data = None);
+  assert (
+    data_value Mode.comment_tokens data
+    = Some
+        { Mode.line = Some "//"; block = Some { open_ = "/*"; close = "*/" } });
+  let electric =
+    match data_value Mode.electric_input data with
+    | Some (Mode.Pattern test) -> test
+    | _ -> failwith "Yacas electric pattern missing"
+  in
+  List.iter
+    (fun input -> assert (electric (Mode.text input)))
+    [ "a{b"; "a}b"; "a[b"; "a]b"; "a(b"; "a)b"; "a;b" ];
+  assert (electric (units [| 0xd800; 0x3b; 0xdc00 |]));
+  assert (not (electric (Mode.text "// + = 😀")))
+
 let () =
   check_idl ();
-  print_endline "IDL legacy mode passed"
+  print_endline "IDL legacy mode passed";
+  check_yacas ();
+  print_endline "Yacas legacy mode passed"
