@@ -179,6 +179,12 @@ let test_r () =
   assert (line state "close\"" = "6:string");
   assert (line state "# next" = "6:comment");
   assert (line copy "# next" = "6:string");
+  (* The pinned mode reuses its module-level punctuation during a continuation. *)
+  let first = mode.start_state 2 and second = mode.start_state 2 in
+  ignore (line first "\"");
+  ignore (line second "(");
+  assert (line first "continued\"" = "10:string");
+  assert (mode.indent first Text.empty ~unit_width:2 = Some 2);
   assert (mode.name = "r" && mode.merge_tokens);
   let data, editor = editor_data mode in
   assert (List.length data = 3);

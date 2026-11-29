@@ -33,6 +33,10 @@ type state = {
 type punctuation = Open of group | Close of group | Semicolon | Plain
 type word = Atom | Builtin | Keyword of bool
 
+(* The pinned mode keeps its last base-token punctuation at module scope.
+   String continuation tokens read it even across interleaved parsers. *)
+let last_punctuation = Atomic.make Plain
+
 let atoms =
   [
     "NULL";
@@ -320,8 +324,13 @@ let token stream state =
     else
       let style, punctuation =
         match state.lexer with
-        | Base -> token_base stream state
-        | Quoted quote -> (token_string stream state quote, Plain)
+        | Base ->
+            let style, punctuation = token_base stream state in
+            Atomic.set last_punctuation punctuation;
+            (style, punctuation)
+        | Quoted quote ->
+            let style = token_string stream state quote in
+            (style, Atomic.get last_punctuation)
       in
       update_context stream state style punctuation;
       state.after_ident <- style = Some "variable" || style = Some "keyword";
