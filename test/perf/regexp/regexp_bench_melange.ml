@@ -1,7 +1,7 @@
 external now_ms : unit -> float = "now" [@@mel.scope "performance"]
 external collect : unit -> unit = "gc"
-external start_sampling : unit -> unit = "cmRegexpBenchStartSampling"
-external stop_sampling : unit -> float = "cmRegexpBenchStopSampling"
+external start_sampling : unit -> unit = "cmBenchStartSampling"
+external stop_sampling : unit -> float = "cmBenchStopSampling"
 
 let measure_allocations run =
   start_sampling ();

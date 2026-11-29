@@ -1,12 +1,7 @@
-type memory_usage
-
 external now : unit -> float = "now" [@@mel.scope "performance"]
 external gc : unit -> unit = "gc" [@@mel.scope "globalThis"]
-
-external memory_usage : unit -> memory_usage = "memoryUsage"
-[@@mel.scope "process"]
-
-external heap_used : memory_usage -> float = "heapUsed" [@@mel.get]
+external start_sampling : unit -> unit = "cmBenchStartSampling"
+external stop_sampling : unit -> float = "cmBenchStopSampling"
 
 let () =
   List.iter
@@ -14,16 +9,18 @@ let () =
       let run = Lsp_workload.setup ~size ~files in
       let count = Lsp_workload.iterations in
       gc ();
-      let heap = heap_used (memory_usage ()) and start = now () in
+      let start = now () in
       let payload = run count in
       let elapsed = (now () -. start) /. 1000. in
       gc ();
-      let retained = heap_used (memory_usage ()) -. heap in
+      start_sampling ();
+      ignore (run count);
+      let allocated = stop_sampling () in
       Printf.printf
-        "Melange size=%d files=%d edits/s=%.0f retained heap delta B=%.0f \
-         payload B/edit=%.1f\n"
+        "Melange size=%d files=%d edits/s=%.0f sampled B/edit=%.1f payload \
+         B/edit=%.1f\n"
         size files
         (float_of_int count /. elapsed)
-        retained
+        (allocated /. float_of_int count)
         (float_of_int payload /. float_of_int count))
     Lsp_workload.sizes

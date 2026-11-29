@@ -29,4 +29,8 @@
  (deps
   (alias lsp-perf-compile))
  (action
-  (run node --expose-gc %{dep:output/test/perf/lsp-client/melange_bench.js})))
+  (run
+   node
+   --expose-gc
+   %{dep:../profile_allocations.cjs}
+   %{dep:output/test/perf/lsp-client/melange_bench.js})))

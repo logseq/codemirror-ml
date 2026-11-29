@@ -16,12 +16,12 @@ function post(operation, options) {
   return result;
 }
 
-globalThis.cmRegexpBenchStartSampling = () => post("startSampling", {
+globalThis.cmBenchStartSampling = () => post("startSampling", {
   samplingInterval: 4096,
   includeObjectsCollectedByMajorGC: true,
   includeObjectsCollectedByMinorGC: true,
 });
-globalThis.cmRegexpBenchStopSampling = () => {
+globalThis.cmBenchStopSampling = () => {
   const { profile } = post("stopSampling");
   return profile.samples.reduce((bytes, sample) => bytes + sample.size, 0);
 };
