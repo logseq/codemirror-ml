@@ -32,46 +32,44 @@ let from_position_checked index doc (pos : t) =
     | _ -> None
 
 module Snapshot = struct
-  type t = { units : int array; line_starts : int array }
+  type t = { length : int; line_starts : int array }
 
   let lf = 0x0a
-  let length snapshot = Array.length snapshot.units
+  let length snapshot = snapshot.length
   let lines snapshot = Array.length snapshot.line_starts
 
-  let index_units units =
+  let of_utf16 units =
     let count =
       Array.fold_left
         (fun count unit -> if unit = lf then count + 1 else count)
         1 units
     in
     let line_starts = Array.make count 0 in
-    let line = ref 0 in
-    Array.iteri
-      (fun offset unit ->
-        if unit = lf then (
-          incr line;
-          line_starts.(!line) <- offset + 1))
-      units;
-    { units; line_starts }
-
-  let of_utf16 units =
-    let units = Array.copy units in
-    match Array.find_index (fun unit -> unit < 0 || unit > 0xffff) units with
-    | Some i -> Error (Printf.sprintf "Invalid UTF-16 code unit at index %d" i)
-    | None -> Ok (index_units units)
+    let length = Array.length units in
+    let rec scan offset line =
+      if offset = length then Ok { length; line_starts }
+      else
+        let unit = units.(offset) in
+        let next = offset + 1 in
+        if unit < 0 || unit > 0xffff then
+          Error (Printf.sprintf "Invalid UTF-16 code unit at index %d" offset)
+        else if unit = lf then (
+          line_starts.(line) <- next;
+          scan next (line + 1))
+        else scan next line
+    in
+    scan 0 1
 
   let of_utf8 text =
     (* Convert the byte string once, including on Melange. *)
     let bytes = Bytes.of_string text in
     let byte_count = Bytes.length bytes in
-    let units = Array.make byte_count 0 in
-    let rec decode byte unit_offset =
-      if byte = byte_count then
-        let units =
-          if unit_offset = byte_count then units
-          else Array.sub units 0 unit_offset
-        in
-        Ok (index_units units)
+    let count =
+      Bytes.fold_left (fun n c -> if c = '\n' then n + 1 else n) 1 bytes
+    in
+    let line_starts = Array.make count 0 in
+    let rec decode byte unit_offset line =
+      if byte = byte_count then Ok { length = unit_offset; line_starts }
       else
         let decoded = Bytes.get_utf_8_uchar bytes byte in
         if not (Uchar.utf_decode_is_valid decoded) then
@@ -79,16 +77,13 @@ module Snapshot = struct
         else
           let scalar = Uchar.to_int (Uchar.utf_decode_uchar decoded) in
           let next = byte + Uchar.utf_decode_length decoded in
-          if scalar <= 0xffff then (
-            units.(unit_offset) <- scalar;
-            decode next (unit_offset + 1))
+          if scalar = lf then (
+            line_starts.(line) <- unit_offset + 1;
+            decode next (unit_offset + 1) (line + 1))
           else
-            let scalar = scalar - 0x10000 in
-            units.(unit_offset) <- 0xd800 lor (scalar lsr 10);
-            units.(unit_offset + 1) <- 0xdc00 lor (scalar land 0x3ff);
-            decode next (unit_offset + 2)
+            decode next (unit_offset + if scalar <= 0xffff then 1 else 2) line
     in
-    decode 0 0
+    decode 0 0 1
 
   (* Find the last line start at or before the offset. *)
   let rec find_line starts offset low high =

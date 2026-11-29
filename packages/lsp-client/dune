@@ -1,0 +1,4 @@
+(library
+ (name codemirror_ml_lsp_client)
+ (public_name codemirror-ml.lsp_client)
+ (modes native byte melange))

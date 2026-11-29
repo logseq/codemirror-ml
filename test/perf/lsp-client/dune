@@ -1,0 +1,32 @@
+(library
+ (name lsp_workload)
+ (modules lsp_workload)
+ (modes native melange)
+ (libraries codemirror-ml.lsp_client))
+
+(executable
+ (name native_bench)
+ (modules native_bench)
+ (modes native)
+ (libraries lsp_workload))
+
+(melange.emit
+ (target output)
+ (alias lsp-perf-compile)
+ (module_systems commonjs)
+ (modules melange_bench)
+ (preprocess
+  (pps melange.ppx))
+ (libraries lsp_workload))
+
+(rule
+ (alias lsp-perf)
+ (action
+  (run %{exe:native_bench.exe})))
+
+(rule
+ (alias lsp-perf-melange)
+ (deps
+  (alias lsp-perf-compile))
+ (action
+  (run node --expose-gc %{dep:output/test/perf/lsp-client/melange_bench.js})))
