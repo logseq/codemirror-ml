@@ -90,6 +90,8 @@ add("complement case-folding u", raw`\P{Lowercase_Letter}+`, "giu", "AaKſ-1")
 add("complement case-folding v", raw`\P{Lowercase_Letter}+`, "giv", "AaKſ-1");
 add("Unicode set intersection", raw`[\p{ASCII}&&\p{Letter}]+`, "gv", "aΩz 9b");
 add("Unicode set intersection with Kelvin-sign folding", raw`[\p{ASCII}&&\p{Letter}]`, "vi", "K");
+add("Unicode ASCII properties partition unpaired surrogates and folded letters",
+  raw`(?<ascii>\p{ASCII})|(?<other>\P{ASCII})`, "gvi", "KkSs9KſΩ" + astral + "\ud800");
 add("Unicode set subtraction", raw`[\p{Script=Greek}--[αβ]]+`, "gv", "αβγδεζ");
 add("Unicode set string alternatives", raw`[\q{ab|abc|a}]+`, "gv", "zabcabab");
 add("Unicode property of strings", raw`\p{RGI_Emoji}`, "gv", "x👨‍👩‍👧‍👦👩🏻‍💻🇺🇳y");
@@ -182,6 +184,7 @@ invalid("invalid group name", "(?<1>a)", "u");
 invalid("unknown named backreference", raw`(?<a>x)\k<b>`, "u");
 invalid("missing backreference", raw`(a)\2`, "u");
 invalid("trailing backslash", "x\\", "");
+invalid("empty value for Unicode ASCII property", raw`\p{ASCII=}`, "vi");
 
 add("wide capture index survives backreference and reset", [
   repeat("()", 255), raw`(?:(a)|b)+\256`,

@@ -915,6 +915,8 @@ static int parse_unicode_property(REParseState *s, REStringList *cr,
     q = value;
     if (*p == '=') {
         p++;
+        if (!is_unicode_char(*p))
+            return re_parse_error(s, "missing unicode property value");
         while (is_unicode_char(*p)) {
             if ((q - value) >= sizeof(value) - 1)
                 return re_parse_error(s, "unknown unicode property value");
