@@ -38,6 +38,7 @@ type 'state t = {
 
 let chunk_size = 512
 let fragment_margin = 25
+let initial_viewport_size = 3_000
 let max_viewport_distance = 100_000
 let max_line_length = 10_000
 let max_indent_scan = 10_000
@@ -236,7 +237,7 @@ let reuse_prefix chunks changes =
 
 let map_viewport (viewport : range) changes =
   { from = State.Change_desc.map_pos changes ~assoc:(-1) viewport.from;
-    to_ = State.Change_desc.map_pos changes viewport.to_ }
+    to_ = State.Change_desc.map_pos changes ~assoc:1 viewport.to_ }
 
 let set_viewport = State.State_effect.define ~map:(fun viewport changes ->
   Some (map_viewport viewport changes)) ()
@@ -268,7 +269,9 @@ let define parser =
     Some { viewport; result }
   in
   let create state =
-    if is_active id state then parse_state state (state_widths state) Chunks.empty [] None
+    if is_active id state then
+      let viewport = { from = 0; to_ = min initial_viewport_size (Doc.length (Editor.doc state)) } in
+      parse_state state (state_widths state) Chunks.empty [] (Some viewport)
     else None
   in
   let update previous transaction =

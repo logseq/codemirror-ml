@@ -42,8 +42,8 @@ val extension : 'state t -> State.Extension.t
 val set_viewport : range State.State_effect.key
 (** Update the visible range in the new document's coordinates. Subsequent
     parsing stops at the viewport's last line and may skip distant input before
-    the viewport. Before receiving a viewport, the extension parses the entire
-    document. Out-of-bounds ranges are ignored. *)
+    the viewport. The initial viewport covers up to 3,000 code units, and its
+    final line is parsed in full. Out-of-bounds ranges are ignored. *)
 
 val data : 'state t -> (metadata, metadata list) State.Facet.t
 (** Additional language data contributions precede the parser's defaults. *)
