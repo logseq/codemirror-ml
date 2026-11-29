@@ -91,17 +91,18 @@ let dense_overlap count =
   in
   batch (fun () -> Decoration.set input)
 
-let point_sweep count =
+let widget_stride = 8
+let viewport_points = 16
+
+let widget_points count first =
   let widget = Decoration.widget (Decoration.Widget.create ()) in
-  let stride = 8 in
-  let input =
-    List.init count (fun i ->
-        let pos = i * stride in
-        Decoration.range widget ~from:pos ~to_:pos)
-  in
+  List.init count (fun i ->
+      let pos = first + (i * widget_stride) in
+      Decoration.range widget ~from:pos ~to_:pos)
+
+let sweep input ~from =
   let sets = [ Decoration.set input ] in
-  let from = (count * 3 / 4 * stride) + 1 in
-  let to_ = from + (16 * stride) in
+  let to_ = from + (viewport_points * widget_stride) in
   let events = ref 0 in
   let span ~from:_ ~to_:_ = incr events in
   let point ~from:_ ~to_:_ _ = incr events in
@@ -109,6 +110,26 @@ let point_sweep count =
       events := 0;
       Decoration.iter_height_spans sets ~from ~to_ ~span ~point;
       !events)
+
+let point_sweep count =
+  let from = (count * 3 / 4 * widget_stride) + 1 in
+  sweep (widget_points count 0) ~from
+
+let multilayer_sweep layers =
+  let bands_per_side = 8 and band_stride = 4_096 in
+  let viewport_start = bands_per_side * band_stride in
+  let replacement = Decoration.replace ~inclusive:true () in
+  let far_ranges =
+    List.init (2 * bands_per_side * layers) (fun i ->
+        let band = i / layers in
+        (* Reserve the middle band for the visible widgets. *)
+        let slot = band + Bool.to_int (band >= bands_per_side) in
+        let start = slot * band_stride in
+        Decoration.range replacement ~from:(start + (i mod layers))
+          ~to_:(start + 512))
+  in
+  let widgets = widget_points viewport_points (viewport_start + widget_stride) in
+  sweep (widgets @ far_ranges) ~from:(viewport_start + 1)
 
 let document_scales iterations =
   [| (16_384, iterations); (65_536, iterations); (262_144, iterations) |]
@@ -126,6 +147,9 @@ let cases =
     ( "decoration_point_sweep",
       [| (16_384, 30_000); (131_072, 30_000); (1_048_576, 30_000) |],
       point_sweep );
+    ( "decoration_multilayer_sweep",
+      [| (16, 3_000); (64, 3_000); (256, 3_000) |],
+      multilayer_sweep );
   |]
 
 let catalog = Array.map (fun (name, scales, _) -> (name, scales)) cases
