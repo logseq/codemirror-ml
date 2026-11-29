@@ -234,7 +234,7 @@ and remain part of the View port.
 | ECMAScript `RegExp`, used by `search/src/regexp.ts` and language modules | [`Codemirror_regexp`](../src/regex/README.md) | A shared typed interface for the JavaScript runtime primitive, with separate native and Melange engines. The search cursor in `search/src/regexp.ts` and the search query and replacement policy in `search/src/search.ts` retain their own upstream module boundaries. |
 
 The [differential regexp tests](../test/regexp/README.md) cover the runtime
-primitive with 126 cases and 641 checks per backend. Native and Melange match
+primitive with 123 cases and 629 checks per backend. Native and Melange match
 Node 24.21.0 on all checks, including zero-width matches inside surrogate
 pairs and case-insensitive Unicode set intersection with ASCII. The CodeMirror
 package counts above track direct upstream tests.

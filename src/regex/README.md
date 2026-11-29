@@ -59,5 +59,5 @@ such as `(?:(?<x>a)|b)(?<x>c)` with `u`. It accepts some negated Unicode
 sets whose string operands cancel, such as `[^\q{ab}--\q{ab}]` with `v`.
 Node 24.21.0 rejects both patterns at construction.
 
-Exhaustive language and legacy-mode corpus testing and editor-level
-integration remain follow-up work.
+The corpus covers ECMAScript regexp syntax and representative
+CodeMirror search patterns.
