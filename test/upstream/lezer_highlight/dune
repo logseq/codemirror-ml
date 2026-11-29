@@ -1,0 +1,32 @@
+(test
+ (name highlight_cases)
+ (modules highlight_cases oracle_expected)
+ (package codemirror-ml)
+ (modes native)
+ (libraries
+  codemirror-ml.lezer_highlight
+  codemirror-ml.lezer_common
+  codemirror-ml.unicode))
+
+(alias
+ (name native-tests)
+ (deps
+  (alias runtest)))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (modules highlight_cases oracle_expected)
+ (module_systems commonjs)
+ (libraries
+  codemirror-ml.lezer_highlight
+  codemirror-ml.lezer_common
+  codemirror-ml.unicode
+  codemirror-ml.weak_identity_map_melange))
+
+(rule
+ (alias melange-tests)
+ (deps
+  (alias melange-compile))
+ (action
+  (run node %{dep:output/test/upstream/lezer_highlight/highlight_cases.js})))
