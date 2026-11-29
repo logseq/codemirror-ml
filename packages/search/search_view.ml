@@ -593,6 +593,7 @@ let search_keymap =
     binding "Mod-g" ~scopes ~shift:find_previous ~prevent_default:true find_next;
     binding "Escape" ~scopes close_search_panel;
     binding "Mod-Shift-l" (fun view -> run view select_selection_matches);
+    binding "Mod-Alt-g" Goto_line.goto_line;
     binding "Mod-d" ~prevent_default:true (fun view ->
         run view select_next_occurrence);
   ]

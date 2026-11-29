@@ -4,6 +4,9 @@
  (module_systems commonjs (es6 mjs))
  (preprocess (pps melange.ppx))
  (libraries
+  codemirror-ml.commands
+  codemirror-ml.regexp.melange
+  codemirror-ml.search
   codemirror-ml.state
   codemirror-ml.view
   codemirror-ml.melange))

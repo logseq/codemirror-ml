@@ -4,7 +4,11 @@
 <script type="importmap">
   {
     "imports": {
+      "codemirror-ml.commands/": "./output/node_modules/codemirror-ml.commands/",
       "codemirror-ml.melange/": "./output/node_modules/codemirror-ml.melange/",
+      "codemirror-ml.regexp/": "./output/node_modules/codemirror-ml.regexp/",
+      "codemirror-ml.regexp.melange/": "./output/node_modules/codemirror-ml.regexp.melange/",
+      "codemirror-ml.search/": "./output/node_modules/codemirror-ml.search/",
       "codemirror-ml.state/": "./output/node_modules/codemirror-ml.state/",
       "codemirror-ml.style-mod/": "./output/node_modules/codemirror-ml.style-mod/",
       "codemirror-ml.typed_key/": "./output/node_modules/codemirror-ml.typed_key/",
@@ -29,6 +33,9 @@
     runEditorRender()
     const { run: runPanels } = await import("./output/test/melange/browser_panels.mjs")
     runPanels()
+    const { history, search } = await import("./output/test/melange/browser_commands_search.mjs")
+    search()
+    history()
     result.dataset.status = "passed"
     result.textContent = "codemirror-ml Melange browser host contract passed"
   } catch (error) {
