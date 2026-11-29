@@ -8,11 +8,13 @@
   codemirror-ml.lang-javascript
   codemirror-ml.state))
 
-(library
- (name javascript_editor_cases)
+(test
+ (name editor_cases)
+ (package codemirror-ml)
  (modules editor_cases)
- (modes native byte melange)
+ (modes native)
  (libraries
+  codemirror-ml.lang-javascript
   codemirror-ml.language
   codemirror-ml.lezer_common
   codemirror-ml.state))
@@ -26,10 +28,12 @@
  (target snippets)
  (alias melange-compile)
  (module_systems commonjs)
- (modules snippet_cases)
+ (modules snippet_cases editor_cases)
  (libraries
   codemirror-ml.autocomplete
   codemirror-ml.lang-javascript
+  codemirror-ml.language
+  codemirror-ml.lezer_common
   codemirror-ml.state
   codemirror-ml.language_clock_melange
   codemirror-ml.weak_identity_map_melange))
@@ -39,4 +43,6 @@
  (deps
   (alias melange-compile))
  (action
-  (run node %{dep:snippets/test/upstream/lang_javascript/snippet_cases.js})))
+  (progn
+   (run node %{dep:snippets/test/upstream/lang_javascript/snippet_cases.js})
+   (run node %{dep:snippets/test/upstream/lang_javascript/editor_cases.js}))))

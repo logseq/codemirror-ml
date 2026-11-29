@@ -13,11 +13,11 @@ let expect expected actual show =
 
 let require message = function Some value -> value | None -> failwith message
 
-let create language doc =
+let create ?(clock = fun () -> 0.) language doc =
   Editor_state.create ~doc:(Change_set.String (Utf16.of_utf8 doc))
     ~extensions:
       (Extension.group
-         [ language; Facet.of_ Language.parse_clock (fun () -> 0.) ])
+         [ language; Facet.of_ Language.parse_clock clock ])
     ()
 
 let whitespace = Char_category.categorizer ~word_chars:Utf16.empty
@@ -182,7 +182,7 @@ let y = <body>
 </body>|}));
   ]
 
-let javascript_state language = create (Language.extension language)
+let javascript_state ?clock language = create ?clock (Language.extension language)
 
 let tree state =
   Language.ensure_syntax_tree ~timeout_ms:1e9 state (Text.length (Editor_state.doc state))
@@ -232,7 +232,16 @@ let incremental_tree language =
   let doc = Buffer.create 18_010 in
   Buffer.add_string doc "'hello';\n";
   for _ = 1 to 3000 do Buffer.add_string doc "blah;\n" done;
-  let state = javascript_state language (Buffer.contents doc) in
+  (* Exhaust the first synchronous parse budget. The following ensure call
+     runs to completion independently of machine speed. *)
+  let first_tick = ref true in
+  let clock () =
+    if !first_tick then (
+      first_tick := false;
+      0.)
+    else 25.
+  in
+  let state = javascript_state ~clock language (Buffer.contents doc) in
   let packed state =
     let current = tree state in
     let target = Tree.resolve current 2 in
@@ -263,3 +272,9 @@ let run ~javascript ~jsx =
   List.iter (fun (title, check) -> run title (fun () -> check javascript)) syntax_cases;
   Printf.printf "JavaScript pinned cases passed (%d indentation, %d syntax)\n"
     (List.length indentation_cases) (List.length syntax_cases)
+
+let () =
+  let module Js = Codemirror_ml_lang_javascript in
+  run
+    ~javascript:(Language.Lr_language.language Js.javascript_language)
+    ~jsx:(Language.Support.language (Js.javascript ~jsx:true ()))
