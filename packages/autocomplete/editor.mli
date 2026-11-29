@@ -15,9 +15,12 @@ type ('view, 'node) host = {
 type source = { run : 'view 'node. ('view, 'node) host -> ('view, 'node) editor_source }
 (** One source usable by any view backend. Bind [run] to the active host to query it. *)
 
-val language_data : source Codemirror_ml_state.Editor_state.Language_data.key
+val bind : source -> Completion.editor_source
+(** Bind a portable source to the production view, including snippet transactions.
+    Construct the bound source once so queries retain the same identity. *)
 
-val sources_at : Codemirror_ml_state.Editor_state.t -> pos:int -> source list
+val sources_at :
+  Codemirror_ml_state.Editor_state.t -> pos:int -> Completion.editor_source list
 (** Read the active contributions in precedence order. The source records
     retain their identity across lookups. *)
 

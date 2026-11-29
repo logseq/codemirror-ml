@@ -167,11 +167,6 @@ let completion () =
   let check_variables state ~pos ~from =
     match sources_at state ~pos with
     | [ source ] -> (
-        let host =
-          {
-            Completion_editor.apply_snippet = (fun _ () _ ~from:_ ~to_:_ -> ());
-          }
-        in
         let context =
           {
             Completion.state;
@@ -182,7 +177,7 @@ let completion () =
             on_abort = (fun ~on_doc_change:_ _ -> ());
           }
         in
-        match source.run host context with
+        match Completion.run_source source context with
         | Immediate (Some result) ->
             let labels =
               List.map

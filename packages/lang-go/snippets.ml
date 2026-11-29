@@ -7,14 +7,9 @@ open Codemirror_ml_state
 let text value = Utf16.of_utf8 value |> Utf16.to_code_units
 
 let snippet ?detail label source =
-  let template = Snippet.parse (text source) in
-  let apply =
-    Completion.Custom
-      (fun (view : Complete.completion_view) completion ~from ~to_ ->
-        view.apply_snippet template completion ~from ~to_)
-  in
-  Completion.make ~kind:(text "keyword") ?detail:(Option.map text detail)
-    ~apply (text label)
+  Snippet.snippet_completion ~picked_completion:Completion.picked_completion (text source)
+    (Completion.make ~kind:(text "keyword") ?detail:(Option.map text detail)
+       (text label))
 
 let snippets =
   [

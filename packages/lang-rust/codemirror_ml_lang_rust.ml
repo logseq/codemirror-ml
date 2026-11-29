@@ -76,7 +76,7 @@ let rust_language =
     |> Data.set Indent.indent_on_input_rule indent_on_input
     (* Rust adds prefixes to the default close-bracket configuration. *)
     |> Data.set Data.close_brackets
-         { brackets = [ "("; "["; "{"; "'"; "\"" ]; before = None; string_prefixes = [ "b"; "r"; "br" ] }
+         { brackets = Some (List.map Codemirror_ml_state.Utf16.of_utf8 [ "("; "["; "{"; "'"; "\"" ]); before = None; string_prefixes = Some (List.map Codemirror_ml_state.Utf16.of_utf8 [ "b"; "r"; "br" ]) }
   in
   Lezer_rust.parser
   |> Lezer_lr.Parse.configure ~props:[ indentation; folds ]

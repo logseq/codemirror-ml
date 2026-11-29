@@ -9,5 +9,6 @@
   codemirror-ml.lezer_javascript
   codemirror-ml.lezer_lr
   codemirror-ml.lint
-  codemirror-ml.state)
+  codemirror-ml.state
+  codemirror-ml.view)
  (private_modules javascript))

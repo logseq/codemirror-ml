@@ -305,7 +305,7 @@ let dialects_and_editor_data () =
   in
   expect [ "{/*"; "/*" ] blocks (String.concat ", ");
   let brackets = Editor_state.language_data_at jsx Language.Data.close_brackets 2 in
-  let brackets = List.concat_map (fun (data : Language.Data.close_brackets) -> data.brackets) brackets in
+  let brackets = List.concat_map (fun (data : Language.Data.close_brackets) -> Option.value ~default:[] data.brackets) brackets |> List.map Utf16.to_utf8 in
   expect [ "("; "["; "{"; "'"; "\""; "`" ] brackets (String.concat ", ");
   let words = Editor_state.language_data_at jsx Language.Data.word_chars 2 in
   expect [ "$" ] (List.map Utf16.to_utf8 words) (String.concat ", ");
@@ -334,9 +334,6 @@ let local_completion () =
   let source = "let outer; function f(param) { let inner; inn" in
   let state = support_state source in
   let pos = String.length source in
-  let host =
-    { Autocomplete.apply_snippet = (fun _ _ _ ~from:_ ~to_:_ -> failwith "Unexpected snippet") }
-  in
   let registered = Autocomplete.sources_at state ~pos in
   expect 2 (List.length registered) string_of_int;
   let snippets, local =
@@ -344,7 +341,7 @@ let local_completion () =
     | _ -> failwith "Expected snippet and local completion sources"
   in
   let read units = Utf16.of_code_units units |> Utf16.to_utf8 in
-  (match local.run host (context state pos Completion.Implicit) with
+  (match Completion.run_source local (context state pos Completion.Implicit) with
   | Completion.Immediate (Some result) ->
       expect 42 result.from string_of_int;
       let labels =
@@ -356,11 +353,11 @@ let local_completion () =
         labels (fun values -> String.concat ", " (List.map fst values))
   | _ -> failwith "Expected immediate local completions");
   let ts = support_state ~typescript:true "inter" in
-  (match snippets.run host (context ts 5 Completion.Implicit) with
+  (match Completion.run_source snippets (context ts 5 Completion.Implicit) with
   | Completion.Immediate (Some result) -> expect 0 result.from string_of_int
   | _ -> failwith "Expected snippet candidates for an identifier");
   let ts_snippets = List.hd (Autocomplete.sources_at ts ~pos:5) in
-  (match ts_snippets.run host (context ts 5 Completion.Implicit) with
+  (match Completion.run_source ts_snippets (context ts 5 Completion.Implicit) with
   | Completion.Immediate (Some result) ->
       let has_interface = List.exists (fun item -> read item.Completion.label = "interface") result.options in
       expect true has_interface string_of_bool
@@ -374,7 +371,7 @@ let local_completion () =
   expect "baz" (Utf16.to_utf8 path.name) Fun.id;
   let comment = support_state "let outer\n// comment" in
   let context = context comment 20 Completion.Explicit in
-  match (snippets.run host context, Js.local_completion_source context) with
+  match (Completion.run_source snippets context, Js.local_completion_source context) with
   | Completion.Immediate None, Completion.Immediate None -> ()
   | _ -> failwith "Comments suppress both JavaScript completion sources"
 

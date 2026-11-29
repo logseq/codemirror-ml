@@ -67,8 +67,8 @@ let check_language_data () =
          block = Some { opening = Utf16.of_utf8 "/*"; closing = Utf16.of_utf8 "*/" } } ]);
   check "Go close brackets"
     (data Language.Data.close_brackets =
-     [ { brackets = [ "("; "["; "{"; "'"; "\""; "`" ];
-         before = None; string_prefixes = [] } ]);
+     [ { brackets = Some (List.map Codemirror_ml_state.Utf16.of_utf8 [ "("; "["; "{"; "'"; "\""; "`" ]);
+         before = None; string_prefixes = None } ]);
   match data Indent.indent_on_input_rule with
   | [ rule ] ->
       List.iter (fun (source, expected) ->
@@ -116,9 +116,11 @@ func f() {
 let check_completion_support () =
   let extension = Language.Support.extension (Go.go ()) in
   let state = create extension "var 雪 = 1\nfu" in
-  let get state pos = Editor_state.language_data_at state Go.completion_sources pos in
+  let get state pos = Editor_state.language_data_at state Completion.language_data pos in
   match get state 12 with
   | [ candidates; locals ] ->
+      let candidates = Completion.run_source candidates in
+      let locals = Completion.run_source locals in
       let candidates_result = query candidates state 12 Completion.Implicit |> Option.get in
       let locals_result = query locals state 12 Completion.Implicit |> Option.get in
       let local_labels = List.map (fun item -> utf8 item.Completion.label) locals_result.options in
@@ -156,21 +158,15 @@ let check_completion_support () =
         (query candidates comment 5 Completion.Explicit = None
          && query locals comment 5 Completion.Explicit = None);
       let first = List.hd candidates_result.options in
-      let applied = ref false in
-      let view : Go.completion_view =
-        { apply_snippet = (fun template picked ~from ~to_ ->
-            let instance =
-              Snippet.instantiate template ~at:from ~line_text:[||] ~indent_unit:(code_units "  ")
-            in
-            check "Go completion delegates the selected snippet and replacement range"
-              (picked == first && from = 10 && to_ = 12
-               && List.map utf8 instance.lines = [ "func name(params) type {"; "  "; "}" ]);
-            applied := true) }
-      in
+      let module View = Codemirror_ml_view.Editor_view in
+      let view = View.create ~state () in
       (match first.apply with
        | Completion.Custom apply -> apply view first ~from:10 ~to_:12
        | _ -> failwith "Function declaration completion lost its snippet");
-      check "Go snippet application reached the host" !applied
+      check "Go snippet application reached the host"
+        (Editor_state.slice_doc (View.state view) () |> Utf16.to_utf8
+         = "var 雪 = 1\nfunc name(params) type {\n  \n}");
+      Result.get_ok (View.destroy view)
   | _ -> failwith "Expected two ordered Go completion sources"
 
 let supplemental_cases =

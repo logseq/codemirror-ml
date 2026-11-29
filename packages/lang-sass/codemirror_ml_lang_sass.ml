@@ -87,10 +87,12 @@ let sass_completion_source =
       | "VariableName" | "SassVariableName" -> true
       | _ -> false)
 
+let editor_completion = Completion_editor.bind sass_completion_source
+
 let completion_support =
   Facet.of_
     (Language.data (Language.Lr_language.language sass_language))
-    (Data.set Completion_editor.language_data sass_completion_source Data.empty)
+    (Data.set Codemirror_ml_autocomplete.Completion.language_data editor_completion Data.empty)
 
 let sass ?(indented = false) () =
   let language = if indented then indented_sass_language else sass_language in

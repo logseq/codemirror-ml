@@ -92,11 +92,6 @@ let closed node =
   Option.exists (fun last -> Node.name last = "CloseTag")
     (Option.bind node Node.last_child)
 
-type input_handler =
-  View.t -> Domchange.edit -> default:(unit -> Transaction.t) -> bool
-
-type input_handler_facet = (input_handler, input_handler list) Facet.t
-
 let close_tags_in view text base =
   let state = Transaction.state base in
   let tree = Language.syntax_tree state in
@@ -162,18 +157,18 @@ let close_after_input view (edit : Domchange.edit) ~default =
     && Language.is_active_at language before ~side:Before from
     && close_tags_in view text (default ())
 
-let auto_close_tags facet = Facet.of_ facet close_after_input
+let auto_close_tags = Facet.of_ View.input_handler close_after_input
 
-let xml ?(elements = []) ?(attributes = []) ?input_handler ?auto_close_tags:close_tags () =
+let xml ?(elements = []) ?(attributes = []) ?auto_close_tags:close_tags () =
   let data =
     Language.Data.empty
-    |> Language.Data.set Autocomplete.language_data (complete_from_schema elements attributes)
+    |> Language.Data.set Codemirror_ml_autocomplete.Completion.language_data
+         (Autocomplete.bind (complete_from_schema elements attributes))
   in
   let completion = Facet.of_ (Language.data language) data in
   let support =
-    match input_handler with
-    | Some facet when Option.value ~default:true close_tags ->
-        Extension.group [ completion; auto_close_tags facet ]
-    | _ -> completion
+    if Option.value ~default:true close_tags then
+      Extension.group [ completion; auto_close_tags ]
+    else completion
   in
   Language.Support.create ~support language

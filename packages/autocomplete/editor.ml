@@ -13,9 +13,19 @@ type ('view, 'node) host = {
 
 type source = { run : 'view 'node. ('view, 'node) host -> ('view, 'node) editor_source }
 
-let language_data = Codemirror_ml_state.Typed_key.create ()
+let bind source =
+  let apply_snippet template view picked ~from ~to_ =
+    let transaction =
+      Snippet.apply_template ~picked_completion:Completion.picked_completion
+        template ~state:(Codemirror_ml_view.Editor_view.state view)
+        ~completion:(Some picked) ~from ~to_
+    in
+    ignore (Codemirror_ml_view.Editor_view.dispatch view transaction)
+  in
+  Completion.source (source.run { apply_snippet })
 
-let sources_at state ~pos = Editor_state.language_data_at state language_data pos
+let sources_at state ~pos =
+  Editor_state.language_data_at state Completion.language_data pos
 
 let slice state ~from ~to_ =
   Editor_state.slice_doc state ~from ~to_ () |> Utf16.to_code_units

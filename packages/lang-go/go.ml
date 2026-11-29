@@ -95,7 +95,7 @@ let go_language =
   let language_data =
     Data.empty
     |> Data.set Data.close_brackets
-         { brackets = [ "("; "["; "{"; "'"; "\""; "`" ]; before = None; string_prefixes = [] }
+         { brackets = Some (List.map Codemirror_ml_state.Utf16.of_utf8 [ "("; "["; "{"; "'"; "\""; "`" ]); before = None; string_prefixes = None }
     |> Data.set Data.comment_tokens
          { line = Some (utf16 "//"); block = Some { opening = utf16 "/*"; closing = utf16 "*/" } }
     |> Data.set Indent.indent_on_input_rule indent_on_input
@@ -111,14 +111,14 @@ let keywords =
     "interface struct chan map package go return break continue goto fallthrough else defer range true false nil"
   |> List.map (fun word -> Completion.make ~kind (units word))
 
-let list_source : Complete.completion_source =
+let list_source : Completion.producer =
   let slice state ~from ~to_ =
     State.Editor_state.slice_doc state ~from ~to_ () |> State.Utf16.to_code_units
   and line_start state pos =
     (State.Text.line_bounds_at (State.Editor_state.doc state) pos).from
   in
   let complete = Completion.complete_from_list ~slice ~line_start (Snippets.snippets @ keywords) in
-  fun context ->
+  fun (context : Completion.editor_context) ->
     let rec allowed node =
       not (Complete.suppressed node)
       && (Node_type.is_top (Syntax_node.node_type node)
@@ -127,11 +127,15 @@ let list_source : Complete.completion_source =
     if allowed (Complete.resolved_node context.state context.pos) then complete context
     else Completion.Immediate None
 
+let candidates_source = Completion.source list_source
+let local_source =
+  Completion.source Complete.local_completion_source
+
 let go () =
   let language = Language.Lr_language.language go_language in
   let source source =
     State.Facet.of_ (Language.data language)
-      (Data.set Complete.completion_sources source Data.empty)
+      (Data.set Completion.language_data source Data.empty)
   in
-  let support = State.Extension.group [ source list_source; source Complete.local_completion_source ] in
+  let support = State.Extension.group [ source candidates_source; source local_source ] in
   Language.Support.create ~support language

@@ -111,10 +111,10 @@ let cpp_language =
     |> Data.set Indent.indent_on_input_rule indent_on_input
     |> Data.set Data.close_brackets
          {
-           brackets = [ "("; "["; "{"; "'"; "\"" ];
+           brackets = Some (List.map Codemirror_ml_state.Utf16.of_utf8 [ "("; "["; "{"; "'"; "\"" ]);
            before = None;
            string_prefixes =
-             [ "L"; "u"; "U"; "u8"; "LR"; "UR"; "uR"; "u8R"; "R" ];
+             Some (List.map Codemirror_ml_state.Utf16.of_utf8 [ "L"; "u"; "U"; "u8"; "LR"; "UR"; "uR"; "u8R"; "R" ]);
          }
   in
   Lezer_cpp.parser

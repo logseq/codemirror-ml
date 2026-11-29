@@ -6,18 +6,6 @@ open Codemirror_ml_autocomplete
 open Lezer_common
 module Language = Codemirror_ml_language.Language
 
-type completion_view = {
-  apply_snippet :
-    Snippet.template ->
-    (completion_view, unit) Completion.t ->
-    from:int -> to_:int -> unit;
-}
-
-type completion_source =
-  (Editor_state.t, completion_view, unit, Change_desc.t) Completion.source
-
-let completion_sources : completion_source Language.Data.key = Language.Data.key ()
-
 let cache = Domain.DLS.new_key (fun () -> Node_weak_map.create ())
 let include_anonymous = Tree.mode ~include_anonymous:true ()
 
@@ -110,8 +98,7 @@ let identifier ~length get =
   in
   length > 0 && loop 0
 
-let local_completion_source : completion_source =
- fun context ->
+let local_completion_source context =
   let { Completion.state; pos; activation; _ } = context in
   let inner = resolved_node state pos in
   Completion.Immediate

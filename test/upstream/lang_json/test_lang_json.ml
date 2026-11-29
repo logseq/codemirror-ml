@@ -74,9 +74,9 @@ let check_language_data () =
   check
     [
       {
-        Language.Data.brackets = [ "["; "{"; "\"" ];
+        Language.Data.brackets = Some (List.map Codemirror_ml_state.Utf16.of_utf8 [ "["; "{"; "\"" ]);
         before = None;
-        string_prefixes = [];
+        string_prefixes = None;
       };
     ]
     (Editor_state.language_data_at editor Language.Data.close_brackets 0);

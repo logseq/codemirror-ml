@@ -17,14 +17,14 @@ module Language = Codemirror_ml_language.Language
 module Tree = Lezer_common.Tree
 module Node = Lezer_common.Syntax_node
 
-type config = {
+type config = Language.Data.close_brackets = {
   brackets : Utf16.t list option;
   before : Utf16.t option;
   string_prefixes : Utf16.t list option;
 }
 
 let language_data : config Editor_state.Language_data.key =
-  State.Typed_key.create ()
+  Language.Data.close_brackets
 
 let default_brackets = List.map Utf16.of_utf8 [ "("; "["; "{"; "'"; "\"" ]
 let default_before = Utf16.of_utf8 ")]}:;>"

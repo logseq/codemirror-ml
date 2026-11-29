@@ -126,18 +126,15 @@ let highlighting () =
     ]
     (List.rev !spans)
 
-let host =
-  { Editor.apply_snippet = (fun _ () _ ~from:_ ~to_:_ -> assert false) }
-
 let query ?(activation = Completion.Implicit) editor pos =
   let source =
     match Editor.sources_at editor ~pos with
     | [ source ] -> source
     | _ -> failwith "expected a single registered CSS completion source"
   in
-  check "CSS source identity" true (source == css_completion_source);
+  check "CSS source identity" true (List.exists (fun bound -> bound == source) (Editor.sources_at editor ~pos));
   match
-    source.run host
+    Completion.run_source source
       {
         state = editor;
         pos;

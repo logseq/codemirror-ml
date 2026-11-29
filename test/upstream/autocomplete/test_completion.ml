@@ -376,38 +376,6 @@ let test_core_edges () =
     apply_to_range ~view:() ~insert custom ~from:4 ~to_:7;
     check (!seen = Some (4, 7)))
 
-let test_editor_source () =
-  extra "editor language data resolves a snippet source at a UTF-16 cursor" (fun () ->
-    let module S = Codemirror_ml_state in
-    let module Data = S.Editor_state.Language_data in
-    let template = Snippet.parse (text "call(${value})") in
-    let source =
-      { Editor.run = fun host ->
-          Editor.complete_from_list [ Editor.snippet_completion host template (item "call") ] }
-    in
-    let provider _ pos _ =
-      if pos = 6 then [ [ Data.Value (Editor.language_data, source) ] ] else []
-    in
-    let state =
-      S.Editor_state.create
-        ~doc:(S.Change_set.String (S.Utf16.of_utf8 "🌿\n ca"))
-        ~extensions:(S.Facet.of_ S.Editor_state.language_data provider) ()
-    in
-    let host =
-      { Editor.apply_snippet = fun template insert picked ~from ~to_ ->
-          let snippet = Snippet.instantiate template ~at:from ~line_text:[||] ~indent_unit:[||] in
-          insert snippet.lines picked.label from to_ }
-    in
-    let configured = Editor.sources_at state ~pos:6 in
-    let result = Option.get (ask ((List.hd configured).run host) state 6 Implicit) in
-    let insert lines label from to_ =
-      check (lines = [ text "call(value)" ] && label = text "call");
-      check (from = 4 && to_ = 6)
-    in
-    let fallback _ ~from:_ ~to_:_ ~picked:_ = failwith "expected snippet application" in
-    apply_to_range ~view:insert ~insert:fallback (List.hd result.options)
-      ~from:result.from ~to_:6)
-
 module Editor_cases = struct
   module Editor = Codemirror_ml_state
   module Host = Codemirror_ml_view
@@ -501,7 +469,7 @@ module Editor_cases = struct
 
   type scenario = { line : int; title : string; run : unit -> unit }
 
-  let with_view ?(doc = "") ?selection sources run =
+  let with_view ?(doc = "") ?selection ?(extra = Codemirror_ml_state.Extension.empty) sources run =
     let clock = clock () in
     let content = ref [] and exceptions = ref [] in
     let host =
@@ -526,6 +494,7 @@ module Editor_cases = struct
       Extension.group
         [
           View.autocompletion ~config ();
+          extra;
           Facet.of_ Editor_state.allow_multiple_selections true;
         ]
     in
@@ -1016,6 +985,38 @@ module Editor_cases = struct
     Printf.printf "completion EditorView: %d pinned scenarios\n"
       (List.length scenarios)
 end
+
+let test_editor_source () =
+  extra "editor language data resolves a snippet source at a UTF-16 cursor"
+    (fun () ->
+      let module S = Codemirror_ml_state in
+      let module Data = S.Editor_state.Language_data in
+      let template = Snippet.parse (text "call(${value})${}") in
+      let bound =
+        Editor.bind
+          { run = fun host ->
+              Editor.complete_from_list
+                [ Editor.snippet_completion host template (item "call") ] }
+      in
+      let provider _ pos _ =
+        if pos = 6 then [ [ Data.Value (Completion.language_data, bound) ] ]
+        else []
+      in
+      let extra = S.Facet.of_ S.Editor_state.language_data provider in
+      let selection = S.Editor_selection.single 6 in
+      Editor_cases.with_view ~doc:"🌿\n ca" ~selection ~extra [] (fun view _ _ ->
+          let state = Editor_cases.state view in
+          let source = List.hd (Editor.sources_at state ~pos:6) in
+          if source != bound then failwith "The source identity changed";
+          let result = Option.get (ask (run_source source) state 6 Implicit) in
+          let fallback _ ~from:_ ~to_:_ ~picked:_ =
+            failwith "expected snippet application"
+          in
+          if result.from <> 4 then failwith (Printf.sprintf "Expected from 4, got %d" result.from);
+          apply_to_range ~view ~insert:fallback (List.hd result.options)
+            ~from:result.from ~to_:6;
+          Editor_cases.expect "🌿\n call(value)" view;
+          check (Option.is_some (Snippet.active_snippet (Editor_cases.state view)))))
 
 let run_tests () =
   test_ranking ();

@@ -114,9 +114,9 @@ module Data : sig
   }
 
   type close_brackets = {
-    brackets : string list;
-    before : string option;
-    string_prefixes : string list;
+    brackets : Codemirror_ml_state.Utf16.t list option;
+    before : Codemirror_ml_state.Utf16.t option;
+    string_prefixes : Codemirror_ml_state.Utf16.t list option;
   }
 
   val key : unit -> 'a key

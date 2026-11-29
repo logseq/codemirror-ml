@@ -51,11 +51,13 @@ let css_completion_source = Complete.css_completion_source
 let define_css_completion_source = Complete.define_css_completion_source
 let property_names = Complete.property_names
 
+let editor_completion = Editor.bind css_completion_source
+
 let css () =
   let language = Language.Lr_language.language css_language in
   let data =
     Language.Data.empty
-    |> Language.Data.set Editor.language_data css_completion_source
+    |> Language.Data.set Codemirror_ml_autocomplete.Completion.language_data editor_completion
   in
   Language.Support.create
     ~support:(Facet.of_ (Language.data language) data)

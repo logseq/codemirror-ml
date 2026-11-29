@@ -39,10 +39,10 @@ let language_data () =
     (Editor_state.language_data_at state Language.Data.close_brackets 4
     = [
         {
-          brackets = [ "("; "["; "{"; "'"; "\"" ];
+          brackets = Some (List.map Codemirror_ml_state.Utf16.of_utf8 [ "("; "["; "{"; "'"; "\"" ]);
           before = None;
           string_prefixes =
-            [ "L"; "u"; "U"; "u8"; "LR"; "UR"; "uR"; "u8R"; "R" ];
+            Some (List.map Codemirror_ml_state.Utf16.of_utf8 [ "L"; "u"; "U"; "u8"; "LR"; "UR"; "uR"; "u8R"; "R" ]);
         };
       ])
     "Unexpected C++ bracket metadata";

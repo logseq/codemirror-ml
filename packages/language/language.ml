@@ -155,9 +155,9 @@ module Data = struct
   }
 
   type close_brackets = {
-    brackets : string list;
-    before : string option;
-    string_prefixes : string list;
+    brackets : State.Utf16.t list option;
+    before : State.Utf16.t option;
+    string_prefixes : State.Utf16.t list option;
   }
 
   let key = State.Typed_key.create

@@ -1,6 +1,6 @@
 (** Contextual insertion, skipping, and deletion of bracket pairs. *)
 
-type config = {
+type config = Codemirror_ml_language.Language.Data.close_brackets = {
   brackets : Codemirror_ml_state.Utf16.t list option;
       (** Opening brackets, including optional triple quotes. Defaults to
           parentheses, square and curly brackets, and single and double quotes.

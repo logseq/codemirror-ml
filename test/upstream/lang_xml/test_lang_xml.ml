@@ -30,9 +30,6 @@ let get ?(explicit = true) ?(support = xml ()) doc =
   let state = state support doc in
   let pos = head state in
   let source = List.hd (Editor.sources_at state ~pos) in
-  let host = {
-    Editor.apply_snippet = (fun _ () _ ~from:_ ~to_:_ -> failwith "unexpected snippet");
-  } in
   let context = {
     Completion.state; pos;
     activation = (if explicit then Completion.Explicit else Completion.Implicit);
@@ -40,7 +37,7 @@ let get ?(explicit = true) ?(support = xml ()) doc =
     aborted = (fun () -> false);
     on_abort = (fun ~on_doc_change:_ _ -> ());
   } in
-  match source.run host context with
+  match Completion.run_source source context with
   | Completion.Immediate result -> result
   | Completion.Async _ -> failwith "XML completion should be synchronous"
 
@@ -169,9 +166,9 @@ let editor_integration () =
   require "closing quote included in replacement" (value.from = 11 && value.to_ = Some 14)
 
 let auto_close_integration () =
-  let input_handler : input_handler_facet = Facet.define_list () in
+  let input_handler = View.input_handler in
   let run ?(enabled = true) ?(composing = false) doc text expected expected_head handled =
-    let state = state (xml ~input_handler ~auto_close_tags:enabled ()) doc in
+    let state = state (xml ~auto_close_tags:enabled ()) doc in
     let batches = ref [] in
     let view = View.create ~state
         ~dispatch_transactions:(fun transactions view ->

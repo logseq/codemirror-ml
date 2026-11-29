@@ -126,9 +126,9 @@ let data () =
     (Editor_state.language_data_at state Language.Data.close_brackets 6
     = [
         {
-          brackets = [ "("; "["; "{"; "'"; "\"" ];
+          brackets = Some (List.map Codemirror_ml_state.Utf16.of_utf8 [ "("; "["; "{"; "'"; "\"" ]);
           before = None;
-          string_prefixes = [ "b"; "r"; "br" ];
+          string_prefixes = Some (List.map Codemirror_ml_state.Utf16.of_utf8 [ "b"; "r"; "br" ]);
         };
       ])
     "Unexpected close bracket data";

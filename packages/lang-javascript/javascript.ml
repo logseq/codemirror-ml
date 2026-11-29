@@ -148,7 +148,7 @@ let language_data =
   let utf16 = State.Utf16.of_utf8 in
   Data.empty
   |> Data.set Data.close_brackets
-       { brackets = [ "("; "["; "{"; "'"; "\""; "`" ]; before = None; string_prefixes = [] }
+       { brackets = Some (List.map Codemirror_ml_state.Utf16.of_utf8 [ "("; "["; "{"; "'"; "\""; "`" ]); before = None; string_prefixes = None }
   |> Data.set Data.comment_tokens
        { line = Some (utf16 "//"); block = Some { opening = utf16 "/*"; closing = utf16 "*/" } }
   |> Data.set Indent.indent_on_input_rule indent_on_input
@@ -181,9 +181,10 @@ let define parser =
   let tsx = Lr.configure ~dialect:"jsx ts" ~name:"typescript" ~props:jsx_props javascript in
   { javascript; typescript; jsx; tsx }
 
-let js_completions = Snippets.completion_source ~typescript:false
-let ts_completions = Snippets.completion_source ~typescript:true
-let local_completions = { Autocomplete.run = (fun _host -> Complete.local_completion_source) }
+let js_completions = Autocomplete.bind (Snippets.completion_source ~typescript:false)
+let ts_completions = Autocomplete.bind (Snippets.completion_source ~typescript:true)
+let local_completions =
+  Autocomplete.bind { run = (fun _host -> Complete.local_completion_source) }
 
 let support ?(jsx = false) ?(typescript = false) languages =
   let language =
@@ -196,7 +197,7 @@ let support ?(jsx = false) ?(typescript = false) languages =
   let completions = if typescript then ts_completions else js_completions in
   let language = Lr.language language in
   let completion_data source =
-    State.Facet.of_ (Language.data language) (Data.set Autocomplete.language_data source Data.empty)
+    State.Facet.of_ (Language.data language) (Data.set Codemirror_ml_autocomplete.Completion.language_data source Data.empty)
   in
   Language.Support.create language
     ~support:(State.Extension.group [ completion_data completions; completion_data local_completions ])
