@@ -373,6 +373,42 @@ let test_paste_policy () =
       | _ -> failwith (title ^ ": unexpected paste outcome"))
     cases
 
+let test_paste_event () =
+  let open Codemirror_ml_view in
+  let doc = Utf16.of_utf8 "one" in
+  let state, _ =
+    state_with_selection doc (Editor_selection.single 0 ~head:3)
+      ~extra:(fun language ->
+        [ Codemirror_ml_lang_markdown.Paste.extension ~language ])
+  in
+  let dispatched = ref [] in
+  let view =
+    Editor_view.create ~state
+      ~dispatch_transactions:(fun transactions _ ->
+        dispatched := !dispatched @ transactions;
+        Ok ())
+      ()
+  in
+  let run plain =
+    let event =
+      View_event.create View_event.paste
+        (Clipboard.Clipboard_data
+           { plain = Some (Utf16.of_utf8 plain); uri_list = None })
+    in
+    let handled = Editor_view.handle_event view event in
+    assert (View_event.default_prevented event = handled);
+    handled
+  in
+  assert (not (run "plain text"));
+  assert (!dispatched = []);
+  assert (run "https://example.org/path");
+  (match !dispatched with
+  | [ tr ] ->
+      expect "paste event" "[one](https://example.org/path)"
+        (Transaction.new_doc tr |> Text.to_string |> Utf16.to_utf8)
+  | _ -> failwith "Expected one Markdown paste transaction");
+  ignore (Editor_view.destroy view)
+
 let () =
   assert (List.length insert_newline_continue_markup_cases = 40);
   assert (List.length delete_markup_backward_cases = 17);
@@ -382,6 +418,7 @@ let () =
     delete_markup_backward_cases;
   test_markdown_keymap ();
   test_paste_policy ();
+  test_paste_event ();
   print_endline
-    "Markdown: 57 upstream command registrations and 2 supplemental tests \
+    "Markdown: 57 upstream command registrations and 3 supplemental tests \
      passed"
