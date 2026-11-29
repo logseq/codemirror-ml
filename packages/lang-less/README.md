@@ -13,9 +13,11 @@ inside blocks. Its language data supplies line and block comments, the closing
 brace indentation trigger, and `@-` as additional word characters. The Less
 completion source uses the shared CSS helper, with `VariableName` and
 `AtKeyword` as the variable node predicate. Language support installs the
-source through the shared editor autocomplete key.
+source through the shared editor autocomplete key. Browser hosts can install
+`Codemirror_ml_lang_css_melange.cssom` to supply the browser's CSS property
+names.
 
 The pinned upstream suite strictly parses 21 fixtures. The shared OCaml
 tests run those registrations on native and Melange. Supplemental tests
 separately check pinned reference trees and UTF-16 spans, recovery after an
-edit, and editor metadata and highlight behavior.
+edit, editor metadata and highlighting, and completion through State.
