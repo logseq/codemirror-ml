@@ -86,7 +86,7 @@ implementation slices and their recorded runs.
 | Upstream workspace | Covered | Adapted | Blocked | Missing |
 | --- | ---: | ---: | ---: | ---: |
 | state | 172 | 0 | 0 | 0 |
-| view | 25 | 24 | 84 | 260 |
+| view | 25 | 77 | 95 | 196 |
 | language | 11 | 2 | 0 | 0 |
 | commands | 95 | 48 | 57 | 0 |
 | search | 49 | 0 | 0 | 0 |
@@ -105,7 +105,7 @@ implementation slices and their recorded runs.
 | lang-liquid | 0 | 0 | 0 | 26 |
 | lang-less | 0 | 0 | 0 | 21 |
 | lang-jinja | 0 | 0 | 0 | 37 |
-| **Total** | 352 | 106 | 170 | 571 |
+| **Total** | 352 | 159 | 181 | 507 |
 
 <!-- END GENERATED OCAML CASE COVERAGE -->
 
@@ -462,8 +462,8 @@ The shared modules are in `codemirror-ml.view` and exported by
 `Codemirror_ml_view`. The source comparisons used
 [view HEAD 8a90c7f](https://code.haverbeke.berlin/codemirror/view/commit/8a90c7f7cd110aab365568221c37a3faa12794b8)
 and the release revisions above. The differences in the inspected view input
-files between HEAD and the release affect Android selection handling, which
-still needs a host implementation.
+files between HEAD and the release affect Android selection handling. The
+browser adapter targets the release behavior.
 
 | Upstream module | Shared OCaml module | Responsibility |
 | --- | --- | --- |
@@ -493,7 +493,19 @@ comparison of this adapter against the State reference matched 9,972
 composition transactions and 4,000 replace-selection transactions. The
 committed suites exercise representative cases from those comparisons.
 
-#### Integration
+#### Retained browser integration
+
+`Editor_view` owns the input state, pointer gesture, chord identity and
+selection origin. The Melange `Editor_host` wires the browser event listeners
+to those controllers and maps committed changes into the transfer and
+EditContext adapters.
+
+| Upstream source | Melange modules | Host responsibility |
+| --- | --- | --- |
+| `domobserver.ts`, `domchange.ts` | `Dom_reader`, `Editor_host` | Observe browser mutations, read affected text and selection windows in UTF-16, and send edits through `Domchange` and `Editor_view`. Renderer writes are ignored by the observer. |
+| `input.ts`, `docview.ts`, `buildtile.ts` | `Editor_host`, `Editor_render` and shared `Doc_view` | Route beforeinput, keyboard, composition and pointer events. Retain the active native text node where it fits the rendered text run and parent. Synchronize selection while respecting focus, composition and Android deferral. |
+| `input.ts` clipboard and dragging | `Editor_transfer` | Interpret clipboard and drag payloads, maintain active drag source mapping, and pass synchronous and asynchronous transfer results through State transactions. |
+| `editcontext.ts`, Android behavior in `domobserver.ts` | `Editor_edit_context`, `Editor_mobile` | Keep a bounded native EditContext text window and selection synchronized, publish geometry and composition formatting, and defer selection writes while Chrome Android owns the selection gesture. |
 
 Create one keymap context per host environment and one identity per editor.
 Resolve `Keymap.state_map` at the start of each key event. Keep command handles
@@ -505,18 +517,31 @@ declining command) so the next callback sees updated State. Use
 `stop_propagation` independently. The typed shortcut parser rejects empty
 segments.
 
-| Remaining owner | Required integration and verification |
+The [View case inventory](view-web-case-coverage.md) maps the pinned release
+titles to each fixture. Chromium adaptations exercise 27 DOM-change scenarios
+(20 also through the retained host listeners), all seven view event scenarios
+and 15 composition scenarios. The native and Melange/Node fake host exercises
+the State portion of 18 DOM-change and 16 composition scenarios, including
+four composition scenarios that still need browser assertions. Transfer and
+EditContext have supplemental Chromium tests. These adapters have no dedicated
+cases in the pinned View suite.
+
+| Area | Remaining integration and verification |
 | --- | --- |
-| EditorView lifecycle | Own a stable input state, chord context and pointer gesture per view. Dispatch from the snapshot each transaction was built against and execute focus, scroll and event-cancellation directives in upstream order. Resolve handler precedence, editable state, selection origin and atomic ranges from the live view. Feed committed transaction batches to the pointer gesture. Connect custom `mouseSelectionStyle`, view commands and the production history extension to live events and verify the user-facing undo behavior. |
-| Browser DOM and rendering | Read localized mutation bounds using the DOM observer and tile tree. Normalize DOM text and selection points together (structural breaks are one U+FFFF unit, including CRLF/custom separators) and reconcile the observed selection and permitted edits with rendered content, widgets, decoration boundaries and collapsed nodes. Track focus and selection timestamps, provide hit testing, word/visual-line bounds, text-direction and atoms, and run the display-dependent DOM, gesture, focus and scrolling fixtures. |
-| Browser/mobile input | Schedule observer flushes and delayed refresh; wire EditContext, native composition ranges and decorations, and browser IME cancellation on external edits. Handle platform-specific synthetic Enter/Backspace/Delete routes (Android/iOS), Chrome duplicate Shift-Enter/wrapped-line artifacts, double-space period correction, cross-line widget normalization, Safari/Android event ordering and Android selection handles. Verify with real keyboard, touch and IME events. |
-| Browser/native transport | Send and receive platform clipboard or drag data, supply fallback capture and asynchronous file reads, update the active drag session through document changes, and execute focus/scroll directives. Normalize native toolkit key, pointer, selection and text events and provide platform-specific layout synchronizations. |
+| EditorView lifecycle | Custom `mouseSelectionStyle`, browser-level undo through production history and the remaining display-dependent pointer and scroll scenarios. |
+| Browser DOM and rendering | Eleven composition cases require better native node and ancestor retention across decoration, widget and wrapper changes. Reproduced selection loss in Chromium when a highlight appears over active plain text or when composing across the edge of a highlighted word. Four State-tested cases still need native node retention across line splits. Virtual-gap select-all normalization, touch-specific wrapped cursor association and renderer-driven draggable-widget lookup are pending. |
+| Browser/mobile input | Device verification of Android selection handles, system IME and soft-keyboard behavior. Safari and Firefox event timing, legacy fallback behavior and browser-specific autocorrect and wrapped-line cases need dedicated environments. |
+| Browser/native transport | Trusted OS clipboard and drag events, and native toolkit delivery of normalized input to the shared editor host. |
 
 #### Native throughput and allocation
 
 Run `opam exec -- dune exec bench/view_input/view_input_bench.exe`. The
 benchmark preconstructs input snapshots and reports one operation or complete
 chord per measurement. These sample results use arm64 macOS and OCaml 5.5.0.
+The retained-host integration rerun measured 8,744 B per localized DOM edit
+and State transaction in a 4,096-unit line and 10,632 B in a 4,000,000-unit
+line. This benchmark measures the native transaction path. Chromium DOM reads
+and browser allocations are outside the benchmark.
 
 | Workload | Operations/s | Allocated bytes/op |
 | --- | ---: | ---: |

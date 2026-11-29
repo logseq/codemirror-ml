@@ -1,8 +1,14 @@
+(* Browser input routing follows CodeMirror view 6.44.2 src/input.ts,
+   src/domobserver.ts and src/domchange.ts. Copyright (C) 2018-2021 by
+   Marijn Haverbeke <marijn@haverbeke.berlin> and others, MIT license. *)
+
 module View = Codemirror_ml_view
 module Core = View.View_host
 module Event = View.View_event
 module E = View.Editor_view
-module Range = Codemirror_ml_state.Selection_range
+module State = Codemirror_ml_state
+module Range = State.Selection_range
+module Pointer = View.Pointer
 
 type event =
   | Plain of [ `Plain ] Input.event
@@ -34,6 +40,24 @@ external cancel_frame : Dom.window -> int -> unit = "cancelAnimationFrame"
 [@@mel.send]
 
 external defer : (unit -> unit) -> unit = "queueMicrotask"
+external set_timeout : (unit -> unit) -> int -> int = "setTimeout"
+external clear_timeout : int -> unit = "clearTimeout"
+
+let synthetic_key : [ `Keyboard ] Input.event -> bool =
+  [%mel.raw {| event => event.synthetic === true |}]
+
+let dispatch_key : Dom.element -> string -> int -> unit =
+  [%mel.raw
+    {| (element, key, keyCode) => {
+         for (const type of ["keydown", "keyup"]) {
+           const event = new element.ownerDocument.defaultView.KeyboardEvent(type, {
+             key, keyCode, bubbles: true, cancelable: true
+           })
+           event.synthetic = true
+           element.dispatchEvent(event)
+         }
+       } |}]
+
 external inner_width : Dom.window -> float = "innerWidth" [@@mel.get]
 external inner_height : Dom.window -> float = "innerHeight" [@@mel.get]
 external offset_width : Dom.element -> float = "offsetWidth" [@@mel.get]
@@ -85,11 +109,21 @@ let sync_attributes element previous next =
         Dom.set_attribute element name value)
     next
 
-let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
-    ?(position = fun ~assoc:_ _ -> None) ?(hit_test = fun ~precise:_ _ -> None)
-    ?caret_rect ?(grapheme_rect = fun _ -> None)
-    ?(line_direction = fun _ -> None) ?covered ?scroll_into_view
-    ?(destroy = fun () -> ()) ~render () =
+type input_events = {
+  names : string list;
+  before : E.t -> string -> event -> bool;
+  handle : E.t -> string -> event -> bool;
+  defer_selection : unit -> bool;
+  pointer_active : E.t -> bool;
+  same_selection : Range.t -> Selection.snapshot -> bool;
+  before_selection_write : Dom.node option -> unit;
+}
+
+let bind_host ~root ~editor ~scroller ~content ?input_events
+    ?(measure_blocks = fun _ -> []) ?(position = fun ~assoc:_ _ -> None)
+    ?(hit_test = fun ~precise:_ _ -> None) ?caret_rect
+    ?(grapheme_rect = fun _ -> None) ?(line_direction = fun _ -> None) ?covered
+    ?scroll_into_view ?(destroy = fun () -> ()) ~render () =
   let document = Dom.document_of_root root in
   let window = Dom.window document in
   let scratch = lazy (Geometry.scratch document) in
@@ -97,6 +131,11 @@ let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
   let content_target = Dom.target_of_node node in
   let event_target name =
     if name = "scroll" then Dom.target_of_node (Dom.node_of_element scroller)
+    else if
+      name = "selectionchange"
+      || Option.is_some input_events
+         && (name = "mousemove" || name = "mouseup")
+    then Dom.target_of_node (Dom.node_of_document document)
     else content_target
   in
   let editor_attrs = ref [] and content_attrs = ref [] in
@@ -111,20 +150,51 @@ let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
     | Some active -> Dom.same_node node (Dom.node_of_element active)
     | None -> false
   in
-  let deliver name wrap raw =
+  let rec deliver name wrap raw =
     match !view with
     | None -> ()
+    | Some view when Option.is_some input_events && not (E.input_ready view) ->
+        (* Some browser events fire synchronously during DOM writes. *)
+        defer (fun () -> if not (E.destroyed view) then deliver name wrap raw)
     | Some view ->
-        (match name with
-        | "compositionstart" | "compositionupdate" -> E.set_composing view true
-        | "compositionend" -> E.set_composing view false
-        | _ -> ());
-        let event =
-          Event.create
-            ~default_prevented:(Input.default_prevented raw)
-            (event_key name) (wrap raw)
+        let payload = wrap raw in
+        let outside_pointer =
+          (name = "mousemove" || name = "mouseup")
+          && not
+               (Option.fold ~none:false ~some:(Dom.contains node)
+                  (Option.bind (Input.target raw) Dom.node_of_target))
         in
-        if E.handle_event view event then Input.prevent_default raw
+        let on_input =
+          match input_events with
+          | Some input -> input.before view name payload
+          | None ->
+              (match name with
+              | "compositionstart" | "compositionupdate" ->
+                  E.set_composing view true
+              | "compositionend" -> E.set_composing view false
+              | _ -> ());
+              true
+        in
+        if
+          on_input
+          && ((not outside_pointer)
+             || Option.fold ~none:false
+                  ~some:(fun input -> input.pointer_active view)
+                  input_events)
+        then
+          let event =
+            Event.create
+              ~default_prevented:(Input.default_prevented raw)
+              (event_key name) payload
+          in
+          if
+            ((not outside_pointer) && E.handle_event view event)
+            || Option.fold ~none:false
+                 ~some:(fun input ->
+                   (not (Input.default_prevented raw))
+                   && input.handle view name payload)
+                 input_events
+          then Input.prevent_default raw
   in
   let subscribe name =
     let target = event_target name in
@@ -160,8 +230,11 @@ let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
   let set_event_names requested =
     let requested =
       List.sort_uniq String.compare
-        ("compositionstart" :: "compositionupdate" :: "compositionend"
-       :: requested)
+        (Option.fold
+           ~none:[ "compositionstart"; "compositionupdate"; "compositionend" ]
+           ~some:(fun input -> input.names)
+           input_events
+        @ requested)
     in
     names := requested;
     if Option.is_some !view then (
@@ -268,19 +341,49 @@ let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
   let set_selection range =
     match Selection.get root with
     | Some selection
-      when has_focus ()
-           || Option.fold ~none:false
-                ~some:(Selection.is_inside content)
-                (Selection.read selection) -> (
+      when (not
+              (Option.fold ~none:false
+                 ~some:(fun input -> input.defer_selection ())
+                 input_events))
+           && (has_focus ()
+              || Option.fold ~none:false
+                   ~some:(Selection.is_inside content)
+                   (Selection.read selection)) -> (
         let head = Range.head range and anchor = Range.anchor range in
         let assoc = Range.assoc range in
+        let same_point (a : Dom.point) (b : Dom.point) =
+          a.offset = b.offset && Dom.same_node a.node b.node
+        in
+        let already_at ~anchor ~focus =
+          Option.fold ~none:false
+            ~some:(fun (actual : Selection.snapshot) ->
+              (same_point actual.anchor anchor && same_point actual.focus focus)
+              || Option.fold ~none:false
+                   ~some:(fun input -> input.same_selection range actual)
+                   input_events)
+            (Selection.read selection)
+        in
+        let before_write () =
+          Option.iter
+            (fun input ->
+              input.before_selection_write
+                (Option.map
+                   (fun (s : Selection.snapshot) -> s.focus.node)
+                   (Selection.read selection)))
+            input_events
+        in
         match position ~assoc head with
-        | Some focus when head = anchor -> Selection.collapse selection focus
+        | Some focus when head = anchor ->
+            if not (already_at ~anchor:focus ~focus) then (
+              before_write ();
+              Selection.collapse selection focus)
         | Some focus -> (
             match position ~assoc:(if anchor < head then 1 else -1) anchor with
             | Some anchor_point ->
-                Selection.set selection ~anchor:anchor_point ~focus
-                  ~direction:(if anchor <= head then Forward else Backward)
+                if not (already_at ~anchor:anchor_point ~focus) then (
+                  before_write ();
+                  Selection.set selection ~anchor:anchor_point ~focus
+                    ~direction:(if anchor <= head then Forward else Backward))
             | None -> ())
         | None -> ())
     | _ -> ()
@@ -351,7 +454,16 @@ let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
       set_selection;
       set_event_names;
       has_focus;
-      focus = (fun () -> Dom.focus ~prevent_scroll:true content);
+      focus =
+        (fun () ->
+          Dom.focus ~prevent_scroll:true content;
+          Option.iter
+            (fun v ->
+              E.state v |> fun state ->
+              set_selection
+                (State.Editor_selection.main
+                   (State.Editor_state.selection state)))
+            !view);
       hit_test;
       caret_rect;
       grapheme_rect;
@@ -375,7 +487,17 @@ let bind ~root ~editor ~scroller ~content ?(measure_blocks = fun _ -> [])
       view := Some editor;
       set_event_names !names)
   in
-  (host, bind_view)
+  (host, bind_view, set_selection)
+
+let bind ~root ~editor ~scroller ~content ?measure_blocks ?position ?hit_test
+    ?caret_rect ?grapheme_rect ?line_direction ?covered ?scroll_into_view
+    ?destroy ~render () =
+  let host, attach, _ =
+    bind_host ~root ~editor ~scroller ~content ?measure_blocks ?position
+      ?hit_test ?caret_rect ?grapheme_rect ?line_direction ?covered
+      ?scroll_into_view ?destroy ~render ()
+  in
+  (host, attach)
 
 (* The content and scroller rules are adapted from upstream view/src/theme.ts
    6.44.2, MIT, Marijn Haverbeke and contributors. *)
@@ -486,6 +608,180 @@ let caret_at document x y =
       (caret_range_at document x y)
   else None
 
+external attribute : Dom.element -> string -> string option = "getAttribute"
+[@@mel.send] [@@mel.return null_to_opt]
+
+external has_descendant : Dom.element -> string -> Dom.element option
+  = "querySelector"
+[@@mel.send] [@@mel.return null_to_opt]
+
+(* The layout fallbacks match w3c-keyname's US keyboard tables. The actual
+   KeyboardEvent key takes precedence on layouts that report it correctly. *)
+let base_key code =
+  if code >= 65 && code <= 90 then Some (String.make 1 (Char.chr (code + 32)))
+  else if code >= 48 && code <= 57 then Some (string_of_int (code - 48))
+  else if code >= 96 && code <= 105 then Some (string_of_int (code - 96))
+  else if code >= 112 && code <= 135 then Some ("F" ^ string_of_int (code - 111))
+  else
+    List.assoc_opt code
+      [
+        (8, "Backspace");
+        (9, "Tab");
+        (10, "Enter");
+        (12, "NumLock");
+        (13, "Enter");
+        (16, "Shift");
+        (17, "Control");
+        (18, "Alt");
+        (20, "CapsLock");
+        (27, "Escape");
+        (32, " ");
+        (33, "PageUp");
+        (34, "PageDown");
+        (35, "End");
+        (36, "Home");
+        (37, "ArrowLeft");
+        (38, "ArrowUp");
+        (39, "ArrowRight");
+        (40, "ArrowDown");
+        (44, "PrintScreen");
+        (45, "Insert");
+        (46, "Delete");
+        (59, ";");
+        (61, "=");
+        (91, "Meta");
+        (92, "Meta");
+        (106, "*");
+        (107, "+");
+        (108, ",");
+        (109, "-");
+        (110, ".");
+        (111, "/");
+        (144, "NumLock");
+        (145, "ScrollLock");
+        (160, "Shift");
+        (161, "Shift");
+        (162, "Control");
+        (163, "Control");
+        (164, "Alt");
+        (165, "Alt");
+        (173, "-");
+        (186, ";");
+        (187, "=");
+        (188, ",");
+        (189, "-");
+        (190, ".");
+        (191, "/");
+        (192, "`");
+        (219, "[");
+        (220, "\\");
+        (221, "]");
+        (222, "'");
+      ]
+
+let shifted_key code base =
+  if code >= 65 && code <= 90 then Some (String.make 1 (Char.chr code))
+  else if code >= 48 && code <= 57 then
+    Some (String.make 1 ")!@#$%^&*(".[code - 48])
+  else
+    match
+      List.assoc_opt code
+        [
+          (59, ":");
+          (61, "+");
+          (173, "_");
+          (186, ":");
+          (187, "+");
+          (188, "<");
+          (189, "_");
+          (190, ">");
+          (191, "?");
+          (192, "~");
+          (219, "{");
+          (220, "|");
+          (221, "}");
+          (222, "\"");
+        ]
+    with
+    | Some _ as found -> found
+    | None -> base
+
+type browser = {
+  platform : View.Keymap.platform;
+  chrome : bool;
+  android : bool;
+  safari_desktop : bool;
+  safari : bool;
+  ios : bool;
+}
+
+let browser : unit -> browser =
+  let facts : unit -> string * bool * bool * bool * bool =
+    [%mel.raw
+      {| () => {
+         const { platform, userAgent } = navigator
+         const android = /Android/.test(userAgent)
+         const ios = /AppleWebKit/.test(userAgent) &&
+                     (/Mobile\//.test(userAgent) || navigator.maxTouchPoints > 2 && /^Mac/.test(platform))
+         return [platform, /Chrome\//.test(userAgent), android,
+                 /Apple Computer/.test(navigator.vendor), ios]
+      } |}]
+  in
+  fun () ->
+    let name, chrome, android, safari, ios = facts () in
+    let starts prefix = String.starts_with ~prefix name in
+    let platform =
+      if starts "Mac" then View.Keymap.Mac
+      else if starts "Win" then Windows
+      else if starts "Linux" then Linux
+      else Other
+    in
+    {
+      platform;
+      chrome;
+      android;
+      safari_desktop = safari && not ios;
+      safari;
+      ios;
+    }
+
+let keyboard_event browser raw : View.Keymap.event =
+  let open View.Keymap in
+  let code = Input.key_code raw in
+  let base = base_key code in
+  let shifted = shifted_key code base in
+  let { Input.alt; ctrl; meta; shift } = Input.modifiers raw in
+  let from_event = Utf16.to_js_string (Input.key raw) in
+  let fallback =
+    from_event = "Unidentified"
+    || from_event = ""
+    || (browser.platform = Mac && meta && shift && not (ctrl || alt))
+  in
+  let key =
+    (if fallback then
+       Option.value ~default:from_event (if shift then shifted else base)
+     else from_event)
+    |> function
+    | "Esc" -> "Escape"
+    | "Del" -> "Delete"
+    | "Up" -> "ArrowUp"
+    | "Down" -> "ArrowDown"
+    | "Left" -> "ArrowLeft"
+    | "Right" -> "ArrowRight"
+    | key -> key
+  in
+  {
+    key = key_of_name key;
+    modifiers = { alt; ctrl; meta; shift };
+    base_key = Option.map key_of_name base;
+    shifted_key = Option.map key_of_name shifted;
+    is_modifier =
+      List.mem code [ 16; 17; 18; 20; 91; 92; 224 ]
+      || List.mem key [ "Shift"; "Control"; "Alt"; "CapsLock"; "Meta"; "OS" ];
+  }
+
+let chord_context = lazy (View.Keymap.create_context ())
+
 type retained = {
   host : Core.t;
   attach : E.t -> unit;
@@ -493,32 +789,99 @@ type retained = {
   pos_from_dom : Dom.point -> int option;
 }
 
-let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce () =
+(* Native event coordination follows upstream input.ts and domobserver.ts
+   (Marijn Haverbeke and contributors, MIT). The readers and transfer handlers
+   keep browser payload interpretation outside the shared EditorView. *)
+let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce
+    ?edit_context () =
   Style_mod_dom.mount root ?nonce [ Lazy.force base_style ];
   add_class (class_list scroller) "cm-scroller";
   let document = Dom.document_of_root root in
   let window = Dom.window document in
   let make_renderer () = Editor_render.create ?widgets ~root:content () in
   let renderer = ref (make_renderer ()) in
-  let destroy () = Editor_render.destroy !renderer in
+  let browser = browser () in
+  let android_chrome = browser.android && browser.chrome in
+  let reader = ref None and transfer = ref None and ec = ref None in
+  let mobile = ref None and attached = ref None and disposed = ref false in
+  let flush_callback = ref (fun () -> ()) in
+  let set_selection = ref (fun _ -> ()) in
+  let composition_timer = ref None and input_frame = ref None in
+  let pointer_timer = ref None and last_key = ref None in
+  let pending_android_key = ref None and last_change = ref neg_infinity in
+  let inserting_text = ref None and formatting = ref View.Decoration.none in
+  let native_composition = ref None and observed_composition = ref None in
+  let last_focus = ref neg_infinity and last_touch = ref neg_infinity in
+  let edit_context_active () =
+    Option.fold ~none:false ~some:Editor_edit_context.active !ec
+  in
+  let cancel_timer timer =
+    Option.iter clear_timeout !timer;
+    timer := None
+  in
+  let cancel_input_frame () =
+    Option.iter
+      (fun window -> Option.iter (cancel_frame window) !input_frame)
+      window;
+    input_frame := None;
+    pending_android_key := None
+  in
+  let stop_reader () =
+    Option.iter Dom_reader.stop !reader;
+    reader := None
+  in
+  let start_reader () =
+    reader :=
+      Dom_reader.create ~root:content ~render:!renderer ~on_pending:(fun () ->
+          !flush_callback ());
+    Option.iter Dom_reader.start !reader
+  in
+  let ignoring_dom f =
+    match !reader with
+    | Some observer -> Dom_reader.ignore observer f
+    | None -> f ()
+  in
+  let destroy () =
+    disposed := true;
+    cancel_timer composition_timer;
+    cancel_timer pointer_timer;
+    cancel_input_frame ();
+    stop_reader ();
+    Option.iter Editor_transfer.destroy !transfer;
+    Option.iter Editor_edit_context.detach !ec;
+    Option.iter Editor_mobile.destroy !mobile;
+    attached := None;
+    Editor_render.destroy !renderer
+  in
   let render (request : Core.render) =
-    if Option.is_none request.changes then (
-      destroy ();
+    let reset = Option.is_none request.changes in
+    if reset then (
+      native_composition := None;
+      stop_reader ();
+      Editor_render.destroy !renderer;
       renderer := make_renderer ());
-    let changes =
-      Option.map Codemirror_ml_state.Change_set.desc request.changes
-    in
     let changed =
-      Editor_render.update !renderer ?changes
-        ~block_wrappers:request.block_wrappers ?allow_block:request.allow_block
-        ~doc:(Codemirror_ml_state.Editor_state.doc request.state)
-        ~ranges:(Core.tile_ranges request)
-        ~decorations:(Core.tile_decorations request)
-        ()
+      ignoring_dom (fun () ->
+          let changes = Option.map State.Change_set.desc request.changes in
+          let decorations = Core.tile_decorations request in
+          let decorations =
+            if !formatting == View.Decoration.none then decorations
+            else decorations @ [ !formatting ]
+          in
+          let changed =
+            Editor_render.update !renderer ?changes
+              ?composition:!native_composition
+              ~block_wrappers:request.block_wrappers
+              ?allow_block:request.allow_block
+              ~doc:(State.Editor_state.doc request.state)
+              ~ranges:(Core.tile_ranges request) ~decorations ()
+          in
+          Editor_render.set_gap_heights !renderer ~height:(fun ~from ~to_ ->
+              let gap = request.gap_rect ~from ~to_ in
+              gap.bottom -. gap.top);
+          changed)
     in
-    Editor_render.set_gap_heights !renderer ~height:(fun ~from ~to_ ->
-        let gap = request.gap_rect ~from ~to_ in
-        gap.bottom -. gap.top);
+    if reset && Option.is_some !attached then start_reader ();
     changed
   in
   let dom_at_pos ~pos ~side = Editor_render.dom_at_pos !renderer ~pos ~side in
@@ -551,8 +914,698 @@ let bind_retained ~root ~editor ~scroller ~content ?widgets ?covered ?nonce () =
     Editor_render.measure_visible_line_heights !renderer ~from:range.from
       ~to_:range.to_
   in
-  let host, attach =
-    bind ~root ~editor ~scroller ~content ~measure_blocks ~position ~hit_test
-      ~caret_rect ~grapheme_rect ~line_direction ?covered ~destroy ~render ()
+  let editable state = State.Editor_state.facet state E.editable in
+  let selection state =
+    State.Editor_selection.main (State.Editor_state.selection state)
+  in
+  let snapshot () =
+    match Option.bind (Selection.get root) Selection.read with
+    | Some selection
+      when Selection.is_inside content selection
+           && Dom.contains (Dom.node_of_element content) selection.focus.node ->
+        Some selection
+    | _ -> None
+  in
+  let range_of_positions ({ Dom_reader.anchor; head } : Dom_reader.positions) =
+    Range.range ~anchor head
+  in
+  let same_selection range snapshot =
+    Option.fold ~none:false
+      ~some:(fun ({ Dom_reader.anchor; head } : Dom_reader.positions) ->
+        anchor = Range.anchor range && head = Range.head range)
+      (Dom_reader.read_selection !renderer snapshot)
+  in
+  let restore view =
+    ignoring_dom (fun () -> Editor_render.restore_dom !renderer);
+    !set_selection (selection (E.state view))
+  in
+  let recent_key () =
+    match !last_key with
+    | Some (key, time) when now_ms () -. time < 100. -> key
+    | _ -> 0
+  in
+  let ascii_text text = State.Text.of_string (State.Utf16.of_utf8 text) in
+  let correct_edit state edit new_main =
+    let open View.Domchange in
+    let main = selection state in
+    let is_insert = edit.replaced.from_ = edit.replaced.to_ in
+    let len = State.Text.length edit.inserted in
+    let small_text =
+      if len <= 2 then
+        Result.value ~default:""
+          (State.Utf16.to_utf8_result (State.Text.to_string edit.inserted))
+      else ""
+    in
+    let head = Range.head main in
+    let shift_selection =
+      Option.map (fun range ->
+          Range.range
+            ~anchor:(max 0 (Range.anchor range - 1))
+            (max 0 (Range.head range - 1)))
+    in
+    if
+      (browser.android || browser.platform = Mac)
+      && is_insert
+      && edit.replaced.from_ = head - 1
+      && (small_text = "." || small_text = ". ")
+      && attribute content "autocorrect" = Some "off"
+    then
+      ( { edit with inserted = ascii_text (if len = 2 then "  " else " ") },
+        if len = 2 then shift_selection new_main else new_main )
+    else if
+      browser.chrome && is_insert && edit.replaced.from_ = head
+      && small_text = "\n "
+      && Option.fold ~none:false
+           ~some:(fun window ->
+             let value =
+               property (computed_style window content) "white-space"
+             in
+             value <> "pre" && value <> "nowrap")
+           window
+    then
+      ( {
+          replaced = { from_ = Range.from main; to_ = Range.to_ main };
+          inserted = ascii_text " ";
+        },
+        shift_selection new_main )
+    else
+      match !inserting_text with
+      | Some (text, time)
+        when now_ms () -. time < 50.
+             && (State.Text.line_bounds_at
+                   (State.Editor_state.doc state)
+                   (Range.from main))
+                  .to_ < Range.to_ main
+             && Option.fold ~none:false
+                  ~some:(fun line ->
+                    Option.is_some
+                      (has_descendant line
+                         "[contenteditable=false], .cm-widgetBuffer"))
+                  (Editor_render.line_element !renderer ~pos:(Range.to_ main))
+        ->
+          ( {
+              replaced = { from_ = Range.from main; to_ = Range.to_ main };
+              inserted =
+                State.Editor_state.to_text state
+                  (State.Utf16.of_code_units (Utf16.to_code_units text));
+            },
+            new_main )
+      | _
+        when browser.chrome
+             && recent_key () = 13
+             && State.Text.lines edit.inserted = 3
+             && small_text = "\n\n" ->
+          ({ edit with inserted = ascii_text "\n" }, shift_selection new_main)
+      | _ -> (edit, new_main)
+  in
+  let observe_selection view state = function
+    | None -> false
+    | Some snapshot -> (
+        let current = selection state in
+        match Dom_reader.read_selection !renderer snapshot with
+        | Some ({ anchor = 0; head = 0 } : Dom_reader.positions)
+          when now_ms () -. !last_focus < 200.
+               && now_ms () -. !last_touch >= 300.
+               && not (Range.is_empty current && Range.head current = 0) ->
+            last_focus := neg_infinity;
+            !set_selection current;
+            false
+        | Some positions ->
+            E.observe_input_selection view (range_of_positions positions)
+            = E.Applied
+        | None -> false)
+  in
+  let flush view =
+    if !disposed || not (E.input_ready view) then false
+    else
+      let state = E.state view in
+      let selection_snapshot = snapshot () in
+      match !reader with
+      | None -> observe_selection view state selection_snapshot
+      | Some observer -> (
+          match
+            Dom_reader.flush observer ~state ?selection:selection_snapshot ()
+          with
+          | No_change -> observe_selection view state selection_snapshot
+          | Redraw ->
+              restore view;
+              false
+          | Changed change -> (
+              last_change := now_ms ();
+              let preference =
+                if
+                  recent_key () = 8
+                  || browser.android
+                     && State.Utf16.length change.new_text
+                        < change.to_ - change.from
+                then View.Domchange.End
+                else Start
+              in
+              let edit =
+                View.Domchange.detect_state_edit state ~from:change.from
+                  ~to_:change.to_ ~new_text:change.new_text
+                  ~type_over:change.type_over preference
+              in
+              let new_main = Option.map range_of_positions change.selection in
+              match edit with
+              | None ->
+                  let changed =
+                    Option.fold ~none:false
+                      ~some:(fun range ->
+                        E.observe_input_selection view range = E.Applied)
+                      new_main
+                  in
+                  restore view;
+                  changed
+              | Some edit ->
+                  let edit, new_main = correct_edit state edit new_main in
+                  if E.input_started view then
+                    observed_composition :=
+                      Option.bind change.composition_span_after (fun bounds ->
+                          Option.map
+                            (fun (snapshot : Selection.snapshot) ->
+                              ( bounds.View.Input.from_,
+                                bounds.to_,
+                                snapshot.focus.node ))
+                            selection_snapshot);
+                  let result =
+                    E.apply_input_edit view ~new_main
+                      ~composition_span_after:change.composition_span_after edit
+                  in
+                  observed_composition := None;
+                  if result <> E.Applied || E.state view == state then
+                    restore view;
+                  result = E.Applied || result = E.Handled))
+  in
+  let frame_flush view =
+    if Option.is_none !input_frame then
+      Option.iter
+        (fun window ->
+          input_frame :=
+            Some
+              (request_frame window (fun _ ->
+                   input_frame := None;
+                   let key = !pending_android_key in
+                   pending_android_key := None;
+                   Option.iter
+                     (fun (_, code, _) -> last_key := Some (code, now_ms ()))
+                     key;
+                   let changed = flush view in
+                   Option.iter
+                     (fun (key, code, force) ->
+                       if force && not (changed || !disposed) then
+                         dispatch_key content key code)
+                     key)))
+        window
+  in
+  let delay_android_key view key code =
+    let force =
+      now_ms () -. !last_change >= 50.
+      || Option.fold ~none:false
+           ~some:(fun (_, _, force) -> force)
+           !pending_android_key
+    in
+    if Option.is_none !pending_android_key || code = 13 then
+      pending_android_key := Some (key, code, force);
+    frame_flush view
+  in
+  let flush_if_ready view =
+    if Option.is_none !input_frame then ignore (flush view)
+  in
+  let force_flush view =
+    cancel_input_frame ();
+    ignore (flush view)
+  in
+  let end_composition view =
+    if edit_context_active () then
+      Option.iter Editor_edit_context.end_composition !ec
+    else if E.input_started view then (
+      cancel_timer composition_timer;
+      let pending_changes =
+        Option.fold ~none:false ~some:Dom_reader.has_pending !reader
+      in
+      E.end_composition view ~pending_changes ~android_chrome
+      |> List.iter (function
+        | View.Input.Flush_changes Microtask ->
+            defer (fun () -> flush_if_ready view)
+        | Flush_changes Next_frame -> frame_flush view
+        | Refresh_composition_view { delay_ms } ->
+            composition_timer :=
+              Some
+                (set_timeout
+                   (fun () ->
+                     composition_timer := None;
+                     if E.input_ready view && not (E.input_started view) then
+                       ignore (E.update view []))
+                   delay_ms)
+        | Delete_selection _ -> ()))
+  in
+  let select_changed view =
+    Option.iter Editor_mobile.selection_changed !mobile;
+    if
+      android_chrome
+      && (not (Range.is_empty (selection (E.state view))))
+      && Option.fold ~none:false
+           ~some:(fun (s : Selection.snapshot) ->
+             Dom.same_node s.anchor.node s.focus.node
+             && s.anchor.offset = s.focus.offset)
+           (snapshot ())
+    then frame_flush view
+    else flush_if_ready view
+  in
+  let pointer_platform =
+    if browser.platform = Mac then Pointer.Mac else Pointer.Other
+  in
+  let pointer_layout view : Pointer.layout =
+    let pointer_hit ({ Pointer.x; y } : Pointer.point) =
+      Option.map
+        (fun ({ Core.pos; assoc } : Core.hit) ->
+          {
+            Pointer.offset = pos;
+            assoc =
+              (if assoc < 0 then Before
+               else if assoc > 0 then After
+               else Neutral);
+          })
+        (E.pos_and_side_at_coords ~precise:false view { x; y })
+    in
+    let doc = State.Editor_state.doc (E.state view) in
+    let line_bounds (hit : Pointer.hit) =
+      let visible = E.line_block_at view hit.offset in
+      let to_ = visible.from + visible.length in
+      let logical = State.Text.line_bounds_at doc to_ in
+      Some
+        {
+          Pointer.logical = { from_ = logical.from; to_ = logical.to_ };
+          visual = Some { from_ = visible.from; to_ };
+          has_break = logical.to_ < State.Text.length doc;
+        }
+    in
+    let scroll_bounds =
+      let box = Geometry.element_box scroller in
+      Some
+        {
+          Pointer.left = Geometry.left box;
+          top = Geometry.top box;
+          right = Geometry.right box;
+          bottom = Geometry.bottom box;
+        }
+    in
+    { hit_test = pointer_hit; line_bounds; scroll_bounds }
+  in
+  let rec schedule_pointer_scroll view =
+    let { Pointer.dx; dy } = E.pointer_scroll view in
+    if dx = 0. && dy = 0. then cancel_timer pointer_timer
+    else if Option.is_none !pointer_timer then
+      pointer_timer :=
+        Some
+          (set_timeout
+             (fun () ->
+               pointer_timer := None;
+               let { Pointer.dx; dy } = E.pointer_scroll view in
+               if E.input_ready view && (dx <> 0. || dy <> 0.) then (
+                 Dom.set_scroll_left scroller (Dom.scroll_left scroller +. dx);
+                 Dom.set_scroll_top scroller (Dom.scroll_top scroller +. dy);
+                 ignore
+                   (E.run_pointer view ~platform:pointer_platform
+                      ~layout:(pointer_layout view) Pointer.Scrolled);
+                 schedule_pointer_scroll view))
+             Pointer.scroll_interval_ms)
+  in
+  let run_pointer view event =
+    let prevent =
+      E.run_pointer view ~platform:pointer_platform
+        ~layout:(pointer_layout view) event
+    in
+    schedule_pointer_scroll view;
+    prevent
+  in
+  let before view name = function
+    | Keyboard raw when name = "keydown" || name = "keyup" -> (
+        let synthetic = synthetic_key raw in
+        let code = Input.key_code raw in
+        if name = "keydown" then last_key := Some (code, now_ms ());
+        match
+          E.route_input_key view ~safari_desktop:browser.safari_desktop
+            ~synthetic
+        with
+        | View.Input.Ignore_for_composition -> false
+        | Dispatch when name = "keydown" ->
+            if not (Input.is_composing raw) then end_composition view;
+            let keyboard = keyboard_event browser raw in
+            if
+              E.route_tab_key view
+                ~tab:(keyboard.key = View.Keymap.key_of_name "Tab")
+                ~escape:(keyboard.key = View.Keymap.key_of_name "Escape")
+                ~modifier:keyboard.is_modifier
+            then false
+            else if android_chrome && (not synthetic) && (code = 8 || code = 13)
+            then (
+              delay_android_key view
+                (if code = 8 then "Backspace" else "Enter")
+                code;
+              false)
+            else (
+              if (not synthetic) && code <> 229 then force_flush view;
+              true)
+        | Dispatch -> true)
+    | Composition _ ->
+        (match name with
+        | ("compositionstart" | "compositionupdate")
+          when not (edit_context_active ()) ->
+            cancel_timer composition_timer;
+            if not (E.input_started view) then force_flush view;
+            E.begin_composition view
+        | "compositionend" when not (edit_context_active ()) ->
+            end_composition view
+        | _ -> ());
+        true
+    | Plain _ when name = "focus" ->
+        last_focus := now_ms ();
+        !set_selection (selection (E.state view));
+        true
+    | Plain _ when name = "blur" ->
+        (* A blur can precede the delivery of the last native edit. *)
+        flush_if_ready view;
+        ignore (run_pointer view Pointer.Cancel);
+        Option.iter Editor_mobile.end_selection !mobile;
+        true
+    | Plain _ when name = "selectionchange" ->
+        select_changed view;
+        true
+    | Touch _ when name = "touchcancel" ->
+        Option.iter Editor_mobile.touch_cancel !mobile;
+        true
+    | Plain _ when name = "contextmenu" ->
+        Option.iter Editor_mobile.end_selection !mobile;
+        true
+    | _ -> true
+  in
+  let with_transfer callback raw =
+    Option.fold ~none:false
+      ~some:(fun transfer -> callback transfer raw)
+      !transfer
+  in
+  let handle view name = function
+    | Keyboard raw when name = "keydown" ->
+        E.observe_selection_origin view View.Domchange.Keyboard;
+        let event = keyboard_event browser raw in
+        if
+          event.key = View.Keymap.key_of_name "Escape"
+          && not (E.tab_focus_mode view)
+        then E.set_tab_focus_mode view (`For_ms 2000.);
+        let result =
+          E.run_input_key view ~platform:browser.platform
+            ~context:(Lazy.force chord_context) event
+        in
+        if result.stop_propagation then Input.stop_propagation raw;
+        result.prevent_default
+    | Text_input raw when name = "beforeinput" ->
+        if not (Input.is_composing raw) then end_composition view;
+        let kind = Input.input_type raw in
+        if kind = "insertText" || kind = "insertCompositionText" then
+          inserting_text :=
+            Option.map (fun text -> (text, now_ms ())) (Input.input_data raw);
+        (if android_chrome && not (edit_context_active ()) then
+           match kind with
+           | "deleteContentBackward" -> delay_android_key view "Backspace" 8
+           | "deleteContentForward" -> delay_android_key view "Delete" 46
+           | "insertParagraph" -> delay_android_key view "Enter" 13
+           | _ -> ());
+        if browser.ios && kind = "deleteContentForward" then frame_flush view;
+        if
+          browser.safari && kind = "insertText" && E.input_started view
+          && not (edit_context_active ())
+        then (
+          cancel_timer composition_timer;
+          composition_timer :=
+            Some
+              (set_timeout
+                 (fun () ->
+                   composition_timer := None;
+                   if E.input_ready view then end_composition view)
+                 20));
+        Option.fold ~none:false
+          ~some:(fun ec ->
+            Editor_edit_context.active ec
+            && Editor_edit_context.handle_beforeinput ec ~pos_from_dom raw)
+          !ec
+    | Text_input _ when name = "input" ->
+        flush_if_ready view;
+        false
+    | Mouse raw when name = "mousedown" ->
+        force_flush view;
+        last_focus := neg_infinity;
+        let mouse = Input.mouse raw and mods = Input.modifiers raw in
+        let range = selection (E.state view) in
+        let position = E.pos_at_coords view { Core.x = mouse.x; y = mouse.y } in
+        let inside_primary_selection =
+          Option.map
+            (fun pos -> pos > Range.from range && pos < Range.to_ range)
+            position
+        in
+        run_pointer view
+          (Pointer.Mouse_down
+             {
+               at = { x = mouse.x; y = mouse.y };
+               time_ms = now_ms ();
+               button = (if mouse.button = 0 then Primary else Non_primary);
+               click =
+                 (if mouse.detail <= 1 then Single
+                  else if mouse.detail = 2 then Double
+                  else Line);
+               modifiers =
+                 { shift = mods.shift; meta = mods.meta; ctrl = mods.ctrl };
+               inside_primary_selection;
+               adds_range_override = None;
+             })
+    | Mouse raw when name = "mousemove" && E.pointer_active view ->
+        let mouse = Input.mouse raw in
+        run_pointer view
+          (Pointer.Mouse_move
+             {
+               at = { x = mouse.x; y = mouse.y };
+               any_button_down = mouse.buttons <> 0;
+             })
+    | Mouse _ when name = "mouseup" && E.pointer_active view ->
+        run_pointer view Pointer.Mouse_up
+    | Touch raw when name = "touchstart" ->
+        last_touch := now_ms ();
+        let at =
+          Option.map
+            (fun point ->
+              { Pointer.x = Input.touch_x point; y = Input.touch_y point })
+            (Input.touch_at (Input.target_touches raw) 0)
+        in
+        run_pointer view (Pointer.Touch_start { time_ms = !last_touch; at })
+    | Touch _ when name = "touchmove" -> run_pointer view Pointer.Touch_move
+    | Touch _ when name = "touchend" -> run_pointer view Pointer.Touch_end
+    | Touch _ when name = "touchcancel" -> run_pointer view Pointer.Touch_cancel
+    | Clipboard raw when name = "copy" -> with_transfer Editor_transfer.copy raw
+    | Clipboard raw when name = "cut" -> with_transfer Editor_transfer.cut raw
+    | Clipboard raw when name = "paste" ->
+        with_transfer Editor_transfer.paste raw
+    | Drag raw when name = "dragstart" ->
+        let handled = with_transfer Editor_transfer.dragstart raw in
+        if Option.fold ~none:false ~some:Editor_transfer.is_dragging !transfer
+        then ignore (run_pointer view Pointer.Host_drag_started);
+        handled
+    | Drag raw when name = "dragend" ->
+        ignore (run_pointer view Pointer.Cancel);
+        with_transfer Editor_transfer.dragend raw
+    | Drag raw when name = "dragover" ->
+        with_transfer Editor_transfer.dragover raw
+    | Drag raw when name = "dragleave" ->
+        with_transfer Editor_transfer.dragleave raw
+    | Drag raw when name = "drop" -> with_transfer Editor_transfer.drop raw
+    | _ -> false
+  in
+  let input_events =
+    {
+      names =
+        [
+          "keydown";
+          "keyup";
+          "mousedown";
+          "mousemove";
+          "mouseup";
+          "touchstart";
+          "touchmove";
+          "touchend";
+          "touchcancel";
+          "contextmenu";
+          "beforeinput";
+          "input";
+          "compositionstart";
+          "compositionupdate";
+          "compositionend";
+          "copy";
+          "cut";
+          "paste";
+          "dragstart";
+          "dragend";
+          "dragover";
+          "dragleave";
+          "drop";
+          "focus";
+          "blur";
+          "selectionchange";
+        ];
+      before;
+      handle;
+      pointer_active = E.pointer_active;
+      same_selection;
+      defer_selection =
+        (fun () ->
+          Option.is_some !input_frame
+          || Option.fold ~none:false ~some:Editor_mobile.defer_selection_write
+               !mobile);
+      before_selection_write =
+        (fun dom_focus ->
+          Option.iter
+            (fun mobile ->
+              Editor_mobile.before_selection_write mobile ~dom_focus)
+            !mobile);
+    }
+  in
+  let host, attach, write_selection =
+    bind_host ~root ~editor ~scroller ~content ~input_events ~measure_blocks
+      ~position ~hit_test ~caret_rect ~grapheme_rect ~line_direction ?covered
+      ~destroy ~render ()
+  in
+  set_selection := write_selection;
+  let attach view =
+    if (not !disposed) && Option.is_none !attached then (
+      attached := Some view;
+      (flush_callback := fun () -> flush_if_ready view);
+      start_reader ();
+      transfer :=
+        Some
+          (Editor_transfer.create ~root ~editor ~content ~view
+             ~flush:(fun () -> force_flush view)
+             ());
+      mobile :=
+        Editor_mobile.create ~content
+          ~flush_selection:(fun () -> flush_if_ready view)
+          ();
+      let measure_context =
+        View.Measure.request ~key:(View.Measure.key ()) (fun _ ->
+            Option.iter Editor_edit_context.measure !ec)
+      in
+      let update_formatting next =
+        formatting := next;
+        defer (fun () -> if E.input_ready view then ignore (E.update view []))
+      in
+      let selection_rect () =
+        match snapshot () with
+        | None -> None
+        | Some _ ->
+            let rect : Dom.element -> Geometry.rect option =
+              [%mel.raw
+                {| element => {
+                   const root = element.getRootNode()
+                   const selection = root.getSelection?.() || element.ownerDocument.getSelection()
+                   return selection?.rangeCount ? selection.getRangeAt(0).getBoundingClientRect() : undefined
+                 } |}]
+            in
+            rect content
+      in
+      ec :=
+        Editor_edit_context.create ?enable:edit_context ~content
+          ~get_state:(fun () -> E.state view)
+          ~editable:(editable (E.state view))
+          ~apply_edit:(fun edit new_main ->
+            ignore
+              (E.apply_input_edit view ~new_main ~composition_span_after:None
+                 edit))
+          ~apply_selection:(fun selection ->
+            ignore
+              (E.observe_input_selection view
+                 (State.Editor_selection.main selection)))
+          ~composition_start:(fun () -> E.begin_composition view)
+          ~composition_end:(fun () -> E.end_direct_composition view)
+          ~set_formatting:update_formatting
+          ~char_rect:(fun pos -> Editor_render.coords_for_char !renderer ~pos)
+          ~selection_rect ();
+      let request_context_measure () =
+        if edit_context_active () then
+          E.request_measure ~request:measure_context view
+      in
+      E.observe_input_updates view (function
+        | E.Published update ->
+            let changes =
+              State.Change_set.desc (View.View_update.changes update)
+            in
+            (native_composition :=
+               if not (E.input_started view) then None
+               else
+                 match !observed_composition with
+                 | Some _ as observed -> observed
+                 | None ->
+                     Option.bind !native_composition (fun (from, to_, node) ->
+                         let overlap = ref false in
+                         State.Change_desc.iter_changed_ranges changes
+                           (fun from_a to_a _ _ ->
+                             if from_a < to_ && from < to_a then overlap := true);
+                         if !overlap then (
+                           E.abort_composition view;
+                           None)
+                         else
+                           Some
+                             ( State.Change_desc.map_pos changes ~assoc:1 from,
+                               State.Change_desc.map_pos changes ~assoc:(-1) to_,
+                               node )));
+            if View.View_update.doc_changed update then (
+              Option.iter
+                (fun observer ->
+                  if Dom_reader.has_pending observer then (
+                    ignore
+                      (Dom_reader.flush observer
+                         ~state:(View.View_update.start_state update)
+                         ());
+                    ignoring_dom (fun () -> Editor_render.restore_dom !renderer)))
+                !reader;
+              Option.iter
+                (fun transfer ->
+                  if
+                    List.exists
+                      (fun tr ->
+                        State.Transaction.is_user_event tr "input.type")
+                      (View.View_update.transactions update)
+                  then Editor_transfer.cancel_drag transfer
+                  else Editor_transfer.update transfer changes)
+                !transfer;
+              if !formatting != View.Decoration.none then
+                formatting := View.Decoration.map !formatting changes);
+            Option.iter
+              (fun ec ->
+                Editor_edit_context.sync ec
+                  ~editable:(editable (View.View_update.state update))
+                  update)
+              !ec;
+            if not (View.View_update.is_empty update) then
+              request_context_measure ()
+        | Reset ->
+            cancel_input_frame ();
+            cancel_timer composition_timer;
+            cancel_timer pointer_timer;
+            last_key := None;
+            inserting_text := None;
+            last_change := neg_infinity;
+            formatting := View.Decoration.none;
+            Option.iter Editor_transfer.destroy !transfer;
+            transfer :=
+              Some
+                (Editor_transfer.create ~root ~editor ~content ~view
+                   ~flush:(fun () -> force_flush view)
+                   ());
+            Option.iter Editor_mobile.end_selection !mobile;
+            Option.iter
+              (fun ec ->
+                Editor_edit_context.reset ec ~editable:(editable (E.state view)))
+              !ec;
+            request_context_measure ());
+      attach view;
+      request_context_measure ())
   in
   { host; attach; dom_at_pos; pos_from_dom }

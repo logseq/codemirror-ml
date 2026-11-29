@@ -1,0 +1,29 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CodeMirror Melange editor transfer</title>
+<script type="importmap">
+  {
+    "imports": {
+      "codemirror-ml.melange/": "../output/node_modules/codemirror-ml.melange/",
+      "codemirror-ml.state/": "../output/node_modules/codemirror-ml.state/",
+      "codemirror-ml.style-mod/": "../output/node_modules/codemirror-ml.style-mod/",
+      "codemirror-ml.typed_key/": "../output/node_modules/codemirror-ml.typed_key/",
+      "codemirror-ml.unicode/": "../output/node_modules/codemirror-ml.unicode/",
+      "codemirror-ml.view/": "../output/node_modules/codemirror-ml.view/",
+      "melange/": "../output/node_modules/melange/",
+      "melange.js/": "../output/node_modules/melange.js/"
+    }
+  }
+</script>
+<body>
+<script type="module">
+  try {
+    const { run } = await import("../output/test/melange/browser_editor_transfer.mjs")
+    await run()
+    console.log("codemirror-ml browser host result", "passed", "Melange editor transfer contract passed")
+  } catch (error) {
+    const details = [error?.cause?._1, error?.stack].filter(Boolean).join("\n")
+      || JSON.stringify(error) || String(error)
+    console.log("codemirror-ml browser host result", "failed", details)
+  }
+</script>

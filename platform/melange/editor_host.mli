@@ -50,6 +50,7 @@ val bind_retained :
   ?widgets:Editor_render.widget_host ->
   ?covered:(unit -> Dom.node View.Scroll_layout.covered list) ->
   ?nonce:Js.String.t ->
+  ?edit_context:Editor_edit_context.enable ->
   unit ->
   retained
 (** Attach the retained renderer, base styles, geometry, and input observation

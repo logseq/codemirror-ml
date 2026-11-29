@@ -124,6 +124,69 @@ val last_focus_time : t -> float option
 val focus : t -> unit
 val composing : t -> bool
 val set_composing : t -> bool -> unit
+
+type 'view input_update = Published of 'view View_update.t | Reset
+
+val observe_input_updates : t -> (t input_update -> unit) -> unit
+(** Install the input host callback. Called after the new state has been
+    installed and before rendering. The callback must not dispatch. *)
+
+type input_result =
+  | Applied
+  | Handled
+  | Unchanged
+  | Restore
+      (** [Restore] asks the host to reconcile a read-only or rejected DOM edit.
+          [Handled] indicates that an input handler took ownership. *)
+
+val input_handler :
+  ( t -> Domchange.edit -> default:(unit -> State.Transaction.t) -> bool,
+    (t -> Domchange.edit -> default:(unit -> State.Transaction.t) -> bool) list
+  )
+  State.Facet.t
+
+val input_started : t -> bool
+val input_ready : t -> bool
+val begin_composition : t -> unit
+
+val end_composition :
+  t -> pending_changes:bool -> android_chrome:bool -> Input.directive list
+
+val abort_composition : t -> unit
+val end_direct_composition : t -> unit
+
+val route_input_key :
+  t -> safari_desktop:bool -> synthetic:bool -> Input.key_route
+
+val run_input_key :
+  t ->
+  platform:Keymap.platform ->
+  context:Keymap.context ->
+  Keymap.event ->
+  Keymap.dispatch_result
+
+val observe_selection_origin : t -> Domchange.selection_origin -> unit
+val observe_input_selection : t -> State.Selection_range.t -> input_result
+
+val apply_input_edit :
+  t ->
+  new_main:State.Selection_range.t option ->
+  composition_span_after:Input.bounds option ->
+  Domchange.edit ->
+  input_result
+(** Apply an observation in current document coordinates. [new_main] and
+    [composition_span_after] use post-edit coordinates. *)
+
+val run_pointer :
+  t ->
+  platform:Pointer.platform ->
+  layout:Pointer.layout ->
+  Pointer.event ->
+  bool
+(** Feed a normalized pointer event. The result requests default prevention. *)
+
+val pointer_active : t -> bool
+val pointer_scroll : t -> Pointer.scroll_delta
 val scroll_target : t -> Scroll_target.t option
 
 val scroll_into_view :
@@ -140,6 +203,7 @@ val set_tab_focus_mode :
   t -> [ `Toggle | `Set of bool | `For_ms of float ] -> unit
 
 val tab_focus_mode : t -> bool
+val route_tab_key : t -> tab:bool -> escape:bool -> modifier:bool -> bool
 val request_measure : ?request:(t, 'value) Measure.request -> t -> unit
 val measure : t -> unit
 val coords_at_pos : ?assoc:int -> t -> int -> View_host.rect option
