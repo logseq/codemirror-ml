@@ -690,6 +690,18 @@ static int re_parse_out_of_memory(REParseState *s)
     return re_parse_error(s, "out of memory");
 }
 
+static void *grow_parse_stack(REParseState *s, void *frames, void *local_frames,
+                              size_t depth, size_t frame_size)
+{
+    if (depth > SIZE_MAX / 2 / frame_size)
+        return NULL;
+    BOOL local = frames == local_frames;
+    void *grown = lre_realloc(s->opaque, local ? NULL : frames, 2 * depth * frame_size);
+    if (grown && local)
+        memcpy(grown, frames, depth * frame_size);
+    return grown;
+}
+
 /* If allow_overflow is false, return -1 in case of
    overflow. Otherwise return INT32_MAX. */
 static int parse_digits(const uint8_t **pp, BOOL allow_overflow)
@@ -1373,189 +1385,193 @@ static int re_emit_string_list(REParseState *s, const REStringList *sl)
     return 0;
 }
 
-static int re_parse_nested_class(REParseState *s, REStringList *cr, const uint8_t **pp);
-
-static int re_parse_class_set_operand(REParseState *s, REStringList *cr, const uint8_t **pp)
+static int re_parse_class_set_atom(REParseState *s, REStringList *cr, const uint8_t **pp)
 {
-    int c1;
-    const uint8_t *p = *pp;
-    
-    if (*p == '[') {
-        if (re_parse_nested_class(s, cr, pp))
+    int c1 = get_class_atom(s, cr, pp, TRUE);
+    if (c1 < 0)
+        return -1;
+    if (c1 < CLASS_RANGE_BASE) {
+        /* create a range with a single character */
+        re_string_list_init(s, cr);
+        if (s->ignore_case)
+            c1 = lre_canonicalize(c1, s->is_unicode);
+        if (cr_union_interval(&cr->cr, c1, c1)) {
+            re_string_list_free(cr);
             return -1;
-    } else {
-        c1 = get_class_atom(s, cr, pp, TRUE);
-        if (c1 < 0)
-            return -1;
-        if (c1 < CLASS_RANGE_BASE) {
-            /* create a range with a single character */
-            re_string_list_init(s, cr);
-            if (s->ignore_case)
-                c1 = lre_canonicalize(c1, s->is_unicode);
-            if (cr_union_interval(&cr->cr, c1, c1)) {
-                re_string_list_free(cr);
-                return -1;
-            }
         }
     }
     return 0;
 }
 
-static int re_parse_nested_class(REParseState *s, REStringList *cr, const uint8_t **pp)
+typedef struct {
+    REStringList list;
+    int operation;
+    BOOL invert;
+    BOOL first;
+} REClassFrame;
+
+static void open_class(REParseState *s, REClassFrame *frame, const uint8_t **pp)
 {
-    const uint8_t *p;
-    uint32_t c1, c2;
-    int ret;
-    REStringList cr1_s, *cr1 = &cr1_s;
-    BOOL invert, is_first;
-
-    if (lre_check_stack_overflow(s->opaque, 0))
-        return re_parse_error(s, "stack overflow");
-
-    re_string_list_init(s, cr);
-    p = *pp;
-    p++;    /* skip '[' */
-
-    invert = FALSE;
-    if (*p == '^') {
+    const uint8_t *p = *pp + 1;
+    re_string_list_init(s, &frame->list);
+    frame->first = TRUE;
+    frame->operation = CR_OP_UNION;
+    frame->invert = *p == '^';
+    if (frame->invert)
         p++;
-        invert = TRUE;
-    }
-    
-    /* handle unions */
-    is_first = TRUE;
-    for(;;) {
-        if (*p == ']')
-            break;
-        if (*p == '[' && s->unicode_sets) {
-            if (re_parse_nested_class(s, cr1, &p))
-                goto fail;
-            goto class_union;
-        } else {
-            c1 = get_class_atom(s, cr1, &p, TRUE);
-            if ((int)c1 < 0)
-                goto fail;
-            if (*p == '-' && p[1] != ']') {
-                const uint8_t *p0 = p + 1;
-                if (p[1] == '-' && s->unicode_sets && is_first)
-                    goto class_atom; /* first character class followed by '--' */
-                if (c1 >= CLASS_RANGE_BASE) {
-                    if (s->is_unicode) {
-                        re_string_list_free(cr1);
-                        goto invalid_class_range;
-                    }
-                    /* Annex B: match '-' character */
-                    goto class_atom;
-                }
-                c2 = get_class_atom(s, cr1, &p0, TRUE);
-                if ((int)c2 < 0)
-                    goto fail;
-                if (c2 >= CLASS_RANGE_BASE) {
-                    re_string_list_free(cr1);
-                    if (s->is_unicode) {
-                        goto invalid_class_range;
-                    }
-                    /* Annex B: match '-' character */
-                    goto class_atom;
-                }
-                p = p0;
-                if (c2 < c1) {
-                invalid_class_range:
-                    re_parse_error(s, "invalid class range");
-                    goto fail;
-                }
-                if (s->ignore_case) {
-                    CharRange cr2_s, *cr2 = &cr2_s;
-                    cr_init(cr2, s->opaque, lre_realloc);
-                    if (cr_add_interval(cr2, c1, c2 + 1) ||
-                        cr_regexp_canonicalize(cr2, s->is_unicode) ||
-                        cr_op1(&cr->cr, cr2->points, cr2->len, CR_OP_UNION)) {
-                        cr_free(cr2);
-                        goto memory_error;
-                    }
-                    cr_free(cr2);
-                } else {
-                    if (cr_union_interval(&cr->cr, c1, c2))
-                        goto memory_error;
-                }
-                is_first = FALSE; /* union operation */
-            } else {
-            class_atom:
-                if (c1 >= CLASS_RANGE_BASE) {
-                class_union:
-                    ret = re_string_list_op(cr, cr1, CR_OP_UNION);
-                    re_string_list_free(cr1);
-                    if (ret)
-                        goto memory_error;
-                } else {
-                    if (s->ignore_case)
-                        c1 = lre_canonicalize(c1, s->is_unicode);
-                    if (cr_union_interval(&cr->cr, c1, c1))
-                        goto memory_error;
-                }
-            }
-        }
-        if (s->unicode_sets && is_first) {
-            if (*p == '&' && p[1] == '&' && p[2] != '&') {
-                /* handle '&&' */
-                for(;;) {
-                    if (*p == ']') {
-                        break;
-                    } else if (*p == '&' && p[1] == '&' && p[2] != '&') {
-                        p += 2;
-                    } else {
-                        goto invalid_operation;
-                    }
-                    if (re_parse_class_set_operand(s, cr1, &p))
-                        goto fail;
-                    ret = re_string_list_op(cr, cr1, CR_OP_INTER);
-                    re_string_list_free(cr1);
-                    if (ret)
-                        goto memory_error;
-                }
-            } else if (*p == '-' && p[1] == '-') {
-                /* handle '--' */
-                for(;;) {
-                    if (*p == ']') {
-                        break;
-                    } else if (*p == '-' && p[1] == '-') {
-                        p += 2;
-                    } else {
-                    invalid_operation:
-                        re_parse_error(s, "invalid operation in regular expression");
-                        goto fail;
-                    }
-                    if (re_parse_class_set_operand(s, cr1, &p))
-                        goto fail;
-                    ret = re_string_list_op(cr, cr1, CR_OP_SUB);
-                    re_string_list_free(cr1);
-                    if (ret)
-                        goto memory_error;
-                }
-            }
-        }
-        is_first = FALSE;
-    }
-
-    p++;    /* skip ']' */
     *pp = p;
-    if (invert) {
-        /* XXX: add may_contain_string syntax check to be fully
-           compliant. The test here accepts more input than the
-           spec. */
-        if (cr->n_strings != 0) {
-            re_parse_error(s, "negated character class with strings in regular expression debugger eval code");
-            goto fail;
+}
+
+static BOOL is_class_intersection(const uint8_t *p)
+{
+    return p[0] == '&' && p[1] == '&' && p[2] != '&';
+}
+
+static BOOL is_class_subtraction(const uint8_t *p)
+{
+    return p[0] == '-' && p[1] == '-';
+}
+
+static int re_parse_nested_class(REParseState *s, REStringList *result, const uint8_t **pp)
+{
+    REClassFrame local_frames[4], *frames = local_frames;
+    size_t depth = 1, capacity = countof(local_frames);
+    const uint8_t *p = *pp;
+    int ret = -1;
+
+    open_class(s, frames, &p);
+    for (;;) {
+        REClassFrame *frame = frames + depth - 1;
+        REStringList *cr = &frame->list;
+        REStringList item, *cr1 = &item;
+        uint32_t c1, c2;
+
+        if (*p == ']') {
+            p++;
+            if (frame->invert) {
+                /* XXX: use the syntactic MayContainStrings property. */
+                if (cr->n_strings != 0) {
+                    re_parse_error(s, "negated character class with strings in regular expression debugger eval code");
+                    goto done;
+                }
+                if (cr_invert(&cr->cr))
+                    goto memory_error;
+            }
+            if (depth == 1) {
+                *result = *cr;
+                *pp = p;
+                depth--;
+                ret = 0;
+                goto done;
+            }
+            item = *cr;
+            frame = frames + --depth - 1;
+            cr = &frame->list;
+            goto combine_set;
         }
-        if (cr_invert(&cr->cr))
-            goto memory_error;
+        if (frame->operation != CR_OP_UNION) {
+            if (!(frame->operation == CR_OP_INTER ?
+                  is_class_intersection(p) : is_class_subtraction(p))) {
+                re_parse_error(s, "invalid operation in regular expression");
+                goto done;
+            }
+            p += 2;
+        }
+        if (*p == '[' && s->unicode_sets) {
+            if (depth == capacity) {
+                REClassFrame *grown = grow_parse_stack(s, frames, local_frames, depth, sizeof(*frames));
+                if (!grown)
+                    goto memory_error;
+                frames = grown;
+                capacity *= 2;
+            }
+            open_class(s, frames + depth++, &p);
+            continue;
+        }
+        if (frame->operation != CR_OP_UNION) {
+            if (re_parse_class_set_atom(s, cr1, &p))
+                goto done;
+            goto combine_set;
+        }
+        c1 = get_class_atom(s, cr1, &p, TRUE);
+        if ((int)c1 < 0)
+            goto done;
+        if (*p == '-' && p[1] != ']') {
+            const uint8_t *p0 = p + 1;
+            if (s->unicode_sets && frame->first && is_class_subtraction(p))
+                goto class_atom;
+            if (c1 >= CLASS_RANGE_BASE) {
+                if (s->is_unicode) {
+                    re_string_list_free(cr1);
+                    goto invalid_class_range;
+                }
+                /* Annex B: match '-' as a separate atom. */
+                goto class_atom;
+            }
+            c2 = get_class_atom(s, cr1, &p0, TRUE);
+            if ((int)c2 < 0)
+                goto done;
+            if (c2 >= CLASS_RANGE_BASE) {
+                re_string_list_free(cr1);
+                if (s->is_unicode)
+                    goto invalid_class_range;
+                goto class_atom;
+            }
+            p = p0;
+            if (c2 < c1) {
+            invalid_class_range:
+                re_parse_error(s, "invalid class range");
+                goto done;
+            }
+            if (s->ignore_case) {
+                CharRange range;
+                cr_init(&range, s->opaque, lre_realloc);
+                int error = cr_add_interval(&range, c1, c2 + 1) ||
+                    cr_regexp_canonicalize(&range, s->is_unicode) ||
+                    cr_op1(&cr->cr, range.points, range.len, CR_OP_UNION);
+                cr_free(&range);
+                if (error)
+                    goto memory_error;
+            } else if (cr_union_interval(&cr->cr, c1, c2)) {
+                goto memory_error;
+            }
+            frame->first = FALSE;
+            continue;
+        }
+    class_atom:
+        if (c1 >= CLASS_RANGE_BASE) {
+        combine_set:
+            if (frame->operation == CR_OP_UNION && cr->cr.len == 0 && cr->n_strings == 0) {
+                re_string_list_free(cr);
+                *cr = item;
+            } else {
+                int error = re_string_list_op(cr, cr1, frame->operation);
+                re_string_list_free(cr1);
+                if (error)
+                    goto memory_error;
+            }
+        } else {
+            if (s->ignore_case)
+                c1 = lre_canonicalize(c1, s->is_unicode);
+            if (cr_union_interval(&cr->cr, c1, c1))
+                goto memory_error;
+        }
+        if (s->unicode_sets && frame->first) {
+            if (is_class_intersection(p))
+                frame->operation = CR_OP_INTER;
+            else if (is_class_subtraction(p))
+                frame->operation = CR_OP_SUB;
+        }
+        frame->first = FALSE;
     }
-    return 0;
  memory_error:
     re_parse_out_of_memory(s);
- fail:
-    re_string_list_free(cr);
-    return -1;
+ done:
+    while (depth)
+        re_string_list_free(&frames[--depth].list);
+    if (frames != local_frames)
+        lre_realloc(s->opaque, frames, 0);
+    return ret;
 }
 
 static int re_parse_char_class(REParseState *s, const uint8_t **pp)
@@ -2489,15 +2505,11 @@ static int re_parse_disjunction(REParseState *s)
                 break;
             if (opened) {
                 if (depth == capacity) {
-                    BOOL local = frames == local_frames;
-                    REGroupFrame *grown = lre_realloc(s->opaque,
-                        local ? NULL : frames, 2 * capacity * sizeof(*frames));
+                    REGroupFrame *grown = grow_parse_stack(s, frames, local_frames, depth, sizeof(*frames));
                     if (!grown) {
                         re_parse_out_of_memory(s);
                         break;
                     }
-                    if (local)
-                        memcpy(grown, frames, depth * sizeof(*frames));
                     frames = grown;
                     capacity *= 2;
                 }
@@ -3519,11 +3531,6 @@ const char *lre_get_groupnames(const uint8_t *bc_buf)
 }
 
 #ifdef TEST
-
-BOOL lre_check_stack_overflow(void *opaque, size_t alloca_size)
-{
-    return FALSE;
-}
 
 void *lre_realloc(void *opaque, void *ptr, size_t size)
 {

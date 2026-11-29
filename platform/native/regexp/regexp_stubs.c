@@ -14,15 +14,6 @@
 #include "libregexp.h"
 
 /* libregexp calls these hooks without a JavaScript context. */
-int lre_check_stack_overflow(void *opaque, size_t alloca_size)
-{
-    uintptr_t origin = *(const uintptr_t *)opaque;
-    uintptr_t here = (uintptr_t)&origin;
-    size_t used = origin > here ? origin - here : here - origin;
-    const size_t limit = 128 * 1024;
-    return used >= limit || alloca_size >= limit - used;
-}
-
 int lre_check_timeout(void *opaque)
 {
     (void)opaque;
@@ -105,8 +96,6 @@ CAMLprim value cm_regexp_compile(value source, value flags)
     int unicode = (re_flags & (LRE_FLAG_UNICODE | LRE_FLAG_UNICODE_SETS)) != 0;
     char error[128];
     int bytecode_length;
-    uintptr_t stack_origin = (uintptr_t)&stack_origin;
-
     if (length > (INT_MAX - 8) / 3)
         CAMLreturn(compile_error("regular expression source is too large"));
 
@@ -134,7 +123,7 @@ CAMLprim value cm_regexp_compile(value source, value flags)
 
     Bytecode_val(bytecode) =
         lre_compile(&bytecode_length, error, sizeof(error), (const char *)pattern,
-                    (size_t)(out - pattern), re_flags, &stack_origin);
+                    (size_t)(out - pattern), re_flags, NULL);
     free(pattern);
     if (!Bytecode_val(bytecode))
         CAMLreturn(compile_error(error));

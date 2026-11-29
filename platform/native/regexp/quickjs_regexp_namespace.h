@@ -25,7 +25,6 @@
 #define has_suffix cm_quickjs_has_suffix
 #define lre_canonicalize cm_quickjs_lre_canonicalize
 #define lre_case_conv cm_quickjs_lre_case_conv
-#define lre_check_stack_overflow cm_quickjs_lre_check_stack_overflow
 #define lre_check_timeout cm_quickjs_lre_check_timeout
 #define lre_compile cm_quickjs_lre_compile
 #define lre_ctype_bits cm_quickjs_lre_ctype_bits
