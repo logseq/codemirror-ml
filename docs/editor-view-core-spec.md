@@ -86,6 +86,11 @@ deterministic host observations.
   wrapping, widget boundaries, and CSS direction. Browser attachment,
   shadow-root styling, and selection geometry use the existing DOM host.
   Composition, clipboard and command or search panels are separate slices.
+- Compile editor themes once when creating their extensions. Scope each
+  theme to its own class and base theme rules to the editor's default or
+  light/dark classes. Apply styles in extension precedence order within
+  the editor's DOM root. Reconfiguration changes the wrapper classes and
+  mounts newly applicable styles without touching other editors' wrappers.
 - Reuse unaffected retained render intervals across document and decoration
   changes. Rebuilding one interval must preserve the positions, mappings and
   widget lifetimes of the others. Reuse requires equivalent rendering inputs,
