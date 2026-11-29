@@ -8,6 +8,7 @@
   codemirror-ml.language
   codemirror-ml.lezer_common
   codemirror-ml.lezer_highlight
+  codemirror-ml.regexp.native
   codemirror-ml.state))
 
 (alias
@@ -26,6 +27,7 @@
   codemirror-ml.language_clock_melange
   codemirror-ml.lezer_common
   codemirror-ml.lezer_highlight
+  codemirror-ml.regexp.melange
   codemirror-ml.state
   codemirror-ml.weak_identity_map_melange))
 
