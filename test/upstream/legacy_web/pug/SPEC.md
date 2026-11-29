@@ -10,6 +10,8 @@ The reference is `mode/pug.js` at legacy-modes commit
 - Preserve ordered rule selection. Distinguish JavaScript line, expression
   argument, interpolation, each binding, attribute and rest-of-line handling.
   Tokenize embedded JavaScript through the shared JavaScript legacy mode.
+  Compile Pug's regular expressions once and reuse one prepared UTF-16 input
+  per line for all sticky matches, including boundary retries.
 - Reprocess an attribute boundary after the embedded tokenizer has inspected
   it, including the JavaScript state mutations made by that inspection.
   Recognize nesting, quoted values, comma separation and whitespace separation.
