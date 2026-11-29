@@ -20,6 +20,9 @@ The 214 adaptations run in native OCaml and Melange with Node. They substitute d
 | **Total** | 214 | 98 | 0 | 57 | 0 | 369 |
 
 Line numbers and titles follow the pinned upstream manifest.
+The [machine-readable ledger](../test/oracle/codemirror-ocaml-coverage.json)
+records these same outcomes by upstream case ID and includes the separate
+HeightMap suite.
 
 ## webtest-bidi.ts
 

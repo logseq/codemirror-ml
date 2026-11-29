@@ -989,7 +989,10 @@ UTF-16 line geometry without materializing long lines.
 | `src/viewstate.ts` | `View_state`, `View_layout` | Viewports, visible ranges, selection windows, sparse heights, virtual line gaps, and scroll anchoring. |
 | `src/docview.ts`, `src/buildtile.ts`, `src/tile.ts` | `Doc_view`, `Build_tile`, `Tile`, `Doc_view_index` | Retained rendering windows and UTF-16 tile resolution. Native and Melange each provide an `Editor_render` and an `Editor_host`. |
 | `src/bidi.ts`, `src/cursor.ts`, `src/dom.ts` | `Bidi`, `Cursor`, `Scroll_target`, `Scroll_layout` | Bidirectional runs, grapheme and atomic-range motion, scroll alignment and snapshots. |
-| `src/panel.ts`, `src/gutter.ts`, `src/layer.ts`, `src/draw-selection.ts` | `Panel`, `Gutter`, `Layer`, `Draw_selection` | Shared semantic ordering, identity and selection geometry. Platform mounting and interaction are pending. |
+| `src/panel.ts` | `Panel`, `Editor_panel` | Panel ordering, reuse, lifecycle and mounting in the Native and Melange editor hosts. |
+| `src/gutter.ts` | `Gutter`, Melange `Editor_gutter` | Shared marker semantics and browser gutter mounting with measured rows, fixed columns and pointer events. Native toolkit gutter mounting remains open. |
+| `src/layer.ts`, `src/draw-selection.ts` | `Layer`, `Draw_selection` | Shared ordering, marker identity and selection geometry. |
+| `src/tooltip.ts` | `Tooltip`, `Tooltip_manager` | Tooltip positioning, hover sources, and mounted surfaces in the Native and Melange editor hosts. |
 
 All 24 display-free cases in [`test/test-heightmap.ts`](https://code.haverbeke.berlin/codemirror/view/src/commit/139478818ccfd18b2625d3b6a7e5449087065225/test/test-heightmap.ts)
 have counterparts in [`test_height_map.ml`](../test/upstream/view/test_height_map.ml).
@@ -1001,17 +1004,21 @@ Of the 369 pinned View web cases, 214 have deterministic adaptations on both
 backends and 98 run in Chromium. The 57 remaining cases require the
 browser-input adapter. The [exact case inventory](view-web-case-coverage.md)
 records each upstream title, source line, status and corresponding suite.
-The generated OCaml coverage table above recognizes literal test registrations.
-The case inventory also credits verified imperative and parameterized suites.
+The generated OCaml coverage table counts the 98 Chromium cases and 24
+HeightMap cases together as 122 covered View cases. It records the 214
+adaptations and 57 browser-input blockers by upstream case ID.
 
 The Melange adapter uses the existing DOM and Style_mod host, including
 scoped editor and base themes. The tooltip suites exercise hover ordering and
 cancellation, placement, portal relocation, and disposal. Native tooltip size
 changes use toolkit invalidation. Trusted IME transactions, DOM mutation
-readback and repair, and Firefox and Safari behavior remain open. A reduced VisualViewport fallback is verified by a
-Chromium adapter contract. Real mobile pinch and on-screen keyboard
-scenarios remain unverified. Native geometry depends on the toolkit host. Per-line native text
-direction and inline virtual gap sizing need toolkit support.
+readback and repair, and Firefox and Safari behavior remain open. A Chromium
+adapter contract verifies the fallback for a reduced VisualViewport. Real
+mobile pinch and on-screen keyboard scenarios remain unverified. Native
+per-line text direction and inline virtual gap sizing need toolkit support.
+The pinned View test tree has no gutter case. A supplemental Chromium test
+checks gutter row virtualization, fixed columns, scaled geometry, pointer
+targeting and marker reuse and cleanup.
 
 The bidi port detects a stalled reverse recursion with nested isolates and
 retries that line with logical isolate order. The pinned upstream algorithm
