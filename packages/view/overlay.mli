@@ -29,8 +29,14 @@ val element :
   ?position:(measured -> position) ->
   string -> node list -> node
 
-type t = private { key : string; slot : slot; content : node }
-val make : key:string -> slot -> node -> t
+type t = private {
+  key : string;
+  slot : slot;
+  content : node;
+  anchor_id : string option;
+}
+val make : key:string -> ?anchor_id:string -> slot -> node -> t
+(** An anchored tooltip can prefer the rectangle of another overlay's node. *)
 
 val place_tooltip :
   anchor -> viewport:box -> target:box -> width:float -> height:float ->
@@ -63,7 +69,7 @@ module Mounts : sig
   val create :
     'node Retained.ops ->
     mount:(slot -> 'node) ->
-    layout:(slot -> 'node Retained.t -> unit) ->
+    layout:(slot -> 'node Retained.t -> anchor_node:'node option -> unit) ->
     'node t
   val update : 'node t -> overlay list -> bool
   val roots : 'node t -> 'node list

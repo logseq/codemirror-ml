@@ -133,12 +133,27 @@ let overlays (surface : (_, _) Surface.t) (geometry : _ Geometry.t) input =
     surface.insert ~parent ~before:None root;
     root
   in
-  let layout slot mounted =
+  let place_client node (box : Geometry.rect) =
+    let box =
+      match Option.bind (surface.parent node) surface.rect with
+      | None -> box
+      | Some parent ->
+          { Geometry.left = box.left -. parent.left; right = box.right -. parent.left;
+            top = box.top -. parent.top; bottom = box.bottom -. parent.top }
+    in
+    surface.place node (Some box)
+  in
+  let layout slot mounted ~anchor_node =
     let root = Overlay.Retained.root mounted in
     match slot with
     | Overlay.Tooltip anchor ->
+        let target =
+          match Option.bind anchor_node surface.rect with
+          | Some _ as target -> target
+          | None -> geometry.caret_rect Geometry.Neutral anchor.pos
+        in
         let placement =
-          match geometry.viewport (), geometry.caret_rect Geometry.Neutral anchor.pos,
+          match geometry.viewport (), target,
                 surface.rect root with
           | Some viewport, Some target, Some size ->
               Overlay.place_tooltip anchor ~viewport:(overlay_box viewport.visible)
@@ -147,7 +162,7 @@ let overlays (surface : (_, _) Surface.t) (geometry : _ Geometry.t) input =
               |> Option.map (fun (box, _) -> geometry_box box)
           | _ -> None
         in
-        surface.place root placement;
+        (match placement with Some box -> place_client root box | None -> surface.place root None);
         Option.iter (fun (viewport : Geometry.viewport) ->
             Overlay.Retained.position mounted ~space:(overlay_box viewport.visible)
               ~bounds:(fun node -> Option.map overlay_box (surface.rect node)))
@@ -155,7 +170,10 @@ let overlays (surface : (_, _) Surface.t) (geometry : _ Geometry.t) input =
     | Overlay.Panel _ -> ()
     | Overlay.Gutter _ ->
         Overlay.Retained.iter_anchors mounted (fun node pos ->
-            surface.place node (geometry.caret_rect Geometry.Neutral pos))
+            match geometry.caret_rect Geometry.Neutral pos, surface.rect node with
+            | Some caret, Some current ->
+                place_client node { current with top = caret.top; bottom = caret.bottom }
+            | _ -> ())
   in
   let mounts = Overlay.Mounts.create ops ~mount ~layout in
   let dispatch (delivery : _ Input.delivery) =

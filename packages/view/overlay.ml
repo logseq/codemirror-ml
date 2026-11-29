@@ -46,8 +46,8 @@ let element ?key ?(attrs = []) ?on_click ?on_mouse_down ?on_keydown
   in
   { key; tag = Element tag; attrs; handlers; focus; reveal; anchor; position; children }
 
-type t = { key : string; slot : slot; content : node }
-let make ~key slot content = { key; slot; content }
+type t = { key : string; slot : slot; content : node; anchor_id : string option }
+let make ~key ?anchor_id slot content = { key; slot; content; anchor_id }
 
 let place_tooltip anchor ~viewport ~target ~width ~height =
   if target.bottom < viewport.top || target.top > viewport.bottom
@@ -226,16 +226,18 @@ module Retained = struct
     in
     List.iter run t.children
 
+  let rec find_id id = function
+    | [] -> None
+    | entry :: rest ->
+        if List.assoc_opt "id" entry.old.attrs = Some id then Some entry.handle
+        else
+          match find_id id entry.children with
+          | None -> find_id id rest
+          | some -> some
+
+  let by_id t id = find_id id t.children
+
   let position t ~space ~bounds =
-    let rec find id = function
-      | [] -> None
-      | entry :: rest ->
-          if List.assoc_opt "id" entry.old.attrs = Some id then bounds entry.handle
-          else
-            match find id entry.children with
-            | None -> find id rest
-            | some -> some
-    in
     let rec collect parent pending entry =
       if not entry.needs_position then pending
       else
@@ -245,7 +247,10 @@ module Retained = struct
           | Some place ->
               (match bounds entry.handle, bounds parent with
               | Some box, Some parent ->
-                  let answer = place { box; parent; space; by_id = (fun id -> find id t.children) } in
+                  let answer =
+                    place { box; parent; space;
+                            by_id = (fun id -> Option.bind (by_id t id) bounds) }
+                  in
                   let attrs =
                     View_attributes.combine ~base:entry.old.attrs
                       [List.filter_map Fun.id
@@ -269,7 +274,7 @@ module Mounts = struct
   type 'node t = {
     ops : 'node Retained.ops;
     mount : slot -> 'node;
-    layout : slot -> 'node Retained.t -> unit;
+    layout : slot -> 'node Retained.t -> anchor_node:'node option -> unit;
     mounted : (string, 'node mounted) Hashtbl.t;
   }
 
@@ -292,7 +297,7 @@ module Mounts = struct
   let update t overlays =
     let live = Hashtbl.create (List.length overlays) in
     let changed = ref false in
-    List.iter (fun ({ key; slot; content } : overlay) ->
+    let laid_out = List.filter_map (fun ({ key; slot; content; anchor_id } : overlay) ->
         if not (Hashtbl.mem live key) then (
           Hashtbl.add live key ();
           let old = Hashtbl.find_opt t.mounted key in
@@ -308,8 +313,9 @@ module Mounts = struct
           | Some previous when previous == content -> ()
           | _ -> changed := Retained.update tree [content] || !changed);
           Hashtbl.replace t.mounted key { tree; slot; content };
-          t.layout slot tree))
-      overlays;
+          Some (slot, tree, anchor_id))
+        else None)
+      overlays in
     let abandoned =
       Hashtbl.fold (fun key mounted acc ->
           if Hashtbl.mem live key then acc else (key, mounted) :: acc)
@@ -317,6 +323,15 @@ module Mounts = struct
     in
     List.iter (fun (key, mounted) -> Hashtbl.remove t.mounted key; remove t mounted)
       abandoned;
+    let find_anchor id =
+      List.find_map (fun (_, tree, _) -> Retained.by_id tree id) laid_out
+    in
+    List.iter (fun (slot, tree, _) -> match slot with
+        | Tooltip _ -> ()
+        | _ -> t.layout slot tree ~anchor_node:None) laid_out;
+    List.iter (fun (slot, tree, anchor_id) -> match slot with
+        | Tooltip _ -> t.layout slot tree ~anchor_node:(Option.bind anchor_id find_anchor)
+        | _ -> ()) laid_out;
     !changed || abandoned <> []
 
   let roots t =

@@ -224,7 +224,7 @@ let bind_overlays ~root ~editor ~scroller ~content ~caret_rect ~on_blur =
     Dom.insert_before parent node ~before;
     node
   in
-  let layout slot mounted =
+  let layout slot mounted ~anchor_node =
     let node = Overlay.Retained.root mounted in
     match slot with
     | Overlay.Tooltip anchor ->
@@ -232,14 +232,18 @@ let bind_overlays ~root ~editor ~scroller ~content ~caret_rect ~on_blur =
         let style = inline_style element in
         set_style style "position" "fixed";
         set_style style "z-index" "100";
+        let target =
+          match Option.bind anchor_node node_rect with
+          | Some bounds -> Some (overlay_box bounds)
+          | None -> Option.map (fun (r : Core.rect) ->
+              ({ left = r.left; top = r.top; right = r.right; bottom = r.bottom } : Overlay.box))
+              (caret_rect ~assoc:0 anchor.pos)
+        in
         let placement =
-          match window, caret_rect ~assoc:0 anchor.pos with
-          | Some window, Some (target : Core.rect) ->
+          match window, target with
+          | Some window, Some target ->
               let viewport : Overlay.box =
                 { left = 0.; top = 0.; right = inner_width window; bottom = inner_height window }
-              in
-              let target : Overlay.box =
-                { left = target.left; right = target.right; top = target.top; bottom = target.bottom }
               in
               let scroller = overlay_box (Geometry.element_box scroller) in
               if target.bottom < scroller.top || target.top > scroller.bottom then None
@@ -273,9 +277,12 @@ let bind_overlays ~root ~editor ~scroller ~content ~caret_rect ~on_blur =
         Overlay.Retained.iter_anchors mounted (fun node pos ->
             match Dom.as_element node, caret_rect ~assoc:1 pos with
             | Some element, Some box -> rows := (element, box) :: !rows
+            | Some element, None ->
+                set_style (inline_style element) "visibility" "hidden"
             | _ -> ());
         List.iter (fun (element, (box : Core.rect)) ->
             let style = inline_style element in
+            set_style style "visibility" "";
             set_style style "position" "absolute";
             set_style style "top" (pixel (box.top -. top));
             set_style style "height" (pixel (box.bottom -. box.top))) !rows
