@@ -23,13 +23,6 @@ let ascii_word ch =
   || ch = 0x5f
   || (ch >= 0x61 && ch <= 0x7a)
 
-(* The ECMAScript \s character class. *)
-let js_whitespace = function
-  | 0x20 | 0xa0 | 0x1680 | 0x2028 | 0x2029 | 0x202f | 0x205f | 0x3000 | 0xfeff
-    ->
-      true
-  | ch -> (ch >= 0x9 && ch <= 0xd) || (ch >= 0x2000 && ch <= 0x200a)
-
 let strikethrough_delim =
   Delimiter_type.create ~resolve:"Strikethrough" ~mark:"StrikethroughMark" ()
 
@@ -39,11 +32,10 @@ let parse_strikethrough cx next pos =
   else
     let before = slice cx ~from:(pos - 1) ~to_:pos in
     let after = slice cx ~from:(pos + 2) ~to_:(pos + 3) in
-    let whitespace text =
-      Text.length text = 0 || js_whitespace (Text.get text 0)
-    in
-    let s_before = whitespace before and s_after = whitespace after in
-    let p_before = punctuation before and p_after = punctuation after in
+    let s_before = Inline.is_space_or_empty before in
+    let s_after = Inline.is_space_or_empty after in
+    let p_before = Inline.is_punctuation before in
+    let p_after = Inline.is_punctuation after in
     add_delimiter cx strikethrough_delim ~from:pos ~to_:(pos + 2)
       ~open_:((not s_after) && ((not p_after) || s_before || p_before))
       ~close:((not s_before) && ((not p_before) || s_after || p_after))
@@ -344,7 +336,7 @@ let parse_sub_super ch name mark cx next pos =
           let children = List.rev (elt cx mark i (i + 1) :: elts) in
           add_element cx (elt ~children cx name pos (i + 1))
         else if next = 92 then loop (i + 2) (elt cx "Escape" i (i + 2) :: elts)
-        else if space next then -1
+        else if next = 32 || next = 9 || next = 10 || next = 13 then -1
         else loop (i + 1) elts
     in
     loop (pos + 1) [ elt cx mark pos (pos + 1) ]
