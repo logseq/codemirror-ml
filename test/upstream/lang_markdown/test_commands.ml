@@ -204,8 +204,7 @@ let show doc selection =
   in
   chunks 0 (Editor_selection.ranges selection) |> Utf16.concat |> Utf16.to_utf8
 
-let state ?(tabs = false) ?(extra = fun _ -> []) text =
-  let doc, selection = input text in
+let state_with_selection ?(tabs = false) ?(extra = fun _ -> []) doc selection =
   let language = Oracle_syntax.language doc in
   let extensions =
     [
@@ -228,6 +227,10 @@ let state ?(tabs = false) ?(extra = fun _ -> []) text =
   in
   assert (Language.syntax_tree_available state);
   (state, language)
+
+let state ?tabs ?extra text =
+  let doc, selection = input text in
+  state_with_selection ?tabs ?extra doc selection
 
 let show_result state = function
   | None -> show (Editor_state.doc state) (Editor_state.selection state)
@@ -315,6 +318,61 @@ let test_markdown_keymap () =
   run "Enter" "one|" "one|" true;
   run "Backspace" "one|" "one|" true
 
+let test_paste_policy () =
+  (* Expected transactions verified against the pinned Markdown paste handler. *)
+  let cases =
+    [
+      ( "links the selected text inside emphasis",
+        ( "A **🧪word** tail",
+          4,
+          10,
+          Some "www.example.org",
+          Some ("A **[🧪word](https://www.example.org)** tail", 5, 11) ) );
+      ( "does not link a selection crossing emphasis",
+        ("A **🧪word** tail", 0, 6, Some "https://example.org", None) );
+      ( "does not insert a link inside a link",
+        ( "A [word](https://example.org) tail",
+          3,
+          7,
+          Some "https://elsewhere.org",
+          None ) );
+      ( "does not link a selection inside embedded HTML",
+        ("- <div>", 3, 6, Some "https://example.org", None) );
+      ("ignores a URI-only payload", ("one", 0, 3, None, None));
+    ]
+  in
+  List.iter
+    (fun (title, (doc, from, to_, plain, expected)) ->
+      let state, language =
+        state_with_selection (Utf16.of_utf8 doc)
+          (Editor_selection.single from ~head:to_)
+      in
+      let payload =
+        Codemirror_ml_view.Clipboard.Clipboard_data
+          {
+            plain = Option.map Utf16.of_utf8 plain;
+            uri_list = Some (Utf16.of_utf8 "https://uri-only.example");
+          }
+      in
+      let actual =
+        Codemirror_ml_lang_markdown.Paste.paste_url_as_link ~language ~state
+          payload
+      in
+      match (expected, actual) with
+      | None, None -> ()
+      | Some (expected_doc, anchor, head), Some tr ->
+          expect title expected_doc
+            (Transaction.new_doc tr |> Text.to_string |> Utf16.to_utf8);
+          let main = Editor_selection.main (Transaction.new_selection tr) in
+          assert (
+            Selection_range.anchor main = anchor
+            && Selection_range.head main = head);
+          assert (
+            Transaction.scroll_into_view tr
+            && Transaction.is_user_event tr "input.paste")
+      | _ -> failwith (title ^ ": unexpected paste outcome"))
+    cases
+
 let () =
   assert (List.length insert_newline_continue_markup_cases = 40);
   assert (List.length delete_markup_backward_cases = 17);
@@ -323,6 +381,7 @@ let () =
   run_cases Commands.delete_markup_backward "delete"
     delete_markup_backward_cases;
   test_markdown_keymap ();
+  test_paste_policy ();
   print_endline
-    "Markdown commands: 57 upstream registrations and 1 supplemental keymap \
-     case passed"
+    "Markdown: 57 upstream command registrations and 2 supplemental tests \
+     passed"

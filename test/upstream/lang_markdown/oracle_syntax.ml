@@ -1,6 +1,6 @@
 (* Tree shapes and UTF-16 spans from @codemirror/lang-markdown 6.5.3
    (7c1d1986d689b603d4e65e2b578a008321e764b4), @lezer/markdown 1.8.2, and
-   @codemirror/lang-html 6.4.12. Only the command-test inputs are included.
+   @codemirror/lang-html 6.4.12. Only the editing test inputs are included.
    The HTML fixture preserves the overlay mount and its language-data facet. *)
 
 module Language = Codemirror_ml_language.Language
@@ -59,6 +59,30 @@ let mount (from, tree) (_, nested) overlay bracketed =
 
 let fixture_trees =
   [
+    ( "A **🧪word** tail",
+      top Markdown "Document" 0 17
+        [
+          branch "Paragraph" 0 17
+            [
+              branch "StrongEmphasis" 2 12
+                [ leaf "EmphasisMark" 2 4; leaf "EmphasisMark" 10 12 ];
+            ];
+        ] );
+    ( "A [word](https://example.org) tail",
+      top Markdown "Document" 0 34
+        [
+          branch "Paragraph" 0 34
+            [
+              branch "Link" 2 29
+                [
+                  leaf "LinkMark" 2 3;
+                  leaf "LinkMark" 7 8;
+                  leaf "LinkMark" 8 9;
+                  leaf "URL" 9 28;
+                  leaf "LinkMark" 28 29;
+                ];
+            ];
+        ] );
     ("one", top Markdown "Document" 0 3 [ leaf "Paragraph" 0 3 ]);
     ( "- <div>",
       top Markdown "Document" 0 7
