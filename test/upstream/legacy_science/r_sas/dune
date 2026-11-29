@@ -1,0 +1,18 @@
+(test
+ (name r_sas_cases)
+ (package codemirror-ml)
+ (modes native)
+ (libraries codemirror-ml.legacy-modes codemirror-ml.regexp.native))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (module_systems commonjs)
+ (libraries codemirror-ml.legacy-modes codemirror-ml.regexp.melange))
+
+(rule
+ (alias melange-tests)
+ (deps
+  (alias melange-compile))
+ (action
+  (run node %{dep:output/test/upstream/legacy_science/r_sas/r_sas_cases.js})))
