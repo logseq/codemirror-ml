@@ -340,6 +340,278 @@ let editor_recovery () =
   in
   check_intact restored
 
+(* Mixed trees and metadata recorded against the same published Angular bundle
+   with pinned @codemirror/lang-html 6.4.12 and lang-javascript 6.2.5. *)
+let mixed_template () =
+  let parser = Language.Lr_language.parser angular_language in
+  check_parse parser
+    "<box title='plain' aria-label='{{ name }}' *ngIf='ok' [value]='n + 1' \
+     (tap)='hit(); n++' #ref>💡 {{name}}</box><thing/>"
+    ~tree:
+      ("Document(Element(OpenTag(StartTag,TagName,Attribute(AttributeName,Is,AttributeValue),"
+      ^ {|Attribute(AttributeName(Identifier),Is,AttributeValue(Interpolation("{{",SingleExpression(VariableName),"}}"))),|}
+      ^ {|Attribute(DirectiveName("*",Identifier),Is,StatementAttributeValue(Script(ExpressionStatement(VariableName)))),|}
+      ^ {|Attribute(BoundAttributeName("[",Identifier,"]"),Is,ExpressionAttributeValue(SingleExpression(BinaryExpression(VariableName,ArithOp,Number)))),|}
+      ^ {|Attribute(EventName("(",Identifier,")"),Is,StatementAttributeValue(Script(ExpressionStatement(CallExpression(VariableName,ArgList("(",")")),";"),ExpressionStatement(PostfixExpression(VariableName,ArithOp))))),|}
+      ^ {|Attribute(ReferenceName("#",Identifier)),EndTag),Content(Text,Interpolation("{{",SingleExpression(VariableName),"}}")),|}
+      ^ "CloseTag(StartCloseTag,TagName,EndTag)),Element(SelfClosingTag(StartTag,TagName,SelfClosingEndTag)))")
+    ~nodes:
+      [
+        ("Document", 0, 119);
+        ("Element", 0, 111);
+        ("OpenTag", 0, 94);
+        ("StartTag", 0, 1);
+        ("TagName", 1, 4);
+        ("Attribute", 5, 18);
+        ("AttributeName", 5, 10);
+        ("Is", 10, 11);
+        ("AttributeValue", 11, 18);
+        ("Attribute", 19, 42);
+        ("AttributeName", 19, 29);
+        ("Identifier", 19, 29);
+        ("Is", 29, 30);
+        ("AttributeValue", 30, 42);
+        ("Interpolation", 31, 41);
+        ("{{", 31, 33);
+        ("SingleExpression", 33, 39);
+        ("VariableName", 34, 38);
+        ("}}", 39, 41);
+        ("Attribute", 43, 53);
+        ("DirectiveName", 43, 48);
+        ("*", 43, 44);
+        ("Identifier", 44, 48);
+        ("Is", 48, 49);
+        ("StatementAttributeValue", 49, 53);
+        ("Script", 50, 52);
+        ("ExpressionStatement", 50, 52);
+        ("VariableName", 50, 52);
+        ("Attribute", 54, 69);
+        ("BoundAttributeName", 54, 61);
+        ("[", 54, 55);
+        ("Identifier", 55, 60);
+        ("]", 60, 61);
+        ("Is", 61, 62);
+        ("ExpressionAttributeValue", 62, 69);
+        ("SingleExpression", 63, 68);
+        ("BinaryExpression", 63, 68);
+        ("VariableName", 63, 64);
+        ("ArithOp", 65, 66);
+        ("Number", 67, 68);
+        ("Attribute", 70, 88);
+        ("EventName", 70, 75);
+        ("(", 70, 71);
+        ("Identifier", 71, 74);
+        (")", 74, 75);
+        ("Is", 75, 76);
+        ("StatementAttributeValue", 76, 88);
+        ("Script", 77, 87);
+        ("ExpressionStatement", 77, 83);
+        ("CallExpression", 77, 82);
+        ("VariableName", 77, 80);
+        ("ArgList", 80, 82);
+        ("(", 80, 81);
+        (")", 81, 82);
+        (";", 82, 83);
+        ("ExpressionStatement", 84, 87);
+        ("PostfixExpression", 84, 87);
+        ("VariableName", 84, 85);
+        ("ArithOp", 85, 87);
+        ("Attribute", 89, 93);
+        ("ReferenceName", 89, 93);
+        ("#", 89, 90);
+        ("Identifier", 90, 93);
+        ("EndTag", 93, 94);
+        ("Content", 94, 105);
+        ("Text", 94, 97);
+        ("Interpolation", 97, 105);
+        ("{{", 97, 99);
+        ("SingleExpression", 99, 103);
+        ("VariableName", 99, 103);
+        ("}}", 103, 105);
+        ("CloseTag", 105, 111);
+        ("StartCloseTag", 105, 107);
+        ("TagName", 107, 110);
+        ("EndTag", 110, 111);
+        ("Element", 111, 119);
+        ("SelfClosingTag", 111, 119);
+        ("StartTag", 111, 112);
+        ("TagName", 112, 117);
+        ("SelfClosingEndTag", 117, 119);
+      ]
+    ~styles:
+      [
+        ("bracket", 0, 1);
+        ("attributeName", 5, 10);
+        ("definitionOperator", 10, 11);
+        ("attributeValue", 11, 18);
+        ("definitionOperator", 29, 30);
+        ("attributeValue", 30, 31);
+        ("brace", 31, 33);
+        ("variableName", 34, 38);
+        ("brace", 39, 41);
+        ("attributeValue", 41, 42);
+        ("keyword", 44, 48);
+        ("definitionOperator", 48, 49);
+        ("attributeValue", 49, 50);
+        ("variableName", 50, 52);
+        ("attributeValue", 52, 53);
+        ("bracket", 54, 55);
+        ("attributeName", 55, 60);
+        ("bracket", 60, 61);
+        ("definitionOperator", 61, 62);
+        ("attributeValue", 62, 63);
+        ("variableName", 63, 64);
+        ("attributeValue", 68, 69);
+        ("paren", 70, 71);
+        ("specialAttributeName", 71, 74);
+        ("paren", 74, 75);
+        ("definitionOperator", 75, 76);
+        ("attributeValue", 76, 77);
+        ("variableName", 77, 80);
+        ("paren", 80, 81);
+        ("paren", 81, 82);
+        ("punctuation", 82, 83);
+        ("variableName", 84, 85);
+        ("attributeValue", 87, 88);
+        ("punctuation", 89, 90);
+        ("variableName", 90, 93);
+        ("bracket", 93, 94);
+        ("content", 94, 97);
+        ("brace", 97, 99);
+        ("variableName", 99, 103);
+        ("brace", 103, 105);
+        ("bracket", 105, 107);
+        ("bracket", 110, 111);
+        ("bracket", 111, 112);
+        ("bracket", 117, 119);
+      ]
+
+let angular_state support source =
+  Editor_state.create
+    ~doc:(Change_set.String (Utf16.of_utf8 source))
+    ~extensions:
+      (Extension.group
+         [
+           Language.Support.extension support;
+           Facet.of_ Language.parse_clock (fun () -> 0.);
+         ])
+    ()
+
+let mixed_editor_recovery () =
+  let support = angular () in
+  let language = Language.Support.language support in
+  let javascript =
+    Language.Lr_language.language
+      Codemirror_ml_lang_javascript.javascript_language
+  in
+  let state = angular_state support "<p>💡 {{ a }}</p>" in
+  let initial =
+    {|Document(Element(OpenTag(StartTag,TagName,EndTag),Content(Text,Interpolation("{{",SingleExpression(VariableName),"}}")),CloseTag(StartCloseTag,TagName,EndTag)))|}
+  in
+  let check state shape content_end =
+    let tree = Language.syntax_tree state in
+    assert (Language.syntax_tree_available state);
+    assert (Tree.to_string tree = shape);
+    let expression = Tree.resolve_inner ~side:Tree.Left tree 11 in
+    check_spans "mounted expression"
+      [ ("SingleExpression", 8, 11) ]
+      [ (Syntax_node.name expression, Syntax_node.from expression,
+         Syntax_node.to_ expression) ];
+    let closing = Tree.resolve_inner ~side:Tree.Right tree content_end in
+    assert (Syntax_node.name closing = "StartCloseTag");
+    assert (Syntax_node.from closing = content_end);
+    assert (Language.is_active_at language state 2);
+    assert (not (Language.is_active_at language state 10));
+    assert (Language.is_active_at javascript state 10)
+  in
+  assert (Language.name language = "angular");
+  check state initial 13;
+  let update state changes =
+    Editor_state.update state [ Transaction.spec ~changes () ] |> Transaction.state
+  in
+  let damaged = update state (Edit { from = 12; to_ = Some 13; insert = None }) in
+  check damaged
+    {|Document(Element(OpenTag(StartTag,TagName,EndTag),Content(Text,Interpolation("{{",SingleExpression(VariableName),⚠),Text),CloseTag(StartCloseTag,TagName,EndTag)))|}
+    12;
+  let restored =
+    update damaged
+      (Edit { from = 12; to_ = None; insert = Some (String (Utf16.of_utf8 "}")) })
+  in
+  check restored initial 13
+
+let configured_html_support () =
+  let module Html = Codemirror_ml_lang_html in
+  let module Autocomplete = Codemirror_ml_autocomplete in
+  let module Data = Language.Data in
+  let text = Utf16.of_utf8 in
+  let base =
+    Html.configure_html ~self_closing_tags:false ~auto_close_tags:false
+      ~extra_tags:
+        [
+          ( text "widget-card",
+            Html.tag_spec ~attrs:[ (text "theme", Html.Values [ text "dark" ]) ] () );
+        ]
+      ()
+  in
+  let support = angular ~base () in
+  let state =
+    angular_state support
+      "<box>\n<!--plain-->\n💡 {{ a }}\n<script>const n = 1</script>\n</box>"
+  in
+  assert (Language.syntax_tree_available state);
+  assert
+    (Tree.to_string (Language.syntax_tree state)
+    = ("Document(Element(OpenTag(StartTag,TagName,EndTag),Content(Text),Comment,"
+      ^ {|Content(Text,Text,Interpolation("{{",SingleExpression(VariableName),"}}"),Text),|}
+      ^ "Element(OpenTag(StartTag,TagName,EndTag),Script(VariableDeclaration(const,VariableDefinition,Equals,Number)),"
+      ^ "CloseTag(StartCloseTag,TagName,EndTag)),Content(Text),CloseTag(StartCloseTag,TagName,EndTag)))"));
+  assert (Fold.foldable state ~line_start:0 ~line_end:5 = Some { from = 5; to_ = 59 });
+  assert (Indent.get_indentation_at state 6 = Some 2);
+  assert
+    (Editor_state.language_data_at state Data.close_brackets 2
+    = [ { brackets = [ "["; "{"; "\"" ]; before = None; string_prefixes = [] } ]);
+  assert
+    (Editor_state.language_data_at state Data.comment_tokens 2
+    = [ { line = None; block = Some { opening = text "<!--"; closing = text "-->" } } ]);
+  assert
+    (Editor_state.language_data_at state Data.comment_tokens 26
+    = [ { line = Some (text "//"); block = Some { opening = text "/*"; closing = text "*/" } } ]);
+  (match Editor_state.language_data_at state Indent.indent_on_input_rule 2 with
+  | [ angular_indent; html_indent ] ->
+      assert (List.for_all (fun s -> angular_indent (text s)) [ "]"; "\t }"; " ]" ]);
+      assert
+        (List.for_all (fun s -> not (angular_indent (text s)))
+           [ ""; "}\n"; "] "; "x]"; ")" ]);
+      assert (html_indent (text "  </box>"))
+  | _ -> failwith "expected Angular and HTML indentation triggers");
+  assert
+    (Tree.to_string (Language.syntax_tree (angular_state support "<thing/>"))
+    = "Document(Element(OpenTag(StartTag,TagName,EndTag)))");
+  let completion_state = angular_state support "<widget-card theme=" in
+  let pos = 19 in
+  match Autocomplete.Editor.sources_at completion_state ~pos with
+  | [ source ] -> (
+      match
+        Autocomplete.Completion.run_source source
+          {
+            state = completion_state;
+            pos;
+            activation = Explicit;
+            view = None;
+            aborted = (fun () -> false);
+            on_abort = (fun ~on_doc_change:_ _ -> ());
+          }
+      with
+      | Autocomplete.Completion.Immediate (Some result) ->
+          assert (result.from = pos && Option.value result.to_ ~default:pos = pos);
+          assert
+            (List.map
+               (fun (c : (_, _) Autocomplete.Completion.t) -> Utf16.of_code_units c.label)
+               result.options
+            = [ text "dark" ])
+      | _ -> failwith "expected HTML attribute value completions")
+  | _ -> failwith "expected the configured HTML completion source"
+
 let supplemental_cases =
   [
     ("Reference parser: content boundaries and UTF-16 interpolation", content);
@@ -348,6 +620,11 @@ let supplemental_cases =
     ("Reference parser: statement and reference attributes with contextual styles",
      event_directive_and_reference);
     ("Editor API: content syntax tree recovers through UTF-16 transactions", editor_recovery);
+    ("Reference parser: mixed HTML template and JavaScript syntax", mixed_template);
+    ("Editor API: mixed syntax tree recovers through UTF-16 transactions",
+     mixed_editor_recovery);
+    ("Editor API: Angular retains the configured HTML language and support",
+     configured_html_support);
   ]
 
 let () =
