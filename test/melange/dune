@@ -1,0 +1,15 @@
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (module_systems commonjs)
+ (libraries
+  codemirror-ml.core
+  codemirror-ml.view_model
+  codemirror-ml.melange))
+
+(rule
+ (alias melange-tests)
+ (deps
+  (alias melange-compile))
+ (action
+  (run node %{dep:output/test/melange/smoke.js})))

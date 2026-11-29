@@ -1,0 +1,14 @@
+(test
+ (name smoke)
+ (package codemirror-ml)
+ (modes native)
+ (libraries
+  alcotest
+  codemirror-ml.core
+  codemirror-ml.view_model
+  codemirror-ml.native))
+
+(alias
+ (name native-tests)
+ (deps
+  (alias runtest)))

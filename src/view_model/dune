@@ -1,0 +1,5 @@
+(library
+ (name codemirror_ml_view_model)
+ (public_name codemirror-ml.view_model)
+ (modes native byte melange)
+ (libraries codemirror-ml.core))
