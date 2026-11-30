@@ -17,6 +17,10 @@ jobs:
       - run: opam install . --deps-only --with-test -y
       - run: opam exec -- dune build @all
       - run: opam exec -- dune runtest
+      - name: Build and test the Logseq native catalog
+        env:
+          OCAMLPATH: ${{ github.workspace }}/_build/install/default/lib
+        run: opam exec -- dune build --root integrations/logseq-native-modes @all @runtest
 
   melange:
     name: Melange
