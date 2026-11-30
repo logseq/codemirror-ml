@@ -11,7 +11,15 @@ type utf16_error = Unpaired_surrogate of { index : int; code_unit : int }
 let empty = view "" ~start:0 ~length:0
 let length text = text.length
 let of_packed packed = view packed ~start:0 ~length:(String.length packed / 2)
-let is_full text = text.length * 2 = String.length text.packed
+let is_full text =
+  match text.backing with
+  | Utf16 packed -> text.length * 2 = String.length packed
+  | Ascii packed -> text.length = String.length packed
+
+let sub_view text start length =
+  match text.backing with
+  | Utf16 packed -> view packed ~start:(text.start + start) ~length
+  | Ascii packed -> view_ascii packed ~start:(text.start + start) ~length
 
 let get text index =
   if index < 0 || index >= text.length then invalid_arg "Utf16.get";
@@ -31,7 +39,7 @@ let sub text start len =
     invalid_arg "Utf16.sub";
   if len = 0 then empty
   else if len = text.length then text
-  else view text.packed ~start:(text.start + (start * 2)) ~length:len
+  else sub_view text start len
 
 let equal left right =
   let rec loop index =
@@ -41,7 +49,10 @@ let equal left right =
   left == right
   || left.length = right.length
      &&
-     if is_full left && is_full right then String.equal left.packed right.packed
+     if is_full left && is_full right then
+       match left.backing, right.backing with
+       | Utf16 left, Utf16 right | Ascii left, Ascii right -> String.equal left right
+       | _ -> loop 0
      else loop 0
 
 let index_of ?(from = 0) text ~needle =
@@ -86,13 +97,26 @@ let index_of ?(from = 0) text ~needle =
 
 let max_length = Sys.max_string_length / 2
 
+let write_unit packed index value = Bytes.set_uint16_le packed (index * 2) value
+
+let copy_to_utf16 packed offset text =
+  match text.backing with
+  | Utf16 source ->
+      Bytes.blit_string source (text.start * 2) packed offset (text.length * 2)
+  | Ascii source ->
+      for index = 0 to text.length - 1 do
+        write_unit packed ((offset / 2) + index)
+          (Char.code (String.unsafe_get source (text.start + index)))
+      done
+
 let compact text =
-  if is_full text then text
-  else
-    let length = text.length * 2 in
-    let packed = Bytes.create length in
-    Bytes.blit_string text.packed text.start packed 0 length;
-    of_packed (Bytes.unsafe_to_string packed)
+  match text.backing with
+  | (Utf16 _ | Ascii _) when is_full text -> text
+  | _ ->
+      let length = text.length * 2 in
+      let packed = Bytes.create length in
+      copy_to_utf16 packed 0 text;
+      of_packed (Bytes.unsafe_to_string packed)
 
 let concat = function
   | [] -> empty
@@ -107,9 +131,8 @@ let concat = function
       in
       let packed = Bytes.create (total * 2) in
       let copy offset text =
-        let byte_count = text.length * 2 in
-        Bytes.blit_string text.packed text.start packed offset byte_count;
-        offset + byte_count
+        copy_to_utf16 packed offset text;
+        offset + (text.length * 2)
       in
       ignore (List.fold_left copy 0 texts);
       of_packed (Bytes.unsafe_to_string packed)
@@ -200,84 +223,89 @@ let of_utf8 input =
 
 
 let of_utf8_lines input =
-  (* Decode the complete input into one packed backing allocation and expose
-     each physical line as a view. Lines exactly partition that backing, so no
-     memory is retained beyond the decoded document itself; edit operations
-     still compact partial slices when they create independently owned lines. *)
+  (* ASCII lines are immutable views into the original UTF-8 input: one byte
+     is exactly one UTF-16 code unit for ASCII. Only lines containing multibyte
+     scalar values pay for packed UTF-16 decoding. This keeps large source
+     documents proportional to their original storage rather than expanding
+     them wholesale on open. *)
   let length = String.length input in
   if length > max_length then invalid_arg "Utf16.of_utf8_lines";
-  let packed = Bytes.create (max 1 (length * 2)) in
-  Bytes.fill packed 0 (Bytes.length packed) '\000';
-  let write unit_index value = Bytes.set_uint16_le packed (unit_index * 2) value in
-  let finish_line line_start unit_index spans =
-    (line_start, unit_index - line_start) :: spans
-  in
-  let rec loop byte_offset unit_index line_start spans =
-    if byte_offset = length then
-      let spans =
-        if byte_offset = 0 then [ (0, 0) ]
-        else if line_start = unit_index then spans
-        else finish_line line_start unit_index spans
-      in
-      Ok (unit_index, List.rev spans)
-    else
-      let lead = Char.code (String.unsafe_get input byte_offset) in
-      if lead < 0x80 then
-        if lead = 0x0a then
-          let spans = finish_line line_start unit_index spans in
-          if byte_offset + 1 = length then
-            Ok (unit_index + 1, List.rev ((unit_index, 0) :: spans))
-          else
-            loop (byte_offset + 1) (unit_index + 1) (unit_index + 1) spans
-        else if lead = 0x0d then
-          let spans = finish_line line_start unit_index spans in
-          let next =
-            if byte_offset + 1 < length
-               && Char.code (String.unsafe_get input (byte_offset + 1)) = 0x0a
-            then byte_offset + 2
-            else byte_offset + 1
-          in
-          let newline_units = if next = byte_offset + 2 then 2 else 1 in
-          let unit_index = unit_index + newline_units in
-          if next = length then
-            Ok (unit_index, List.rev ((unit_index, 0) :: spans))
-          else loop next unit_index unit_index spans
-        else (
-          let packed_offset = unit_index * 2 in
-          Bytes.unsafe_set packed packed_offset (Char.unsafe_chr lead);
-          loop (byte_offset + 1) (unit_index + 1) line_start spans)
+  let decode_mixed_line start stop =
+    let byte_count = stop - start in
+    let packed = Bytes.create (byte_count * 2) in
+    let write unit_index value = Bytes.set_uint16_le packed (unit_index * 2) value in
+    let rec loop byte_offset unit_index =
+      if byte_offset = stop then Ok unit_index
       else
-        let decoded = String.get_utf_8_uchar input byte_offset in
-        if not (Uchar.utf_decode_is_valid decoded) then
-          Error (Malformed_utf8 { byte_offset })
+        let lead = Char.code (String.unsafe_get input byte_offset) in
+        if lead < 0x80 then (
+          write unit_index lead;
+          loop (byte_offset + 1) (unit_index + 1))
         else
-          let code = Uchar.to_int (Uchar.utf_decode_uchar decoded) in
-          if code <= 0xffff then (
-            write unit_index code;
-            loop (byte_offset + Uchar.utf_decode_length decoded)
-              (unit_index + 1) line_start spans)
-          else (
-            let offset = Int32.(sub (of_int code) 0x10000l) in
-            let high = Int32.(to_int (shift_right offset 10)) + 0xd800 in
-            let low = Int32.(to_int (logand offset 0x3ffl)) + 0xdc00 in
-            write unit_index high;
-            write (unit_index + 1) low;
-            loop (byte_offset + Uchar.utf_decode_length decoded)
-              (unit_index + 2) line_start spans)
+          let decoded = String.get_utf_8_uchar input byte_offset in
+          if not (Uchar.utf_decode_is_valid decoded) then
+            Error (Malformed_utf8 { byte_offset })
+          else
+            let code = Uchar.to_int (Uchar.utf_decode_uchar decoded) in
+            if code <= 0xffff then (
+              write unit_index code;
+              loop (byte_offset + Uchar.utf_decode_length decoded)
+                (unit_index + 1))
+            else (
+              let offset = Int32.(sub (of_int code) 0x10000l) in
+              let high = Int32.(to_int (shift_right offset 10)) + 0xd800 in
+              let low = Int32.(to_int (logand offset 0x3ffl)) + 0xdc00 in
+              write unit_index high;
+              write (unit_index + 1) low;
+              loop (byte_offset + Uchar.utf_decode_length decoded)
+                (unit_index + 2))
+    in
+    match loop start 0 with
+    | Error _ as error -> error
+    | Ok units ->
+        let bytes = units * 2 in
+        if bytes = Bytes.length packed then
+          Ok (of_packed (Bytes.unsafe_to_string packed))
+        else
+          let exact = Bytes.create bytes in
+          Bytes.blit packed 0 exact 0 bytes;
+          Ok (of_packed (Bytes.unsafe_to_string exact))
   in
-  match loop 0 0 0 [] with
-  | Error _ as error -> error
-  | Ok (units, spans) ->
-      let backing_bytes = units * 2 in
-      let backing =
-        if backing_bytes = Bytes.length packed then Bytes.unsafe_to_string packed
-        else Bytes.sub_string packed 0 backing_bytes
-      in
-      Ok
-        (List.map
-           (fun (start, count) ->
-             view backing ~start:(start * 2) ~length:count)
-           spans)
+  let scan_line start =
+    let rec scan index nonascii =
+      if index = length then (index, nonascii)
+      else
+        let code = Char.code (String.unsafe_get input index) in
+        if code = 0x0a || code = 0x0d then (index, nonascii)
+        else scan (index + 1) (nonascii || code >= 0x80)
+    in
+    scan start false
+  in
+  let decode_line start stop nonascii =
+    if nonascii then decode_mixed_line start stop
+    else Ok (view_ascii input ~start ~length:(stop - start))
+  in
+  let rec lines start acc =
+    if start = length then
+      if acc = [] then Ok [ empty ] else Ok (List.rev acc)
+    else
+      let stop, nonascii = scan_line start in
+      match decode_line start stop nonascii with
+      | Error _ as error -> error
+      | Ok line ->
+          let terminated = stop < length in
+          let next =
+            if terminated && input.[stop] = '\r'
+               && stop + 1 < length && input.[stop + 1] = '\n'
+            then stop + 2
+            else min length (stop + 1)
+          in
+          let acc = line :: acc in
+          if next = length then
+            if terminated then Ok (List.rev (empty :: acc)) else Ok (List.rev acc)
+          else lines next acc
+  in
+  lines 0 []
 
 let to_utf8 text =
   let buffer = Buffer.create text.length in

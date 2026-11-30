@@ -6,7 +6,9 @@ let add buffer code =
     Buffer.add_uint16_le buffer (0xdc00 + (code land 0x3ff))
 
 let add_prefix buffer (text : Packed_utf16.t) ~length =
-  Buffer.add_substring buffer text.packed text.start (length * 2)
+  for index = 0 to length - 1 do
+    Buffer.add_uint16_le buffer (Packed_utf16.unit_at text index)
+  done
 
 let contents buffer =
   let packed = Buffer.contents buffer in
