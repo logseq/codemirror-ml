@@ -16,6 +16,7 @@ let make backing ~start ~length =
 
 let view packed ~start ~length = make (Utf16 packed) ~start ~length
 let view_ascii packed ~start ~length = make (Ascii packed) ~start ~length
+let view_ascii_backing backing ~start ~length = make backing ~start ~length
 
 let unit_at text index =
   match text.backing with

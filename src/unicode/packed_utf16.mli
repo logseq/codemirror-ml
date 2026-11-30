@@ -22,6 +22,9 @@ val view_ascii : string -> start:int -> length:int -> t
     view must be below [0x80]; construction sites are responsible for this
     invariant. *)
 
+val view_ascii_backing : backing -> start:int -> length:int -> t
+(** Shares an already-created ASCII backing variant between views. *)
+
 val unit_at : t -> int -> int
 
 val point_at : t -> int -> int
