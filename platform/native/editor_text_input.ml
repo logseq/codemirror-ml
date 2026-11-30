@@ -187,7 +187,7 @@ let edit_transaction state ~composition ~inserted ~source (edit : Input.text_edi
     let user_event =
       match source with
       | Some `Paste -> "input.paste"
-      | Some `Composition -> "input.type.compose"
+      | Some `Composition -> Composition.user_event Composition.Compose_start
       | _ -> Composition.user_event origin
     in
     let tr =

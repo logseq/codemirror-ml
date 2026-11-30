@@ -374,7 +374,7 @@ let textarea_edit_sources () =
            { from; to_ = None; insert = Some (State.Change_set.String (utf16 text)) })
          ()] = Ok ()
   in
-  let paste = ref false in
+  let user_event = ref None in
   let extensions =
     State.Extension.group
       [ Editor.event_handlers [("beforeinput", fun view event ->
@@ -383,8 +383,8 @@ let textarea_edit_sources () =
           | _ -> false)];
         State.Facet.of_ Editor.input_handler (fun view _ ~default:_ -> append view "!");
         State.Facet.of_ Editor.update_listener (fun update ->
-          paste := List.exists
-            (fun tr -> State.Transaction.is_user_event tr "input.paste")
+          user_event := List.find_map
+            (fun tr -> State.Transaction.annotation tr State.Transaction.user_event)
             (View.View_update.transactions update)) ]
   in
   let t = Leaf.create ~bounds:(bounds 0. 0. 80. 80.) ~clock ~extensions () in
@@ -399,8 +399,11 @@ let textarea_edit_sources () =
   insert ~source:`Typing "x";
   check ((Leaf.snapshot t).text = "()!") "input handlers can replace a typed edit";
   insert ~source:`Paste "p";
-  check (!paste && (Leaf.snapshot t).text = "p()!")
+  check (!user_event = Some "input.paste" && (Leaf.snapshot t).text = "p()!")
     "paste bypasses typing hooks and carries the history event annotation";
+  insert ~source:`Composition "か";
+  check (!user_event = Some "input.type.compose.start")
+    "a committed native composition is one change subject to ordinary history grouping";
   check (Leaf.destroy t = Ok ()) "destroy editor with input handlers"
 
 let main () =
