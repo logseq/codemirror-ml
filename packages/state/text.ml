@@ -83,6 +83,19 @@ module Line_content = struct
 
   let of_utf16 text = of_slice text 0 (Utf16.length text)
 
+  (* [of_utf8_lines] returns line views that exactly partition one decoded
+     document backing. Keeping those views avoids a second full-document copy;
+     slices created later by edits still use the normal ownership rules. *)
+  let rec of_shared_utf16 text =
+    let count = Utf16.length text in
+    if count = 0 then empty
+    else if count <= chunk_size then Chunk text
+    else
+      let left_count = min (count / 2) chunk_size in
+      let left_count = min left_count chunk_size in
+      join (of_shared_utf16 (Utf16.sub text 0 left_count))
+        (of_shared_utf16 (Utf16.sub text left_count (count - left_count)))
+
   let rec sub text from count =
     if count = 0 then empty
     else if count = length text then text
@@ -252,7 +265,10 @@ let of_lines text = of_line_array (Array.of_list (List.map Line_content.of_utf16
 
 let of_utf8 input =
   match Utf16.of_utf8_lines_result input with
-  | Ok lines -> Ok (of_lines lines)
+  | Ok lines ->
+      Ok
+        (of_line_array
+           (Array.of_list (List.map Line_content.of_shared_utf16 lines)))
   | Error _ as error -> error
 
 let of_string ?line_separator text =
