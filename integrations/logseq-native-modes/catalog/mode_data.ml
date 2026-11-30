@@ -85,6 +85,9 @@ let entries provider =
     provider "diff" ["diff"]
       ["text/x-diff"] ["diff"; "patch"] None
       (fun () -> stream Diff.diff);
+    provider "Django" ["django"]
+      ["text/x-django"] [] None
+      (fun () -> modern (Codemirror_ml_lang_django_tornado.django ()));
     provider "Dockerfile" ["dockerfile"]
       ["text/x-dockerfile"] [] (Some ("", "^Dockerfile$"))
       (fun () -> stream Dockerfile.docker_file);
@@ -148,6 +151,9 @@ let entries provider =
     provider "Haskell" ["haskell"]
       ["text/x-haskell"] ["hs"] None
       (fun () -> stream Haskell.haskell);
+    provider "Haskell (Literate)" ["haskell-literate"]
+      ["text/x-literate-haskell"] ["lhs"] None
+      (fun () -> stream Haskell_literate.haskell_literate);
     provider "Haxe" []
       ["text/x-haxe"] ["hx"] None
       (fun () -> stream Haxe.haxe);
@@ -155,7 +161,7 @@ let entries provider =
       ["text/x-hxml"] ["hxml"] None
       (fun () -> stream Haxe.hxml);
     provider "HTML" ["xhtml"; "htmlmixed"]
-      ["text/html"] ["html"; "htm"; "handlebars"; "hbs"] None
+      ["text/html"] ["html"; "htm"] None
       (fun () -> modern (Codemirror_ml_lang_html.html ()));
     provider "HTTP" ["http"]
       ["message/http"] [] None
@@ -379,6 +385,9 @@ let entries provider =
     provider "TOML" ["toml"]
       ["text/x-toml"] ["toml"] None
       (fun () -> stream Toml.toml);
+    provider "Tornado" ["tornado"]
+      ["text/x-tornado"] [] None
+      (fun () -> modern (Codemirror_ml_lang_django_tornado.tornado ()));
     provider "troff" ["troff"]
       ["text/troff"] ["1"; "2"; "3"; "4"; "5"; "6"; "7"; "8"; "9"] None
       (fun () -> stream Troff.troff);
@@ -447,7 +456,10 @@ let entries provider =
       (fun () -> stream Mscgen.msgenny);
     provider "WebAssembly" ["wast"]
       ["text/webassembly"] ["wat"; "wast"] None
-      (fun () -> stream Wast.wast);
+      (fun () -> modern (Codemirror_ml_lang_wast.wast ()));
+    provider "Handlebars" ["handlebars"]
+      ["text/x-handlebars-template"] ["handlebars"; "hbs"] None
+      (fun () -> modern (Codemirror_ml_lang_handlebars.handlebars ()));
     provider "Hive SQL" []
       ["text/x-hive"] [] None
       (fun () -> stream Sql.hive);

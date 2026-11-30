@@ -26,5 +26,5 @@ The generator reports which imported modules lack a mapped provider.
 
 The mapping is a provider inventory. Embedded-language handling, dialect
 features and token-level parity can differ between the old and native parsers.
-Django, EJS, ERB, ASP.NET, JSP, HAML, Literate Haskell, reStructuredText, Slim,
-Smarty, Soy and Tornado are currently missing.
+EJS, ERB, ASP.NET, JSP, HAML, reStructuredText, Slim, Smarty and Soy are
+currently missing. See individual Lezer provider READMEs for dialect gaps.

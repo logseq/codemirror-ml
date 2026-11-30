@@ -32,9 +32,9 @@ const native = new Map(Object.entries({
   SCSS: "modern (Codemirror_ml_lang_sass.sass ())",
   Sass: "modern (Codemirror_ml_lang_sass.sass ~indented:true ())",
   "GitHub Flavored Markdown": "markdown Codemirror_ml_lang_markdown.extended_parser",
+  Django: "modern (Codemirror_ml_lang_django_tornado.django ())",
   Markdown: "markdown Codemirror_ml_lang_markdown.commonmark_parser",
   Go: "modern (Codemirror_ml_lang_go.go ())",
-  Handlebars: "modern (Codemirror_ml_lang_handlebars.handlebars ())",
   HTML: "modern (Codemirror_ml_lang_html.html ())",
   HXML: "stream Haxe.hxml",
   JavaScript: "modern (Codemirror_ml_lang_javascript.javascript ())",
@@ -67,16 +67,20 @@ const native = new Map(Object.entries({
   PostgreSQL: "stream Sql.pg_sql",
   SQL: "modern (Codemirror_ml_lang_sql.sql ())",
   SQLite: "stream Sql.sqlite",
+  Tornado: "modern (Codemirror_ml_lang_django_tornado.tornado ())",
   LaTeX: "stream Stex.stex_math",
   Twig: "modern (Codemirror_ml_lang_twig.twig ~base:(Codemirror_ml_lang_html.html ()) ())",
   SystemVerilog: "stream Verilog.verilog",
   "Vue.js Component": "modern (Codemirror_ml_lang_vue.vue ())",
-  "WebAssembly Text Format": "modern (Codemirror_ml_lang_wast.wast ())",
+  WebAssembly: "modern (Codemirror_ml_lang_wast.wast ())",
   XML: "modern (Codemirror_ml_lang_xml.xml ())",
   YAML: "modern (Codemirror_ml_lang_yaml.yaml ())"
 }))
 const modeDir = new URL("../legacy-modes/mode/", import.meta.url)
 const extra = [
+  {name: "Handlebars", mode: "handlebars", mime: "text/x-handlebars-template",
+   ext: ["handlebars", "hbs"],
+   factory: "modern (Codemirror_ml_lang_handlebars.handlebars ())"},
   {name: "Hive SQL", mode: "sql", mime: "text/x-hive", factory: "stream Sql.hive"},
   {name: "Google Query Language", mode: "sql", mime: "text/x-gql", alias: ["gql"], factory: "stream Sql.gql"},
   {name: "Greenplum SQL", mode: "sql", mime: "text/x-gpsql", factory: "stream Sql.gp_sql"},
@@ -133,10 +137,15 @@ for (const mode of modes) {
   if (mode.name === "TypeScript-JSX") aliases.add("tsx")
   if (modes.filter(entry => entry.mode === mode.mode).length === 1) aliases.add(mode.mode)
   const mimes = [...(mode.mimes || [mode.mime]), ...(extraMime[mode.name] || [])]
+  const extensions = (mode.ext || []).filter(ext =>
+    mode.name !== "HTML" || (ext !== "handlebars" && ext !== "hbs"))
   const file = mode.file ? `(Some (${string(mode.file.flags)}, ${string(mode.file.source)}))` : "None"
   console.log(`    provider ${string(mode.name)} ${strings([...aliases])}`)
-  console.log(`      ${strings(mimes)} ${strings(mode.ext || [])} ${file}`)
+  console.log(`      ${strings(mimes)} ${strings(extensions)} ${file}`)
   console.log(`      (fun () -> ${factory});`)
 }
 console.log("  ]")
+for (const mode of imports)
+  if (!modes.some(entry => entry.mode === mode))
+    console.error(`Missing metadata: ${mode}`)
 console.error(`Covered ${covered.size}/${imports.size} imported mode modules`)

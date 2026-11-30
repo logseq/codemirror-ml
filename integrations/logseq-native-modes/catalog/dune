@@ -10,6 +10,7 @@
   codemirror-ml.lang-clojure
   codemirror-ml.lang-cpp
   codemirror-ml.lang-css
+  codemirror-ml.lang-django-tornado
   codemirror-ml.lang-go
   codemirror-ml.lang-handlebars
   codemirror-ml.lang-html
