@@ -100,4 +100,16 @@ let () =
       (148, 157, "comment");
       (161, 163, "tag");
       (218, 222, "tag");
+    ];
+  List.iter
+    (fun (name, support, source, expected) -> check name support source expected)
+    [
+      ( "multiline HAML attributes", Provider.haml (),
+        "😀\n%a(\n  title=user.name\n  aria-label=\"café 😀\"\n)= user.url\n%p end\n",
+        [ (9, 14, "attribute"); (20, 24, "property"); (27, 37, "attribute");
+          (38, 47, "string"); (56, 59, "property"); (60, 62, "tag") ] );
+      ( "multiline Slim attributes", Provider.slim (),
+        "😀\na[\n  title=user.name\n\n  aria-label=\"café 😀\"\n]= user.url\np end\n",
+        [ (8, 13, "attribute"); (19, 23, "property"); (27, 37, "attribute");
+          (38, 47, "string"); (56, 59, "property"); (60, 61, "tag") ] );
     ]

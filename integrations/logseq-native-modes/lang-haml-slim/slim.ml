@@ -32,6 +32,9 @@ let rec element line =
     mark line Marker 1;
     if peek line '<' || peek line '>' then mark line Marker 1);
   selectors line;
+  after_group line
+
+and after_group line =
   attributes ~bare:true line;
   content line
 
@@ -69,4 +72,4 @@ let parse line =
         Indented body
     | None -> element line
 
-let language = language ~name:"slim" ~comment:"/" parse
+let language = language ~after_group ~name:"slim" ~comment:"/" parse

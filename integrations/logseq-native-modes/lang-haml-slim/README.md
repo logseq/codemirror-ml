@@ -22,10 +22,11 @@ modern language API and syntax-tree highlighter.
 - HAML supports tag selectors, attributes, inline Ruby, multiline Ruby hash
   attributes, and interpolation. Slim supports tag selectors, inline nesting,
   wrapped and bare attributes, Ruby switches and interpolation, and indented
-  text and Ruby regions.
+  text and Ruby regions. Wrapped attribute lists can span lines in both
+  languages, including HAML's parenthesized attributes.
 - Filters other than Ruby and HTML or HAML's preserve filter are plain text.
-  Multiline parenthesized HAML attributes and multiline wrapped Slim attributes
-  are currently line-local. Spaces in Ruby attribute values are supported inside
-  strings and balanced brackets. At the top level a space ends the value.
+  Individual Ruby attribute values are line-local. Spaces in a value are
+  supported inside strings and balanced brackets. At the top level a space ends
+  the value.
 - Tab indentation uses a width of four columns. The parser computes regions from
   the input on every parse. Indent and fold services are outside this provider.
