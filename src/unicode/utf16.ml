@@ -262,21 +262,24 @@ let of_utf8_lines input =
   in
   let rec lines start acc =
     if start = length then
-      match decode_line start start with
-      | Error _ as error -> error
-      | Ok line -> Ok (List.rev (line :: acc))
+      if acc = [] then Ok [ empty ] else Ok (List.rev acc)
     else
       let stop = line_end start in
       match decode_line start stop with
       | Error _ as error -> error
       | Ok line ->
+          let terminated = stop < length in
           let next =
-            if stop < length && input.[stop] = '\r'
+            if terminated && input.[stop] = '\r'
                && stop + 1 < length && input.[stop + 1] = '\n'
             then stop + 2
             else min length (stop + 1)
           in
-          lines next (line :: acc)
+          let acc = line :: acc in
+          if next = length then
+            if terminated then Ok (List.rev (empty :: acc)) else Ok (List.rev acc)
+          else lines next acc
+
   in
   lines 0 []
 
