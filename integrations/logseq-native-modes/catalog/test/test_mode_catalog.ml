@@ -12,17 +12,37 @@ let check_lisp_brackets () =
   let module State = Codemirror_ml_state in
   let module View = Codemirror_ml_view.Editor_view in
   let module Decoration = Codemirror_ml_view.Decoration in
-  let check (mode, source, caret, expected) =
+  let check ?checkpoint (mode, source, caret, expected) =
     let language = Option.get (Logseq_native_modes.find mode) in
     let doc = State.Utf16.of_utf8 source in
+    let budget =
+      match checkpoint with
+      | None -> []
+      | Some _ ->
+          let time = ref 0. in
+          let clock () =
+            time := !time +. 1.;
+            !time
+          in
+          [ State.Facet.of_ Language.parse_clock clock
+          ; State.Facet.of_ Language.parse_apply_budget 0. ]
+    in
     let view =
       View.create ~doc:(State.Change_set.String doc)
         ~selection:(State.Editor_selection.single caret)
         ~extensions:(State.Extension.group
-          [ Language.extension language
-          ; Codemirror_ml_language.Editor_highlight.bracket_matching () ])
+          (Language.extension language
+           :: Codemirror_ml_language.Editor_highlight.bracket_matching ()
+           :: budget))
         ()
     in
+    Option.iter
+      (fun length ->
+        let tree = Language.syntax_tree (View.state view) in
+        let first = Tree.resolve_inner tree ~side:Right 0 in
+        if Tree.length tree <> length || Tree.Syntax_node.to_ first <> 1 then
+          failwith "Timed-out Scheme parse must publish only complete lines")
+      checkpoint;
     if
       not
         (Language.force_parsing ~timeout_ms:10_000.
@@ -58,15 +78,24 @@ let check_lisp_brackets () =
       Some (mode ^ " " ^ label)
   in
   let long_list = "([\n" ^ String.make 600 'x' ^ "\n])" in
-  let long_line = "(" ^ String.concat "" (List.init 5_100 (fun _ -> "x ")) ^ "\"\n)\")" in
+  let prefix = "(a)\n" in
+  let start = String.length prefix in
+  let long_line =
+    prefix ^ "(" ^ String.concat "" (List.init 5_100 (fun _ -> "x "))
+    ^ "\"\n)\")"
+  in
   let scheme = Option.get (Logseq_native_modes.find "scheme") in
   let input = Input.of_text (Input.Text.of_utf8 long_line) in
   let partial = Parser.start_parse (Language.parser scheme) input in
   (match Partial_parse.advance partial with
-  | Partial_parse.More when Partial_parse.parsed_pos partial = 0 -> ()
+  | Partial_parse.More when Partial_parse.parsed_pos partial = start -> ()
   | _ -> failwith "Expected the Scheme parser to yield during a long line");
+  let checkpoint_failure =
+    check ~checkpoint:start
+      ("scheme", long_line, start + 1, [start; String.length long_line - 1])
+  in
   match
-    List.filter_map check
+    Option.to_list checkpoint_failure @ List.filter_map (fun case -> check case)
       [ ("scheme", {|'(")")|}, 2, [1; 5])
       ; ("commonlisp", {|(\))|}, 1, [0; 3])
       ; ("scheme", {|(😀 #\))|}, 1, [0; 7])
@@ -79,7 +108,6 @@ let check_lisp_brackets () =
       ; ("scheme", {|#| #| |# (x) |#|}, 10, [])
       ; ("commonlisp", {|#| #| |# (x) |#|}, 10, [])
       ; ("scheme", long_list, 2, [1; 604])
-      ; ("scheme", long_line, 1, [0; String.length long_line - 1])
       ]
   with
   | [] -> ()
