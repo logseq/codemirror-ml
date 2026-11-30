@@ -22,13 +22,13 @@ The catalog is derived from CodeMirror 5.65.18 mode metadata and the imports
 in Logseq master at `08b9489ecf78522bba51ba7050f6c3070d33b4a1`. Regenerate it
 by passing that version of the npm package and Logseq's
 `src/main/frontend/extensions/code.cljs` to `node catalog/generate.mjs`.
+The catalog maps all 121 distinct mode modules imported at that revision.
 The generator reports which imported modules lack a mapped provider.
 The catalog also supplies Elixir for `.ex`, `.exs` and `mix.lock`.
 
-The mapping is a provider inventory. Embedded-language handling, dialect
-features and token-level parity can differ between the old and native parsers.
-HAML and Slim are currently missing. See individual Lezer provider READMEs
-for dialect gaps.
+Embedded-language handling, dialect features and highlight spans can differ
+between CodeMirror 5 and the native parsers. See the individual Lezer provider
+READMEs and the [HAML and Slim notes](lang-haml-slim/README.md) for examples.
 The Smarty entry uses CodeMirror 5's default Smarty 2 mode.
 Soy uses the default JavaScript and CSS tokenizers for script and style tags.
 Advanced Soy type highlighting and indentation differ from CodeMirror 5.

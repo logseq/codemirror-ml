@@ -157,6 +157,9 @@ let entries provider =
     provider "Groovy" ["groovy"]
       ["text/x-groovy"] ["groovy"; "gradle"] (Some ("", "^Jenkinsfile$"))
       (fun () -> stream Groovy.groovy);
+    provider "HAML" ["haml"]
+      ["text/x-haml"] ["haml"] None
+      (fun () -> modern (Codemirror_ml_lang_haml_slim.haml ()));
     provider "Haskell" ["haskell"]
       ["text/x-haskell"] ["hs"] None
       (fun () -> stream Haskell.haskell);
@@ -349,6 +352,9 @@ let entries provider =
     provider "Sieve" ["sieve"]
       ["application/sieve"] ["siv"; "sieve"] None
       (fun () -> stream Sieve.sieve);
+    provider "Slim" ["slim"]
+      ["text/x-slim"; "application/x-slim"] ["slim"] None
+      (fun () -> modern (Codemirror_ml_lang_haml_slim.slim ()));
     provider "Smalltalk" ["smalltalk"]
       ["text/x-stsrc"] ["st"] None
       (fun () -> stream Smalltalk.smalltalk);
