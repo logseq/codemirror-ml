@@ -23,6 +23,14 @@ let check_lisp_brackets () =
           ; Codemirror_ml_language.Editor_highlight.bracket_matching () ])
         ()
     in
+    if
+      not
+        (Language.force_parsing ~timeout_ms:10_000.
+           ~dispatch:(fun spec ->
+             if View.dispatch_specs view [ spec ] <> Ok () then
+               failwith "Could not publish Lisp syntax tree")
+           (View.state view) (State.Utf16.length doc))
+    then failwith "Could not parse Lisp fixture";
     let marks = ref [] in
     State.Editor_state.facet (View.state view) View.decorations
     |> List.iter (fun source ->
@@ -42,9 +50,21 @@ let check_lisp_brackets () =
       List.map (fun pos -> (pos, pos + 1, Some "cm-matchingBracket")) expected
     in
     if List.sort compare !marks = expected then None
-    else Some (Printf.sprintf "%s %S" mode source)
+    else
+      let label =
+        if String.length source < 80 then Printf.sprintf "%S" source
+        else Printf.sprintf "source with %d UTF-8 bytes" (String.length source)
+      in
+      Some (mode ^ " " ^ label)
   in
   let long_list = "([\n" ^ String.make 600 'x' ^ "\n])" in
+  let long_line = "(" ^ String.concat "" (List.init 5_100 (fun _ -> "x ")) ^ "\"\n)\")" in
+  let scheme = Option.get (Logseq_native_modes.find "scheme") in
+  let input = Input.of_text (Input.Text.of_utf8 long_line) in
+  let partial = Parser.start_parse (Language.parser scheme) input in
+  (match Partial_parse.advance partial with
+  | Partial_parse.More when Partial_parse.parsed_pos partial = 0 -> ()
+  | _ -> failwith "Expected the Scheme parser to yield during a long line");
   match
     List.filter_map check
       [ ("scheme", {|'(")")|}, 2, [1; 5])
@@ -59,6 +79,7 @@ let check_lisp_brackets () =
       ; ("scheme", {|#| #| |# (x) |#|}, 10, [])
       ; ("commonlisp", {|#| #| |# (x) |#|}, 10, [])
       ; ("scheme", long_list, 2, [1; 604])
+      ; ("scheme", long_line, 1, [0; String.length long_line - 1])
       ]
   with
   | [] -> ()

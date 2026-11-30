@@ -483,6 +483,12 @@ let get_indent driver cx =
         driver.indent state (without_leading_space line.text) cx
 
 module Parse = struct
+  type line_progress = {
+    stream : String_stream.t;
+    end_pos : int;
+    mutable offset : int;
+  }
+
   type 'state t = {
     driver : 'state driver;
     top : Node_type.t;
@@ -497,6 +503,7 @@ module Parse = struct
     mutable buffer : int array;
     mutable buffer_pos : int;
     mutable range_index : int;
+    mutable pending_line : line_progress option;
   }
 
   let move_range_index parse =
@@ -591,12 +598,49 @@ module Parse = struct
     else add_token parse id from to_;
     offset
 
+  let finish_chunk parse =
+    let tree =
+      Tree_build.build ~node_set:(Token_table.node_set ()) ~top_id:0
+        ~start:parse.chunk_start
+        ~length:(parse.parsed_pos - parse.chunk_start)
+        ~max_buffer_length:chunk_size
+        (Flat (Array.sub parse.buffer 0 parse.buffer_pos))
+    in
+    let tree =
+      Tree.with_prop tree parse.driver.state_after
+        (parse.driver.spec.copy_state parse.state)
+    in
+    parse.chunks <-
+      (parse.chunk_start - parse.ranges.(0).from, Tree.Node tree)
+      :: parse.chunks;
+    parse.buffer_pos <- 0;
+    parse.chunk_start <- parse.parsed_pos
+
   let parse_line parse ~tab_size ~unit_width =
-    let line, end_pos = next_line parse in
     let spec = parse.driver.spec in
-    let stream = String_stream.create ~tab_size ~indent_unit:unit_width line in
+    let preserve_state = Option.is_some spec.token_ends_in_bracket in
+    let progress =
+      match parse.pending_line with
+      | Some progress -> progress
+      | None ->
+          let line, end_pos = next_line parse in
+          (* A partial line has no reusable state. Keep earlier whole lines
+             in their own chunk if we may need to yield. *)
+          if preserve_state && Text.length line > max_line_length
+             && parse.chunk_start < parse.parsed_pos
+          then finish_chunk parse;
+          let stream =
+            String_stream.create ~tab_size ~indent_unit:unit_width line
+          in
+          if String_stream.eol stream then spec.blank_line parse.state unit_width;
+          { stream; end_pos; offset = 0 }
+    in
+    let stream = progress.stream in
+    let line = String_stream.string stream in
+    let limit = String_stream.pos stream + max_line_length in
     let rec tokenize offset =
-      if not (String_stream.eol stream) then
+      if String_stream.eol stream then true
+      else
         let style = read_token_exn spec stream parse.state in
         let start = String_stream.start stream in
         let stop = String_stream.pos stream in
@@ -624,34 +668,23 @@ module Parse = struct
               (parse.parsed_pos + stop) offset
           else emit_style start stop offset
         in
-        (* The next line needs the real lexer state to classify its brackets. *)
-        if start <= max_line_length || Option.is_some spec.token_ends_in_bracket then
-          tokenize offset
+        if preserve_state && stop > limit && not (String_stream.eol stream)
+        then (
+          progress.offset <- offset;
+          false)
+        else if preserve_state || start <= limit then tokenize offset
+        else true
     in
-    if String_stream.eol stream then spec.blank_line parse.state unit_width
-    else tokenize 0;
-    parse.parsed_pos <- end_pos;
-    move_range_index parse;
-    if parse.parsed_pos < parse.to_ then
-      parse.parsed_pos <- parse.parsed_pos + 1
-
-  let finish_chunk parse =
-    let tree =
-      Tree_build.build ~node_set:(Token_table.node_set ()) ~top_id:0
-        ~start:parse.chunk_start
-        ~length:(parse.parsed_pos - parse.chunk_start)
-        ~max_buffer_length:chunk_size
-        (Flat (Array.sub parse.buffer 0 parse.buffer_pos))
-    in
-    let tree =
-      Tree.with_prop tree parse.driver.state_after
-        (parse.driver.spec.copy_state parse.state)
-    in
-    parse.chunks <-
-      (parse.chunk_start - parse.ranges.(0).from, Tree.Node tree)
-      :: parse.chunks;
-    parse.buffer_pos <- 0;
-    parse.chunk_start <- parse.parsed_pos
+    if tokenize progress.offset then (
+      parse.pending_line <- None;
+      parse.parsed_pos <- progress.end_pos;
+      move_range_index parse;
+      if parse.parsed_pos < parse.to_ then
+        parse.parsed_pos <- parse.parsed_pos + 1;
+      true)
+    else (
+      parse.pending_line <- Some progress;
+      false)
 
   let finish parse =
     let children = Array.of_list (List.rev parse.chunks) in
@@ -675,19 +708,22 @@ module Parse = struct
             State.Editor_state.tab_size editor,
             Indent.get_state_indent_unit editor )
     in
-    while parse.parsed_pos < end_pos do
-      parse_line parse ~tab_size ~unit_width
-    done;
-    if parse.chunk_start < parse.parsed_pos then finish_chunk parse;
-    if parse.parsed_pos >= parse_end then finish parse
+    let rec advance_lines () =
+      parse.parsed_pos >= end_pos
+      || (parse_line parse ~tab_size ~unit_width && advance_lines ())
+    in
+    if not (advance_lines ()) then Partial_parse.More
     else
-      match context with
-      | Some context
-        when parse.parsed_pos >= (Parse_context.viewport context).to_ ->
-          Parse_context.skip_until_in_view context
-            (Range.make ~from:parse.parsed_pos ~to_:parse_end);
-          finish parse
-      | _ -> Partial_parse.More
+      (if parse.chunk_start < parse.parsed_pos then finish_chunk parse;
+       if parse.parsed_pos >= parse_end then finish parse
+       else
+         match context with
+         | Some context
+           when parse.parsed_pos >= (Parse_context.viewport context).to_ ->
+             Parse_context.skip_until_in_view context
+               (Range.make ~from:parse.parsed_pos ~to_:parse_end);
+             finish parse
+         | _ -> Partial_parse.More)
 
   let start driver top input fragments (ranges : Range.t list) =
     let ranges = Array.of_list ranges in
@@ -742,6 +778,7 @@ module Parse = struct
         buffer = [||];
         buffer_pos = 0;
         range_index = 0;
+        pending_line = None;
       }
     in
     move_range_index parse;
