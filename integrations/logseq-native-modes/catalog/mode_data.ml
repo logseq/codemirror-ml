@@ -313,6 +313,9 @@ let entries provider =
     provider "R" ["rscript"; "r"]
       ["text/x-rsrc"] ["r"; "R"] None
       (fun () -> modern (Codemirror_ml_lang_r.r ()));
+    provider "reStructuredText" ["rst"]
+      ["text/x-rst"] ["rst"] None
+      (fun () -> stream Rst.rst);
     provider "RPM Changes" []
       ["text/x-rpm-changes"] [] None
       (fun () -> stream Rpm.rpm_changes);
@@ -358,6 +361,9 @@ let entries provider =
     provider "SML" []
       ["text/x-sml"] ["sml"; "sig"; "fun"; "smackspec"] None
       (fun () -> stream Mllike.sml);
+    provider "Soy" ["closure template"; "soy"]
+      ["text/x-soy"] ["soy"] None
+      (fun () -> stream Soy.soy);
     provider "SPARQL" ["sparul"; "sparql"]
       ["application/sparql-query"] ["rq"; "sparql"] None
       (fun () -> stream Sparql.sparql);
