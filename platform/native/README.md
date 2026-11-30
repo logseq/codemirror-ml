@@ -126,7 +126,9 @@ the experimental LUI native host, register that leaf through
 `Lui_window.Ui.register_textarea`. The bridge projects the editor's document and
 main selection onto the textarea and turns edits and selection proposals into
 revisioned UTF-16 input. CodeMirror transaction filters, history extensions and
-keymaps operate on the real view.
+keymaps operate on the real view. Typing offers the edit to CodeMirror
+`beforeinput` and input handlers. Paste uses the CodeMirror paste history
+annotation.
 
 ```ocaml
 module Textarea = Codemirror_ml_native.Textarea_host
@@ -162,8 +164,9 @@ let register ui store ~node editor ~window_focused ~keyboard =
   via `Textarea_host.set_focus`.
 - Convert only the key-down facts the driver knows. Use `Input.Named` for
   named keys such as `Enter` and `Input.Character` for translated character
-  keys. The LUI native input path handles text entry and clipboard. Leave those
-  defaults available when the CodeMirror keymap does not prevent them.
+  keys. LUI handles committed text and clipboard. Space has an explicit
+  handled-key path in LUI. Other physical keys and translated text commits
+  arrive independently, so handle printable insertions in the typing hooks.
 - Publish external updates with `Ui.sync_textarea` before repaint. To reflect
   model changes back into the application, observe CodeMirror transactions.
   The textarea's ordinary input and selection callbacks are replaced while
@@ -187,5 +190,7 @@ The driver schedules ancestor scrolling and caret reveal. Fixed-height internal
 textarea scrolling and CodeMirror scroll effects targeting the actual LUI
 viewport are outside this adapter. LUI owns marked text and OS candidate
 positioning and forwards committed replacements. CodeMirror composition-phase
-events, platform text ranges for additional selections or extensions, and
-CodeMirror-specific accessibility actions still require a fuller binding.
+events, clipboard transfer handlers, platform text ranges for additional
+selections or extensions, and CodeMirror-specific accessibility actions still
+require a fuller binding. Windows UI Automation value edits currently follow
+the ordinary textarea event path.
