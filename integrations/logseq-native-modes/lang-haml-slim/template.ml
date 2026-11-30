@@ -30,6 +30,8 @@ let comment_region = node "CommentRegion" 8 []
 let text_region = node "TextRegion" 9 []
 let html_region = node "HtmlRegion" 10 []
 let ruby_region = node "RubyRegion" 11 []
+let javascript_region = node "JavaScriptRegion" 12 []
+let css_region = node "CSSRegion" 13 []
 
 let ruby_types =
   let open Highlight.Tags in
@@ -51,7 +53,7 @@ let ruby_types =
   |> List.mapi (fun i (style, name, tag) -> (style, node name (20 + i) [ tag ]))
 
 type mark = Tag | Attribute | Keyword | Marker | Comment
-type body = Comments | Text | Html | Ruby
+type body = Comments | Text | Html | Ruby | Javascript | Css
 type action = Finish | Indented of body | Following_text of int | Ruby_line
 type ruby = { state : Ruby_mode.state; mutable closes : char list }
 type ruby_group = { ruby : ruby; closing : char }
@@ -277,6 +279,8 @@ let region_type = function
   | Text -> text_region
   | Html -> html_region
   | Ruby -> ruby_region
+  | Javascript -> javascript_region
+  | Css -> css_region
 
 let column line =
   let rec columns i width =
@@ -474,6 +478,15 @@ let language ?(after_group = fun _ -> Finish) ~name ~comment rule =
 
 let default_html = lazy (Codemirror_ml_lang_html.html ())
 
+let javascript_parser =
+  Language.Lr_language.language
+    Codemirror_ml_lang_javascript.javascript_language
+  |> Language.parser
+
+let css_parser =
+  Language.Lr_language.language Codemirror_ml_lang_css.css_language
+  |> Language.parser
+
 let with_html template base =
   let base =
     match base with Some base -> base | None -> Lazy.force default_html
@@ -484,13 +497,13 @@ let with_html template base =
   in
   let wrap =
     Mix.parse_mixed (fun node _ ->
-        if Node_type.is_top (Syntax_node.node_type node) then
-          Some
-            {
-              Mix.parser;
-              overlay = Some (Mix.Predicate overlay);
-              bracketed = false;
-            }
+        let type_ = Syntax_node.node_type node in
+        if Node_type.is_top type_ then
+          Some { Mix.parser; overlay = Some (Mix.Predicate overlay); bracketed = false }
+        else if type_ == javascript_region then
+          Some { Mix.parser = javascript_parser; overlay = None; bracketed = false }
+        else if type_ == css_region then
+          Some { Mix.parser = css_parser; overlay = None; bracketed = false }
         else None)
   in
   let mixed = Parser.with_wrapper (Language.parser template) wrap in

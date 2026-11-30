@@ -24,7 +24,8 @@ modern language API and syntax-tree highlighter.
   wrapped and bare attributes, Ruby switches and interpolation, and indented
   text and Ruby regions. Wrapped attribute lists can span lines in both
   languages, including HAML's parenthesized attributes.
-- Filters other than Ruby and HTML or HAML's preserve filter are plain text.
+- Slim's JavaScript and CSS filters mount the corresponding native grammars.
+  Other filters beyond Ruby, HTML, and HAML's preserve filter are plain text.
   Individual Ruby attribute values are line-local. Spaces in a value are
   supported inside strings and balanced brackets. At the top level a space ends
   the value.

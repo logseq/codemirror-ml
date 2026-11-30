@@ -17,5 +17,5 @@ val slim :
   ?base:Codemirror_ml_language.Language.Support.t ->
   unit ->
   Codemirror_ml_language.Language.Support.t
-(** Highlight Slim and parse embedded markup using the base (HTML by default).
-*)
+(** Highlight Slim and its JavaScript and CSS filters. Embedded markup uses the
+    base language (HTML by default). *)
