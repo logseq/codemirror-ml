@@ -6,6 +6,8 @@ let empty = Shared.empty
 let of_utf8_result = Shared.of_utf8
 let of_utf8_lines_result = Shared.of_utf8_lines
 let to_utf8_result = Shared.to_utf8
+let utf8_length_result = Shared.utf8_length
+let write_utf8_result = Shared.write_utf8
 let of_code_units_result = Shared.of_code_units
 
 let get_or_raise operation = function

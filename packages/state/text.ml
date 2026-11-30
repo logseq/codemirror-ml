@@ -132,7 +132,8 @@ module Line_content = struct
         if pos < middle then chunk_at part.left start pos
         else chunk_at part.right middle pos
 
-  let equal a b =
+  
+let equal a b =
     let rec compare a a_pos a_rest b b_pos b_rest =
       let a_left = Utf16.length a - a_pos and b_left = Utf16.length b - b_pos in
       let size = min a_left b_left in
@@ -699,6 +700,64 @@ let rec shared_prefix a b direction =
       in
       scan 0 0
   | _ -> 0
+
+exception Utf8_error of Codemirror_unicode.Utf16.utf16_error
+
+let iter_fragments doc f =
+  let rec line_content content =
+    match content with
+    | Line_content.Chunk text -> f text
+    | Line_content.Joined part ->
+        line_content part.left;
+        line_content part.right
+  in
+  let rec node doc =
+    match doc.node with
+    | Leaf lines ->
+        Array.iteri
+          (fun index line ->
+            if index > 0 then f lf;
+            line_content line)
+          lines
+    | Branch children ->
+        Array.iteri
+          (fun index child ->
+            if index > 0 then f lf;
+            node child)
+          children
+  in
+  node doc
+
+let utf8_length doc =
+  let total = ref 0 in
+  try
+    iter_fragments doc (fun fragment ->
+      match Utf16.utf8_length_result fragment with
+      | Ok length -> total := !total + length
+      | Error error -> raise (Utf8_error error));
+    Ok !total
+  with Utf8_error error -> Error error
+
+let write_utf8 doc bytes offset =
+  let position = ref offset in
+  try
+    iter_fragments doc (fun fragment ->
+      match Utf16.write_utf8_result bytes !position fragment with
+      | Ok next -> position := next
+      | Error error -> raise (Utf8_error error));
+    Ok !position
+  with Utf8_error error -> Error error
+
+let to_utf8 doc =
+  match utf8_length doc with
+  | Error _ as error -> error
+  | Ok length ->
+      let bytes = Bytes.create length in
+      match write_utf8 doc bytes 0 with
+      | Error _ as error -> error
+      | Ok written ->
+          if written = length then Ok (Bytes.unsafe_to_string bytes)
+          else invalid_arg "Text.to_utf8: inconsistent encoded length"
 
 let equal a b =
   if a == b then true

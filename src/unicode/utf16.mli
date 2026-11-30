@@ -58,6 +58,13 @@ val of_utf8_lines : string -> (t list, utf8_error) result
     structural LF/CRLF/CR separators. The result always contains at least one
     line and matches [Text.of_string] default line splitting. *)
 
+val utf8_length : t -> (int, utf16_error) result
+(** Exact UTF-8 byte length, or the first unpaired surrogate. *)
+
+val write_utf8 : bytes -> int -> t -> (int, utf16_error) result
+(** Writes UTF-8 at the given byte offset, which must have enough room, and
+    returns the next offset. *)
+
 val to_utf8 : t -> (string, utf16_error) result
 (** Encodes Unicode scalar values, reporting the first unpaired surrogate
     without replacing it. Use code units for lossless interchange of arbitrary

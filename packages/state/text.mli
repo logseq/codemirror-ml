@@ -71,6 +71,10 @@ val slice_string :
 val to_string : t -> Utf16.t
 (** Render the whole document with LF at structural breaks. *)
 
+val to_utf8 : t -> (string, Codemirror_unicode.Utf16.utf16_error) result
+(** Encode the complete document as UTF-8 with LF at structural breaks,
+    without materializing per-line intermediate strings. *)
+
 val equal : t -> t -> bool
 
 type direction = Forward | Backward

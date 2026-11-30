@@ -308,6 +308,64 @@ let of_utf8_lines input =
   in
   lines 0 []
 
+let utf8_size code =
+  if code < 0x80 then 1
+  else if code < 0x800 then 2
+  else if code < 0x10000 then 3
+  else 4
+
+let utf8_length text =
+  match text.backing with
+  | Ascii _ -> Ok text.length
+  | Utf16 _ ->
+      let rec loop index total =
+        if index = text.length then Ok total
+        else
+          let code = point_at text index in
+          if is_high code || is_low code then
+            Error (Unpaired_surrogate { index; code_unit = code })
+          else loop (index + code_point_size code) (total + utf8_size code)
+      in
+      loop 0 0
+
+let write_utf8 bytes offset text =
+  match text.backing with
+  | Ascii packed ->
+      Bytes.blit_string packed text.start bytes offset text.length;
+      Ok (offset + text.length)
+  | Utf16 _ ->
+      let write pos byte = Bytes.unsafe_set bytes pos (Char.unsafe_chr byte) in
+      let rec loop index offset =
+        if index = text.length then Ok offset
+        else
+          let code = point_at text index in
+          if is_high code || is_low code then
+            Error (Unpaired_surrogate { index; code_unit = code })
+          else
+            let offset =
+              if code < 0x80 then (
+                write offset code;
+                offset + 1)
+              else if code < 0x800 then (
+                write offset (0xc0 lor (code lsr 6));
+                write (offset + 1) (0x80 lor (code land 0x3f));
+                offset + 2)
+              else if code < 0x10000 then (
+                write offset (0xe0 lor (code lsr 12));
+                write (offset + 1) (0x80 lor ((code lsr 6) land 0x3f));
+                write (offset + 2) (0x80 lor (code land 0x3f));
+                offset + 3)
+              else (
+                write offset (0xf0 lor (code lsr 18));
+                write (offset + 1) (0x80 lor ((code lsr 12) land 0x3f));
+                write (offset + 2) (0x80 lor ((code lsr 6) land 0x3f));
+                write (offset + 3) (0x80 lor (code land 0x3f));
+                offset + 4)
+            in
+            loop (index + code_point_size code) offset
+      in
+      loop 0 offset
+
 let to_utf8 text =
   match text.backing with
   | Ascii packed ->
