@@ -278,6 +278,12 @@ loads, cached success and retry after failure. `Language.Data` uses generative
 State keys. EditorState facets and Lezer mounted-language queries supply
 ordered contributions by position.
 
+Native-only Scheme and Common Lisp stream providers opt into an extension to
+bracket matching. The matcher uses explicit delimiter nodes for these languages
+and skips the upstream raw-text fallback. Native and Melange editor tests cover
+the option; the delimiter producers are covered in the standalone
+[native catalog](../integrations/logseq-native-modes/README.md).
+
 ### Language data
 
 `packages/language-data` exposes `codemirror-ml.language_data` and the

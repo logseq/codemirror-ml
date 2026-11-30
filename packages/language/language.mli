@@ -132,6 +132,10 @@ module Data : sig
   (** Characters used by bracket completion. [None] leaves the default
       completion policy for following characters in effect. *)
 
+  val bracket_matching_structural_only : bool key
+  (** In the active language, match explicit syntax delimiters and disable
+      raw-text bracket matching, including while the syntax tree is incomplete. *)
+
   val empty : t
 
   val set : 'a key -> 'a -> t -> t

@@ -4,7 +4,7 @@
 module Stream = Mode.Stream
 module Text = Mode.Text
 
-type lexer = Base | String | Comment
+type lexer = Base | String | Bar_symbol | Comment of int
 type indentation = Unset | Next | Column of int
 type context = { start : int; mutable indent : indentation }
 type kind = Space | Open | Close | Symbol | Other
@@ -12,6 +12,7 @@ type kind = Space | Open | Close | Symbol | Other
 type state = {
   mutable lexer : lexer;
   mutable last : kind;
+  mutable structural_bracket : bool;
   mutable context : context;
   mutable parents : context list;
 }
@@ -64,17 +65,21 @@ let assume_body =
 
 let nil = Mode.text "nil"
 
-let read_symbol stream line =
-  let rec loop pos =
+let read_symbol stream state line =
+  let rec loop pos quoted =
     match at line pos with
-    | -1 | 0x27 | 0x60 | 0x2c | 0x40 | 0x28 | 0x29 | 0x5b | 0x5d | 0x22 | 0x3b
-      ->
-        pos
-    | 0x5c -> loop (min (Text.length line) (pos + 2))
-    | ch when Stream.is_whitespace_code_unit ch -> pos
-    | _ -> loop (pos + 1)
+    | -1 -> (pos, quoted)
+    | 0x5c -> loop (min (Text.length line) (pos + 2)) quoted
+    | 0x7c -> loop (pos + 1) (not quoted)
+    | _ when quoted -> loop (pos + 1) quoted
+    | 0x27 | 0x60 | 0x2c | 0x40 | 0x28 | 0x29 | 0x5b | 0x5d | 0x22 | 0x3b ->
+        (pos, false)
+    | ch when Stream.is_whitespace_code_unit ch -> (pos, false)
+    | _ -> loop (pos + 1) quoted
   in
-  Stream.set_pos stream (loop (Stream.pos stream))
+  let stop, quoted = loop (Stream.pos stream) (state.lexer = Bar_symbol) in
+  state.lexer <- if quoted then Bar_symbol else Base;
+  Stream.set_pos stream stop
 
 let token_string stream state =
   let line = Stream.string stream in
@@ -89,20 +94,22 @@ let token_string stream state =
   Stream.set_pos stream (loop (Stream.pos stream) false);
   (Other, Some "string")
 
-let token_comment stream state =
+let token_comment stream state depth =
   let line = Stream.string stream in
-  let rec loop pos previous =
-    match at line pos with
-    | -1 -> pos
-    | 0x23 when previous = 0x7c ->
+  let rec loop pos depth =
+    match (at line pos, at line (pos + 1)) with
+    | -1, _ ->
+        state.lexer <- Comment depth;
+        pos
+    | 0x23, 0x7c -> loop (pos + 2) (depth + 1)
+    | 0x7c, 0x23 when depth = 1 ->
         state.lexer <- Base;
-        pos + 1
-    | ch -> loop (pos + 1) ch
+        pos + 2
+    | 0x7c, 0x23 -> loop (pos + 2) (depth - 1)
+    | _ -> loop (pos + 1) depth
   in
-  Stream.set_pos stream (loop (Stream.pos stream) (-1));
+  Stream.set_pos stream (loop (Stream.pos stream) depth);
   (Space, Some "comment")
-
-let bar = Mode.text "|"
 
 let base stream state =
   if Stream.eat_space stream then (Space, None)
@@ -120,7 +127,6 @@ let base stream state =
       (Other, Some "number"))
     else
       let ch = next () in
-      let ch = if ch = 0x5c then next () else ch in
       match ch with
       | 0x22 ->
           state.lexer <- String;
@@ -131,26 +137,22 @@ let base stream state =
           Stream.skip_to_end stream;
           (Space, Some "comment")
       | 0x27 | 0x60 | 0x2c | 0x40 -> (Other, None)
-      | 0x7c ->
-          if Stream.skip_to stream bar then (
-            ignore (next ());
-            (Other, Some "variableName"))
-          else (
-            Stream.skip_to_end stream;
-            (Other, Some "error"))
+      | 0x7c | 0x5c ->
+          Stream.set_pos stream pos;
+          read_symbol stream state line;
+          (Symbol, Some "variableName")
       | 0x23 -> (
           match next () with
           | 0x28 -> (Open, Some "bracket")
           | 0x2b | 0x2d | 0x3d | 0x2e | 0x27 -> (Other, None)
-          | 0x7c ->
-              state.lexer <- Comment;
-              token_comment stream state
+          | 0x7c -> token_comment stream state 1
           | 0x3a ->
-              read_symbol stream line;
+              read_symbol stream state line;
               (Other, Some "meta")
           | 0x5c ->
-              ignore (next ());
-              read_symbol stream line;
+              let ch = next () in
+              if digit ch || within 0x41 0x5a ch || within 0x61 0x7a ch then
+                read_symbol stream state line;
               (Other, Some "string.special")
           | ch when digit ch ->
               let stop = skip line (Stream.pos stream) digit in
@@ -160,7 +162,7 @@ let base stream state =
               else (Other, Some "error")
           | _ -> (Other, Some "error"))
       | _ ->
-          read_symbol stream line;
+          read_symbol stream state line;
           let word = Stream.current stream in
           let first = at word 0 in
           let single ch = first = ch && Text.length word = 1 in
@@ -185,8 +187,12 @@ let token stream state =
     match state.lexer with
     | Base -> base stream state
     | String -> token_string stream state
-    | Comment -> token_comment stream state
+    | Bar_symbol ->
+        read_symbol stream state (Stream.string stream);
+        (Symbol, Some "variableName")
+    | Comment depth -> token_comment stream state depth
   in
+  state.structural_bracket <- kind = Open || kind = Close;
   if kind <> Space then (
     let context = state.context in
     (match context.indent with
@@ -219,9 +225,11 @@ let common_lisp =
       {
         lexer = Base;
         last = Other;
+        structural_bracket = false;
         context = { start = 0; indent = Column 0 };
         parents = [];
       }) (* The upstream default copier shares the current and parent frames. *)
+    ~token_ends_in_bracket:(fun state -> state.structural_bracket)
     ~copy_state:(fun state -> { state with lexer = state.lexer })
     ~indent:(fun state _ ~unit_width:_ ->
       Some

@@ -164,6 +164,7 @@ module Data = struct
   let word_chars = Values.word_chars
   let comment_tokens = Values.comment_tokens
   let close_brackets : close_brackets key = key ()
+  let bracket_matching_structural_only : bool key = key ()
   let empty = []
 
   let set key value data =

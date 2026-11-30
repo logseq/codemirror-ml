@@ -39,29 +39,26 @@ templates.
 
 ## Scheme and Common Lisp bracket matching
 
-Logseq enables structural bracket highlighting for Clojure and EDN. The legacy
-Scheme and Common Lisp modes provide syntax highlighting, but their token
-types cannot reliably identify structural delimiters. With the generic bracket
-matcher enabled and the caret just after the opening parenthesis, these inputs
-produce the following matches (zero-based UTF-16 offsets).
+Scheme and Common Lisp provide structural delimiter nodes for
+`Editor_highlight.bracket_matching ()`. The stream driver retains each
+delimiter's syntax highlighting style and emits its one-code-unit range as a
+separate node, even when adjoining styles merge. In these languages the matcher
+uses the parser's delimiter nodes. Strings, escaped symbols, character
+literals, and comments supply no bracket marks.
 
-| Mode | Input | Expected closing offset | Actual closing offset |
+The following examples give matching ranges when the caret is just after the
+opening parenthesis. Offsets are zero-based UTF-16.
+
+| Mode | Input | Opening offset | Closing offset |
 | --- | --- | --- | --- |
-| Scheme | `'(")")` | 5 | 3 (inside the string) |
-| Scheme | `(#\))` | 4 | 3 (character literal) |
-| Common Lisp | `(\))` | 3 | 2 (escaped symbol) |
+| Scheme | `'(")")` | 1 | 5 |
+| Scheme | `(#\))` | 0 | 4 |
+| Common Lisp | `(\))` | 0 | 3 |
 
-The [Scheme tokenizer](legacy-modes/mode/scheme.ml) uses the same `atom` style
-for quoted list delimiters and their contents. It also does not consume the
-delimiter glyph in a `#\)` character literal as part of the literal. The
-[Common Lisp tokenizer](legacy-modes/mode/commonlisp.ml) consumes the backslash
-before classifying the next character, so an escaped `)` gets the same
-`bracket` style as a list closer.
-
-The [generic matcher](../../packages/language/bracket_matching.ml) compares
-syntax node types when scanning raw characters without delimiter metadata.
-The native catalog and upstream CodeMirror Legacy Modes 6.5.5 with Language
-6.13.1 reproduce these results. Disabling token merging in upstream
-`StreamLanguage` leaves the results unchanged. Reliable matching requires
-reader-aware recognition of literals and escapes, plus a way for the matcher
-to use only explicitly identified structural delimiters.
+Upstream CodeMirror Legacy Modes 6.5.5 with Language 6.13.1 treats the literal
+parentheses in these examples as closes, even with `mergeTokens: false`.
+The native Scheme mode recognizes parentheses and square brackets. The native
+Common Lisp mode recognizes parentheses using the default reader delimiters.
+Custom Common Lisp readtables, dialect-specific reader extensions and Scheme
+dialect-specific delimiters outside this set would require further lexer
+support. Hosts enable the matcher extension on the code editor where needed.

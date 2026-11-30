@@ -134,9 +134,13 @@ let test_fallback_and_custom_highlights () =
   check "document changes rebuild visible syntax spans"
     (spans !rendered = [ (1, 4, "scoped-string"); (5, 10, "dark-boolean") ])
 
-let handled_language =
+let handled_language ?(structural_only = false) () =
   let open Common in
-  let data = L.Language.define_language_facet () in
+  let base =
+    L.Language.Data.set L.Language.Data.bracket_matching_structural_only
+      structural_only L.Language.Data.empty
+  in
+  let data = L.Language.define_language_facet ~base () in
   let define ~id ~name props =
     Node_type.define ~name
       ~props:(List.map (fun p -> Node_type.Binding p) props)
@@ -167,13 +171,13 @@ let handled_language =
          ~length:(offset + 2))
   in
   let tree =
-    Tree.make root [| (0, tag open_tag 1); (3, tag close_tag 2) |] ~length:7
+    Tree.make root [| (0, tag open_tag 1); (3, tag close_tag 2) |] ~length:10
   in
   let parser =
     Parser.create (fun _ _ _ ->
         Partial_parse.create
           ~advance:(fun () -> Done tree)
-          ~parsed_pos:(fun () -> 7)
+          ~parsed_pos:(fun () -> 10)
           ~stop_at:(fun _ -> ()))
   in
   L.Language.create data parser |> L.Language.extension
@@ -208,11 +212,21 @@ let test_bracket_selection_and_composition () =
         3,
         [ (2, 3, nonmatching) ] );
       ( "marked handles restrict the extent",
-        handled_language,
-        "<a></a>",
+        handled_language (),
+        "<a></a>(x)",
         2,
         pair 1 5 matching );
-      ("non-handle part is skipped", handled_language, "<a></a>", 0, []);
+      ("non-handle part is skipped", handled_language (), "<a></a>(x)", 0, []);
+      ( "structural-only mode still matches explicit delimiters",
+        handled_language ~structural_only:true (),
+        "<a></a>(x)",
+        2,
+        pair 1 5 matching );
+      ( "structural-only mode ignores unmarked delimiters",
+        handled_language ~structural_only:true (),
+        "<a></a>(x)",
+        8,
+        [] );
       ( "scan limit checks between chunks",
         S.Extension.empty,
         "(" ^ String.make 10_001 'a' ^ ")",

@@ -8,6 +8,62 @@ let parse mode source =
       Parser.parse (Language.parser language) (Input.of_text (Input.Text.of_utf8 source))
   | None -> failwith ("Missing provider for " ^ mode)
 
+let check_lisp_brackets () =
+  let module State = Codemirror_ml_state in
+  let module View = Codemirror_ml_view.Editor_view in
+  let module Decoration = Codemirror_ml_view.Decoration in
+  let check (mode, source, caret, expected) =
+    let language = Option.get (Logseq_native_modes.find mode) in
+    let doc = State.Utf16.of_utf8 source in
+    let view =
+      View.create ~doc:(State.Change_set.String doc)
+        ~selection:(State.Editor_selection.single caret)
+        ~extensions:(State.Extension.group
+          [ Language.extension language
+          ; Codemirror_ml_language.Editor_highlight.bracket_matching () ])
+        ()
+    in
+    let marks = ref [] in
+    State.Editor_state.facet (View.state view) View.decorations
+    |> List.iter (fun source ->
+        let set =
+          match source with View.Static set -> set | View.Dynamic get -> get view
+        in
+        State.Range_set.between (Decoration.indexed_ranges set)
+          ~from:0 ~to_:(State.Utf16.length doc)
+          (fun first last value ->
+            let attrs =
+              Decoration.attributes (State.Range_value.payload value)
+            in
+            marks := (first, last, List.assoc_opt "class" attrs) :: !marks;
+            true));
+    ignore (View.destroy view);
+    let expected =
+      List.map (fun pos -> (pos, pos + 1, Some "cm-matchingBracket")) expected
+    in
+    if List.sort compare !marks = expected then None
+    else Some (Printf.sprintf "%s %S" mode source)
+  in
+  let long_list = "([\n" ^ String.make 600 'x' ^ "\n])" in
+  match
+    List.filter_map check
+      [ ("scheme", {|'(")")|}, 2, [1; 5])
+      ; ("commonlisp", {|(\))|}, 1, [0; 3])
+      ; ("scheme", {|(😀 #\))|}, 1, [0; 7])
+      ; ("scheme", {|"(x)"|}, 2, [])
+      ; ("commonlisp", {|"(x)"|}, 2, [])
+      ; ("commonlisp", {|#(😀 #\) foo|a\|)|)|}, 19, [1; 18])
+      ; ("commonlisp", {|(foo|a\|)|)|}, 9, [])
+      ; ("scheme", {|(#; #; [a] #(")") x)|}, 1, [0; 19])
+      ; ("scheme", {|(#; #; [a] #(")") x)|}, 13, [])
+      ; ("scheme", {|#| #| |# (x) |#|}, 10, [])
+      ; ("commonlisp", {|#| #| |# (x) |#|}, 10, [])
+      ; ("scheme", long_list, 2, [1; 604])
+      ]
+  with
+  | [] -> ()
+  | failures -> failwith ("Incorrect bracket marks for " ^ String.concat ", " failures)
+
 let () =
   let highlighter = Highlight.Highlighter.of_tags [[Highlight.Tags.number], "number"] in
   let tokenize mode source =
@@ -35,4 +91,5 @@ let () =
     ; "elixir", "# 😀\nanswer = "
     ];
   List.iter (fun mode -> ignore (parse mode "\n"))
-    (Logseq_native_modes.names ())
+    (Logseq_native_modes.names ());
+  check_lisp_brackets ()

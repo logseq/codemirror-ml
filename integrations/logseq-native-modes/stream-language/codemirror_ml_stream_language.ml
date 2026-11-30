@@ -173,12 +173,15 @@ module Token_table = struct
         List.fold_left resolve_part [] (String.split_on_char '.' group))
 
   module Styles = Map.Make (struct
-    type t = string * Highlight.Tag.t list
+    type t = string * Highlight.Tag.t list * bool
 
-    let compare (name_a, tags_a) (name_b, tags_b) =
+    let compare (name_a, tags_a, bracket_a) (name_b, tags_b, bracket_b) =
       let by_name = String.compare name_a name_b in
-      if by_name = 0 then List.compare Highlight.Tag.compare tags_a tags_b
-      else by_name
+      if by_name <> 0 then by_name
+      else
+        let by_bracket = Bool.compare bracket_a bracket_b in
+        if by_bracket <> 0 then by_bracket
+        else List.compare Highlight.Tag.compare tags_a tags_b
   end)
 
   type registry = {
@@ -203,7 +206,7 @@ module Token_table = struct
         set
       else node_set ()
 
-  let rec install ((name, tags) as key) props =
+  let rec install ((name, _, _) as key) props =
     let before = Atomic.get registry in
     match Styles.find_opt key before.styles with
     | Some id -> id
@@ -213,7 +216,7 @@ module Token_table = struct
         let after =
           {
             types = node :: before.types;
-            styles = Styles.add (name, tags) id before.styles;
+            styles = Styles.add key id before.styles;
             next_id = id + 1;
           }
         in
@@ -235,17 +238,19 @@ module Token_table = struct
     if Atomic.compare_and_set registry before after then id
     else reserve_top_id ()
 
-  let create_type extra style =
-    match tags_for extra style with
-    | [] -> 0
+  let create_type extra style ~name props =
+    let bracket = props <> [] in
+    match (if style = "" then [] else tags_for extra style) with
+    | [] -> if bracket then install (name, [], true) props else 0
     | tags ->
-        let name = String.map (function ' ' -> '_' | c -> c) style in
-        let props =
-          match Highlight.style_tags [ (name, tags) ] with
-          | Ok source -> [ Node_type.Source source ]
-          | Error _ -> invalid_arg ("Invalid stream token type: " ^ name)
-        in
-        install (name, tags) props
+        (match Highlight.style_tags [ (name, tags) ] with
+        | Ok source ->
+            install (name, tags, bracket) (Node_type.Source source :: props)
+        | Error _ -> invalid_arg ("Invalid stream token type: " ^ name))
+
+  let create_style extra style =
+    let name = String.map (function ' ' -> '_' | c -> c) style in
+    create_type extra style ~name []
 
   let aliases =
     [
@@ -264,7 +269,7 @@ module Token_table = struct
     ]
     |> List.fold_left
          (fun table (legacy, style) ->
-           Names.add legacy (create_type Names.empty style) table)
+           Names.add legacy (create_style Names.empty style) table)
          Names.empty
 
   type t = {
@@ -277,17 +282,36 @@ module Token_table = struct
 
   let default = of_bindings []
 
-  let rec resolve table style =
+  let rec resolve_cached table key create =
     let before = Atomic.get table.resolved in
-    match Names.find_opt style before with
+    match Names.find_opt key before with
     | Some id -> id
     | None ->
-        let id = create_type table.extra style in
+        let id = create table.extra in
         if
           Atomic.compare_and_set table.resolved before
-            (Names.add style id before)
+            (Names.add key id before)
         then id
-        else resolve table style
+        else resolve_cached table key create
+
+  let resolve table style =
+    resolve_cached table style (fun extra -> create_style extra style)
+
+  let resolve_bracket table style code =
+    let prop, name, opposite =
+      match code with
+      | 0x28 -> (Node_prop.closed_by, "StreamOpenParen", "StreamCloseParen")
+      | 0x29 -> (Node_prop.opened_by, "StreamCloseParen", "StreamOpenParen")
+      | 0x5b -> (Node_prop.closed_by, "StreamOpenSquare", "StreamCloseSquare")
+      | 0x5d -> (Node_prop.opened_by, "StreamCloseSquare", "StreamOpenSquare")
+      | 0x7b -> (Node_prop.closed_by, "StreamOpenBrace", "StreamCloseBrace")
+      | 0x7d -> (Node_prop.opened_by, "StreamCloseBrace", "StreamOpenBrace")
+      | _ -> invalid_arg "Expected a structural stream delimiter"
+    in
+    let key = name ^ "\x00" ^ style in
+    resolve_cached table key (fun extra ->
+      create_type extra style ~name
+        [ Binding (Node_prop.bind prop [ opposite ]) ])
 end
 
 let chunk_size = 512
@@ -550,7 +574,7 @@ module Parse = struct
     parse.buffer.(pos + 3) <- 4;
     parse.buffer_pos <- pos + 4
 
-  let emit_token parse id from to_ offset =
+  let emit_token ?(merge = true) parse id from to_ offset =
     let from, to_, offset =
       if Array.length parse.ranges = 1 then (from, to_, offset)
       else
@@ -560,7 +584,7 @@ module Parse = struct
     in
     let last = parse.buffer_pos - 4 in
     if
-      parse.driver.spec.merge_tokens && last >= 0
+      merge && parse.driver.spec.merge_tokens && last >= 0
       && parse.buffer.(last) = id
       && parse.buffer.(last + 2) = from
     then parse.buffer.(last + 2) <- to_
@@ -575,17 +599,34 @@ module Parse = struct
       if not (String_stream.eol stream) then
         let style = read_token_exn spec stream parse.state in
         let start = String_stream.start stream in
-        let offset =
-          match style with
-          | None | Some "" -> offset
-          | Some style ->
-              emit_token parse
-                (Token_table.resolve parse.driver.token_table style)
-                (parse.parsed_pos + start)
-                (parse.parsed_pos + String_stream.pos stream)
-                offset
+        let stop = String_stream.pos stream in
+        let bracket =
+          match spec.token_ends_in_bracket with
+          | Some marked -> marked parse.state
+          | None -> false
         in
-        if start <= max_line_length then tokenize offset
+        let emit_style first last offset =
+          match style with
+          | Some style when style <> "" && first < last ->
+              emit_token parse (Token_table.resolve parse.driver.token_table style)
+                (parse.parsed_pos + first) (parse.parsed_pos + last) offset
+          | _ -> offset
+        in
+        let offset =
+          if bracket then
+            let at = stop - 1 in
+            let offset = emit_style start at offset in
+            let id =
+              Token_table.resolve_bracket parse.driver.token_table
+                (Option.value ~default:"" style) (Text.get line at)
+            in
+            emit_token ~merge:false parse id (parse.parsed_pos + at)
+              (parse.parsed_pos + stop) offset
+          else emit_style start stop offset
+        in
+        (* The next line needs the real lexer state to classify its brackets. *)
+        if start <= max_line_length || Option.is_some spec.token_ends_in_bracket then
+          tokenize offset
     in
     if String_stream.eol stream then spec.blank_line parse.state unit_width
     else tokenize 0;
@@ -668,7 +709,8 @@ module Parse = struct
       | Some context ->
           let view_from = (Parse_context.viewport context).from in
           if
-            frontier < view_from - max_distance_before_viewport
+            Option.is_none driver.spec.token_ends_in_bracket
+            && frontier < view_from - max_distance_before_viewport
             && Array.exists
                  (fun (range : Range.t) ->
                    range.from <= view_from && range.to_ >= view_from)
@@ -710,8 +752,16 @@ module Parse = struct
 end
 
 let define ?token_table ?indent spec =
+  let base = spec.Tokenizer.language_data in
+  let base =
+    if Option.is_none spec.token_ends_in_bracket then base
+    else
+      Some
+        (Language.Data.set Language.Data.bracket_matching_structural_only true
+           (Option.value base ~default:Language.Data.empty))
+  in
   let data =
-    Language.define_language_facet ?base:spec.Tokenizer.language_data ()
+    Language.define_language_facet ?base ()
   in
   let indent =
     match indent with
