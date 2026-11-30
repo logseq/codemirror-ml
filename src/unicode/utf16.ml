@@ -156,23 +156,47 @@ let from_code_point code =
   of_packed (Buffer.contents buffer)
 
 let of_utf8 input =
-  (* Decode the byte array directly, since Melange's String decoder would copy
-     the whole input at every offset. *)
-  let bytes = Bytes.of_string input in
-  let length = Bytes.length bytes in
-  let buffer = Buffer.create length in
-  let rec loop byte_offset =
-    if byte_offset = length then Ok (of_packed (Buffer.contents buffer))
+  (* UTF-8 never expands beyond two UTF-16 bytes per input byte, and ASCII —
+     the bulk of source text — exactly fills this allocation. Decoding directly
+     into final packed storage avoids both the input copy and Buffer growth
+     copies that dominate large-document startup. *)
+  let length = String.length input in
+  if length > max_length then invalid_arg "Utf16.of_utf8";
+  let packed = Bytes.create (length * 2) in
+  let write unit_index value = Bytes.set_uint16_le packed (unit_index * 2) value in
+  let rec loop byte_offset unit_index =
+    if byte_offset = length then Ok (byte_offset, unit_index)
     else
-      let decoded = Bytes.get_utf_8_uchar bytes byte_offset in
-      if not (Uchar.utf_decode_is_valid decoded) then
-        Error (Malformed_utf8 { byte_offset })
+      let lead = Char.code (String.unsafe_get input byte_offset) in
+      if lead < 0x80 then (
+        write unit_index lead;
+        loop (byte_offset + 1) (unit_index + 1))
       else
-        let code = Uchar.to_int (Uchar.utf_decode_uchar decoded) in
-        add_code_point buffer code;
-        loop (byte_offset + Uchar.utf_decode_length decoded)
+        let decoded = String.get_utf_8_uchar input byte_offset in
+        if not (Uchar.utf_decode_is_valid decoded) then
+          Error (Malformed_utf8 { byte_offset })
+        else
+          let code = Uchar.to_int (Uchar.utf_decode_uchar decoded) in
+          if code <= 0xffff then (
+            write unit_index code;
+            loop (byte_offset + Uchar.utf_decode_length decoded) (unit_index + 1))
+          else (
+            let offset = Int32.(sub (of_int code) 0x10000l) in
+            let high = Int32.(to_int (shift_right offset 10)) + 0xd800 in
+            let low = Int32.(to_int (logand offset 0x3ffl)) + 0xdc00 in
+            write unit_index high;
+            write (unit_index + 1) low;
+            loop (byte_offset + Uchar.utf_decode_length decoded) (unit_index + 2))
   in
-  loop 0
+  match loop 0 0 with
+  | Error _ as error -> error
+  | Ok (_, units) ->
+      let bytes = units * 2 in
+      if bytes = Bytes.length packed then Ok (of_packed (Bytes.unsafe_to_string packed))
+      else
+        let exact = Bytes.create bytes in
+        Bytes.blit packed 0 exact 0 bytes;
+        Ok (of_packed (Bytes.unsafe_to_string exact))
 
 let to_utf8 text =
   let buffer = Buffer.create text.length in
