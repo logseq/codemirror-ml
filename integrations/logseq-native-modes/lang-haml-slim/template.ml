@@ -228,7 +228,7 @@ let rec scan_attributes line closing =
     | None -> ()
 
 let attributes ~bare line =
-  spaces line;
+  if bare then spaces line;
   let rec wrappers () =
     match closer (code line line.cursor) with
     | Some close ->
@@ -237,9 +237,7 @@ let attributes ~bare line =
         else (
           mark line Marker 1;
           scan_attributes line (Some close));
-        if Option.is_none line.group then (
-          spaces line;
-          wrappers ())
+        if not bare && Option.is_none line.group then wrappers ()
     | None -> if bare then scan_attributes line None
   in
   wrappers ()

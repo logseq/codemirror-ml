@@ -102,14 +102,20 @@ let () =
       (218, 222, "tag");
     ];
   List.iter
-    (fun (name, support, source, expected) -> check name support source expected)
+    (fun (name, support, source, expected, unhighlighted) ->
+      check ~unhighlighted name support source expected)
     [
       ( "multiline HAML attributes", Provider.haml (),
-        "😀\n%a(\n  title=user.name\n  aria-label=\"café 😀\"\n)= user.url\n%p end\n",
-        [ (9, 14, "attribute"); (20, 24, "property"); (27, 37, "attribute");
-          (38, 47, "string"); (56, 59, "property"); (60, 62, "tag") ] );
+        "😀\n%a(title=\"Guide\"\n  href=url\n  aria-label=\"café 😀\"\n)= user.url\n\
+         %p(title=\"Note\"\n  id=note\n) (literal text\n%em end\n",
+        [ (6, 11, "attribute"); (12, 19, "string"); (22, 26, "attribute");
+          (33, 43, "attribute"); (44, 53, "string"); (62, 65, "property");
+          (108, 111, "tag") ],
+        [ (95, 107) ] );
       ( "multiline Slim attributes", Provider.slim (),
-        "😀\na[\n  title=user.name\n\n  aria-label=\"café 😀\"\n]= user.url\np end\n",
+        "😀\na[\n  title=user.name\n\n  aria-label=\"café 😀\"\n]= user.url\n\
+         p[\n  id=note\n] [literal text\nem end\n",
         [ (8, 13, "attribute"); (19, 23, "property"); (27, 37, "attribute");
-          (38, 47, "string"); (56, 59, "property"); (60, 61, "tag") ] );
+          (38, 47, "string"); (56, 59, "property"); (89, 91, "tag") ],
+        [ (76, 88) ] );
     ]
