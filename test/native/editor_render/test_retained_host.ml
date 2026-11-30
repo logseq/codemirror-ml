@@ -344,22 +344,26 @@ let textarea_projections () =
     "a stale revision is rejected even when the projection is identical";
   check (Leaf.destroy t = Ok ()) "destroy the mounted editor";
   check (View.Editor_view.destroyed (Leaf.editor t)) "editor destroyed";
-  let t =
-    Leaf.create ~bounds:(bounds 0. 0. 80. 80.) ~clock
-      ~extensions:(State.Facet.of_ State.Editor_state.line_separator (utf16 "\r\n")) ()
+  let check_separator (separator, insert) =
+    let t =
+      Leaf.create ~bounds:(bounds 0. 0. 80. 80.) ~clock
+        ~extensions:(State.Facet.of_ State.Editor_state.line_separator (utf16 separator)) ()
+    in
+    let head = String.length insert in
+    check
+      (Result.is_ok
+        (Leaf.propose t ~revision:(Leaf.snapshot t).revision ~previous_text:""
+           ~edit:{ from = 0; to_ = 0; insert } ~anchor:1 ~head ()))
+      "native LF is accepted with an explicit export separator";
+    let after = Leaf.snapshot t in
+    check (after.text = insert && after.anchor = 1 && after.head = head)
+      "projection and directed selection are preserved";
+    let state = View.Editor_view.state (Leaf.editor t) in
+    check (State.Text.lines (State.Editor_state.doc state) = 2)
+      "native LF is logical and a custom export token stays literal";
+    check (Leaf.destroy t = Ok ()) "destroy the editor with a configured separator"
   in
-  check
-    (Result.is_ok
-      (Leaf.propose t ~revision:(Leaf.snapshot t).revision ~previous_text:"" ~edit:{ from = 0; to_ = 0; insert = "a\nb" }
-         ~anchor:1 ~head:3 ()))
-    "native LF is accepted with CRLF configured";
-  let after = Leaf.snapshot t in
-  check (after.text = "a\nb" && after.anchor = 1 && after.head = 3)
-    "the native selection spans the logical line break";
-  let state = View.Editor_view.state (Leaf.editor t) in
-  check (State.Text.lines (State.Editor_state.doc state) = 2)
-    "native LF starts a logical editor line under the CRLF export policy";
-  check (Leaf.destroy t = Ok ()) "destroy the second editor"
+  List.iter check_separator [ "\r\n", "a\nb"; "<->", "a<->\nb" ]
 
 let textarea_edit_sources () =
   let module Leaf = Native.Textarea_host in
