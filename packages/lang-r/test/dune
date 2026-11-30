@@ -1,0 +1,9 @@
+(test
+ (name r_highlighting)
+ (package codemirror-ml)
+ (modes native)
+ (libraries
+  codemirror-ml.lang-r
+  codemirror-ml.language
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_highlight))

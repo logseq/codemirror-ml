@@ -1,0 +1,11 @@
+(lang dune 3.21)
+(name logseq-native-modes)
+(generate_opam_files true)
+(source (github logseq/codemirror-ml))
+(license MIT)
+(authors "Logseq contributors")
+(maintainers "Logseq maintainers")
+(package
+ (name logseq-native-modes)
+ (synopsis "Native highlighting for Logseq code blocks")
+ (depends (ocaml (>= 5.1)) codemirror-ml))

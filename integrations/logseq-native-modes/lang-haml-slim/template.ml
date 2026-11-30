@@ -1,0 +1,488 @@
+(* The HTML overlay follows @codemirror/lang-jinja 6.0.1, src/jinja.ts,
+   e317d9b9da2ab0e04ad8f181348870ca44c18e1c. See LICENSE. *)
+
+open Lezer_common
+module Language = Codemirror_ml_language.Language
+module Highlight = Codemirror_ml_lezer_highlight.Highlight
+module Ruby_mode = Codemirror_ml_legacy_modes.Ruby
+module Stream = Codemirror_ml_streamparser.String_stream
+module Text = Input.Text
+
+let node name id tags =
+  let props =
+    match tags with
+    | [] -> []
+    | _ -> (
+        match Highlight.style_tags [ (name, tags) ] with
+        | Ok source -> [ Node_type.Source source ]
+        | Error _ -> invalid_arg ("Invalid template highlight node: " ^ name))
+  in
+  Node_type.define ~name ~props id
+
+let tag = node "Tag" 1 [ Highlight.Tags.tag_name ]
+let attribute = node "Attribute" 2 [ Highlight.Tags.attribute_name ]
+let keyword = node "Keyword" 3 [ Highlight.Tags.keyword ]
+let marker = node "Marker" 4 [ Highlight.Tags.operator ]
+let comment = node "Comment" 5 [ Highlight.Tags.comment ]
+let html_text = node "HtmlText" 6 []
+let line_type = node "Line" 7 []
+let comment_region = node "CommentRegion" 8 []
+let text_region = node "TextRegion" 9 []
+let html_region = node "HtmlRegion" 10 []
+let ruby_region = node "RubyRegion" 11 []
+
+let ruby_types =
+  let open Highlight.Tags in
+  [
+    ("atom", "RubyAtom", atom);
+    ("comment", "RubyComment", comment);
+    ("def", "RubyDefinition", definition variable_name);
+    ("keyword", "RubyKeyword", keyword);
+    ("number", "RubyNumber", number);
+    ("operator", "RubyOperator", operator);
+    ("property", "RubyProperty", property_name);
+    ("propertyName", "RubyInstanceVariable", property_name);
+    ("string", "RubyString", string);
+    ("string.special", "RubyRegexp", regexp);
+    ("tag", "RubyConstant", type_name);
+    ("variable", "RubyVariable", variable_name);
+    ("variableName.special", "RubyGlobal", special variable_name);
+  ]
+  |> List.mapi (fun i (style, name, tag) -> (style, node name (20 + i) [ tag ]))
+
+type mark = Tag | Attribute | Keyword | Marker | Comment
+type body = Comments | Text | Html | Ruby
+type action = Finish | Indented of body | Following_text of int | Ruby_line
+type ruby = { state : Ruby_mode.state; mutable closes : char list }
+type ruby_group = { ruby : ruby; closing : char }
+
+type line = {
+  text : Text.t;
+  limit : int;
+  width : int;
+  mutable cursor : int;
+  mutable nodes : (int * Tree.child) list;
+  mutable group : ruby_group option;
+}
+
+let code line at =
+  if at >= 0 && at < line.limit then Text.get line.text at else -1
+
+let at line index ch = code line index = Char.code ch
+let peek ?(offset = 0) line ch = at line (line.cursor + offset) ch
+let at_end line = line.cursor >= line.limit
+
+let starts line prefix =
+  let rec matches i =
+    i = String.length prefix
+    || (at line (line.cursor + i) prefix.[i] && matches (i + 1))
+  in
+  matches 0
+
+let skip line count = line.cursor <- min line.limit (line.cursor + count)
+
+let emit line type_ to_ =
+  let length = to_ - line.cursor in
+  if length > 0 then
+    line.nodes <-
+      (line.cursor, Tree.Node (Tree.make type_ [||] ~length)) :: line.nodes;
+  line.cursor <- to_
+
+let mark_type = function
+  | Tag -> tag
+  | Attribute -> attribute
+  | Keyword -> keyword
+  | Marker -> marker
+  | Comment -> comment
+
+let mark line style count =
+  emit line (mark_type style) (min line.limit (line.cursor + count))
+
+let rest line style = mark line style (line.limit - line.cursor)
+let is_space = function 32 | 9 -> true | _ -> false
+
+let rec next_nonspace line i =
+  if is_space (code line i) then next_nonspace line (i + 1) else i
+
+let spaces line = line.cursor <- next_nonspace line line.cursor
+
+let is_letter ch =
+  ch = 95 || (ch >= 65 && ch <= 90) || (ch >= 97 && ch <= 122) || ch >= 0x80
+
+let is_name ch = is_letter ch || (ch >= 48 && ch <= 57) || ch = 45
+
+let name_length ?(namespace = true) line ~offset =
+  let first = line.cursor + offset in
+  let rec finish i =
+    if
+      is_name (code line i)
+      || (namespace && at line i ':' && is_letter (code line (i + 1)))
+    then finish (i + 1)
+    else i - first
+  in
+  if is_letter (code line first) then finish (first + 1) else 0
+
+let name line ~offset ~length =
+  let from = line.cursor + offset in
+  Text.slice line.text ~from ~to_:(from + length) |> Text.to_wtf8
+
+let rec selectors line =
+  if peek line '.' || peek line '#' then
+    let size = name_length ~namespace:false line ~offset:1 in
+    if size > 0 then (
+      mark line Attribute (size + 1);
+      selectors line)
+
+let ruby_mode = Ruby_mode.ruby
+let tab_size = 4
+let fresh_ruby () = { state = ruby_mode.start_state 2; closes = [] }
+
+let closer = function
+  | 40 -> Some ')'
+  | 91 -> Some ']'
+  | 123 -> Some '}'
+  | _ -> None
+
+let ruby_tokens ruby stop line =
+  let stream = Stream.create ~tab_size ~indent_unit:2 line.text in
+  Stream.set_pos stream line.cursor;
+  let rec loop continued =
+    let from = line.cursor in
+    let unit = code line from in
+    if unit >= 0 then (
+      Stream.set_start stream from;
+      let style = ruby_mode.token stream ruby.state in
+      let to_ = min line.limit (max (from + 1) (Stream.pos stream)) in
+      (* Check a delimiter after lexical classification so a brace that ends
+         an interpolation inside a Ruby string stays with the string. *)
+      if style <> None || ruby.closes <> [] || not (stop unit) then (
+        if to_ > Stream.pos stream then Stream.set_pos stream to_;
+        (match style with
+        | None when to_ = from + 1 -> (
+            match (closer unit, ruby.closes) with
+            | Some close, _ -> ruby.closes <- close :: ruby.closes
+            | None, close :: tail when Char.code close = unit ->
+                ruby.closes <- tail
+            | _ -> ())
+        | _ -> ());
+        (match Option.bind style (fun key -> List.assoc_opt key ruby_types) with
+        | Some type_ -> emit line type_ to_
+        | None -> line.cursor <- to_);
+        let continued =
+          if (style = None && is_space unit) || style = Some "comment" then
+            continued
+          else
+            style = None
+            && to_ = from + 1
+            && (unit = Char.code ',' || unit = Char.code '\\')
+        in
+        loop continued)
+      else continued)
+    else continued
+  in
+  loop false
+
+let resume_group ~multiline group line =
+  ignore (ruby_tokens group.ruby (( = ) (Char.code group.closing)) line);
+  if peek line group.closing then mark line Marker 1
+  else if multiline then line.group <- Some group
+
+let ruby_group ?(multiline = false) line ~closing =
+  mark line Marker 1;
+  resume_group ~multiline { ruby = fresh_ruby (); closing } line
+
+let ruby_value line = ignore (ruby_tokens (fresh_ruby ()) is_space line)
+
+let attributes ~bare line =
+  let rec scan closing =
+    spaces line;
+    if line.cursor < line.limit then
+      let size = name_length line ~offset:0 in
+      let equal = next_nonspace line (line.cursor + size) in
+      match closing with
+      | Some close when peek line close -> mark line Marker 1
+      | _ when size > 0 && at line equal '=' ->
+          mark line Attribute size;
+          spaces line;
+          mark line Marker (if starts line "==" then 2 else 1);
+          spaces line;
+          let stop unit =
+            is_space unit
+            || unit = Char.code ','
+            || Option.exists (fun close -> Char.code close = unit) closing
+          in
+          ignore (ruby_tokens (fresh_ruby ()) stop line);
+          scan closing
+      | None when bare && peek line '*' ->
+          mark line Marker 1;
+          ruby_value line;
+          scan closing
+      | Some _ when size > 0 ->
+          mark line Attribute size;
+          scan closing
+      | Some _ ->
+          skip line 1;
+          scan closing
+      | None -> ()
+  in
+  spaces line;
+  let rec wrappers () =
+    match closer (code line line.cursor) with
+    | Some close ->
+        if close = '}' && not bare then
+          ruby_group ~multiline:true line ~closing:close
+        else (
+          mark line Marker 1;
+          scan (Some close));
+        spaces line;
+        wrappers ()
+    | None -> if bare then scan None
+  in
+  wrappers ()
+
+let html line =
+  let rec seek i =
+    match code line i with
+    | -1 -> emit line html_text line.width
+    | 92 when i + 1 < line.limit -> seek (i + 2)
+    | 35 when at line (i + 1) '{' ->
+        emit line html_text i;
+        mark line Marker 1;
+        ruby_group line ~closing:'}';
+        seek line.cursor
+    | _ -> seek (i + 1)
+  in
+  seek line.cursor
+
+type region = {
+  body : body;
+  min_indent : int;
+  from : int;
+  mutable to_ : int;
+  mutable children : (int * Tree.child) list;
+  ruby : ruby option;
+}
+
+let region_type = function
+  | Comments -> comment_region
+  | Text -> text_region
+  | Html -> html_region
+  | Ruby -> ruby_region
+
+let column line =
+  let rec columns i width =
+    if i = line.cursor then width
+    else
+      let step =
+        if at line i '\t' then tab_size - (width mod tab_size) else 1
+      in
+      columns (i + 1) (width + step)
+  in
+  columns 0 0
+
+let read_line input from limit =
+  let rec find from =
+    if from >= limit then limit
+    else
+      let chunk = Input.chunk input ~from in
+      let length = min (limit - from) (Text.length chunk) in
+      let rec scan i =
+        if i = length then find (from + length)
+        else if Text.get chunk i = 10 || Text.get chunk i = 13 then from + i
+        else scan (i + 1)
+      in
+      scan 0
+  in
+  let ending = find from in
+  let after =
+    if ending = limit then limit
+    else if ending + 1 < limit then
+      let pair = Input.read input ~from:ending ~to_:(ending + 2) in
+      if Text.get pair 0 = 13 && Text.get pair 1 = 10 then ending + 2
+      else ending + 1
+    else ending + 1
+  in
+  ( {
+      text = Input.read input ~from ~to_:ending;
+      limit = ending - from;
+      width = after - from;
+      cursor = 0;
+      nodes = [];
+      group = None;
+    },
+    after )
+
+let run_ruby line ruby = ruby_tokens ruby (fun _ -> false) line
+
+let parser root rule after_group =
+  Parser.create (fun input _fragments ranges ->
+      let first =
+        match ranges with
+        | range :: _ -> range
+        | [] -> Range.make ~from:0 ~to_:0
+      in
+      let origin = first.Range.from in
+      let ranges = ref ranges and cursor = ref origin in
+      let ceiling = ref (Input.length input) and finished = ref None in
+      let nodes = ref [] and region = ref None and pending = ref None in
+      let group = ref None in
+      let tree type_ children length =
+        Tree.make type_ (Array.of_list (List.rev children)) ~length
+      in
+      let close_region () =
+        Option.iter
+          (fun body ->
+            if body.to_ > body.from then
+              nodes :=
+                ( body.from - origin,
+                  Tree.Node
+                    (tree (region_type body.body) body.children
+                       (body.to_ - body.from)) )
+                :: !nodes)
+          !region;
+        region := None
+      in
+      let parse_line from after line =
+        spaces line;
+        let depth = column line in
+        let blank = line.cursor = line.limit in
+        (match !region with
+        | Some body when (not blank) && depth < body.min_indent ->
+            close_region ()
+        | _ -> ());
+        let line_node () = Tree.Node (tree line_type line.nodes line.width) in
+        match !region with
+        | Some body ->
+            (if blank then
+               Option.iter
+                 (fun ruby -> ruby_mode.blank_line ruby.state 2)
+                 body.ruby
+             else
+               match (body.body, body.ruby) with
+               | Comments, _ -> rest line Comment
+               | Html, _ ->
+                   line.cursor <- 0;
+                   html line
+               | Ruby, Some ruby ->
+                   line.cursor <- 0;
+                   ignore (run_ruby line ruby)
+               | _ -> ());
+            body.children <- (from - body.from, line_node ()) :: body.children;
+            body.to_ <- after
+        | None ->
+            let action =
+              match (!group, !pending) with
+              | Some active, _ ->
+                  line.cursor <- 0;
+                  resume_group ~multiline:true active line;
+                  if line.group = None then after_group line else Finish
+              | None, _ when blank -> Finish
+              | None, Some _ -> Ruby_line
+              | None, None -> rule line
+            in
+            group := line.group;
+            let open_region body min_indent =
+              let ruby = if body = Ruby then Some (fresh_ruby ()) else None in
+              region :=
+                Some
+                  {
+                    body;
+                    min_indent;
+                    from = after;
+                    to_ = after;
+                    children = [];
+                    ruby;
+                  }
+            in
+            (match action with
+            | Indented body -> open_region body (depth + 1)
+            | Following_text start -> open_region Html (max (depth + 1) start)
+            | Ruby_line ->
+                let ruby =
+                  match !pending with
+                  | Some ruby -> ruby
+                  | None -> fresh_ruby ()
+                in
+                let continued = run_ruby line ruby in
+                pending :=
+                  if continued || ruby.closes <> [] then Some ruby else None
+            | Finish -> ());
+            nodes := (from - origin, line_node ()) :: !nodes
+      in
+      let done_ () =
+        close_region ();
+        let result = tree root !nodes (!cursor - origin) in
+        finished := Some result;
+        Partial_parse.Done result
+      in
+      let rec advance () =
+        match (!finished, !ranges) with
+        | Some result, _ -> Partial_parse.Done result
+        | None, _ when !cursor >= !ceiling -> done_ ()
+        | None, [] -> done_ ()
+        | None, range :: tail when !cursor >= range.Range.to_ -> (
+            ranges := tail;
+            close_region ();
+            pending := None;
+            group := None;
+            match tail with
+            | next :: _ when next.Range.from < !ceiling ->
+                cursor := next.from;
+                advance ()
+            | _ -> done_ ())
+        | None, range :: _ ->
+            let from = !cursor in
+            let line, after = read_line input from range.Range.to_ in
+            parse_line from after line;
+            cursor := after;
+            Partial_parse.More
+      in
+      Partial_parse.create ~advance
+        ~parsed_pos:(fun () -> !cursor)
+        ~stop_at:(fun stop -> ceiling := stop))
+
+let language ?(after_group = fun _ -> Finish) ~name ~comment rule =
+  let comment_tokens : Language.Data.comment_tokens =
+    { line = Some (Text.of_utf8 comment); block = None }
+  in
+  let data =
+    Language.define_language_facet
+      ~base:
+        (Language.Data.set Language.Data.comment_tokens comment_tokens
+           Language.Data.empty)
+      ()
+  in
+  let root =
+    Node_type.define ~name ~top:true
+      ~props:
+        [ Node_type.Binding (Node_prop.bind Language.language_data_prop data) ]
+      0
+  in
+  Language.create ~name data (parser root rule after_group)
+
+let default_html = lazy (Codemirror_ml_lang_html.html ())
+
+let with_html template base =
+  let base =
+    match base with Some base -> base | None -> Lazy.force default_html
+  in
+  let parser = Language.parser (Language.Support.language base) in
+  let overlay node =
+    if Syntax_node.node_type node == html_text then Mix.Include else Mix.Skip
+  in
+  let wrap =
+    Mix.parse_mixed (fun node _ ->
+        if Node_type.is_top (Syntax_node.node_type node) then
+          Some
+            {
+              Mix.parser;
+              overlay = Some (Mix.Predicate overlay);
+              bracketed = false;
+            }
+        else None)
+  in
+  let mixed = Parser.with_wrapper (Language.parser template) wrap in
+  Language.Support.create
+    ~support:(Language.Support.support base)
+    (Language.create ~name:(Language.name template) (Language.data template)
+       mixed)

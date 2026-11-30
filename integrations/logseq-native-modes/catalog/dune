@@ -1,0 +1,39 @@
+(library
+ (name logseq_native_modes)
+ (public_name logseq-native-modes)
+ (modes native)
+ (private_modules Mode_data)
+ (libraries
+  codemirror-ml.language
+  codemirror-ml.regexp
+  codemirror-ml.lang-bash
+  codemirror-ml.lang-clojure
+  codemirror-ml.lang-cpp
+  codemirror-ml.lang-css
+  codemirror-ml.lang-django-tornado
+  codemirror-ml.lang-go
+  codemirror-ml.lang-handlebars
+  codemirror-ml.lang-html
+  codemirror-ml.lang-java
+  codemirror-ml.lang-javascript
+  codemirror-ml.lang-jinja
+  codemirror-ml.lang-json
+  codemirror-ml.lang-less
+  codemirror-ml.lang-lua
+  codemirror-ml.lang-markdown
+  codemirror-ml.lang-php
+  codemirror-ml.lang-python
+  codemirror-ml.lang-r
+  codemirror-ml.lang-rust
+  codemirror-ml.lang-sass
+  codemirror-ml.lang-sql
+  codemirror-ml.state
+  codemirror-ml.lang-twig
+  codemirror-ml.lang-vue
+  codemirror-ml.lang-wast
+  codemirror-ml.lang-xml
+  codemirror-ml.lang-yaml
+  logseq-native-modes.lang-haml-slim
+  logseq-native-modes.lang-htmlembedded
+  logseq-native-modes.legacy-modes
+  logseq-native-modes.stream-language))

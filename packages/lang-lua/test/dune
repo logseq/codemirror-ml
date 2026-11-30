@@ -1,0 +1,27 @@
+(test
+ (name lua_highlight)
+ (modes native)
+ (libraries
+  codemirror-ml.lang-lua
+  codemirror-ml.language
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_highlight))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (module_systems commonjs)
+ (libraries
+  codemirror-ml.lang-lua
+  codemirror-ml.language
+  codemirror-ml.language_clock_melange
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_highlight
+  codemirror-ml.weak_identity_map_melange))
+
+(rule
+ (alias melange-tests)
+ (deps
+  (alias melange-compile))
+ (action
+  (run node %{dep:output/packages/lang-lua/test/lua_highlight.js})))

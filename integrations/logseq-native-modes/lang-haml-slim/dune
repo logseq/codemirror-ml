@@ -1,0 +1,12 @@
+(library
+ (name codemirror_ml_lang_haml_slim)
+ (public_name logseq-native-modes.lang-haml-slim)
+ (modes native)
+ (libraries
+  codemirror-ml.lang-html
+  codemirror-ml.language
+  logseq-native-modes.legacy-modes
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_highlight
+  logseq-native-modes.streamparser)
+ (private_modules template haml slim))

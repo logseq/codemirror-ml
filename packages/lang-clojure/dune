@@ -1,0 +1,15 @@
+(library
+ (name codemirror_ml_lang_clojure)
+ (public_name codemirror-ml.lang-clojure)
+ (modes native byte melange)
+ (libraries
+  codemirror-ml.language
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_highlight
+  codemirror-ml.lezer_lr
+  codemirror-ml.state)
+ (private_modules parser_data))
+
+(install
+ (section doc)
+ (files LICENSE.nextjournal))

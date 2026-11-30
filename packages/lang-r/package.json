@@ -1,0 +1,10 @@
+{
+  "name": "codemirror-ml-lang-r-codegen",
+  "private": true,
+  "devDependencies": {
+    "@lezer/common": "1.5.7",
+    "@lezer/generator": "1.8.1",
+    "@lezer/lr": "1.4.13",
+    "acorn": "8.19.0"
+  }
+}

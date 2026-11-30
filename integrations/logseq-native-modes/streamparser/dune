@@ -1,0 +1,5 @@
+(library
+ (name codemirror_ml_streamparser)
+ (public_name logseq-native-modes.streamparser)
+ (modes native)
+ (libraries codemirror-ml.unicode codemirror-ml.typed_key))

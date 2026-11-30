@@ -1,0 +1,58 @@
+// The Text overlay and external region tokenizers follow @codemirror/lang-jinja
+// 6.0.1 (e317d9b9da2ab0e04ad8f181348870ca44c18e1c). See LICENSE.
+
+@skip {} {
+  @top DjangoTemplate { (Text | DjangoDirective | DjangoInterpolation | InlineComment | BlockComment)* }
+  @top TornadoTemplate { (Text | TornadoDirective | TornadoInterpolation | InlineComment)* }
+
+  InlineComment { inlineStart inlineText* inlineEnd }
+  BlockComment { BlockCommentOpening blockText* blockEnd }
+}
+
+@skip { space }
+
+DjangoDirective { DirectiveStart djangoPart* "%}" }
+DjangoInterpolation { InterpolationStart djangoValue* "}}" }
+BlockCommentOpening { blockStart String? "%}" }
+
+djangoPart { djangoValue | Keyword | WordOperator }
+djangoValue { Identifier | String | Number | Property | Filter | Operator | ":" | "," }
+
+Property { "." (Identifier | Keyword | WordOperator | Number) }
+Filter { "|" (Identifier | Keyword | WordOperator) }
+
+TornadoDirective { DirectiveStart tornadoPart* "%}" }
+TornadoInterpolation { InterpolationStart tornadoPart* "}}" }
+
+tornadoPart {
+  Identifier | Keyword | WordOperator | String | Number | Operator |
+  Property | "|" | ":" | "," | "(" | ")" | "[" | "]" | BraceExpression
+}
+
+BraceExpression { "{" tornadoPart* "}" }
+
+@external tokens base from "./tokens.js" {
+  Text, DirectiveStart, InterpolationStart, inlineStart, blockStart
+}
+
+@external tokens inlineComment from "./tokens.js" { inlineText, inlineEnd }
+@external tokens blockComment from "./tokens.js" { blockText, blockEnd }
+
+@external specialize {Identifier} classify from "./tokens.js" { Keyword, WordOperator }
+
+@tokens {
+  space { @whitespace+ }
+  letter { @asciiLetter | "_" | $[\u{a1}-\u{10ffff}] }
+  word { letter (letter | @digit)* }
+  Identifier { word }
+  Number { @digit+ ("." @digit+)? (("e" | "E") ("+" | "-")? @digit+)? }
+  String {
+    '"' (!["\\\r\n] | "\\" ![\r\n])* '"'?
+    | "'" (!['\\\r\n] | "\\" ![\r\n])* "'"?
+  }
+  Operator { "==" | "!=" | "<=" | ">=" | "**" | "//" | $[+\-*/%<>=!~&^] }
+  @precedence { "%}", Operator }
+  @precedence { space, Identifier }
+
+  "%}" "}}" "." "|" ":" "," "(" ")" "[" "]" "{" "}"
+}

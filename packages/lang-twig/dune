@@ -1,0 +1,10 @@
+(library
+ (name codemirror_ml_lang_twig)
+ (public_name codemirror-ml.lang-twig)
+ (modes native byte melange)
+ (libraries
+  codemirror-ml.language
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_highlight
+  codemirror-ml.lezer_lr)
+ (private_modules parser_data))
