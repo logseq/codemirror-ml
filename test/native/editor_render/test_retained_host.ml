@@ -309,15 +309,15 @@ let textarea_projections () =
     "projection tolerates unpaired surrogates and interior endpoints";
   let state () = View.Editor_view.state (Leaf.editor t) in
   let range () = State.Editor_selection.main (State.Editor_state.selection (state ())) in
-  check (Leaf.propose t ~previous_text:first.text ~anchor:1 ~head:1 () = Ok Input.pass)
+  check (Leaf.propose t ~revision:first.revision ~previous_text:first.text ~anchor:1 ~head:1 () = Ok Input.pass)
     "a redundant native observation preserves the UTF-16 selection";
   check (State.Selection_range.head (range ()) = 2) "interior head retained";
   check
-    (Leaf.propose t ~previous_text:first.text ~anchor:2 ~head:2 () = Error Invalid_range)
+    (Leaf.propose t ~revision:first.revision ~previous_text:first.text ~anchor:2 ~head:2 () = Error Invalid_range)
     "continuation byte rejected";
   check
     (Result.is_ok
-      (Leaf.propose t ~previous_text:first.text ~edit:{ from = 1; to_ = 5; insert = "é\r\n🧪" }
+      (Leaf.propose t ~revision:first.revision ~previous_text:first.text ~edit:{ from = 1; to_ = 5; insert = "é\r\n🧪" }
          ~anchor:9 ~head:3 ()))
     "native replacement accepted";
   let after = Leaf.snapshot t in
@@ -331,8 +331,17 @@ let textarea_projections () =
   check (State.Selection_range.anchor (range ()) = 5 && State.Selection_range.head (range ()) = 2)
     "editor selection uses UTF-16 offsets";
   check
-    (Leaf.propose t ~previous_text:first.text ~anchor:1 ~head:1 () = Error Stale_text)
+    (Leaf.propose t ~revision:after.revision ~previous_text:first.text ~anchor:1 ~head:1 () = Error Stale_text)
     "stale text does not apply a selection";
+  let changes = State.Change_set.Edit
+    { from = 5; to_ = Some 6; insert = Some (State.Change_set.String (utf16 "�")) } in
+  check (View.Editor_view.dispatch_specs (Leaf.editor t)
+    [State.Transaction.spec ~changes ()] = Ok ()) "replace the unpaired unit with U+FFFD";
+  check ((Leaf.snapshot t).text = after.text) "distinct documents share a UTF-8 projection";
+  check
+    (Leaf.propose t ~revision:after.revision ~previous_text:after.text ~anchor:0 ~head:0 ()
+      = Error Stale_text)
+    "a stale revision is rejected even when the projection is identical";
   check (Leaf.destroy t = Ok ()) "destroy the mounted editor";
   check (View.Editor_view.destroyed (Leaf.editor t)) "editor destroyed";
   let t =
@@ -341,7 +350,7 @@ let textarea_projections () =
   in
   check
     (Result.is_ok
-      (Leaf.propose t ~previous_text:"" ~edit:{ from = 0; to_ = 0; insert = "a\nb" }
+      (Leaf.propose t ~revision:(Leaf.snapshot t).revision ~previous_text:"" ~edit:{ from = 0; to_ = 0; insert = "a\nb" }
          ~anchor:1 ~head:3 ()))
     "native LF is accepted with CRLF configured";
   let after = Leaf.snapshot t in
@@ -380,9 +389,9 @@ let textarea_edit_sources () =
   in
   let t = Leaf.create ~bounds:(bounds 0. 0. 80. 80.) ~clock ~extensions () in
   let insert ~source text =
-    let { Leaf.text = previous_text; head = from; _ } = Leaf.snapshot t in
+    let { Leaf.text = previous_text; head = from; revision; _ } = Leaf.snapshot t in
     let head = from + String.length text in
-    check (Result.is_ok (Leaf.propose t ~previous_text ~source
+    check (Result.is_ok (Leaf.propose t ~revision ~previous_text ~source
       ~edit:{ from; to_ = from; insert = text } ~anchor:head ~head ())) "native insert"
   in
   insert ~source:`Typing "(";

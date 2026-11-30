@@ -133,15 +133,19 @@ module Textarea = Codemirror_ml_native.Textarea_host
 module Ui = Lui_window.Ui
 
 let register ui store ~node editor ~window_focused ~keyboard =
+  let revision = ref None in
   Ui.register_textarea ui store ~node
     { snapshot = (fun () ->
-        let { Textarea.text; anchor; head } = Textarea.snapshot editor in
+        let { Textarea.text; anchor; head; revision = current } = Textarea.snapshot editor in
+        revision := Some current;
         { Ui.text; selection = { anchor; head } });
-      propose = (fun { Ui.previous_text; edit; selection = { anchor; head } } ->
+      propose = (fun { Ui.previous_text; edit; selection = { anchor; head }; source } ->
         let edit = Option.map
           (fun { Lui_event_payloads.from_; to_; insert } ->
             { Textarea.from = from_; to_; insert }) edit in
-        ignore (Textarea.propose editor ~previous_text ?edit ~anchor ~head ()));
+        Option.iter (fun revision ->
+          ignore (Textarea.propose editor ~revision ~previous_text ?edit ~source ~anchor ~head ()))
+          !revision);
       focus_changed = (fun content_focused ->
         Textarea.set_focus editor ~content_focused
           ~window_focused:(window_focused ()));

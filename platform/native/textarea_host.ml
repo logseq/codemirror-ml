@@ -2,7 +2,7 @@ module State = Codemirror_ml_state
 module Utf16 = Codemirror_unicode.Utf16
 module View = Codemirror_ml_view.Editor_view
 
-type snapshot = { text : string; anchor : int; head : int }
+type snapshot = { text : string; anchor : int; head : int; revision : Input.revision }
 type edit = { from : int; to_ : int; insert : string }
 
 type proposal_error =
@@ -65,8 +65,13 @@ let snapshot t =
   let state = View.state (editor t) in
   let { text; byte_offsets } = projection t (State.Editor_state.doc state) in
   let selection = main state in
+  let revision =
+    match Retained_host.surrounding_text t.retained with
+    | Some surrounding -> surrounding.revision
+    | None -> 0
+  in
   { text; anchor = byte_offsets.(State.Selection_range.anchor selection);
-    head = byte_offsets.(State.Selection_range.head selection) }
+    head = byte_offsets.(State.Selection_range.head selection); revision }
 
 let utf16_offset { byte_offsets; text } byte =
   if byte < 0 || byte > String.length text then Error Invalid_range
@@ -108,7 +113,7 @@ let inserted_offset source inserted offset =
     in
     scan 1 0
 
-let propose t ~previous_text ?edit ?(source = `Typing) ~anchor ~head () =
+let propose t ~revision ~previous_text ?edit ?(source = `Typing) ~anchor ~head () =
   let view = editor t in
   if View.destroyed view then Error Destroyed
   else
@@ -118,7 +123,8 @@ let propose t ~previous_text ?edit ?(source = `Typing) ~anchor ~head () =
     else
       match Retained_host.surrounding_text t.retained with
       | None -> Error Stale_text
-      | Some { revision; _ } ->
+      | Some current when current.revision <> revision -> Error Stale_text
+      | Some _ ->
           let offset = utf16_offset projected in
           let emit event = Ok (Retained_host.emit t.retained event) in
           match edit with

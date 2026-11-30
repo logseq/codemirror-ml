@@ -4,7 +4,7 @@
 
 type t
 
-type snapshot = { text : string; anchor : int; head : int }
+type snapshot = { text : string; anchor : int; head : int; revision : Input.revision }
 (** An immutable UTF-8 projection of the editor's document and directed
     main selection. Offsets index bytes. An unpaired UTF-16 surrogate
     paints as U+FFFD, and an endpoint inside a pair projects to the start
@@ -38,6 +38,7 @@ val snapshot : t -> snapshot
 
 val propose :
   t ->
+  revision:Input.revision ->
   previous_text:string ->
   ?edit:edit ->
   ?source:Input.text_edit_source ->
@@ -45,7 +46,8 @@ val propose :
   head:int ->
   unit ->
   (Input.disposition, proposal_error) result
-(** Submit a synchronous native edit or selection proposal. The endpoints
+(** Submit a synchronous native edit or selection proposal against the
+    revision of the last snapshot presented to the leaf. The endpoints
     are byte offsets in the native text after the proposed edit. CR, LF and
     CRLF become logical line breaks. Offsets must be scalar boundaries.
     An endpoint inside a normalized line separator maps to the preceding line.
