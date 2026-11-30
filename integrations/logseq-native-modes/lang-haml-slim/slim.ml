@@ -36,6 +36,7 @@ let rec element line =
   content line
 
 and content line =
+  spaces line;
   if peek line '=' then ruby_switch line
   else if peek line ':' then (
     mark line Marker 1;
@@ -69,4 +70,4 @@ let parse line =
         Indented body
     | None -> element line
 
-let language = language ~name:"slim" ~comment:"/" parse
+let language = language ~after_group:content ~name:"slim" ~comment:"/" parse
