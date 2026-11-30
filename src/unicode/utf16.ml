@@ -283,7 +283,8 @@ let of_utf8_lines input =
   in
   let ascii_backing = Ascii input in
   let decode_line start stop nonascii =
-    if nonascii then decode_mixed_line start stop
+    if stop = start then Ok empty
+    else if nonascii then decode_mixed_line start stop
     else Ok (view_ascii_backing ascii_backing ~start ~length:(stop - start))
   in
   let rec lines start acc =

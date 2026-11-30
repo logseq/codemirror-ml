@@ -14,9 +14,16 @@ type t = {
 let make backing ~start ~length =
   { backing; start; length; indicator_run = Atomic.make None }
 
+let ascii_indicator_run = Atomic.make None
+
+let make_ascii backing ~start ~length =
+  (* ASCII storage cannot contain regional indicators, so the grapheme cache
+     is never populated and can be shared across all zero-copy line views. *)
+  { backing; start; length; indicator_run = ascii_indicator_run }
+
 let view packed ~start ~length = make (Utf16 packed) ~start ~length
-let view_ascii packed ~start ~length = make (Ascii packed) ~start ~length
-let view_ascii_backing backing ~start ~length = make backing ~start ~length
+let view_ascii packed ~start ~length = make_ascii (Ascii packed) ~start ~length
+let view_ascii_backing backing ~start ~length = make_ascii backing ~start ~length
 
 let unit_at text index =
   match text.backing with
