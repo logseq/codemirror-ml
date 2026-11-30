@@ -349,6 +349,9 @@ let entries provider =
     provider "Smalltalk" ["smalltalk"]
       ["text/x-stsrc"] ["st"] None
       (fun () -> stream Smalltalk.smalltalk);
+    provider "Smarty" ["smarty"]
+      ["text/x-smarty"] ["tpl"] None
+      (fun () -> stream Smarty.smarty);
     provider "Solr" ["solr"]
       ["text/x-solr"] [] None
       (fun () -> stream Solr.solr);

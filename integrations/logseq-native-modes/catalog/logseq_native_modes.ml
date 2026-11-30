@@ -23,11 +23,6 @@ let find lang =
   let lang = String.trim lang in
   let name = String.lowercase_ascii lang in
   let basename = Filename.basename lang in
-  let extension =
-    match String.rindex_opt basename '.' with
-    | Some pos -> String.sub basename (pos + 1) (String.length basename - pos - 1)
-    | None -> basename
-  in
   let eq value = name = String.lowercase_ascii value in
   let entry =
     match List.find_opt
@@ -40,9 +35,12 @@ let find lang =
             entry.filename) entries with
         | Some _ as found -> found
         | None ->
-            let extension = String.lowercase_ascii extension in
+            let basename = String.lowercase_ascii basename in
             List.find_opt (fun entry ->
-              List.exists (fun value -> extension = String.lowercase_ascii value)
+              List.exists (fun extension ->
+                let extension = String.lowercase_ascii extension in
+                basename = extension
+                || String.ends_with ~suffix:("." ^ extension) basename)
                 entry.extensions) entries
   in
   Option.map (fun entry -> Lazy.force entry.language) entry

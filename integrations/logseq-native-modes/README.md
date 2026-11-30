@@ -27,8 +27,9 @@ The catalog also supplies Elixir for `.ex`, `.exs` and `mix.lock`.
 
 The mapping is a provider inventory. Embedded-language handling, dialect
 features and token-level parity can differ between the old and native parsers.
-HAML, reStructuredText, Slim, Smarty and Soy are currently missing. See
+HAML, reStructuredText, Slim and Soy are currently missing. See
 individual Lezer provider READMEs for dialect gaps.
+The Smarty entry uses CodeMirror 5's default Smarty 2 mode.
 EJS, ERB, ASP.NET and JSP use the default CodeMirror 5 scriptlet delimiters.
 The Elixir tokenizer covers source highlighting, including interpolation and
 sigils. It does not parse the contents of regular expressions or embedded
