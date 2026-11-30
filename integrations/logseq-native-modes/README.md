@@ -1,0 +1,30 @@
+# Native syntax modes for Logseq
+
+This standalone Dune and opam project supplies native highlighting for Logseq
+code blocks. It depends on the CodeMirror ML editor and language API. To build
+this package after installing CodeMirror ML from the same revision, run
+`dune build --root . @all` and `dune runtest --root .` from this directory.
+
+`Logseq_native_modes.find` resolves the stored language and returns a
+`Language.t` for the editor's language compartment. The returned language
+supplies UTF-16 syntax tree positions. `Logseq_native_modes.names` lists the
+supported picker choices. Unknown modes have no provider and remain plain text.
+
+Lezer grammars cover the modern languages. Typed OCaml stream modes cover
+additional languages from CodeMirror Legacy Modes 6.5.5 at
+`cee55a6909d5497a48960d19ed7d53ce8e5d59a7`, as ported in CodeMirror ML at
+`9d12b0626e5112d89bb922c36755d25b158a69c3`. The application uses the native
+CodeMirror regexp implementation for those providers. CodeMirror ML's
+modern package, built-in language catalog, and parity targets are independent
+of this package.
+
+The catalog is derived from CodeMirror 5.65.18 mode metadata and the imports
+in Logseq master at `08b9489ecf78522bba51ba7050f6c3070d33b4a1`. Regenerate it
+by passing that version of the npm package and Logseq's
+`src/main/frontend/extensions/code.cljs` to `node catalog/generate.mjs`.
+The generator reports which imported modules lack a mapped provider.
+
+The mapping is a provider inventory. Embedded-language handling, dialect
+features and token-level parity can differ between the old and native parsers.
+Django, EJS, ERB, ASP.NET, JSP, HAML, Literate Haskell, reStructuredText, Slim,
+Smarty, Soy and Tornado are currently missing.
