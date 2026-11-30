@@ -221,7 +221,13 @@ type language_state = { context : Parse_context.t; tree : Tree.t }
 
 let read_tree context = { context; tree = Parse_context.tree context }
 let set_state = State.State_effect.define ()
-let apply_budget_ms = 20.
+let default_apply_budget_ms = 20.
+
+let parse_apply_budget =
+  State.Facet.define
+    ~combine:(function [] -> default_apply_budget_ms | first :: _ -> first)
+    ()
+
 let initial_viewport = 3_000
 
 let parse_clock =
@@ -239,7 +245,8 @@ let init active state =
     Parse_context.create ~clock_ms language.parser state
       ~viewport:(Range.make ~from:0 ~to_:upto)
   in
-  if not (Parse_context.work_for ~upto context ~timeout_ms:apply_budget_ms) then
+  if not (Parse_context.work_for ~upto context
+    ~timeout_ms:(State.Editor_state.facet state parse_apply_budget)) then
     Parse_context.take_tree context;
   read_tree context
 
@@ -269,7 +276,12 @@ let apply value tr =
                 (Parse_context.tree_length context))
              (Parse_context.viewport next).to_)
     in
-    if not (Parse_context.work_for ?upto next ~timeout_ms:apply_budget_ms) then
+    let budget =
+      State.Editor_state.facet (State.Transaction.start_state tr)
+        parse_apply_budget
+    in
+    if budget <= 0. then Parse_context.take_tree next
+    else if not (Parse_context.work_for ?upto next ~timeout_ms:budget) then
       Parse_context.take_tree next;
     read_tree next
 
@@ -282,6 +294,8 @@ let language, language_state =
         (State.Editor_state.facet next active)
       && State.Editor_state.facet start parse_clock
          == State.Editor_state.facet next parse_clock
+      && State.Editor_state.facet start parse_apply_budget
+         = State.Editor_state.facet next parse_apply_budget
     in
     let update value tr =
       match

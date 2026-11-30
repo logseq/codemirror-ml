@@ -3,14 +3,28 @@
 
 type indicator_run = { first : int; last : int }
 
+type backing =
+  | Utf16 of string
+  | Ascii of string
+
 type t = {
-  packed : string;
+  backing : backing;
   start : int;
   length : int;
   indicator_run : indicator_run option Atomic.t;
 }
 
 val view : string -> start:int -> length:int -> t
+(** [start] is a code-unit offset in little-endian packed UTF-16 storage. *)
+
+val view_ascii : string -> start:int -> length:int -> t
+(** [start] is a byte/code-unit offset in ASCII storage. Every byte in the
+    view must be below [0x80]; construction sites are responsible for this
+    invariant. *)
+
+val view_ascii_backing : backing -> start:int -> length:int -> t
+(** Shares an already-created ASCII backing variant between views. *)
+
 val unit_at : t -> int -> int
 
 val point_at : t -> int -> int

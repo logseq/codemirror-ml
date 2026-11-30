@@ -1,20 +1,37 @@
 type indicator_run = { first : int; last : int }
 
+type backing =
+  | Utf16 of string
+  | Ascii of string
+
 type t = {
-  packed : string;
+  backing : backing;
   start : int;
   length : int;
   indicator_run : indicator_run option Atomic.t;
 }
 
-let view packed ~start ~length =
-  { packed; start; length; indicator_run = Atomic.make None }
+let make backing ~start ~length =
+  { backing; start; length; indicator_run = Atomic.make None }
+
+let ascii_indicator_run = Atomic.make None
+
+let make_ascii backing ~start ~length =
+  (* ASCII storage cannot contain regional indicators, so the grapheme cache
+     is never populated and can be shared across all zero-copy line views. *)
+  { backing; start; length; indicator_run = ascii_indicator_run }
+
+let view packed ~start ~length = make (Utf16 packed) ~start ~length
+let view_ascii packed ~start ~length = make_ascii (Ascii packed) ~start ~length
+let view_ascii_backing backing ~start ~length = make_ascii backing ~start ~length
 
 let unit_at text index =
-  (* Melange's String.get_uint16_le copies the source to bytes before reading. *)
-  let offset = text.start + (index * 2) in
-  String.get_uint8 text.packed offset
-  lor (String.get_uint8 text.packed (offset + 1) lsl 8)
+  match text.backing with
+  | Utf16 packed ->
+      let offset = (text.start + index) * 2 in
+      String.get_uint8 packed offset
+      lor (String.get_uint8 packed (offset + 1) lsl 8)
+  | Ascii packed -> String.get_uint8 packed (text.start + index)
 
 let is_high code = code >= 0xd800 && code < 0xdc00
 let is_low code = code >= 0xdc00 && code < 0xe000
