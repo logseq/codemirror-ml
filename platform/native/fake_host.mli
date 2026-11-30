@@ -22,14 +22,15 @@ val run_frame : 'custom t -> unit
 
 val emit :
   'custom t ->
+  ?time_ms:float ->
   ?route:Input.route ->
   ?target:'custom node ->
   ?related_target:'custom node ->
   ?default_prevented:bool ->
   Input.event ->
   Input.disposition
-(** Deliver a host event at the current clock time. Updates focus and selection
-    observations before notifying the listener. Pointer capture retargets
+(** Deliver a host event at the supplied time or current clock time. Updates
+    focus and selection observations before notifying the listener. Pointer capture retargets
     move/up/cancel events and is implicitly lost on up or cancel. *)
 
 val set_geometry :

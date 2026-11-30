@@ -294,6 +294,122 @@ let fold_placeholder () =
     "pointer activation unfolds the retained replacement";
   destroy t
 
+let textarea_projections () =
+  let module Leaf = Native.Textarea_host in
+  let clock = (Native.Fake_host.host (Native.Fake_host.create ())).clock in
+  let initial = State.Utf16.of_code_units [| 97; 0xd83d; 0xde00; 0xd800; 98 |] in
+  let t =
+    Leaf.create ~bounds:(bounds 0. 0. 80. 80.) ~clock
+      ~doc:(State.Text.of_string initial)
+      ~selection:(State.Editor_selection.single 2) ()
+  in
+  Leaf.set_focus t ~content_focused:true ~window_focused:true;
+  let first = Leaf.snapshot t in
+  check (first.text = "a😀�b" && first.anchor = 1 && first.head = 1)
+    "projection tolerates unpaired surrogates and interior endpoints";
+  let state () = View.Editor_view.state (Leaf.editor t) in
+  let range () = State.Editor_selection.main (State.Editor_state.selection (state ())) in
+  check (Leaf.propose t ~revision:first.revision ~previous_text:first.text ~anchor:1 ~head:1 () = Ok Input.pass)
+    "a redundant native observation preserves the UTF-16 selection";
+  check (State.Selection_range.head (range ()) = 2) "interior head retained";
+  check
+    (Leaf.propose t ~revision:first.revision ~previous_text:first.text ~anchor:2 ~head:2 () = Error Invalid_range)
+    "continuation byte rejected";
+  check
+    (Result.is_ok
+      (Leaf.propose t ~revision:first.revision ~previous_text:first.text ~edit:{ from = 1; to_ = 5; insert = "é\r\n🧪" }
+         ~anchor:9 ~head:3 ()))
+    "native replacement accepted";
+  let after = Leaf.snapshot t in
+  check (after.text = "aé\n🧪�b" && after.anchor = 8 && after.head = 3)
+    "post-edit selection projects in the correct direction after CRLF normalization";
+  let expected =
+    State.Utf16.of_code_units [| 97; 0xe9; 10; 0xd83e; 0xddea; 0xd800; 98 |]
+  in
+  check (State.Utf16.equal expected (State.Text.to_string (State.Editor_state.doc (state ()))))
+    "native splice retains untouched UTF-16 units";
+  check (State.Selection_range.anchor (range ()) = 5 && State.Selection_range.head (range ()) = 2)
+    "editor selection uses UTF-16 offsets";
+  check
+    (Leaf.propose t ~revision:after.revision ~previous_text:first.text ~anchor:1 ~head:1 () = Error Stale_text)
+    "stale text does not apply a selection";
+  let changes = State.Change_set.Edit
+    { from = 5; to_ = Some 6; insert = Some (State.Change_set.String (utf16 "�")) } in
+  check (View.Editor_view.dispatch_specs (Leaf.editor t)
+    [State.Transaction.spec ~changes ()] = Ok ()) "replace the unpaired unit with U+FFFD";
+  check ((Leaf.snapshot t).text = after.text) "distinct documents share a UTF-8 projection";
+  check
+    (Leaf.propose t ~revision:after.revision ~previous_text:after.text ~anchor:0 ~head:0 ()
+      = Error Stale_text)
+    "a stale revision is rejected even when the projection is identical";
+  check (Leaf.destroy t = Ok ()) "destroy the mounted editor";
+  check (View.Editor_view.destroyed (Leaf.editor t)) "editor destroyed";
+  let check_separator (separator, insert) =
+    let t =
+      Leaf.create ~bounds:(bounds 0. 0. 80. 80.) ~clock
+        ~extensions:(State.Facet.of_ State.Editor_state.line_separator (utf16 separator)) ()
+    in
+    let head = String.length insert in
+    check
+      (Result.is_ok
+        (Leaf.propose t ~revision:(Leaf.snapshot t).revision ~previous_text:""
+           ~edit:{ from = 0; to_ = 0; insert } ~anchor:1 ~head ()))
+      "native LF is accepted with an explicit export separator";
+    let after = Leaf.snapshot t in
+    check (after.text = insert && after.anchor = 1 && after.head = head)
+      "projection and directed selection are preserved";
+    let state = View.Editor_view.state (Leaf.editor t) in
+    check (State.Text.lines (State.Editor_state.doc state) = 2)
+      "native LF is logical and a custom export token stays literal";
+    check (Leaf.destroy t = Ok ()) "destroy the editor with a configured separator"
+  in
+  List.iter check_separator [ "\r\n", "a\nb"; "<->", "a<->\nb" ]
+
+let textarea_edit_sources () =
+  let module Leaf = Native.Textarea_host in
+  let module Editor = View.Editor_view in
+  let clock = (Native.Fake_host.host (Native.Fake_host.create ())).clock in
+  let append view text =
+    let doc = State.Editor_state.doc (Editor.state view) in
+    let from = State.Text.length doc in
+    Editor.dispatch_specs view
+      [State.Transaction.spec
+         ~changes:(State.Change_set.Edit
+           { from; to_ = None; insert = Some (State.Change_set.String (utf16 text)) })
+         ()] = Ok ()
+  in
+  let user_event = ref None in
+  let extensions =
+    State.Extension.group
+      [ Editor.event_handlers [("beforeinput", fun view event ->
+          match View.View_event.get View.View_event.before_input event with
+          | Some text when State.Utf16.equal text (utf16 "(") -> append view "()"
+          | _ -> false)];
+        State.Facet.of_ Editor.input_handler (fun view _ ~default:_ -> append view "!");
+        State.Facet.of_ Editor.update_listener (fun update ->
+          user_event := List.find_map
+            (fun tr -> State.Transaction.annotation tr State.Transaction.user_event)
+            (View.View_update.transactions update)) ]
+  in
+  let t = Leaf.create ~bounds:(bounds 0. 0. 80. 80.) ~clock ~extensions () in
+  let insert ~source text =
+    let { Leaf.text = previous_text; head = from; revision; _ } = Leaf.snapshot t in
+    let head = from + String.length text in
+    check (Result.is_ok (Leaf.propose t ~revision ~previous_text ~source
+      ~edit:{ from; to_ = from; insert = text } ~anchor:head ~head ())) "native insert"
+  in
+  insert ~source:`Typing "(";
+  check ((Leaf.snapshot t).text = "()") "beforeinput can replace a typed edit";
+  insert ~source:`Typing "x";
+  check ((Leaf.snapshot t).text = "()!") "input handlers can replace a typed edit";
+  insert ~source:`Paste "p";
+  check (!user_event = Some "input.paste" && (Leaf.snapshot t).text = "p()!")
+    "paste bypasses typing hooks and carries the history event annotation";
+  insert ~source:`Composition "か";
+  check (!user_event = Some "input.type.compose.start")
+    "a committed native composition is one change subject to ordinary history grouping";
+  check (Leaf.destroy t = Ok ()) "destroy editor with input handlers"
+
 let main () =
   layout_and_retention ();
   scrolling ();
@@ -302,6 +418,8 @@ let main () =
   auxiliary_surfaces ();
   input_and_ime ();
   overlay_focus ();
-  fold_placeholder ()
+  fold_placeholder ();
+  textarea_projections ();
+  textarea_edit_sources ()
 
 let () = main ()

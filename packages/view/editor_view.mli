@@ -249,6 +249,11 @@ val route_input_key :
 val observe_selection_origin : t -> Domchange.selection_origin -> unit
 val observe_input_selection : t -> State.Selection_range.t -> input_result
 
+val run_input_handlers :
+  t -> Domchange.edit -> default:(unit -> State.Transaction.t) -> bool
+(** Offer an input change to the view's registered handlers. A handler that
+    claims the change takes responsibility for dispatching any transaction. *)
+
 val apply_input_edit :
   t ->
   new_main:State.Selection_range.t option ->

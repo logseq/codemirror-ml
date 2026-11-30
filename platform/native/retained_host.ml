@@ -270,7 +270,8 @@ let create ~bounds ?(scale = { G.x = 1.; y = 1. })
     ?(direction = G.Left_to_right) ?wrapping
     ?(shaper = Layout_shaper.monospace ~advance:7. ~line_height:14.)
     ?(widget_size = fun _ -> { G.x = 0.; y = shaper.metrics.line_height })
-    ?clipboard ?widgets ?state ?doc ?selection ?extensions ?scroll_to () =
+    ?clock ?request_focus ?keyboard_platform ?clipboard ?widgets ?state ?doc
+    ?selection ?extensions ?scroll_to () =
   validate_bounds ~scale ~insets bounds;
   let fake = Fake_host.create ?clipboard () in
   let base = Fake_host.host fake in
@@ -286,9 +287,23 @@ let create ~bounds ?(scale = { G.x = 1.; y = 1. })
       offset = { x = 0.; y = 0. }; alive = true; tiles = []; gap_heights = [];
       tab_size = 4 }
   in
-  let host = { base with geometry = geometry layout; surface = surface layout } in
+  let input =
+    match request_focus with
+    | None -> base.input
+    | Some request_focus ->
+        { base.input with
+          request_focus =
+            (fun node ~prevent_scroll ->
+              if base.surface.same node (base.surface.root Surface.Content)
+              then request_focus ~prevent_scroll
+              else base.input.request_focus node ~prevent_scroll) }
+  in
+  let host =
+    { Host.clock = Option.value clock ~default:base.clock; input;
+      geometry = geometry layout; surface = surface layout }
+  in
   let binding, bind_input =
-    Editor_host.bind_retained ?widgets ~native_text_input:true
+    Editor_host.bind_retained ?widgets ?keyboard_platform ~native_text_input:true
       ~after_render:(after_render layout) host
   in
   let destroy () =
@@ -326,7 +341,9 @@ let children t = Fake_host.children t.layout.fake
 let node_id t = Fake_host.node_id t.layout.fake
 let selection_rects t = range_rects t.layout
 let surrounding_text t = Fake_host.surrounding_text t.layout.fake
-let emit t = Fake_host.emit t.layout.fake
+let emit t ?route ?target ?related_target ?default_prevented event =
+  Fake_host.emit t.layout.fake ~time_ms:(t.host.clock.now_ms ()) ?route ?target
+    ?related_target ?default_prevented event
 let run_frame t = Fake_host.run_frame t.layout.fake
 let advance_to t = Fake_host.advance_to t.layout.fake
 

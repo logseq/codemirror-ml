@@ -88,7 +88,7 @@ let pointer_target t release target (pointer : Input.pointer) =
   if release then Hashtbl.remove t.capture pointer.pointer_id;
   match captured with Some _ -> captured | None -> target
 
-let emit t ?(route = Input.Direct) ?target ?related_target ?(default_prevented = false) event =
+let emit t ?time_ms ?(route = Input.Direct) ?target ?related_target ?(default_prevented = false) event =
   Option.iter (check_live t) target;
   Option.iter (check_live t) related_target;
   let target =
@@ -103,7 +103,7 @@ let emit t ?(route = Input.Direct) ?target ?related_target ?(default_prevented =
     | _ -> target
   in
   dispatch t { Input.event; route; target; related_target; default_prevented;
-               time_ms = t.clock.now_ms () }
+               time_ms = Option.value time_ms ~default:(t.clock.now_ms ()) }
 
 let request_focus t node ~prevent_scroll =
   check_live t node;
