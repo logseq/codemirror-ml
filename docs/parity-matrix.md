@@ -1110,6 +1110,13 @@ Unified deletion syntax highlighting uses the editor language parser and a
 registered tag-to-class resolver. Long deletion fragments retain the pinned
 line cutoff and clamp original-document offsets to the deleted fragment.
 
+The native retained-host suite exercises the toolkit textarea bridge with a
+real `Editor_view`, including directed selection, UTF-8/UTF-16 projection,
+stale revisions, logical line breaks, typing hooks, the paste history tag,
+and teardown. LUI's native window suite exercises the registered leaf's edit
+proposal, projection refresh, and caret reveal. Live Logseq SDL/Metal mounting
+and OS text services require downstream verification.
+
 The two backends matched the pinned JavaScript diff and presentable diff on
 16,000 generated well-formed UTF-16 pairs. A second corpus generated arbitrary
 units and code-unit edits. Upstream completed 15,989 of 16,000 pairs. Of the

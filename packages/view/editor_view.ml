@@ -1199,6 +1199,14 @@ let observe_input_selection t range =
     | None -> Unchanged
     | Some tr -> if Result.is_ok (dispatch t tr) then Applied else Restore
 
+let run_input_handlers t edit ~default =
+  Editor_state.facet t.state input_handler
+  |> List.exists (fun handler ->
+      try handler t edit ~default
+      with exn ->
+        report t "input handler" exn;
+        false)
+
 let apply_input_edit t ~new_main ~composition_span_after (edit : Domchange.edit)
     =
   let start_state = t.state in
@@ -1213,20 +1221,12 @@ let apply_input_edit t ~new_main ~composition_span_after (edit : Domchange.edit)
         if pos <> boundary then Some pos else None
       else None
     in
-    let handle edit ~default =
-      Editor_state.facet start_state input_handler
-      |> List.exists (fun handler ->
-          try handler t edit ~default
-          with exn ->
-            report t "input handler" exn;
-            false)
-    in
     let update_input input =
       t.input <- input;
       t.composing <- Input.composing input
     in
     let _, transaction =
-      Domchange.apply_edit ~handle ~update_input t.input ~state:start_state
+      Domchange.apply_edit ~handle:(run_input_handlers t) ~update_input t.input ~state:start_state
         ~now_ms:(t.host.now_ms ()) ~new_main ~composition_span_after
         ~atomic_boundary edit
     in

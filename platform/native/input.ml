@@ -49,6 +49,8 @@ type text_edit = {
   selection : Geometry.selection option;
 }
 
+type text_edit_source = [ `Typing | `Paste | `Composition ]
+
 type surrounding_text = {
   revision : revision;
   from : int;
@@ -114,6 +116,7 @@ type event =
   | Composition of composition
   | Before_edit of edit_intent
   | Text_edit of text_edit
+  | Text_edit_lines of text_edit * text_edit_source
   | Scrolled
   | Invalidated of invalidation
 

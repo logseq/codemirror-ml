@@ -3,7 +3,7 @@
 This slice defines the host side of the editor boundary for the pinned
 `@codemirror/view` 6.44.2 release (`139478818ccfd18b2625d3b6a7e5449087065225`).
 The native library uses the shared lossless and immutable `Codemirror_unicode.Utf16.t`.
-The adapter never converts a payload to Unicode scalars or UTF-8. All document
+The core host contract transports lossless UTF-16 payloads. All document
 positions and lengths are UTF-16 code units, including offsets within a
 surrogate pair. Directed selection and caret association cross the boundary.
 
@@ -121,13 +121,76 @@ height measurements, and stale IME and selection proposals.
 
 ### LUI integration boundary
 
-A LUI binding must implement `Host.t` using stable toolkit handles, drawing and
-clipping, frame scheduling, native text shaping and font metrics, and
-toolkit-space viewport and ancestor scrolling. It must provide trusted input,
-window focus, a system clipboard, and IME marked text and candidate-window
-positioning. LUI must convert any native text indices to absolute UTF-16
-positions and use the current surrounding-text revision. The platform must
-expose the editor and auxiliary surfaces to accessibility services. Extension
-integrations must mount and update their native panel, gutter, layer, and
-tooltip nodes using their shared View models. The integration branch has no
-LUI renderer or platform text-services registration for CodeMirror.
+`Textarea_host` mounts a real `Editor_view` behind a toolkit text leaf. With
+the experimental LUI native host, register that leaf through
+`Lui_window.Ui.register_textarea`. The bridge projects the editor's document and
+main selection onto the textarea and turns edits and selection proposals into
+revisioned UTF-16 input. CodeMirror transaction filters, history extensions and
+keymaps operate on the real view. Typing offers the edit to CodeMirror
+`beforeinput` and input handlers. Paste uses the CodeMirror paste history
+annotation.
+
+```ocaml
+module Textarea = Codemirror_ml_native.Textarea_host
+module Ui = Lui_window.Ui
+
+let register ui store ~node editor ~window_focused ~keyboard =
+  let revision = ref None in
+  Ui.register_textarea ui store ~node
+    { snapshot = (fun () ->
+        let { Textarea.text; anchor; head; revision = current } = Textarea.snapshot editor in
+        revision := Some current;
+        { Ui.text; selection = { anchor; head } });
+      propose = (fun { Ui.previous_text; edit; selection = { anchor; head }; source } ->
+        let edit = Option.map
+          (fun { Lui_event_payloads.from_; to_; insert } ->
+            { Textarea.from = from_; to_; insert }) edit in
+        Option.iter (fun revision ->
+          ignore (Textarea.propose editor ~revision ~previous_text ?edit ~source ~anchor ~head ()))
+          !revision);
+      focus_changed = (fun content_focused ->
+        Textarea.set_focus editor ~content_focused
+          ~window_focused:(window_focused ()));
+      key_down = (fun key mods ~repeat ->
+        match keyboard key mods ~repeat with
+        | None -> false
+        | Some key -> (Textarea.key_down editor key).prevent_default) }
+```
+
+- Create one bridge per mounted textarea. Supply a cancellable UI clock in
+  monotonic milliseconds, the platform keymap setting and a focus callback that
+  focuses the native leaf. Register after the leaf is present in the native
+  store. On OS window focus changes, report the actual node and window focus
+  via `Textarea_host.set_focus`.
+- Convert only the key-down facts the driver knows. Use `Input.Named` for
+  named keys such as `Enter` and `Input.Character` for translated character
+  keys. LUI handles committed text and clipboard. Space has an explicit
+  handled-key path in LUI. Other physical keys and translated text commits
+  arrive independently, so handle printable insertions in the typing hooks.
+- Publish external updates with `Ui.sync_textarea` before repaint. To reflect
+  model changes back into the application, observe CodeMirror transactions.
+  The textarea's ordinary input and selection callbacks are replaced while
+  registered.
+- Let LUI lay out, paint and hit-test the textarea. Use a content-height
+  textarea inside a LUI scroll container for multiline documents. Supply
+  positive logical viewport bounds to `Textarea_host.resize` after layout.
+  Call `Ui.reveal_textarea_caret` after layout when an input or transaction
+  needs the native caret revealed in its nearest scroll container.
+  A driver can forward actual scroll deltas to `Textarea_host.scroll_by` for
+  the reference viewport. On unmount, cancel the LUI registration and destroy
+  the editor.
+- Set the textarea's ordinary label and accessibility identifier. The native
+  tree exposes one text control with the projected text.
+
+The textarea path paints plain text and one selection. Multiple selections,
+syntax styling, folds, decorations, rulers and extension surfaces such as
+gutters, panels and tooltips need a custom LUI renderer. Reference view
+geometry is approximate and separate from the toolkit's shaped coordinates.
+The driver schedules ancestor scrolling and caret reveal. Fixed-height internal
+textarea scrolling and CodeMirror scroll effects targeting the actual LUI
+viewport are outside this adapter. LUI owns marked text and OS candidate
+positioning and forwards committed replacements. CodeMirror composition-phase
+events, clipboard transfer handlers, platform text ranges for additional
+selections or extensions, and CodeMirror-specific accessibility actions still
+require a fuller binding. Windows UI Automation value edits currently follow
+the ordinary textarea event path.

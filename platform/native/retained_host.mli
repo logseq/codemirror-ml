@@ -20,6 +20,9 @@ val create :
   ?wrapping:bool ->
   ?shaper:Layout_shaper.t ->
   ?widget_size:('a -> Geometry.point) ->
+  ?clock:Clock.t ->
+  ?request_focus:(prevent_scroll:bool -> unit) ->
+  ?keyboard_platform:Codemirror_ml_view.Keymap.platform ->
   ?clipboard:Input.clipboard ->
   ?widgets:('a, 'a Fake_host.node) Editor_render.widgets ->
   ?state:Codemirror_ml_state.Editor_state.t ->
@@ -33,7 +36,9 @@ val create :
     Without a [wrapping] override, the host follows the View's line-wrapping
     extension.
     The editor owns its content root; embedding code owns auxiliary nodes.
-    Place auxiliary nodes in coordinates relative to their parent or slot. *)
+    Place auxiliary nodes in coordinates relative to their parent or slot.
+    With [clock], the toolkit drives timers and frames. With [request_focus],
+    the toolkit grants content focus and acknowledges it through [emit]. *)
 
 val editor : 'a t -> Codemirror_ml_view.Editor_view.t
 val host : 'a t -> ('a, 'a Fake_host.node) Host.t
