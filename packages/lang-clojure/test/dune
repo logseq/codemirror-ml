@@ -1,0 +1,30 @@
+(test
+ (name test_lang_clojure)
+ (package codemirror-ml)
+ (modes native)
+ (libraries
+  codemirror-ml.lang-clojure
+  codemirror-ml.language
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_highlight
+  codemirror-ml.state))
+
+(melange.emit
+ (target output)
+ (alias melange-compile)
+ (module_systems commonjs)
+ (libraries
+  codemirror-ml.lang-clojure
+  codemirror-ml.language
+  codemirror-ml.language_clock_melange
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_highlight
+  codemirror-ml.state
+  codemirror-ml.weak_identity_map_melange))
+
+(rule
+ (alias melange-tests)
+ (deps
+  (alias melange-compile))
+ (action
+  (run node %{dep:output/packages/lang-clojure/test/test_lang_clojure.js})))
