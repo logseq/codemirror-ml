@@ -242,7 +242,9 @@ let of_utf8_lines input =
             Ok (unit_index, List.rev ((unit_index, 0) :: spans))
           else loop next unit_index unit_index spans
         else (
-          write unit_index lead;
+          let packed_offset = unit_index * 2 in
+          Bytes.unsafe_set packed packed_offset (Char.unsafe_chr lead);
+          Bytes.unsafe_set packed (packed_offset + 1) '\000';
           loop (byte_offset + 1) (unit_index + 1) line_start spans)
       else
         let decoded = String.get_utf_8_uchar input byte_offset in
