@@ -156,9 +156,21 @@ let propose t ~previous_text ?edit ?(source = `Typing) ~anchor ~head () =
                       Ok (from_pos + pos)
                 in
                 let* selected = selection new_offset anchor head in
-                emit (Input.Text_edit_lines
-                  ({ revision; replace = { from = from_pos; to_ = to_pos };
-                     insert = inserted; selection = Some selected }, source))
+                let replace = { Geometry.from = from_pos; to_ = to_pos } in
+                let before =
+                  if source = `Typing && State.Text.length normalized > 0
+                     && State.Text.lines normalized = 1
+                     && State.Editor_state.facet state View.editable
+                     && not (State.Editor_state.read_only state)
+                  then Retained_host.emit t.retained
+                    (Input.Before_edit
+                       { action = Insert_text; revision; ranges = [replace];
+                         text = Some inserted; transfer = None })
+                  else Input.pass
+                in
+                if before.prevent_default then Ok before
+                else emit (Input.Text_edit_lines
+                  ({ revision; replace; insert = inserted; selection = Some selected }, source))
 
 let set_focus t ~content_focused ~window_focused =
   if not (View.destroyed (editor t)) then (

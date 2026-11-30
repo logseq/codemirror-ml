@@ -191,12 +191,13 @@ let edit_transaction state ~composition ~inserted ~source (edit : Input.text_edi
       | _ -> Composition.user_event origin
     in
     let tr =
-      Editor.update state
-        [
-          Transaction.spec ~changes:(Change.Set changes) ?selection
-            ~user_event
-            ~scroll_into_view:true ();
-        ]
+      lazy
+        (Editor.update state
+           [
+             Transaction.spec ~changes:(Change.Set changes) ?selection
+               ~user_event
+               ~scroll_into_view:true ();
+           ])
     in
     Some (tr, composition)
 
@@ -204,7 +205,13 @@ let dispatch_edit t input view state ~inserted ~source (edit : Input.text_edit) 
   let previous_composition = t.composition in
   match edit_transaction state ~composition:previous_composition ~inserted ~source edit with
   | None -> false
+  | Some (tr, _) when source = Some `Typing
+      && View.run_input_handlers view
+           { replaced = { from_ = edit.replace.from; to_ = edit.replace.to_ }; inserted }
+           ~default:(fun () -> Lazy.force tr) ->
+      true
   | Some (tr, composition) ->
+      let tr = Lazy.force tr in
       let changes = Transaction.changes tr in
       let pending_mark =
         Option.map

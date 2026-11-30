@@ -352,6 +352,48 @@ let textarea_projections () =
     "native LF starts a logical editor line under the CRLF export policy";
   check (Leaf.destroy t = Ok ()) "destroy the second editor"
 
+let textarea_edit_sources () =
+  let module Leaf = Native.Textarea_host in
+  let module Editor = View.Editor_view in
+  let clock = (Native.Fake_host.host (Native.Fake_host.create ())).clock in
+  let append view text =
+    let doc = State.Editor_state.doc (Editor.state view) in
+    let from = State.Text.length doc in
+    Editor.dispatch_specs view
+      [State.Transaction.spec
+         ~changes:(State.Change_set.Edit
+           { from; to_ = None; insert = Some (State.Change_set.String (utf16 text)) })
+         ()] = Ok ()
+  in
+  let paste = ref false in
+  let extensions =
+    State.Extension.group
+      [ Editor.event_handlers [("beforeinput", fun view event ->
+          match View.View_event.get View.View_event.before_input event with
+          | Some text when State.Utf16.equal text (utf16 "(") -> append view "()"
+          | _ -> false)];
+        State.Facet.of_ Editor.input_handler (fun view _ ~default:_ -> append view "!");
+        State.Facet.of_ Editor.update_listener (fun update ->
+          paste := List.exists
+            (fun tr -> State.Transaction.is_user_event tr "input.paste")
+            (View.View_update.transactions update)) ]
+  in
+  let t = Leaf.create ~bounds:(bounds 0. 0. 80. 80.) ~clock ~extensions () in
+  let insert ~source text =
+    let { Leaf.text = previous_text; head = from; _ } = Leaf.snapshot t in
+    let head = from + String.length text in
+    check (Result.is_ok (Leaf.propose t ~previous_text ~source
+      ~edit:{ from; to_ = from; insert = text } ~anchor:head ~head ())) "native insert"
+  in
+  insert ~source:`Typing "(";
+  check ((Leaf.snapshot t).text = "()") "beforeinput can replace a typed edit";
+  insert ~source:`Typing "x";
+  check ((Leaf.snapshot t).text = "()!") "input handlers can replace a typed edit";
+  insert ~source:`Paste "p";
+  check (!paste && (Leaf.snapshot t).text = "p()!")
+    "paste bypasses typing hooks and carries the history event annotation";
+  check (Leaf.destroy t = Ok ()) "destroy editor with input handlers"
+
 let main () =
   layout_and_retention ();
   scrolling ();
@@ -361,6 +403,7 @@ let main () =
   input_and_ime ();
   overlay_focus ();
   fold_placeholder ();
-  textarea_projections ()
+  textarea_projections ();
+  textarea_edit_sources ()
 
 let () = main ()
