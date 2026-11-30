@@ -198,6 +198,48 @@ let of_utf8 input =
         Bytes.blit packed 0 exact 0 bytes;
         Ok (of_packed (Bytes.unsafe_to_string exact))
 
+
+let of_utf8_lines input =
+  (* Decode directly into independent physical-line buffers. Document loading
+     uses this path to avoid materializing a second whole-document UTF-16
+     backing before splitting it into rope chunks. *)
+  let length = String.length input in
+  let buffer = Buffer.create 256 in
+  let finish_line lines =
+    of_packed (Buffer.contents buffer) :: lines
+  in
+  let rec loop byte_offset lines =
+    if byte_offset = length then Ok (List.rev (finish_line lines))
+    else
+      let lead = Char.code (String.unsafe_get input byte_offset) in
+      if lead < 0x80 then
+        if lead = 0x0a then (
+          let lines = finish_line lines in
+          Buffer.clear buffer;
+          loop (byte_offset + 1) lines)
+        else if lead = 0x0d then (
+          let lines = finish_line lines in
+          Buffer.clear buffer;
+          let next =
+            if byte_offset + 1 < length && input.[byte_offset + 1] = '\n'
+            then byte_offset + 2
+            else byte_offset + 1
+          in
+          loop next lines)
+        else (
+          Buffer.add_uint16_le buffer lead;
+          loop (byte_offset + 1) lines)
+      else
+        let decoded = String.get_utf_8_uchar input byte_offset in
+        if not (Uchar.utf_decode_is_valid decoded) then
+          Error (Malformed_utf8 { byte_offset })
+        else
+          let code = Uchar.to_int (Uchar.utf_decode_uchar decoded) in
+          add_code_point buffer code;
+          loop (byte_offset + Uchar.utf_decode_length decoded) lines
+  in
+  loop 0 []
+
 let to_utf8 text =
   let buffer = Buffer.create text.length in
   let rec loop index =

@@ -4,6 +4,7 @@ type t = Shared.t
 
 let empty = Shared.empty
 let of_utf8_result = Shared.of_utf8
+let of_utf8_lines_result = Shared.of_utf8_lines
 let to_utf8_result = Shared.to_utf8
 let of_code_units_result = Shared.of_code_units
 

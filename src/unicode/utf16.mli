@@ -53,6 +53,11 @@ val of_utf8 : string -> (t, utf8_error) result
 (** Decodes well-formed UTF-8, reporting the starting byte of the first
     malformed subsequence, including any UTF-8 encoding of a surrogate. *)
 
+val of_utf8_lines : string -> (t list, utf8_error) result
+(** Decode UTF-8 directly into independently owned physical lines, excluding
+    structural LF/CRLF/CR separators. The result always contains at least one
+    line and matches [Text.of_string] default line splitting. *)
+
 val to_utf8 : t -> (string, utf16_error) result
 (** Encodes Unicode scalar values, reporting the first unpaired surrogate
     without replacing it. Use code units for lossless interchange of arbitrary

@@ -250,6 +250,11 @@ let of_line_array text =
 
 let of_lines text = of_line_array (Array.of_list (List.map Line_content.of_utf16 text))
 
+let of_utf8 input =
+  match Utf16.of_utf8_lines_result input with
+  | Ok lines -> Ok (of_lines lines)
+  | Error _ as error -> error
+
 let of_string ?line_separator text =
   let length = Utf16.length text in
   let segment start stop lines =

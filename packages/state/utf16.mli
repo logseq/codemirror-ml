@@ -14,6 +14,7 @@ val of_code_units : int array -> t
 (** Raises [Invalid_argument] if an array element falls outside [0x0000] through [0xFFFF]. *)
 
 val of_utf8_result : string -> (t, Codemirror_unicode.Utf16.utf8_error) result
+val of_utf8_lines_result : string -> (t list, Codemirror_unicode.Utf16.utf8_error) result
 val to_utf8_result : t -> (string, Codemirror_unicode.Utf16.utf16_error) result
 val of_code_units_result : int array -> (t, Codemirror_unicode.Utf16.code_unit_error) result
 val to_code_units : t -> int array

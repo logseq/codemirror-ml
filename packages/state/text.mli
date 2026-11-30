@@ -31,6 +31,11 @@ val of_string : ?line_separator:Utf16.t -> Utf16.t -> t
 (** Split a string as CodeMirror state does. A nonempty separator is matched
     literally. Otherwise split on CRLF, CR, and LF. *)
 
+val of_utf8 : string -> (t, Codemirror_unicode.Utf16.utf8_error) result
+(** Decode UTF-8 directly into independently owned line storage using the
+    default CRLF/CR/LF splitting rules. This avoids a temporary whole-document
+    UTF-16 backing on large-document load paths. *)
+
 val line : t -> int -> line
 (** Look up a 1-based line number. An invalid number raises [Invalid_argument]. *)
 
