@@ -1,0 +1,89 @@
+@precedence {
+  top,
+  mid,
+  lesser
+}
+
+@top Template { (InsertBlock | CodeBlock | PlainText)* }
+
+@skip { space | BlockComment }
+
+
+InsertBlock { "{{" expression* "}}" }
+CodeBlock { "{%" codeTag? !top expression* "%}"}
+
+commaSep<content> { "" | content ("," content?)* }
+
+expression {
+  Macro |
+  Function |
+  Identifier |
+  ChainedIdentifier |
+  comparisonWord |
+  Comparison |
+  Operator |
+  codeTag |
+  Math |
+  Array |
+  basicType |
+  hashStructure
+}
+
+basicType {
+  String |
+  boolean |
+  Number
+}
+
+codeTag { @specialize[@name=CodeTag]<Identifier, "set" | "extends" | "use" | "else" | "include" | "with" | "apply" | "for" | "block" | "autoescape" | "verbatim" | "macro" | "if" | "endapply" | "endfor" | "endif" | "endblock" | "endautoescape" | "endverbatim" | "endmacro"> }
+
+comparisonWord { @specialize[@name=Comparison]<Identifier, "and" | "or" | "not" | "in" | "is"> }
+
+boolean { @specialize[@name=Boolean]<Identifier, "true" | "false"> }
+
+functionParam {
+  Identifier |
+  basicType
+}
+
+FunctionParamList {
+  "(" commaSep<functionParam> ")"
+}
+
+Array {
+  "[" commaSep<functionParam> "]"
+}
+
+Macro { ChainedIdentifier !top FunctionParamList}
+
+Function { Identifier !top FunctionParamList}
+
+@tokens {
+  PlainText { ![{] PlainText? | "{" (@eof | ![{#%] PlainText?) }
+
+  Identifier { $[a-zA-Z_\-0-9]+ }
+  ChainedIdentifier { Identifier ("." Identifier)+ }
+
+  Operator { "=" | "." | "|" }
+  Math { "+" | "-" | "/" | "%" | "//" | "*" | "**"}
+  Comparison { "==" | "!=" | "<" | ">" | ">=" | "<=" | "starts with" | "ends with" | "matches" }
+  hashStructure { "{" | "}" | ":" | ","}
+
+  String { ("'" (![\\'] | "\\" _)* "'"?) | ("\"" (![\\"] | "\\" _)* "\""?) }
+  Number { '-'? int frac? }
+  int  { '0' | $[1-9] @digit* }
+  frac { '.' @digit+ }
+
+  @precedence { PlainText, Number, Comparison, ChainedIdentifier, Operator, Math, Identifier, space, BlockComment, String }
+
+  BlockComment { "{#" blockCommentRest }
+  blockCommentRest { ![#] blockCommentRest | "#" blockCommentAfterHash }
+  blockCommentAfterHash { "}" | "#" blockCommentAfterHash | ![}#] blockCommentRest }
+
+  space { $[ \t\n\r]+ }
+
+  "{{" "}}" "{%" "%}"
+  "(" ")"
+}
+
+@detectDelim
