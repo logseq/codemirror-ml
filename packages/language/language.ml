@@ -276,10 +276,12 @@ let apply value tr =
                 (Parse_context.tree_length context))
              (Parse_context.viewport next).to_)
     in
-    if not
-      (Parse_context.work_for ?upto next
-         ~timeout_ms:(State.Editor_state.facet (State.Transaction.start_state tr) parse_apply_budget))
-  then
+    let budget =
+      State.Editor_state.facet (State.Transaction.start_state tr)
+        parse_apply_budget
+    in
+    if budget <= 0. then Parse_context.take_tree next
+    else if not (Parse_context.work_for ?upto next ~timeout_ms:budget) then
       Parse_context.take_tree next;
     read_tree next
 
