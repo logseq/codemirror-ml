@@ -198,6 +198,11 @@ val language : (t, t option) Codemirror_ml_state.Facet.t
 (** The first language in precedence order determines the active parser. *)
 
 val parse_clock : (unit -> float, unit -> float) Codemirror_ml_state.Facet.t
+
+val parse_apply_budget : (float, float) Codemirror_ml_state.Facet.t
+(** Milliseconds of parsing allowed while applying a document transaction.
+    Editors with incremental viewport scheduling can lower this to protect
+    input latency; the default matches upstream CodeMirror. *)
 (** Optional host clock in milliseconds for synchronous parse budgets. The
     default follows the wall clock on native and JavaScript. *)
 
