@@ -5,7 +5,7 @@ module Stream = Mode.Stream
 module Text = Mode.Text
 
 type quote = Double | Bar
-type lexer = Base | Quoted of quote | Comment | Expr_comment
+type lexer = Base | Quoted of quote | Comment of int
 type bracket = Paren | Square
 type context = { bracket : bracket; indent : int }
 
@@ -15,6 +15,9 @@ type state = {
   mutable indentation : int;
   mutable commented : int option;
   mutable quoted : int option;
+  mutable pending_comments : int list;
+  mutable literal_comment : bool;
+  mutable structural_bracket : bool;
 }
 
 module Words = Hashtbl.Make (struct
@@ -81,6 +84,14 @@ let word_set words =
 let keyword = word_set keywords
 let indent_key = word_set indent_keys
 let at line pos = if pos < Text.length line then Text.get line pos else -1
+
+let character_end line pos =
+  let first = at line pos and second = at line (pos + 1) in
+  if first < 0 then pos
+  else if first >= 0xd800 && first <= 0xdbff && second >= 0xdc00 && second <= 0xdfff
+  then pos + 2
+  else pos + 1
+
 let digit ch = ch >= 0x30 && ch <= 0x39
 let lower ch = if ch >= 0x41 && ch <= 0x5a then ch + 0x20 else ch
 let whitespace = Stream.is_whitespace_code_unit
@@ -209,6 +220,18 @@ let prefix_number line pos =
 
 let opener = function 0x28 -> Some Paren | 0x5b -> Some Square | _ -> None
 
+let pending_comment state =
+  match state.pending_comments with
+  | depth :: _ -> depth = List.length state.stack
+  | [] -> false
+
+let take_pending_comment state =
+  match state.pending_comments with
+  | depth :: rest when depth = List.length state.stack ->
+      state.pending_comments <- rest;
+      true
+  | _ -> false
+
 let open_bracket stream state line pos bracket =
   let after = pos + 1 in
   let key_end =
@@ -224,12 +247,17 @@ let open_bracket stream state line pos bracket =
       if ch = -1 || ch = 0x3b then column + 1
       else column + arg - Stream.start stream
   in
+  if take_pending_comment state && state.commented = None then
+    state.commented <- Some 0;
+  state.structural_bracket <- state.commented = None;
   state.stack <- { bracket; indent } :: state.stack;
   state.commented <- Option.map succ state.commented;
   state.quoted <- Option.map succ state.quoted;
   (after, Some "bracket")
 
 let close_bracket state pos bracket =
+  while take_pending_comment state do () done;
+  state.structural_bracket <- state.commented = None;
   let style = ref "bracket" in
   (match state.stack with
   | context :: rest when context.bracket = bracket ->
@@ -249,6 +277,10 @@ let close_bracket state pos bracket =
 let base stream state line pos =
   let ch = at line pos and next_pos = pos + 1 in
   let next = at line next_pos in
+  let datum style =
+    if take_pending_comment state then Some "comment"
+    else Some style
+  in
   let default start =
     let stop = scan line start word in
     let style =
@@ -258,37 +290,56 @@ let base stream state line pos =
       then "builtin"
       else "variable"
     in
-    (stop, Some style)
+    (stop, datum style)
   in
   match ch with
   | -1 -> default pos
   | 0x22 ->
       state.lexer <- Quoted Double;
-      (next_pos, Some "string")
+      state.literal_comment <- pending_comment state;
+      (next_pos, datum "string")
   | 0x27 ->
       let stop =
         if opener next <> None then (
           if state.quoted = None then state.quoted <- Some 0;
           next_pos)
+        else if pending_comment state then next_pos
         else scan line next_pos word
       in
-      (stop, Some "atom")
+      (stop, Some (if pending_comment state then "comment" else "atom"))
+  | (0x60 | 0x2c) when pending_comment state ->
+      let stop = if ch = 0x2c && next = 0x40 then next_pos + 1 else next_pos in
+      (stop, Some "comment")
   | 0x7c ->
       state.lexer <- Quoted Bar;
-      (next_pos, Some "symbol")
+      state.literal_comment <- pending_comment state;
+      (next_pos, datum "symbol")
+  | 0x5c -> default (character_end line next_pos)
   | 0x23 -> (
       match lower next with
       | 0x7c ->
-          state.lexer <- Comment;
+          state.lexer <- Comment 1;
           (next_pos + 1, Some "comment")
-      | 0x74 | 0x66 -> (next_pos + 1, Some "atom")
+      | 0x5c ->
+          let literal = next_pos + 1 in
+          let stop = character_end line literal in
+          let stop = if word (at line literal) then scan line stop word else stop in
+          (stop, datum "string.special")
+      | 0x28 when pending_comment state -> (next_pos, Some "comment")
+      | 0x75
+        when at line (next_pos + 1) = 0x38 && at line (next_pos + 2) = 0x28 ->
+          (next_pos + 2, if pending_comment state then Some "comment" else None)
+      | 0x74 | 0x66 -> (next_pos + 1, datum "atom")
       | 0x3b ->
-          state.lexer <- Expr_comment;
+          state.pending_comments <- List.length state.stack :: state.pending_comments;
           (next_pos + 1, Some "comment")
-      | _ -> prefix_number line pos)
+      | _ ->
+          let stop, style = prefix_number line pos in
+          if pending_comment state && stop > next_pos then (stop, datum "number")
+          else (stop, style))
   | ch when number_start ch -> (
       match number line pos Decimal with
-      | Some stop -> (stop, Some "number")
+      | Some stop -> (stop, datum "number")
       | None -> default pos)
   | 0x3b -> (Text.length line, Some "comment")
   | 0x28 -> open_bracket stream state line pos Paren
@@ -301,28 +352,35 @@ let quoted state line pos quote =
   let terminator, style =
     match quote with Double -> (0x22, "string") | Bar -> (0x7c, "symbol")
   in
+  let style = if state.literal_comment then "comment" else style in
   let rec loop pos escaped =
     match at line pos with
     | -1 -> pos
     | ch when ch = terminator && not escaped ->
         state.lexer <- Base;
+        state.literal_comment <- false;
         pos + 1
     | ch -> loop (pos + 1) ((not escaped) && ch = 0x5c)
   in
   (loop pos false, Some style)
 
-let comment state line pos =
-  let rec loop pos previous =
-    match at line pos with
-    | -1 -> pos
-    | 0x23 when previous = 0x7c ->
+let comment state line pos depth =
+  let rec loop pos depth =
+    match (at line pos, at line (pos + 1)) with
+    | -1, _ ->
+        state.lexer <- Comment depth;
+        pos
+    | 0x23, 0x7c -> loop (pos + 2) (depth + 1)
+    | 0x7c, 0x23 when depth = 1 ->
         state.lexer <- Base;
-        pos + 1
-    | ch -> loop (pos + 1) ch
+        pos + 2
+    | 0x7c, 0x23 -> loop (pos + 2) (depth - 1)
+    | _ -> loop (pos + 1) depth
   in
-  (loop pos (-1), Some "comment")
+  (loop pos depth, Some "comment")
 
 let token stream state =
+  state.structural_bracket <- false;
   if state.stack = [] && Stream.sol stream then
     state.indentation <- Stream.indentation stream;
   if Stream.eat_space stream then None
@@ -332,15 +390,7 @@ let token stream state =
       match state.lexer with
       | Base -> base stream state line pos
       | Quoted quote -> quoted state line pos quote
-      | Comment -> comment state line pos
-      | Expr_comment ->
-          state.lexer <- Base;
-          if opener (at line pos) <> None then (
-            state.commented <- Some 0;
-            base stream state line pos)
-          else
-            ( scan line pos (fun ch -> not (expression_delimiter ch)),
-              Some "comment" )
+      | Comment depth -> comment state line pos depth
     in
     Stream.set_pos stream stop;
     match (state.commented, state.quoted) with
@@ -357,7 +407,11 @@ let scheme =
         indentation = 0;
         commented = None;
         quoted = None;
+        pending_comments = [];
+        literal_comment = false;
+        structural_bracket = false;
       })
+    ~token_ends_in_bracket:(fun state -> state.structural_bracket)
     ~copy_state:(fun state -> { state with lexer = state.lexer })
     ~indent:(fun state _ ~unit_width:_ ->
       Some

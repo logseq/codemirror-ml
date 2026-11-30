@@ -159,8 +159,11 @@ let match_plain doc tree token_type pos direction =
       in
       chunks 0 0
 
-let match_at doc tree pos direction =
-  if tree == Tree.empty then match_plain doc tree Node_type.none pos direction
+let match_at ~structural_only doc tree pos direction =
+  let fallback node_type =
+    if structural_only then None else match_plain doc tree node_type pos direction
+  in
+  if tree == Tree.empty then fallback Node_type.none
   else
     let side =
       match direction with Forward -> Tree.Right | Backward -> Left
@@ -172,7 +175,7 @@ let match_at doc tree pos direction =
       | Backward -> Node.from node < pos && pos <= Node.to_ node
     in
     let rec ancestors = function
-      | None -> match_plain doc tree (Node.node_type inner) pos direction
+      | None -> fallback (Node.node_type inner)
       | Some node -> (
           match matching_nodes direction (Node.node_type node) with
           | Some names when nonempty node -> (
@@ -184,18 +187,19 @@ let match_at doc tree pos direction =
     in
     ancestors (Some inner)
 
-let match_cursor doc tree head =
+let match_cursor ~structural_only doc tree head =
   let length = State.Text.length doc in
+  let match_at = match_at ~structural_only doc tree in
   let or_else result next =
     match result with Some _ -> result | None -> next ()
   in
   let before =
-    or_else (match_at doc tree head Backward) (fun () ->
-        if head > 0 then match_at doc tree (head - 1) Forward else None)
+    or_else (match_at head Backward) (fun () ->
+        if head > 0 then match_at (head - 1) Forward else None)
   in
   or_else before (fun () ->
-      or_else (match_at doc tree head Forward) (fun () ->
-          if head < length then match_at doc tree (head + 1) Backward else None))
+      or_else (match_at head Forward) (fun () ->
+          if head < length then match_at (head + 1) Backward else None))
 
 let match_mark = Decoration.mark ~class_name:"cm-matchingBracket" ()
 let mismatch_mark = Decoration.mark ~class_name:"cm-nonmatchingBracket" ()
@@ -203,13 +207,26 @@ let mismatch_mark = Decoration.mark ~class_name:"cm-nonmatchingBracket" ()
 let decorations state =
   let doc = State.Editor_state.doc state in
   let tree = Language.syntax_tree state in
+  let structural_only =
+    match State.Editor_state.facet state Language.language with
+    | None -> false
+    | Some language ->
+        (match
+           State.Editor_state.facet state (Language.data language)
+           |> Language.Data.get_all Language.Data.bracket_matching_structural_only
+         with
+        | value :: _ -> value
+        | [] -> false)
+  in
   let ranges =
     State.Editor_selection.ranges (State.Editor_state.selection state)
   in
   let add acc selection =
     if not (State.Selection_range.is_empty selection) then acc
     else
-      match match_cursor doc tree (State.Selection_range.head selection) with
+      match
+        match_cursor ~structural_only doc tree (State.Selection_range.head selection)
+      with
       | None -> acc
       | Some { start; finish; matched } -> (
           let mark = if matched then match_mark else mismatch_mark in
@@ -227,6 +244,9 @@ let matcher =
   in
   let update model update =
     if Update.doc_changed update || Update.selection_set update || model.paused
+       || List.exists State.Transaction.reconfigured (Update.transactions update)
+       || Language.syntax_tree (Update.start_state update)
+          != Language.syntax_tree (Update.state update)
     then
       if Editor.composing (Update.view update) then (
         let changes = State.Change_set.desc (Update.changes update) in
