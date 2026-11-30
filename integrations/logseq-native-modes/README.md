@@ -23,8 +23,13 @@ in Logseq master at `08b9489ecf78522bba51ba7050f6c3070d33b4a1`. Regenerate it
 by passing that version of the npm package and Logseq's
 `src/main/frontend/extensions/code.cljs` to `node catalog/generate.mjs`.
 The generator reports which imported modules lack a mapped provider.
+The catalog also supplies Elixir for `.ex`, `.exs` and `mix.lock`.
 
 The mapping is a provider inventory. Embedded-language handling, dialect
 features and token-level parity can differ between the old and native parsers.
-EJS, ERB, ASP.NET, JSP, HAML, reStructuredText, Slim, Smarty and Soy are
-currently missing. See individual Lezer provider READMEs for dialect gaps.
+HAML, reStructuredText, Slim, Smarty and Soy are currently missing. See
+individual Lezer provider READMEs for dialect gaps.
+EJS, ERB, ASP.NET and JSP use the default CodeMirror 5 scriptlet delimiters.
+The Elixir tokenizer covers source highlighting, including interpolation and
+sigils. It does not parse the contents of regular expressions or embedded
+templates.

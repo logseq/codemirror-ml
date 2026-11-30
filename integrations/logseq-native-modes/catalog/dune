@@ -33,5 +33,6 @@
   codemirror-ml.lang-wast
   codemirror-ml.lang-xml
   codemirror-ml.lang-yaml
+  logseq-native-modes.lang-htmlembedded
   logseq-native-modes.legacy-modes
   logseq-native-modes.stream-language))

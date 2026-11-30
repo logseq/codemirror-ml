@@ -6,6 +6,9 @@ open Codemirror_ml_legacy_modes
 let stream = Codemirror_ml_stream_language.define_legacy
 let modern = Codemirror_ml_language.Language.Support.language
 
+let embedded dialect =
+  modern (Codemirror_ml_lang_htmlembedded.htmlembedded dialect)
+
 let markdown base =
   modern (Codemirror_ml_lang_markdown.markdown ~base ())
 
@@ -112,6 +115,12 @@ let entries provider =
     provider "Elm" ["elm"]
       ["text/x-elm"] ["elm"] None
       (fun () -> stream Elm.elm);
+    provider "Embedded JavaScript" ["ejs"]
+      ["application/x-ejs"] ["ejs"] None
+      (fun () -> embedded Ejs);
+    provider "Embedded Ruby" ["erb"]
+      ["application/x-erb"] ["erb"] None
+      (fun () -> embedded Erb);
     provider "Erlang" ["erlang"]
       ["text/x-erlang"] ["erl"] None
       (fun () -> stream Erlang.erlang);
@@ -160,6 +169,9 @@ let entries provider =
     provider "HXML" []
       ["text/x-hxml"] ["hxml"] None
       (fun () -> stream Haxe.hxml);
+    provider "ASP.NET" ["asp"; "aspx"]
+      ["application/x-aspx"] ["aspx"] None
+      (fun () -> embedded Aspx);
     provider "HTML" ["xhtml"; "htmlmixed"]
       ["text/html"] ["html"; "htm"] None
       (fun () -> modern (Codemirror_ml_lang_html.html ()));
@@ -175,6 +187,9 @@ let entries provider =
     provider "Java" []
       ["text/x-java"] ["java"] None
       (fun () -> modern (Codemirror_ml_lang_java.java ()));
+    provider "Java Server Pages" ["jsp"]
+      ["application/x-jsp"] ["jsp"] None
+      (fun () -> embedded Jsp);
     provider "JavaScript" ["ecmascript"; "js"; "node"]
       ["text/javascript"; "text/ecmascript"; "application/javascript"; "application/x-javascript"; "application/ecmascript"] ["js"] None
       (fun () -> modern (Codemirror_ml_lang_javascript.javascript ()));
@@ -478,4 +493,7 @@ let entries provider =
     provider "YAML Frontmatter" ["yaml-frontmatter"]
       ["text/x-yaml-frontmatter"] [] None
       (fun () -> yaml_frontmatter ());
+    provider "Elixir" ["elixir"]
+      ["text/x-elixir"] ["ex"; "exs"] (Some ("", "^mix\\.lock$"))
+      (fun () -> stream Elixir.elixir);
   ]

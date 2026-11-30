@@ -3,6 +3,8 @@
 (generate_opam_files true)
 (source (github logseq/codemirror-ml))
 (license MIT)
+(authors "Logseq contributors")
+(maintainers "Logseq maintainers")
 (package
  (name logseq-native-modes)
  (synopsis "Native highlighting for Logseq code blocks")
