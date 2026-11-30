@@ -1,0 +1,14 @@
+(library
+ (name codemirror_ml_lang_htmlembedded)
+ (public_name codemirror-ml.lang-htmlembedded)
+ (modes native byte melange)
+ (private_modules scriptlet_parser template_parser)
+ (libraries
+  codemirror-ml.lang-html
+  codemirror-ml.lang-javascript
+  codemirror-ml.language
+  codemirror-ml.legacy-modes
+  codemirror-ml.lezer_common
+  codemirror-ml.lezer_highlight
+  codemirror-ml.state
+  codemirror-ml.streamparser))
