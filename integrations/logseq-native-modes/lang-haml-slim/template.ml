@@ -222,7 +222,9 @@ let rec scan_attributes ~splats line closing =
         scan_attributes ~splats line closing
     | _ when splats && peek line '*' ->
         mark line Marker 1;
-        value ();
+        (match closing with
+        | None -> ruby_value line
+        | Some _ -> value ());
         scan_attributes ~splats line closing
     | Some _ when size > 0 ->
         mark line Attribute size;
