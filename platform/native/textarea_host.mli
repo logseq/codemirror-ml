@@ -45,8 +45,8 @@ val propose :
   unit ->
   (Input.disposition, proposal_error) result
 (** Submit a synchronous native edit or selection proposal. The endpoints
-    are byte offsets in the native text after the proposed edit, before
-    CodeMirror's line-separator policy. Offsets must be scalar boundaries.
+    are byte offsets in the native text after the proposed edit. CR, LF and
+    CRLF become logical line breaks. Offsets must be scalar boundaries.
     An endpoint inside a normalized line separator maps to the preceding line.
     Read [snapshot] afterwards even when a proposal was rejected or a
     transaction filter produced a different update. *)

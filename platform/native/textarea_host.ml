@@ -89,22 +89,17 @@ let selection offset anchor head =
   let* head = offset head in
   Ok { Geometry.anchor; head; affinity = Geometry.Neutral }
 
-let inserted_offset state source inserted offset =
+let inserted_offset source inserted offset =
   let length = Utf16.length source in
   if length = State.Text.length inserted then offset
   else
-    let separator_width =
-      Option.fold ~none:0 ~some:Utf16.length
-        (State.Editor_state.facet state State.Editor_state.line_separator)
-    in
     let rec scan line removed =
       let stop = (State.Text.line_bounds inserted line).to_ in
       let raw_stop = stop + removed in
       if offset <= raw_stop then offset - removed
       else
         let width =
-          if separator_width > 0 then separator_width
-          else if raw_stop + 1 < length && Utf16.get source raw_stop = 13
+          if raw_stop + 1 < length && Utf16.get source raw_stop = 13
                   && Utf16.get source (raw_stop + 1) = 10 then 2
           else 1
         in
@@ -140,7 +135,7 @@ let propose t ~previous_text ?edit ~anchor ~head () =
               else
                 let* inserted = decode insert in
                 let insert_end = from + String.length insert in
-                let normalized = State.Editor_state.to_text state inserted in
+                let normalized = State.Text.of_string inserted in
                 let shift = State.Text.length normalized - (to_pos - from_pos) in
                 let post_length = insert_end + (String.length projected.text - to_) in
                 let new_offset byte =
@@ -157,11 +152,11 @@ let propose t ~previous_text ?edit ~anchor ~head () =
                     if is_continuation then Error Invalid_range
                     else
                       let* prefix = decode (String.sub insert 0 prefix_length) in
-                      let pos = inserted_offset state inserted normalized (Utf16.length prefix) in
+                      let pos = inserted_offset inserted normalized (Utf16.length prefix) in
                       Ok (from_pos + pos)
                 in
                 let* selected = selection new_offset anchor head in
-                emit (Input.Text_edit
+                emit (Input.Text_edit_lines
                   { revision; replace = { from = from_pos; to_ = to_pos };
                     insert = inserted; selection = Some selected })
 

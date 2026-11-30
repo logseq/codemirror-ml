@@ -337,16 +337,19 @@ let textarea_projections () =
   check (View.Editor_view.destroyed (Leaf.editor t)) "editor destroyed";
   let t =
     Leaf.create ~bounds:(bounds 0. 0. 80. 80.) ~clock
-      ~extensions:(State.Facet.of_ State.Editor_state.line_separator (utf16 "<->")) ()
+      ~extensions:(State.Facet.of_ State.Editor_state.line_separator (utf16 "\r\n")) ()
   in
   check
     (Result.is_ok
-      (Leaf.propose t ~previous_text:"" ~edit:{ from = 0; to_ = 0; insert = "a<->b" }
-         ~anchor:3 ~head:5 ()))
-    "native endpoints can occur inside a configured line separator";
+      (Leaf.propose t ~previous_text:"" ~edit:{ from = 0; to_ = 0; insert = "a\nb" }
+         ~anchor:1 ~head:3 ()))
+    "native LF is accepted with CRLF configured";
   let after = Leaf.snapshot t in
   check (after.text = "a\nb" && after.anchor = 1 && after.head = 3)
-    "an endpoint inside a normalized separator stays on the preceding line";
+    "the native selection spans the logical line break";
+  let state = View.Editor_view.state (Leaf.editor t) in
+  check (State.Text.lines (State.Editor_state.doc state) = 2)
+    "native LF starts a logical editor line under the CRLF export policy";
   check (Leaf.destroy t = Ok ()) "destroy the second editor"
 
 let main () =

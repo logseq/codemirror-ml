@@ -148,8 +148,7 @@ let dispatch_selection view state selection =
       (View.dispatch_specs view
          [ Transaction.spec ~selection ~user_event:"select" () ])
 
-let edit_transaction state ~composition (edit : Input.text_edit) =
-  let inserted = Editor.to_text state edit.insert in
+let edit_transaction state ~composition ~inserted (edit : Input.text_edit) =
   let from = edit.replace.from and to_ = edit.replace.to_ in
   let changes =
     Editor.changes state
@@ -195,9 +194,9 @@ let edit_transaction state ~composition (edit : Input.text_edit) =
     in
     Some (tr, composition)
 
-let dispatch_edit t input view state edit =
+let dispatch_edit t input view state ~inserted edit =
   let previous_composition = t.composition in
-  match edit_transaction state ~composition:previous_composition edit with
+  match edit_transaction state ~composition:previous_composition ~inserted edit with
   | None -> false
   | Some (tr, composition) ->
       let changes = Transaction.changes tr in
@@ -229,11 +228,16 @@ let handle t input view event =
   if View.destroyed view then false
   else
     match event with
-    | Input.Text_edit edit
+    | (Input.Text_edit edit | Input.Text_edit_lines edit) as event
       when current t state edit.revision
            && writable state
            && valid_range length edit.replace ->
-        dispatch_edit t input view state edit
+        let inserted =
+          match event with
+          | Input.Text_edit_lines _ -> Text.of_string edit.insert
+          | _ -> Editor.to_text state edit.insert
+        in
+        dispatch_edit t input view state ~inserted edit
     | Input.Selection_changed { revision; selection }
       when Option.is_some selection || not (current t state revision) ->
         let handled =

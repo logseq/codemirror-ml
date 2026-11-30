@@ -125,6 +125,9 @@ type event =
   | Composition of composition
   | Before_edit of edit_intent
   | Text_edit of text_edit
+  | Text_edit_lines of text_edit
+  (** Like [Text_edit], with logical line breaks decoded from CR, LF and CRLF
+      independently of the editor's output line separator. *)
   | Scrolled
   | Invalidated of invalidation
 

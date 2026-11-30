@@ -53,7 +53,7 @@ let name = function
       | End -> "compositionend"
       | Cancel_composition -> "compositioncancel")
   | Before_edit _ -> "beforeinput"
-  | Text_edit _ -> "input"
+  | Text_edit _ | Text_edit_lines _ -> "input"
   | Scrolled -> "scroll"
   | Invalidated _ -> "layoutinvalidated"
 

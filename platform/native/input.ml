@@ -114,6 +114,7 @@ type event =
   | Composition of composition
   | Before_edit of edit_intent
   | Text_edit of text_edit
+  | Text_edit_lines of text_edit
   | Scrolled
   | Invalidated of invalidation
 
