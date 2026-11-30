@@ -309,6 +309,11 @@ let of_utf8_lines input =
   lines 0 []
 
 let to_utf8 text =
+  match text.backing with
+  | Ascii packed ->
+      if text.length = String.length packed then Ok packed
+      else Ok (String.sub packed text.start text.length)
+  | Utf16 _ ->
   let buffer = Buffer.create text.length in
   let rec loop index =
     if index = text.length then Ok (Buffer.contents buffer)
