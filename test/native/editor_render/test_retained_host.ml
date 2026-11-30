@@ -294,6 +294,61 @@ let fold_placeholder () =
     "pointer activation unfolds the retained replacement";
   destroy t
 
+let textarea_projections () =
+  let module Leaf = Native.Textarea_host in
+  let clock = (Native.Fake_host.host (Native.Fake_host.create ())).clock in
+  let initial = State.Utf16.of_code_units [| 97; 0xd83d; 0xde00; 0xd800; 98 |] in
+  let t =
+    Leaf.create ~bounds:(bounds 0. 0. 80. 80.) ~clock
+      ~doc:(State.Text.of_string initial)
+      ~selection:(State.Editor_selection.single 2) ()
+  in
+  Leaf.set_focus t ~content_focused:true ~window_focused:true;
+  let first = Leaf.snapshot t in
+  check (first.text = "a😀�b" && first.anchor = 1 && first.head = 1)
+    "projection tolerates unpaired surrogates and interior endpoints";
+  let state () = View.Editor_view.state (Leaf.editor t) in
+  let range () = State.Editor_selection.main (State.Editor_state.selection (state ())) in
+  check (Leaf.propose t ~previous_text:first.text ~anchor:1 ~head:1 () = Ok Input.pass)
+    "a redundant native observation preserves the UTF-16 selection";
+  check (State.Selection_range.head (range ()) = 2) "interior head retained";
+  check
+    (Leaf.propose t ~previous_text:first.text ~anchor:2 ~head:2 () = Error Invalid_range)
+    "continuation byte rejected";
+  check
+    (Result.is_ok
+      (Leaf.propose t ~previous_text:first.text ~edit:{ from = 1; to_ = 5; insert = "é\r\n🧪" }
+         ~anchor:9 ~head:3 ()))
+    "native replacement accepted";
+  let after = Leaf.snapshot t in
+  check (after.text = "aé\n🧪�b" && after.anchor = 8 && after.head = 3)
+    "post-edit selection projects in the correct direction after CRLF normalization";
+  let expected =
+    State.Utf16.of_code_units [| 97; 0xe9; 10; 0xd83e; 0xddea; 0xd800; 98 |]
+  in
+  check (State.Utf16.equal expected (State.Text.to_string (State.Editor_state.doc (state ()))))
+    "native splice retains untouched UTF-16 units";
+  check (State.Selection_range.anchor (range ()) = 5 && State.Selection_range.head (range ()) = 2)
+    "editor selection uses UTF-16 offsets";
+  check
+    (Leaf.propose t ~previous_text:first.text ~anchor:1 ~head:1 () = Error Stale_text)
+    "stale text does not apply a selection";
+  check (Leaf.destroy t = Ok ()) "destroy the mounted editor";
+  check (View.Editor_view.destroyed (Leaf.editor t)) "editor destroyed";
+  let t =
+    Leaf.create ~bounds:(bounds 0. 0. 80. 80.) ~clock
+      ~extensions:(State.Facet.of_ State.Editor_state.line_separator (utf16 "<->")) ()
+  in
+  check
+    (Result.is_ok
+      (Leaf.propose t ~previous_text:"" ~edit:{ from = 0; to_ = 0; insert = "a<->b" }
+         ~anchor:3 ~head:5 ()))
+    "native endpoints can occur inside a configured line separator";
+  let after = Leaf.snapshot t in
+  check (after.text = "a\nb" && after.anchor = 1 && after.head = 3)
+    "an endpoint inside a normalized separator stays on the preceding line";
+  check (Leaf.destroy t = Ok ()) "destroy the second editor"
+
 let main () =
   layout_and_retention ();
   scrolling ();
@@ -302,6 +357,7 @@ let main () =
   auxiliary_surfaces ();
   input_and_ime ();
   overlay_focus ();
-  fold_placeholder ()
+  fold_placeholder ();
+  textarea_projections ()
 
 let () = main ()
