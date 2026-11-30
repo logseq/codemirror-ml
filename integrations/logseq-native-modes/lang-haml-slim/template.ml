@@ -55,7 +55,9 @@ type body = Comments | Text | Html | Ruby
 type action = Finish | Indented of body | Following_text of int | Ruby_line
 type ruby = { state : Ruby_mode.state; mutable closes : char list }
 type ruby_group = { ruby : ruby; closing : char }
-type group = Ruby_group of ruby_group | Attribute_group of char
+type group =
+  | Ruby_group of ruby_group
+  | Attribute_group of { closing : char; splats : bool }
 
 type line = {
   text : Text.t;
@@ -194,13 +196,21 @@ let ruby_group ?(multiline = false) line ~closing =
 
 let ruby_value line = ignore (ruby_tokens (fresh_ruby ()) is_space line)
 
-let rec scan_attributes line closing =
+let rec scan_attributes ~splats line closing =
   spaces line;
   if at_end line then
-    line.group <- Option.map (fun close -> Attribute_group close) closing
+    line.group <- Option.map (fun closing -> Attribute_group { closing; splats }) closing
   else
     let size = name_length line ~offset:0 in
     let equal = next_nonspace line (line.cursor + size) in
+    let value () =
+      let stop unit =
+        is_space unit
+        || unit = Char.code ','
+        || Option.exists (fun close -> Char.code close = unit) closing
+      in
+      ignore (ruby_tokens (fresh_ruby ()) stop line)
+    in
     match closing with
     | Some close when peek line close -> mark line Marker 1
     | _ when size > 0 && at line equal '=' ->
@@ -208,23 +218,18 @@ let rec scan_attributes line closing =
         spaces line;
         mark line Marker (if starts line "==" then 2 else 1);
         spaces line;
-        let stop unit =
-          is_space unit
-          || unit = Char.code ','
-          || Option.exists (fun close -> Char.code close = unit) closing
-        in
-        ignore (ruby_tokens (fresh_ruby ()) stop line);
-        scan_attributes line closing
-    | None when peek line '*' ->
+        value ();
+        scan_attributes ~splats line closing
+    | _ when splats && peek line '*' ->
         mark line Marker 1;
-        ruby_value line;
-        scan_attributes line closing
+        value ();
+        scan_attributes ~splats line closing
     | Some _ when size > 0 ->
         mark line Attribute size;
-        scan_attributes line closing
+        scan_attributes ~splats line closing
     | Some _ ->
         skip line 1;
-        scan_attributes line closing
+        scan_attributes ~splats line closing
     | None -> ()
 
 let attributes ~bare line =
@@ -236,9 +241,9 @@ let attributes ~bare line =
           ruby_group ~multiline:true line ~closing:close
         else (
           mark line Marker 1;
-          scan_attributes line (Some close));
+          scan_attributes ~splats:bare line (Some close));
         if not bare && Option.is_none line.group then wrappers ()
-    | None -> if bare then scan_attributes line None
+    | None -> if bare then scan_attributes ~splats:true line None
   in
   wrappers ()
 
@@ -378,7 +383,8 @@ let parser root rule after_group =
                   line.cursor <- 0;
                   (match active with
                   | Ruby_group group -> resume_ruby_group ~multiline:true group line
-                  | Attribute_group close -> scan_attributes line (Some close));
+                  | Attribute_group { closing; splats } ->
+                      scan_attributes ~splats line (Some closing));
                   if line.group = None then after_group line else Finish
               | None, _ when blank -> Finish
               | None, Some _ -> Ruby_line

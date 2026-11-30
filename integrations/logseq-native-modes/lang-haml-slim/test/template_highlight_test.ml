@@ -113,9 +113,10 @@ let () =
           (108, 111, "tag") ],
         [ (95, 107) ] );
       ( "multiline Slim attributes", Provider.slim (),
-        "😀\na[\n  title=user.name\n\n  aria-label=\"café 😀\"\n]= user.url\n\
+        "😀\na[\n  title=user.name\n\n  *attrs[:link]\n  aria-label=\"café 😀\"\n]= user.url\n\
          p[\n  id=note\n] [literal text\nem end\n",
-        [ (8, 13, "attribute"); (19, 23, "property"); (27, 37, "attribute");
-          (38, 47, "string"); (56, 59, "property"); (89, 91, "tag") ],
-        [ (76, 88) ] );
+        [ (8, 13, "attribute"); (19, 23, "property"); (28, 33, "variable");
+          (43, 53, "attribute"); (54, 63, "string"); (72, 75, "property");
+          (105, 107, "tag") ],
+        [ (92, 104) ] );
     ]
