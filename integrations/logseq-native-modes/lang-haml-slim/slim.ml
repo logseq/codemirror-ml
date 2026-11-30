@@ -10,7 +10,9 @@ let filter line =
     match name line ~offset:0 ~length:size with
     | "ruby" -> Some (size, Ruby)
     | "html" -> Some (size, Html)
-    | "javascript" | "css" | "sass" | "scss" | "less" | "styl" | "coffee"
+    | "javascript" -> Some (size, Javascript)
+    | "css" -> Some (size, Css)
+    | "sass" | "scss" | "less" | "styl" | "coffee"
     | "asciidoc" | "markdown" | "textile" | "creole" | "wiki" | "mediawiki"
     | "rdoc" | "builder" | "nokogiri" | "erb" | "plain" ->
         Some (size, Text)

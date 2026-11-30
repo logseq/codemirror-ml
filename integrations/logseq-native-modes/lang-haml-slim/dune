@@ -4,6 +4,8 @@
  (modes native)
  (libraries
   codemirror-ml.lang-html
+  codemirror-ml.lang-css
+  codemirror-ml.lang-javascript
   codemirror-ml.language
   logseq-native-modes.legacy-modes
   codemirror-ml.lezer_common

@@ -2,7 +2,7 @@
 
 type line
 type mark = Tag | Attribute | Keyword | Marker | Comment
-type body = Comments | Text | Html | Ruby
+type body = Comments | Text | Html | Ruby | Javascript | Css
 type action = Finish | Indented of body | Following_text of int | Ruby_line
 
 val peek : ?offset:int -> line -> char -> bool

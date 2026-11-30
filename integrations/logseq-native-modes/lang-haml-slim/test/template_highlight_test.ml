@@ -119,4 +119,9 @@ let () =
           (43, 53, "attribute"); (54, 63, "string"); (72, 75, "property");
           (105, 107, "tag") ],
         [ (92, 104) ] );
-    ]
+    ];
+  check "Slim JavaScript and CSS filters" (Provider.slim ())
+    ("javascript:\r\n  const icon = \"😀\";\r\n\r\n  const count = 42;\r\n"
+     ^ "css:\r\n  .icon { color: red; }\r\np <em>done</em>\r\n")
+    [ (15, 20, "keyword"); (28, 32, "string"); (53, 55, "number");
+      (74, 79, "property"); (89, 90, "tag"); (92, 94, "tag") ]
