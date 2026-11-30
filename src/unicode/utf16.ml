@@ -207,6 +207,7 @@ let of_utf8_lines input =
   let length = String.length input in
   if length > max_length then invalid_arg "Utf16.of_utf8_lines";
   let packed = Bytes.create (max 1 (length * 2)) in
+  Bytes.fill packed 0 (Bytes.length packed) '\000';
   let write unit_index value = Bytes.set_uint16_le packed (unit_index * 2) value in
   let finish_line line_start unit_index spans =
     (line_start, unit_index - line_start) :: spans
@@ -244,7 +245,6 @@ let of_utf8_lines input =
         else (
           let packed_offset = unit_index * 2 in
           Bytes.unsafe_set packed packed_offset (Char.unsafe_chr lead);
-          Bytes.unsafe_set packed (packed_offset + 1) '\000';
           loop (byte_offset + 1) (unit_index + 1) line_start spans)
       else
         let decoded = String.get_utf_8_uchar input byte_offset in
