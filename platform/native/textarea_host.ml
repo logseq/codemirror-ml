@@ -108,7 +108,7 @@ let inserted_offset source inserted offset =
     in
     scan 1 0
 
-let propose t ~previous_text ?edit ~anchor ~head () =
+let propose t ~previous_text ?edit ?(source = `Typing) ~anchor ~head () =
   let view = editor t in
   if View.destroyed view then Error Destroyed
   else
@@ -157,8 +157,8 @@ let propose t ~previous_text ?edit ~anchor ~head () =
                 in
                 let* selected = selection new_offset anchor head in
                 emit (Input.Text_edit_lines
-                  { revision; replace = { from = from_pos; to_ = to_pos };
-                    insert = inserted; selection = Some selected })
+                  ({ revision; replace = { from = from_pos; to_ = to_pos };
+                     insert = inserted; selection = Some selected }, source))
 
 let set_focus t ~content_focused ~window_focused =
   if not (View.destroyed (editor t)) then (

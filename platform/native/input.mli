@@ -55,6 +55,8 @@ type text_edit = {
   (** Absolute positions in the proposed new document. *)
 }
 
+type text_edit_source = [ `Typing | `Paste | `Composition ]
+
 type surrounding_text = {
   revision : revision;
   from : int;
@@ -125,7 +127,7 @@ type event =
   | Composition of composition
   | Before_edit of edit_intent
   | Text_edit of text_edit
-  | Text_edit_lines of text_edit
+  | Text_edit_lines of text_edit * text_edit_source
   (** Like [Text_edit], with logical line breaks decoded from CR, LF and CRLF
       independently of the editor's output line separator. *)
   | Scrolled

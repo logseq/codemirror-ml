@@ -148,7 +148,7 @@ let dispatch_selection view state selection =
       (View.dispatch_specs view
          [ Transaction.spec ~selection ~user_event:"select" () ])
 
-let edit_transaction state ~composition ~inserted (edit : Input.text_edit) =
+let edit_transaction state ~composition ~inserted ~source (edit : Input.text_edit) =
   let from = edit.replace.from and to_ = edit.replace.to_ in
   let changes =
     Editor.changes state
@@ -184,19 +184,25 @@ let edit_transaction state ~composition ~inserted (edit : Input.text_edit) =
     let composition, origin =
       Composition.classify_default_insert composition ~now_ms:0.
     in
+    let user_event =
+      match source with
+      | Some `Paste -> "input.paste"
+      | Some `Composition -> "input.type.compose"
+      | _ -> Composition.user_event origin
+    in
     let tr =
       Editor.update state
         [
           Transaction.spec ~changes:(Change.Set changes) ?selection
-            ~user_event:(Composition.user_event origin)
+            ~user_event
             ~scroll_into_view:true ();
         ]
     in
     Some (tr, composition)
 
-let dispatch_edit t input view state ~inserted edit =
+let dispatch_edit t input view state ~inserted ~source (edit : Input.text_edit) =
   let previous_composition = t.composition in
-  match edit_transaction state ~composition:previous_composition ~inserted edit with
+  match edit_transaction state ~composition:previous_composition ~inserted ~source edit with
   | None -> false
   | Some (tr, composition) ->
       let changes = Transaction.changes tr in
@@ -228,16 +234,16 @@ let handle t input view event =
   if View.destroyed view then false
   else
     match event with
-    | (Input.Text_edit edit | Input.Text_edit_lines edit) as event
+    | (Input.Text_edit edit | Input.Text_edit_lines (edit, _)) as event
       when current t state edit.revision
            && writable state
            && valid_range length edit.replace ->
-        let inserted =
+        let inserted, source =
           match event with
-          | Input.Text_edit_lines _ -> Text.of_string edit.insert
-          | _ -> Editor.to_text state edit.insert
+          | Input.Text_edit_lines (_, source) -> Text.of_string edit.insert, Some source
+          | _ -> Editor.to_text state edit.insert, None
         in
-        dispatch_edit t input view state ~inserted edit
+        dispatch_edit t input view state ~inserted ~source edit
     | Input.Selection_changed { revision; selection }
       when Option.is_some selection || not (current t state revision) ->
         let handled =

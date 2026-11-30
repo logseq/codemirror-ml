@@ -40,6 +40,7 @@ val propose :
   t ->
   previous_text:string ->
   ?edit:edit ->
+  ?source:Input.text_edit_source ->
   anchor:int ->
   head:int ->
   unit ->
