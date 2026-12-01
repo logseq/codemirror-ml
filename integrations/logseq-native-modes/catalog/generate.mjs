@@ -31,10 +31,10 @@ const native = new Map(Object.entries({
   LESS: "modern (Codemirror_ml_lang_less.less ())",
   SCSS: "modern (Codemirror_ml_lang_sass.sass ())",
   Sass: "modern (Codemirror_ml_lang_sass.sass ~indented:true ())",
-  "GitHub Flavored Markdown": "markdown Codemirror_ml_lang_markdown.extended_parser",
+  "GitHub Flavored Markdown": "markdown ~code_languages Codemirror_ml_lang_markdown.extended_parser",
   Django: "modern (Codemirror_ml_lang_django_tornado.django ())",
   HAML: "modern (Codemirror_ml_lang_haml_slim.haml ())",
-  Markdown: "markdown Codemirror_ml_lang_markdown.commonmark_parser",
+  Markdown: "markdown ~code_languages Codemirror_ml_lang_markdown.commonmark_parser",
   Go: "modern (Codemirror_ml_lang_go.go ())",
   HTML: "modern (Codemirror_ml_lang_html.html ())",
   HXML: "stream Haxe.hxml",
@@ -94,7 +94,7 @@ const extra = [
   {name: "TL-Verilog", mode: "verilog", mime: "text/x-tlv", alias: ["tlv"], factory: "stream Verilog.tlv"},
   {name: "YAML Frontmatter", mode: "yaml-frontmatter",
    mime: "text/x-yaml-frontmatter", alias: ["yaml-frontmatter"],
-   factory: "yaml_frontmatter ()"},
+   factory: "yaml_frontmatter ~code_languages ()"},
   {name: "Elixir", mode: "elixir", mime: "text/x-elixir", ext: ["ex", "exs"],
    file: /^mix\.lock$/, factory: "stream Elixir.elixir", appOnly: true}
 ]
@@ -123,15 +123,15 @@ let modern = Codemirror_ml_language.Language.Support.language
 let embedded dialect =
   modern (Codemirror_ml_lang_htmlembedded.htmlembedded dialect)
 
-let markdown base =
-  modern (Codemirror_ml_lang_markdown.markdown ~base ())
+let markdown ~code_languages base =
+  modern (Codemirror_ml_lang_markdown.markdown ~base ~code_languages ())
 
-let yaml_frontmatter () =
+let yaml_frontmatter ~code_languages () =
   modern (Codemirror_ml_lang_yaml.yaml_frontmatter
     ~content:(Support (Codemirror_ml_lang_markdown.markdown
-      ~base:Codemirror_ml_lang_markdown.extended_parser ())))
+      ~base:Codemirror_ml_lang_markdown.extended_parser ~code_languages ())))
 
-let entries provider =
+let entries ~code_languages provider =
   [`)
 for (const mode of modes) {
   if (!imports.has(mode.mode) && !mode.appOnly) continue

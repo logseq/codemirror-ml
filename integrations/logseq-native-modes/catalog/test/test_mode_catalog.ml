@@ -8,6 +8,24 @@ let parse mode source =
       Parser.parse (Language.parser language) (Input.of_text (Input.Text.of_utf8 source))
   | None -> failwith ("Missing provider for " ^ mode)
 
+let check_markdown_fences () =
+  let module Text = Codemirror_ml_state.Utf16 in
+  let highlighter =
+    Highlight.Highlighter.of_tags
+      [ [Highlight.Tags.keyword], "keyword"; [Highlight.Tags.number], "number" ]
+  in
+  List.iter (fun (mode, prefix) ->
+    let opening = prefix ^ "# 😀\n\n```javascript\n" in
+    let source = opening ^ "const answer = 42;\n```\n" in
+    let start = Text.length (Text.of_utf8 opening) in
+    let seen = ref [] in
+    Highlight.highlight_tree (parse mode source) [highlighter]
+      ~put_style:(fun first last style ->
+        if first >= start then seen := (first - start, last - start, style) :: !seen);
+    if List.rev !seen <> [0, 5, "keyword"; 15, 17, "number"] then
+      failwith ("Missing embedded JavaScript highlighting in " ^ mode))
+    [ "markdown", ""; "gfm", ""; "yaml-frontmatter", "---\ntitle: Example\n---\n\n" ]
+
 let check_lisp_brackets () =
   let module State = Codemirror_ml_state in
   let module View = Codemirror_ml_view.Editor_view in
@@ -141,4 +159,5 @@ let () =
     ];
   List.iter (fun mode -> ignore (parse mode "\n"))
     (Logseq_native_modes.names ());
+  check_markdown_fences ();
   check_lisp_brackets ()
