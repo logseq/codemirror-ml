@@ -8,6 +8,134 @@ let parse mode source =
       Parser.parse (Language.parser language) (Input.of_text (Input.Text.of_utf8 source))
   | None -> failwith ("Missing provider for " ^ mode)
 
+let check_markdown_fences () =
+  let module Text = Codemirror_ml_state.Utf16 in
+  let highlighter =
+    Highlight.Highlighter.of_tags
+      [ [Highlight.Tags.keyword], "keyword"; [Highlight.Tags.number], "number" ]
+  in
+  List.iter (fun (mode, prefix, language, expected) ->
+    let opening = prefix ^ "# 😀\n\n```" ^ language ^ "\n" in
+    let source = opening ^ "const answer = 42;\n```\n" in
+    let start = Text.length (Text.of_utf8 opening) in
+    let seen = ref [] in
+    Highlight.highlight_tree (parse mode source) [highlighter]
+      ~put_style:(fun first last style ->
+        if first >= start then seen := (first - start, last - start, style) :: !seen);
+    if List.rev !seen <> expected then
+      failwith ("Unexpected highlighting in " ^ mode ^ " fence tagged " ^ language))
+    (let javascript = [0, 5, "keyword"; 15, 17, "number"] in
+     [ "markdown", "", "javascript", javascript
+     ; "gfm", "", "javascript", javascript
+     ; "yaml-frontmatter", "---\ntitle: Example\n---\n\n", "javascript", javascript
+     ; "markdown", "", "text", []
+     ])
+
+let check_lisp_brackets () =
+  let module State = Codemirror_ml_state in
+  let module View = Codemirror_ml_view.Editor_view in
+  let module Decoration = Codemirror_ml_view.Decoration in
+  let check ?checkpoint (mode, source, caret, expected) =
+    let language = Option.get (Logseq_native_modes.find mode) in
+    let doc = State.Utf16.of_utf8 source in
+    let budget =
+      match checkpoint with
+      | None -> []
+      | Some _ ->
+          let time = ref 0. in
+          let clock () =
+            time := !time +. 1.;
+            !time
+          in
+          [ State.Facet.of_ Language.parse_clock clock
+          ; State.Facet.of_ Language.parse_apply_budget 0. ]
+    in
+    let view =
+      View.create ~doc:(State.Change_set.String doc)
+        ~selection:(State.Editor_selection.single caret)
+        ~extensions:(State.Extension.group
+          (Language.extension language
+           :: Codemirror_ml_language.Editor_highlight.bracket_matching ()
+           :: budget))
+        ()
+    in
+    Option.iter
+      (fun length ->
+        let tree = Language.syntax_tree (View.state view) in
+        let first = Tree.resolve_inner tree ~side:Right 0 in
+        if Tree.length tree <> length || Tree.Syntax_node.to_ first <> 1 then
+          failwith "Timed-out Scheme parse must publish only complete lines")
+      checkpoint;
+    if
+      not
+        (Language.force_parsing ~timeout_ms:10_000.
+           ~dispatch:(fun spec ->
+             if View.dispatch_specs view [ spec ] <> Ok () then
+               failwith "Could not publish Lisp syntax tree")
+           (View.state view) (State.Utf16.length doc))
+    then failwith "Could not parse Lisp fixture";
+    let marks = ref [] in
+    State.Editor_state.facet (View.state view) View.decorations
+    |> List.iter (fun source ->
+        let set =
+          match source with View.Static set -> set | View.Dynamic get -> get view
+        in
+        State.Range_set.between (Decoration.indexed_ranges set)
+          ~from:0 ~to_:(State.Utf16.length doc)
+          (fun first last value ->
+            let attrs =
+              Decoration.attributes (State.Range_value.payload value)
+            in
+            marks := (first, last, List.assoc_opt "class" attrs) :: !marks;
+            true));
+    ignore (View.destroy view);
+    let expected =
+      List.map (fun pos -> (pos, pos + 1, Some "cm-matchingBracket")) expected
+    in
+    if List.sort compare !marks = expected then None
+    else
+      let label =
+        if String.length source < 80 then Printf.sprintf "%S" source
+        else Printf.sprintf "source with %d UTF-8 bytes" (String.length source)
+      in
+      Some (mode ^ " " ^ label)
+  in
+  let long_list = "([\n" ^ String.make 600 'x' ^ "\n])" in
+  let prefix = "(a)\n" in
+  let start = String.length prefix in
+  let long_line =
+    prefix ^ "(" ^ String.concat "" (List.init 5_100 (fun _ -> "x "))
+    ^ "\"\n)\")"
+  in
+  let scheme = Option.get (Logseq_native_modes.find "scheme") in
+  let input = Input.of_text (Input.Text.of_utf8 long_line) in
+  let partial = Parser.start_parse (Language.parser scheme) input in
+  (match Partial_parse.advance partial with
+  | Partial_parse.More when Partial_parse.parsed_pos partial = start -> ()
+  | _ -> failwith "Expected the Scheme parser to yield during a long line");
+  let checkpoint_failure =
+    check ~checkpoint:start
+      ("scheme", long_line, start + 1, [start; String.length long_line - 1])
+  in
+  match
+    Option.to_list checkpoint_failure @ List.filter_map (fun case -> check case)
+      [ ("scheme", {|'(")")|}, 2, [1; 5])
+      ; ("commonlisp", {|(\))|}, 1, [0; 3])
+      ; ("scheme", {|(😀 #\))|}, 1, [0; 7])
+      ; ("scheme", {|"(x)"|}, 2, [])
+      ; ("commonlisp", {|"(x)"|}, 2, [])
+      ; ("commonlisp", {|#(😀 #\) foo|a\|)|)|}, 19, [1; 18])
+      ; ("commonlisp", {|(foo|a\|)|)|}, 9, [])
+      ; ("scheme", {|(#; #; [a] #(")") x)|}, 1, [0; 19])
+      ; ("scheme", {|(#; #; [a] #(")") x)|}, 13, [])
+      ; ("scheme", {|#| #| |# (x) |#|}, 10, [])
+      ; ("commonlisp", {|#| #| |# (x) |#|}, 10, [])
+      ; ("scheme", long_list, 2, [1; 604])
+      ]
+  with
+  | [] -> ()
+  | failures -> failwith ("Incorrect bracket marks for " ^ String.concat ", " failures)
+
 let () =
   let highlighter = Highlight.Highlighter.of_tags [[Highlight.Tags.number], "number"] in
   let tokenize mode source =
@@ -35,4 +163,6 @@ let () =
     ; "elixir", "# 😀\nanswer = "
     ];
   List.iter (fun mode -> ignore (parse mode "\n"))
-    (Logseq_native_modes.names ())
+    (Logseq_native_modes.names ());
+  check_markdown_fences ();
+  check_lisp_brackets ()

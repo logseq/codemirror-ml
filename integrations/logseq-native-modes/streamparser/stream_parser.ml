@@ -12,11 +12,13 @@ type ('state, 'language_data) t = {
   indent_number : 'state -> String_stream.Text.t -> unit_width:int -> float option;
   language_data : 'language_data option;
   merge_tokens : bool;
+  token_ends_in_bracket : ('state -> bool) option;
 }
 
 let create ?(name = "") ?(blank_line = fun _ _ -> ())
     ?(indent = fun _ _ ~unit_width:_ -> None) ?indent_number ?language_data
     ?(merge_tokens = true)
+    ?token_ends_in_bracket
     ~start_state ~copy_state token =
   let indent_number = match indent_number with
     | Some callback -> callback
@@ -24,4 +26,4 @@ let create ?(name = "") ?(blank_line = fun _ _ -> ())
         Option.map float_of_int (indent state after ~unit_width)
   in
   { name; start_state; token; blank_line; copy_state; indent; indent_number;
-    language_data; merge_tokens }
+    language_data; merge_tokens; token_ends_in_bracket }

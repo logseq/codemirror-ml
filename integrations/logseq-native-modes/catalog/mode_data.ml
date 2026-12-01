@@ -9,15 +9,15 @@ let modern = Codemirror_ml_language.Language.Support.language
 let embedded dialect =
   modern (Codemirror_ml_lang_htmlembedded.htmlembedded dialect)
 
-let markdown base =
-  modern (Codemirror_ml_lang_markdown.markdown ~base ())
+let markdown ~code_languages base =
+  modern (Codemirror_ml_lang_markdown.markdown ~base ~code_languages ())
 
-let yaml_frontmatter () =
+let yaml_frontmatter ~code_languages () =
   modern (Codemirror_ml_lang_yaml.yaml_frontmatter
     ~content:(Support (Codemirror_ml_lang_markdown.markdown
-      ~base:Codemirror_ml_lang_markdown.extended_parser ())))
+      ~base:Codemirror_ml_lang_markdown.extended_parser ~code_languages ())))
 
-let entries provider =
+let entries ~code_languages provider =
   [
     provider "APL" ["apl"]
       ["text/apl"] ["dyalog"; "apl"] None
@@ -150,7 +150,7 @@ let entries provider =
       (fun () -> stream Gherkin.gherkin);
     provider "GitHub Flavored Markdown" ["gfm"]
       ["text/x-gfm"] [] (Some ("i", "^(readme|contributing|history)\\.md$"))
-      (fun () -> markdown Codemirror_ml_lang_markdown.extended_parser);
+      (fun () -> markdown ~code_languages Codemirror_ml_lang_markdown.extended_parser);
     provider "Go" ["go"]
       ["text/x-go"] ["go"] None
       (fun () -> modern (Codemirror_ml_lang_go.go ()));
@@ -225,7 +225,7 @@ let entries provider =
       (fun () -> modern (Codemirror_ml_lang_lua.lua ()));
     provider "Markdown" ["markdown"]
       ["text/x-markdown"] ["markdown"; "md"; "mkd"] None
-      (fun () -> markdown Codemirror_ml_lang_markdown.commonmark_parser);
+      (fun () -> markdown ~code_languages Codemirror_ml_lang_markdown.commonmark_parser);
     provider "mIRC" ["mirc"]
       ["text/mirc"] [] None
       (fun () -> stream Mirc.mirc);
@@ -507,7 +507,7 @@ let entries provider =
       (fun () -> stream Verilog.tlv);
     provider "YAML Frontmatter" ["yaml-frontmatter"]
       ["text/x-yaml-frontmatter"] [] None
-      (fun () -> yaml_frontmatter ());
+      (fun () -> yaml_frontmatter ~code_languages ());
     provider "Elixir" ["elixir"]
       ["text/x-elixir"] ["ex"; "exs"] (Some ("", "^mix\\.lock$"))
       (fun () -> stream Elixir.elixir);

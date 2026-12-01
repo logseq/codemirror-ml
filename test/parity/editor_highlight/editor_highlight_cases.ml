@@ -134,9 +134,13 @@ let test_fallback_and_custom_highlights () =
   check "document changes rebuild visible syntax spans"
     (spans !rendered = [ (1, 4, "scoped-string"); (5, 10, "dark-boolean") ])
 
-let handled_language =
+let handled_language ?(structural_only = false) ?(gap = 0) () =
   let open Common in
-  let data = L.Language.define_language_facet () in
+  let base =
+    L.Language.Data.set L.Language.Data.bracket_matching_structural_only
+      structural_only L.Language.Data.empty
+  in
+  let data = L.Language.define_language_facet ~base () in
   let define ~id ~name props =
     Node_type.define ~name
       ~props:(List.map (fun p -> Node_type.Binding p) props)
@@ -166,15 +170,21 @@ let handled_language =
          [| (offset, Node (Tree.make part [||] ~length:1)) |]
          ~length:(offset + 2))
   in
-  let tree =
-    Tree.make root [| (0, tag open_tag 1); (3, tag close_tag 2) |] ~length:7
-  in
+  let length = 10 + gap in
+  let closing = 3 + gap in
   let parser =
     Parser.create (fun _ _ _ ->
+        let limit = ref length in
         Partial_parse.create
-          ~advance:(fun () -> Done tree)
-          ~parsed_pos:(fun () -> 7)
-          ~stop_at:(fun _ -> ()))
+          ~advance:(fun () ->
+            let open_ = (0, tag open_tag 1) in
+            let children =
+              if closing + 4 <= !limit then [| open_; (closing, tag close_tag 2) |]
+              else [| open_ |]
+            in
+            Done (Tree.make root children ~length:!limit))
+          ~parsed_pos:(fun () -> !limit)
+          ~stop_at:(fun pos -> limit := pos))
   in
   L.Language.create data parser |> L.Language.extension
 
@@ -208,11 +218,21 @@ let test_bracket_selection_and_composition () =
         3,
         [ (2, 3, nonmatching) ] );
       ( "marked handles restrict the extent",
-        handled_language,
-        "<a></a>",
+        handled_language (),
+        "<a></a>(x)",
         2,
         pair 1 5 matching );
-      ("non-handle part is skipped", handled_language, "<a></a>", 0, []);
+      ("non-handle part is skipped", handled_language (), "<a></a>(x)", 0, []);
+      ( "structural-only mode still matches explicit delimiters",
+        handled_language ~structural_only:true (),
+        "<a></a>(x)",
+        2,
+        pair 1 5 matching );
+      ( "structural-only mode ignores unmarked delimiters",
+        handled_language ~structural_only:true (),
+        "<a></a>(x)",
+        8,
+        [] );
       ( "scan limit checks between chunks",
         S.Extension.empty,
         "(" ^ String.make 10_001 'a' ^ ")",
@@ -272,6 +292,25 @@ let test_bracket_selection_and_composition () =
   check "each empty selection receives bracket marks"
     (spans !rendered = pair 0 1 matching @ pair 4 5 matching)
 
+let test_bracket_parser_refresh () =
+  let gap = 3_200 in
+  let editor, rendered, _ =
+    create ~selection:(S.Editor_selection.single 2)
+      ("<a>" ^ String.make gap 'x' ^ "</a>(x)")
+      [ handled_language ~structural_only:true ~gap (); Highlight.bracket_matching () ]
+  in
+  let state = Editor.state editor in
+  let length = S.Text.length (S.Editor_state.doc state) in
+  check "incomplete tree marks the known opener as unmatched"
+    (spans !rendered = [ (1, 2, "cm-nonmatchingBracket") ]);
+  check "parse-only transaction publishes the complete tree"
+    (L.Language.force_parsing ~dispatch:(dispatch editor) state length);
+  check "new syntax refreshes bracket marks with the selection unchanged"
+    (S.Editor_state.selection (Editor.state editor) == S.Editor_state.selection state
+    && spans !rendered =
+       [ (1, 2, "cm-matchingBracket"); (gap + 5, gap + 6, "cm-matchingBracket") ])
+
 let () =
   test_fallback_and_custom_highlights ();
-  test_bracket_selection_and_composition ()
+  test_bracket_selection_and_composition ();
+  test_bracket_parser_refresh ()

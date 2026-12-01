@@ -16,18 +16,30 @@ let provider name aliases mimes extensions file make =
   in
   { name; aliases; mimes; extensions; filename; language = lazy (make ()) }
 
-let entries = Mode_data.entries provider
-let names () = List.map (fun entry -> entry.name) entries
+let named_entry entries lang =
+  let name = String.lowercase_ascii lang in
+  let eq value = name = String.lowercase_ascii value in
+  List.find_opt
+    (fun entry -> eq entry.name || List.exists eq entry.aliases
+                  || List.exists eq entry.mimes) entries
+
+let rec code_languages info =
+  (* Fence info strings identify modes by name or MIME, not by filename. *)
+  let lang = Codemirror_ml_state.Utf16.to_utf8 info in
+  Option.map
+    (fun entry -> Codemirror_ml_lang_markdown.Language (Lazy.force entry.language))
+    (named_entry (Lazy.force entries) lang)
+
+and entries = lazy (Mode_data.entries ~code_languages provider)
+
+let names () = List.map (fun entry -> entry.name) (Lazy.force entries)
 
 let find lang =
+  let entries = Lazy.force entries in
   let lang = String.trim lang in
-  let name = String.lowercase_ascii lang in
   let basename = Filename.basename lang in
-  let eq value = name = String.lowercase_ascii value in
   let entry =
-    match List.find_opt
-      (fun entry -> eq entry.name || List.exists eq entry.aliases
-                    || List.exists eq entry.mimes) entries with
+    match named_entry entries lang with
     | Some _ as found -> found
     | None ->
         match List.find_opt (fun entry ->
