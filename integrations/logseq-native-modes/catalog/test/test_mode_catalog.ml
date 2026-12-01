@@ -14,17 +14,22 @@ let check_markdown_fences () =
     Highlight.Highlighter.of_tags
       [ [Highlight.Tags.keyword], "keyword"; [Highlight.Tags.number], "number" ]
   in
-  List.iter (fun (mode, prefix) ->
-    let opening = prefix ^ "# 😀\n\n```javascript\n" in
+  List.iter (fun (mode, prefix, language, expected) ->
+    let opening = prefix ^ "# 😀\n\n```" ^ language ^ "\n" in
     let source = opening ^ "const answer = 42;\n```\n" in
     let start = Text.length (Text.of_utf8 opening) in
     let seen = ref [] in
     Highlight.highlight_tree (parse mode source) [highlighter]
       ~put_style:(fun first last style ->
         if first >= start then seen := (first - start, last - start, style) :: !seen);
-    if List.rev !seen <> [0, 5, "keyword"; 15, 17, "number"] then
-      failwith ("Missing embedded JavaScript highlighting in " ^ mode))
-    [ "markdown", ""; "gfm", ""; "yaml-frontmatter", "---\ntitle: Example\n---\n\n" ]
+    if List.rev !seen <> expected then
+      failwith ("Unexpected highlighting in " ^ mode ^ " fence tagged " ^ language))
+    (let javascript = [0, 5, "keyword"; 15, 17, "number"] in
+     [ "markdown", "", "javascript", javascript
+     ; "gfm", "", "javascript", javascript
+     ; "yaml-frontmatter", "---\ntitle: Example\n---\n\n", "javascript", javascript
+     ; "markdown", "", "text", []
+     ])
 
 let check_lisp_brackets () =
   let module State = Codemirror_ml_state in
