@@ -59,6 +59,85 @@ let check_slim_markdown_filter () =
     ; "quote", "> Quote"; "keyword", "const"; "number", "42"
     ; "keyword", "throw"; "number", "99"; "tag", "p" ]
 
+let check_slim_scss_filter () =
+  let open Highlight.Tags in
+  let highlighter =
+    Highlight.Highlighter.of_tags
+      [ [variable_name], "variable"; [color], "color"
+      ; [property_name], "property"; [tag_name], "tag" ]
+  in
+  let source =
+    "section 😀\n  scss:\n    $accent: #c00;\n"
+    ^ "    .card { color: $accent; }\n   p Back to Slim"
+  in
+  let text = Input.Text.of_utf8 source in
+  let spans = ref [] in
+  Highlight.highlight_tree (parse "Slim" source) [highlighter]
+    ~put_style:(fun first last style ->
+      let chunk = Input.Text.slice text ~from:first ~to_:last in
+      spans := (style, Input.Text.to_wtf8 chunk) :: !spans);
+  let expected =
+    [ "tag", "section"; "variable", "$accent"; "color", "#c00"
+    ; "property", "color"; "variable", "$accent"; "tag", "p" ]
+  in
+  if List.rev !spans <> expected then
+    failwith "Slim SCSS should highlight the filter body and resume tag styling after dedent"
+
+let check_slim_scss_input () =
+  let open Codemirror_ml_state in
+  let language = Option.get (Logseq_native_modes.find "Slim") in
+  let prefix = "section\n  scss:\n    #{\n      $accent\n      " in
+  let suffix = " { color: red; }\n  p Back to Slim" in
+  let caret = String.length prefix in
+  let state =
+    Editor_state.create
+      ~doc:(Change_set.String (Utf16.of_utf8 (prefix ^ suffix)))
+      ~selection:(Editor_selection.single caret)
+      ~extensions:
+        (Extension.group
+           [ Language.extension language
+           ; Codemirror_ml_language.Indent.indent_on_input () ])
+      ()
+  in
+  let changes =
+    Change_set.Edit
+      { from = caret
+      ; to_ = None
+      ; insert = Some (Change_set.String (Utf16.of_utf8 "}"))
+      }
+  in
+  let input =
+    Transaction.spec ~changes ~selection:(Editor_selection.single (caret + 1))
+      ~user_event:"input.type" ()
+  in
+  let state = Transaction.state (Editor_state.update state [input]) in
+  let expected = Utf16.of_utf8 (prefix ^ "}" ^ suffix) in
+  if not (Utf16.equal (Text.to_string (Editor_state.doc state)) expected) then
+    failwith "Typing a closing brace must preserve the Slim SCSS filter margin"
+
+let check_slim_scss_block_comment () =
+  let open Codemirror_ml_state in
+  let language = Option.get (Logseq_native_modes.find "Slim") in
+  let prefix = "section\n  scss:\n    .card { " in
+  let selected = "color: red;" in
+  let suffix = " }\n  p Back to Slim" in
+  let from = String.length prefix in
+  let state =
+    Editor_state.create
+      ~doc:(Change_set.String (Utf16.of_utf8 (prefix ^ selected ^ suffix)))
+      ~selection:(Editor_selection.single from ~head:(from + String.length selected))
+      ~extensions:(Language.extension language)
+      ()
+  in
+  let result = ref state in
+  let changed =
+    Codemirror_ml_commands.Comment.toggle_block_comment ~state
+      ~dispatch:(fun tr -> result := Transaction.state tr)
+  in
+  let expected = Utf16.of_utf8 (prefix ^ "/* " ^ selected ^ " */" ^ suffix) in
+  if not changed || not (Utf16.equal (Text.to_string (Editor_state.doc !result)) expected)
+  then failwith "Slim SCSS must support block comments inside the filter"
+
 let check_lisp_brackets () =
   let module State = Codemirror_ml_state in
   let module View = Codemirror_ml_view.Editor_view in
@@ -194,4 +273,7 @@ let () =
     (Logseq_native_modes.names ());
   check_markdown_fences ();
   check_slim_markdown_filter ();
+  check_slim_scss_filter ();
+  check_slim_scss_input ();
+  check_slim_scss_block_comment ();
   check_lisp_brackets ()

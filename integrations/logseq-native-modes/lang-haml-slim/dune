@@ -11,5 +11,6 @@
   logseq-native-modes.legacy-modes
   codemirror-ml.lezer_common
   codemirror-ml.lezer_highlight
+  codemirror-ml.lezer_sass
   logseq-native-modes.streamparser)
  (private_modules template haml slim))
