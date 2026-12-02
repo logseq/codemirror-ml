@@ -115,6 +115,29 @@ let check_slim_scss_input () =
   if not (Utf16.equal (Text.to_string (Editor_state.doc state)) expected) then
     failwith "Typing a closing brace must preserve the Slim SCSS filter margin"
 
+let check_slim_scss_block_comment () =
+  let open Codemirror_ml_state in
+  let language = Option.get (Logseq_native_modes.find "Slim") in
+  let prefix = "section\n  scss:\n    .card { " in
+  let selected = "color: red;" in
+  let suffix = " }\n  p Back to Slim" in
+  let from = String.length prefix in
+  let state =
+    Editor_state.create
+      ~doc:(Change_set.String (Utf16.of_utf8 (prefix ^ selected ^ suffix)))
+      ~selection:(Editor_selection.single from ~head:(from + String.length selected))
+      ~extensions:(Language.extension language)
+      ()
+  in
+  let result = ref state in
+  let changed =
+    Codemirror_ml_commands.Comment.toggle_block_comment ~state
+      ~dispatch:(fun tr -> result := Transaction.state tr)
+  in
+  let expected = Utf16.of_utf8 (prefix ^ "/* " ^ selected ^ " */" ^ suffix) in
+  if not changed || not (Utf16.equal (Text.to_string (Editor_state.doc !result)) expected)
+  then failwith "Slim SCSS must support block comments inside the filter"
+
 let check_lisp_brackets () =
   let module State = Codemirror_ml_state in
   let module View = Codemirror_ml_view.Editor_view in
@@ -252,4 +275,5 @@ let () =
   check_slim_markdown_filter ();
   check_slim_scss_filter ();
   check_slim_scss_input ();
+  check_slim_scss_block_comment ();
   check_lisp_brackets ()

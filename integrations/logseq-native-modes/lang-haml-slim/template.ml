@@ -518,9 +518,20 @@ let css_parser =
   Language.Lr_language.language Codemirror_ml_lang_css.css_language
   |> Language.parser
 
-(* The filter uses only the grammar. Standalone SCSS can reindent typed
-   closing braces past the Slim filter margin. *)
-let scss_parser = Lezer_lr.Parse.as_parser Lezer_sass.parser
+let scss_parser =
+  let data =
+    Language.Data.set Language.Data.comment_tokens
+      { line = Some (Text.of_utf8 "//")
+      ; block = Some { opening = Text.of_utf8 "/*"; closing = Text.of_utf8 "*/" }
+      }
+      Language.Data.empty
+  in
+  (* Keep SCSS comment syntax without the standalone brace reindentation,
+     which can move the input outside the filter margin. *)
+  Lezer_sass.parser
+  |> Language.Lr_language.define ~name:"scss" ~language_data:data
+  |> Language.Lr_language.language
+  |> Language.parser
 
 let with_html ?code_languages template base =
   let base =
