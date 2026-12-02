@@ -31,6 +31,31 @@ let check_markdown_fences () =
      ; "markdown", "", "text", []
      ])
 
+let check_slim_markdown_filter () =
+  let open Highlight.Tags in
+  let highlighter =
+    Highlight.Highlighter.of_tags
+      [ [heading], "heading"; [link], "link"; [quote], "quote"
+      ; [keyword], "keyword"; [number], "number"; [tag_name], "tag" ]
+  in
+  let source =
+    "section\n  markdown:\n    # Slim heading\n\n"
+    ^ "    [🚀 Link](https://example.com)\n    > Quote\n\n"
+    ^ "    ```js\n    const answer = 42;\n    ```\n   p Back to Slim"
+  in
+  let text = Input.Text.of_utf8 source in
+  let spans = ref [] in
+  Highlight.highlight_tree (parse "Slim" source) [highlighter]
+    ~put_style:(fun first last style ->
+      let chunk = Input.Text.slice text ~from:first ~to_:last in
+      spans := (style, Input.Text.to_wtf8 chunk) :: !spans);
+  List.iter
+    (fun ((style, chunk) as expected) ->
+      if not (List.mem expected !spans) then
+        failwith (Printf.sprintf "Missing %s highlight for %S in Slim" style chunk))
+    [ "heading", "# Slim heading"; "link", "[🚀 Link](https://example.com)"
+    ; "quote", "> Quote"; "keyword", "const"; "number", "42"; "tag", "p" ]
+
 let check_lisp_brackets () =
   let module State = Codemirror_ml_state in
   let module View = Codemirror_ml_view.Editor_view in
@@ -165,4 +190,5 @@ let () =
   List.iter (fun mode -> ignore (parse mode "\n"))
     (Logseq_native_modes.names ());
   check_markdown_fences ();
+  check_slim_markdown_filter ();
   check_lisp_brackets ()

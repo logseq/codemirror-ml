@@ -32,6 +32,8 @@ let html_region = node "HtmlRegion" 10 []
 let ruby_region = node "RubyRegion" 11 []
 let javascript_region = node "JavaScriptRegion" 12 []
 let css_region = node "CSSRegion" 13 []
+let markdown_region = node "MarkdownRegion" 14 []
+let markdown_text = node "MarkdownText" 15 []
 
 let ruby_types =
   let open Highlight.Tags in
@@ -53,7 +55,7 @@ let ruby_types =
   |> List.mapi (fun i (style, name, tag) -> (style, node name (20 + i) [ tag ]))
 
 type mark = Tag | Attribute | Keyword | Marker | Comment
-type body = Comments | Text | Html | Ruby | Javascript | Css
+type body = Comments | Text | Html | Ruby | Javascript | Css | Markdown
 type action = Finish | Indented of body | Following_text of int | Ruby_line
 type ruby = { state : Ruby_mode.state; mutable closes : char list }
 type ruby_group = { ruby : ruby; closing : char }
@@ -268,6 +270,7 @@ let html line =
 type region = {
   body : body;
   min_indent : int;
+  mutable markdown_indent : int option;
   from : int;
   mutable to_ : int;
   mutable children : (int * Tree.child) list;
@@ -281,17 +284,35 @@ let region_type = function
   | Ruby -> ruby_region
   | Javascript -> javascript_region
   | Css -> css_region
+  | Markdown -> markdown_region
+
+let next_column line index width =
+  if at line index '\t' then width + tab_size - (width mod tab_size)
+  else width + 1
 
 let column line =
   let rec columns i width =
     if i = line.cursor then width
-    else
-      let step =
-        if at line i '\t' then tab_size - (width mod tab_size) else 1
-      in
-      columns (i + 1) (width + step)
+    else columns (i + 1) (next_column line i width)
   in
   columns 0 0
+
+let markdown_line line body ~depth ~blank =
+  if not blank then (
+    let indent =
+      match body.markdown_indent with
+      | Some indent -> indent
+      | None ->
+          body.markdown_indent <- Some depth;
+          depth
+    in
+    let rec offset i width =
+      if width >= indent then i
+      else offset (i + 1) (next_column line i width)
+    in
+    line.cursor <- offset 0 0);
+  (* Keep line breaks in the overlay and omit only the template indentation. *)
+  emit line markdown_text line.width
 
 let read_line input from limit =
   let rec find from =
@@ -360,13 +381,16 @@ let parser root rule after_group =
         let depth = column line in
         let blank = line.cursor = line.limit in
         (match !region with
-        | Some body when (not blank) && depth < body.min_indent ->
+        | Some body
+          when (not blank)
+               && depth < Option.value ~default:body.min_indent body.markdown_indent ->
             close_region ()
         | _ -> ());
         let line_node () = Tree.Node (tree line_type line.nodes line.width) in
         match !region with
         | Some body ->
-            (if blank then
+            (if body.body = Markdown then markdown_line line body ~depth ~blank
+             else if blank then
                Option.iter
                  (fun ruby -> ruby_mode.blank_line ruby.state 2)
                  body.ruby
@@ -404,6 +428,7 @@ let parser root rule after_group =
                   {
                     body;
                     min_indent;
+                    markdown_indent = None;
                     from = after;
                     to_ = after;
                     children = [];
@@ -487,13 +512,21 @@ let css_parser =
   Language.Lr_language.language Codemirror_ml_lang_css.css_language
   |> Language.parser
 
-let with_html template base =
+let with_html ?code_languages template base =
   let base =
     match base with Some base -> base | None -> Lazy.force default_html
   in
   let parser = Language.parser (Language.Support.language base) in
   let overlay node =
     if Syntax_node.node_type node == html_text then Mix.Include else Mix.Skip
+  in
+  let markdown_parser =
+    lazy
+      (Codemirror_ml_lang_markdown.markdown ?code_languages ()
+      |> Language.Support.language |> Language.parser)
+  in
+  let markdown_overlay node =
+    if Syntax_node.node_type node == markdown_text then Mix.Include else Mix.Skip
   in
   let wrap =
     Mix.parse_mixed (fun node _ ->
@@ -504,6 +537,9 @@ let with_html template base =
           Some { Mix.parser = javascript_parser; overlay = None; bracketed = false }
         else if type_ == css_region then
           Some { Mix.parser = css_parser; overlay = None; bracketed = false }
+        else if type_ == markdown_region then
+          Some { Mix.parser = Lazy.force markdown_parser;
+                 overlay = Some (Mix.Predicate markdown_overlay); bracketed = false }
         else None)
   in
   let mixed = Parser.with_wrapper (Language.parser template) wrap in
