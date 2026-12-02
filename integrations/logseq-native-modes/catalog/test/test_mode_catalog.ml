@@ -83,6 +83,38 @@ let check_slim_scss_filter () =
   if List.rev !spans <> expected then
     failwith "Slim SCSS should highlight the filter body and resume tag styling after dedent"
 
+let check_slim_scss_input () =
+  let open Codemirror_ml_state in
+  let language = Option.get (Logseq_native_modes.find "Slim") in
+  let prefix = "section\n  scss:\n    #{\n      $accent\n      " in
+  let suffix = " { color: red; }\n  p Back to Slim" in
+  let caret = String.length prefix in
+  let state =
+    Editor_state.create
+      ~doc:(Change_set.String (Utf16.of_utf8 (prefix ^ suffix)))
+      ~selection:(Editor_selection.single caret)
+      ~extensions:
+        (Extension.group
+           [ Language.extension language
+           ; Codemirror_ml_language.Indent.indent_on_input () ])
+      ()
+  in
+  let changes =
+    Change_set.Edit
+      { from = caret
+      ; to_ = None
+      ; insert = Some (Change_set.String (Utf16.of_utf8 "}"))
+      }
+  in
+  let input =
+    Transaction.spec ~changes ~selection:(Editor_selection.single (caret + 1))
+      ~user_event:"input.type" ()
+  in
+  let state = Transaction.state (Editor_state.update state [input]) in
+  let expected = Utf16.of_utf8 (prefix ^ "}" ^ suffix) in
+  if not (Utf16.equal (Text.to_string (Editor_state.doc state)) expected) then
+    failwith "Typing a closing brace must preserve the Slim SCSS filter margin"
+
 let check_lisp_brackets () =
   let module State = Codemirror_ml_state in
   let module View = Codemirror_ml_view.Editor_view in
@@ -219,4 +251,5 @@ let () =
   check_markdown_fences ();
   check_slim_markdown_filter ();
   check_slim_scss_filter ();
+  check_slim_scss_input ();
   check_lisp_brackets ()

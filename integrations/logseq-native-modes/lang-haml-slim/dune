@@ -7,10 +7,11 @@
   codemirror-ml.lang-css
   codemirror-ml.lang-javascript
   codemirror-ml.lang-markdown
-  codemirror-ml.lang-sass
   codemirror-ml.language
   logseq-native-modes.legacy-modes
   codemirror-ml.lezer_common
   codemirror-ml.lezer_highlight
+  codemirror-ml.lezer_lr
+  codemirror-ml.lezer_sass
   logseq-native-modes.streamparser)
  (private_modules template haml slim))

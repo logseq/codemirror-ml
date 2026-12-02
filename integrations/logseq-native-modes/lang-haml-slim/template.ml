@@ -518,9 +518,9 @@ let css_parser =
   Language.Lr_language.language Codemirror_ml_lang_css.css_language
   |> Language.parser
 
-let scss_parser =
-  Language.Lr_language.language Codemirror_ml_lang_sass.sass_language
-  |> Language.parser
+(* The filter uses only the grammar. Standalone SCSS can reindent typed
+   closing braces past the Slim filter margin. *)
+let scss_parser = Lezer_lr.Parse.as_parser Lezer_sass.parser
 
 let with_html ?code_languages template base =
   let base =
