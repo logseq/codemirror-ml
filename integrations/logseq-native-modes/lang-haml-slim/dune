@@ -7,6 +7,7 @@
   codemirror-ml.lang-css
   codemirror-ml.lang-javascript
   codemirror-ml.lang-markdown
+  codemirror-ml.lang-sass
   codemirror-ml.language
   logseq-native-modes.legacy-modes
   codemirror-ml.lezer_common

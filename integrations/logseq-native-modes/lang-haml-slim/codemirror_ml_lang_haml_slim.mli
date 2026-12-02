@@ -18,6 +18,6 @@ val slim :
   ?code_languages:Codemirror_ml_lang_markdown.code_languages ->
   unit ->
   Codemirror_ml_language.Language.Support.t
-(** Highlight Slim and its JavaScript, CSS, and Markdown filters. Embedded
-    markup uses the base language (HTML by default). [code_languages] resolves
-    fenced language names inside Markdown filters. *)
+(** Highlight Slim and its JavaScript, CSS, Markdown, and SCSS filters.
+    Embedded markup uses the base language (HTML by default). [code_languages]
+    resolves fenced language names inside Markdown filters. *)

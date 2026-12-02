@@ -59,6 +59,30 @@ let check_slim_markdown_filter () =
     ; "quote", "> Quote"; "keyword", "const"; "number", "42"
     ; "keyword", "throw"; "number", "99"; "tag", "p" ]
 
+let check_slim_scss_filter () =
+  let open Highlight.Tags in
+  let highlighter =
+    Highlight.Highlighter.of_tags
+      [ [variable_name], "variable"; [color], "color"
+      ; [property_name], "property"; [tag_name], "tag" ]
+  in
+  let source =
+    "section 😀\n  scss:\n    $accent: #c00;\n"
+    ^ "    .card { color: $accent; }\n   p Back to Slim"
+  in
+  let text = Input.Text.of_utf8 source in
+  let spans = ref [] in
+  Highlight.highlight_tree (parse "Slim" source) [highlighter]
+    ~put_style:(fun first last style ->
+      let chunk = Input.Text.slice text ~from:first ~to_:last in
+      spans := (style, Input.Text.to_wtf8 chunk) :: !spans);
+  let expected =
+    [ "tag", "section"; "variable", "$accent"; "color", "#c00"
+    ; "property", "color"; "variable", "$accent"; "tag", "p" ]
+  in
+  if List.rev !spans <> expected then
+    failwith "Slim SCSS should highlight the filter body and resume tag styling after dedent"
+
 let check_lisp_brackets () =
   let module State = Codemirror_ml_state in
   let module View = Codemirror_ml_view.Editor_view in
@@ -194,4 +218,5 @@ let () =
     (Logseq_native_modes.names ());
   check_markdown_fences ();
   check_slim_markdown_filter ();
+  check_slim_scss_filter ();
   check_lisp_brackets ()
