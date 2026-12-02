@@ -5,8 +5,9 @@ module Highlight = Codemirror_ml_lezer_highlight.Highlight
 let () =
   let source =
     Utf16.of_utf8
-      {|(defn render [x] {:emoji "🚀" :value #?(:cljs 42 :clj nil)}) ; note
+      ({|(defn render [x] {:emoji "🚀" :value #?(:cljs 42 :clj nil)}) ; note
 #_[:ignored 7] #inst "2026" #js {:ok true}|}
+      ^ "\n(全map\u{3000}:色 42) (🚀map\u{feff}nil)")
   in
   let state =
     Editor_state.create ~doc:(Change_set.String source)
@@ -54,6 +55,11 @@ let () =
       (96, 99, "#js", "meta");
       (101, 104, ":ok", "atom");
       (105, 109, "true", "bool");
+      (112, 116, "全map", "keyword");
+      (117, 119, ":色", "atom");
+      (120, 122, "42", "number");
+      (125, 130, "🚀map", "keyword");
+      (131, 134, "nil", "null");
     ]
   in
   let actual = List.rev !spans in

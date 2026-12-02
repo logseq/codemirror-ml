@@ -13,6 +13,11 @@ escaped-string fix. The highlighting configuration draws on
 [@nextjournal/lang-clojure 1.0.0][highlighting]. See
 [`LICENSE.nextjournal`](LICENSE.nextjournal).
 
+The generator widens Nextjournal's symbol and keyword rules beyond U+10FF
+to match Logseq's Web token boundaries for names such as `全map` and `🚀map`.
+Unicode whitespace still separates tokens, including U+FEFF as in the Web
+mode. Reader tags and Java constructor names use the original rules.
+
 ## Regenerate
 
 Run from the repository root with Node 24.21.0 and npm. Use a disposable

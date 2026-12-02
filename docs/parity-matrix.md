@@ -284,6 +284,11 @@ and skips the upstream raw-text fallback. Native and Melange editor tests cover
 the option; the delimiter producers are covered in the standalone
 [native catalog](../integrations/logseq-native-modes/README.md).
 
+The [Clojure provider](../packages/lang-clojure/README.md) widens the
+Nextjournal grammar's symbol and keyword character range for Logseq Web
+parity. Its shared Native and Melange fixture verifies UTF-16 spans for BMP
+and supplementary symbols and Unicode separators.
+
 ### Language data
 
 `packages/language-data` exposes `codemirror-ml.language_data` and the
