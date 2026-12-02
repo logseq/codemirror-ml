@@ -2,7 +2,7 @@
 
 type line
 type mark = Tag | Attribute | Keyword | Marker | Comment
-type body = Comments | Text | Html | Ruby | Javascript | Css
+type body = Comments | Text | Html | Ruby | Javascript | Css | Markdown
 type action = Finish | Indented of body | Following_text of int | Ruby_line
 
 val peek : ?offset:int -> line -> char -> bool
@@ -30,6 +30,7 @@ val language :
   Codemirror_ml_language.Language.t
 
 val with_html :
+  ?code_languages:Codemirror_ml_lang_markdown.code_languages ->
   Codemirror_ml_language.Language.t ->
   Codemirror_ml_language.Language.Support.t option ->
   Codemirror_ml_language.Language.Support.t

@@ -354,7 +354,7 @@ let entries ~code_languages provider =
       (fun () -> stream Sieve.sieve);
     provider "Slim" ["slim"]
       ["text/x-slim"; "application/x-slim"] ["slim"] None
-      (fun () -> modern (Codemirror_ml_lang_haml_slim.slim ()));
+      (fun () -> modern (Codemirror_ml_lang_haml_slim.slim ~code_languages ()));
     provider "Smalltalk" ["smalltalk"]
       ["text/x-stsrc"] ["st"] None
       (fun () -> stream Smalltalk.smalltalk);

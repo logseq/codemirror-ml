@@ -12,8 +12,9 @@ let filter line =
     | "html" -> Some (size, Html)
     | "javascript" -> Some (size, Javascript)
     | "css" -> Some (size, Css)
+    | "markdown" -> Some (size, Markdown)
     | "sass" | "scss" | "less" | "styl" | "coffee"
-    | "asciidoc" | "markdown" | "textile" | "creole" | "wiki" | "mediawiki"
+    | "asciidoc" | "textile" | "creole" | "wiki" | "mediawiki"
     | "rdoc" | "builder" | "nokogiri" | "erb" | "plain" ->
         Some (size, Text)
     | _ -> None

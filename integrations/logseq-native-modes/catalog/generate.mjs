@@ -72,7 +72,7 @@ const native = new Map(Object.entries({
   PostgreSQL: "stream Sql.pg_sql",
   SQL: "modern (Codemirror_ml_lang_sql.sql ())",
   SQLite: "stream Sql.sqlite",
-  Slim: "modern (Codemirror_ml_lang_haml_slim.slim ())",
+  Slim: "modern (Codemirror_ml_lang_haml_slim.slim ~code_languages ())",
   Tornado: "modern (Codemirror_ml_lang_django_tornado.tornado ())",
   LaTeX: "stream Stex.stex_math",
   Twig: "modern (Codemirror_ml_lang_twig.twig ~base:(Codemirror_ml_lang_html.html ()) ())",
