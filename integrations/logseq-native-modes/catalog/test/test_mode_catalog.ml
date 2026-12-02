@@ -41,7 +41,9 @@ let check_slim_markdown_filter () =
   let source =
     "section\n  markdown:\n    # Slim heading\n\n"
     ^ "    [🚀 Link](https://example.com)\n    > Quote\n\n"
-    ^ "    ```js\n    const answer = 42;\n    ```\n   p Back to Slim"
+    ^ "    ```js\n    const answer = 42;\n    ```\n\n"
+    ^ "    ```slim\n    javascript:\n      throw 99;\n    ```\n"
+    ^ "   p Back to Slim"
   in
   let text = Input.Text.of_utf8 source in
   let spans = ref [] in
@@ -54,7 +56,8 @@ let check_slim_markdown_filter () =
       if not (List.mem expected !spans) then
         failwith (Printf.sprintf "Missing %s highlight for %S in Slim" style chunk))
     [ "heading", "# Slim heading"; "link", "[🚀 Link](https://example.com)"
-    ; "quote", "> Quote"; "keyword", "const"; "number", "42"; "tag", "p" ]
+    ; "quote", "> Quote"; "keyword", "const"; "number", "42"
+    ; "keyword", "throw"; "number", "99"; "tag", "p" ]
 
 let check_lisp_brackets () =
   let module State = Codemirror_ml_state in

@@ -271,7 +271,7 @@ type region = {
   body : body;
   min_indent : int;
   mutable markdown_indent : int option;
-  from : int;
+  mutable from : int;
   mutable to_ : int;
   mutable children : (int * Tree.child) list;
   ruby : ruby option;
@@ -389,6 +389,8 @@ let parser root rule after_group =
         let line_node () = Tree.Node (tree line_type line.nodes line.width) in
         match !region with
         | Some body ->
+            (* A nested parser starts at the first included source position. *)
+            if body.children = [] then body.from <- from;
             (if body.body = Markdown then markdown_line line body ~depth ~blank
              else if blank then
                Option.iter
@@ -462,10 +464,8 @@ let parser root rule after_group =
         | None, _ when !cursor >= !ceiling -> done_ ()
         | None, [] -> done_ ()
         | None, range :: tail when !cursor >= range.Range.to_ -> (
+            (* Markdown fences can omit a margin between included lines. *)
             ranges := tail;
-            close_region ();
-            pending := None;
-            group := None;
             match tail with
             | next :: _ when next.Range.from < !ceiling ->
                 cursor := next.from;
