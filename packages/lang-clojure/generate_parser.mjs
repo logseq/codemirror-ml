@@ -21,12 +21,20 @@ const {buildParserFile} = npmRequire("@lezer/generator");
 const grammar = readFileSync(grammarPath);
 assert.equal(createHash("sha256").update(grammar).digest("hex"), digest);
 
+// Symbols and keywords accept Unicode beyond Nextjournal's U+10FF cutoff.
+// Keep the non-ASCII std.whitespace characters and U+FEFF as separators.
+const symbolCharacters = String.raw`\u{a1}-\u{167f}\u{1681}-\u{1fff}\u{200b}-\u{2027}\u{202a}-\u{202e}\u{2030}-\u{205e}\u{2060}-\u{2fff}\u{3001}-\u{fefe}\u{ff00}-\u{10ffff}`;
+
 // The upstream editor uses custom node props for structural editing. The
 // reader parser needs only Lezer's built-in delimiter props.
 const source = grammar.toString()
   .replace(/^@external prop \w+ from "\.\/props"\r?\n/gm, "")
   .replace(/\[(prefixColl|coll|prefixEdge|prefixContainer)\]/g, "")
-  .replace(/\[sameEdge, /g, "[");
+  .replace(/\[sameEdge, /g, "[")
+  .replace(/^  identStart \{.*\}$/m, line =>
+    line.replace(String.raw`\u{a1}-\u{10ff}`, symbolCharacters))
+  .replace('whitespace { (std.whitespace | ",")+ }',
+           String.raw`whitespace { (std.whitespace | "," | "\u{feff}")+ }`);
 const {parser} = buildParserFile(source, {fileName: "clojure.grammar"});
 const [{tables, bindings}, ...extra] = extractParsers(
   input => parse(input, {ecmaVersion: "latest", sourceType: "module", locations: true}),
