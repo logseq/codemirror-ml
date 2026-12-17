@@ -755,10 +755,21 @@ let bind_host ~root ~editor ~scroller ~content ?input_events ?nonce
         let already_at ~anchor ~focus =
           Option.fold ~none:false
             ~some:(fun (actual : Selection.snapshot) ->
-              (same_point actual.anchor anchor && same_point actual.focus focus)
-              || Option.fold ~none:false
-                   ~some:(fun input -> input.same_selection range actual)
-                   input_events)
+              (* A caret that browser DOM repair moved to an element boundary can
+                 compare equal to the target document position while still using
+                 a stale editing insertion point. Rewrite collapsed carets into
+                 the precise position instead of treating that boundary as
+                 stable. *)
+              let unstable_element_caret =
+                Range.is_empty range
+                && Option.is_none (Dom.as_text actual.focus.node)
+              in
+              (not unstable_element_caret)
+              && (same_point actual.anchor anchor
+                  && same_point actual.focus focus
+                  || Option.fold ~none:false
+                       ~some:(fun input -> input.same_selection range actual)
+                       input_events))
             (Selection.read selection)
         in
         let before_write () =

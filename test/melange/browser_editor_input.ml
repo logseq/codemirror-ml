@@ -1066,6 +1066,15 @@ let focused_editor_owns_selection () =
             (Dom.same_node actual.focus.node point.node
             && actual.focus.offset = point.offset)))
 
+let rewrite_element_boundary_selection () =
+  with_editor ~extensions:highlighted_words "abc x" (fun env ->
+      let line = get (query env.content ".cm-line") in
+      collapse env line 1;
+      select env 3 3;
+      let actual = get (Selection.read (get (Selection.get env.root))) in
+      expect "collapsed selection is rewritten into a text position"
+        (Option.is_some (Dom.as_text actual.focus.node)))
+
 let run () =
   let failures =
     List.filter_map
@@ -1080,6 +1089,8 @@ let run () =
             live_selection_and_transfer );
           ("typed paste payload and default fallback", normalized_paste);
           ("focused editor owns selection", focused_editor_owns_selection);
+          ( "element-boundary selection is rewritten",
+            rewrite_element_boundary_selection );
         ])
   in
   if failures <> [] then failwith (String.concat "\n" failures)
