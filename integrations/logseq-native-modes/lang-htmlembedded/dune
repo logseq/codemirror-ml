@@ -1,7 +1,7 @@
 (library
  (name codemirror_ml_lang_htmlembedded)
  (public_name logseq-native-modes.lang-htmlembedded)
- (modes native)
+ (modes native byte melange)
  (private_modules scriptlet_parser template_parser)
  (libraries
   codemirror-ml.lang-html

@@ -1,7 +1,7 @@
 (library
  (name codemirror_ml_lang_haml_slim)
  (public_name logseq-native-modes.lang-haml-slim)
- (modes native)
+ (modes native byte melange)
  (libraries
   codemirror-ml.lang-html
   codemirror-ml.lang-css

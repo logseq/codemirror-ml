@@ -1,7 +1,7 @@
 (library
  (name logseq_native_modes)
  (public_name logseq-native-modes)
- (modes native)
+ (modes native byte melange)
  (private_modules Mode_data)
  (libraries
   codemirror-ml.language

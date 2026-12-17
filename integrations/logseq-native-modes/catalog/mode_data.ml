@@ -3,8 +3,13 @@
 
 open Codemirror_ml_legacy_modes
 
-let stream = Codemirror_ml_stream_language.define_legacy
-let modern = Codemirror_ml_language.Language.Support.language
+let stream mode =
+  let language = Codemirror_ml_stream_language.define_legacy mode in
+  (language, Codemirror_ml_language.Language.extension language)
+
+let modern support =
+  ( Codemirror_ml_language.Language.Support.language support,
+    Codemirror_ml_language.Language.Support.extension support )
 
 let embedded dialect =
   modern (Codemirror_ml_lang_htmlembedded.htmlembedded dialect)

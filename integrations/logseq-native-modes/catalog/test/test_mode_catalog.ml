@@ -243,6 +243,18 @@ let check_lisp_brackets () =
   | [] -> ()
   | failures -> failwith ("Incorrect bracket marks for " ^ String.concat ", " failures)
 
+
+let check_find_extension () =
+  let javascript = Option.get (Logseq_native_modes.find "javascript") in
+  let base = Language.extension javascript in
+  (match Logseq_native_modes.find_extension "javascript" with
+   | Some extension when extension != base -> ()
+   | _ -> failwith "Modern language lookup must preserve support extensions");
+  let ruby = Option.get (Logseq_native_modes.find "ruby") in
+  (match Logseq_native_modes.find_extension "ruby" with
+   | Some extension when extension == Language.extension ruby -> ()
+   | _ -> failwith "Legacy stream lookup must resolve to the language extension")
+
 let () =
   let highlighter = Highlight.Highlighter.of_tags [[Highlight.Tags.number], "number"] in
   let tokenize mode source =
@@ -276,4 +288,5 @@ let () =
   check_slim_scss_filter ();
   check_slim_scss_input ();
   check_slim_scss_block_comment ();
-  check_lisp_brackets ()
+  check_lisp_brackets ();
+  check_find_extension ()
