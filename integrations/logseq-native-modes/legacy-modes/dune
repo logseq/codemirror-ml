@@ -3,7 +3,7 @@
 (library
  (name codemirror_ml_legacy_modes)
  (public_name logseq-native-modes.legacy-modes)
- (modes native)
+ (modes native byte melange)
  (libraries
   logseq-native-modes.streamparser
   codemirror-ml.state

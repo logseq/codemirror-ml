@@ -396,15 +396,16 @@ let find_fragment_start driver top fragments ~from ~to_ ~unit_width =
   in
   find fragments
 
-module Indent_frontiers = Ephemeron.K1.Make (struct
-  type t = State.Editor_state.t
+type indent_frontier_cache = {
+  mutable editor : State.Editor_state.t option;
+  mutable frontier : int;
+}
 
-  let equal = ( == )
-  let hash _ = 0
-end)
-
+(* Melange does not expose Ephemeron. A single-entry cache still covers repeated
+   indentation queries for one immutable editor state while keeping retention
+   bounded to the most recent state. *)
 let indent_frontiers =
-  Domain.DLS.new_key (fun () -> Indent_frontiers.create 16)
+  Domain.DLS.new_key (fun () -> { editor = None; frontier = 0 })
 
 let without_leading_space text =
   let len = Text.length text in
@@ -435,8 +436,10 @@ let get_indent driver cx =
     match override with
     | None -> None
     | Some _ -> (
-        match Indent_frontiers.find_opt frontiers editor with
-        | Some start when start >= pos - max_indent_scan_distance -> Some start
+        match frontiers.editor with
+        | Some cached when cached == editor
+                           && frontiers.frontier >= pos - max_indent_scan_distance ->
+            Some frontiers.frontier
         | _ -> None)
   in
   match Tree.Syntax_node.tree node with
@@ -479,7 +482,8 @@ let get_indent driver cx =
         replay start;
         let line = Indent.Indent_context.line_at context pos in
         if Option.is_some override && Option.is_none frontier then
-          Indent_frontiers.replace frontiers editor line.from;
+          frontiers.editor <- Some editor;
+          frontiers.frontier <- line.from;
         driver.indent state (without_leading_space line.text) cx
 
 module Parse = struct
