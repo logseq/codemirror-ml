@@ -481,9 +481,10 @@ let get_indent driver cx =
         in
         replay start;
         let line = Indent.Indent_context.line_at context pos in
-        if Option.is_some override && Option.is_none frontier then
+        if Option.is_some override && Option.is_none frontier then begin
           frontiers.editor <- Some editor;
-          frontiers.frontier <- line.from;
+          frontiers.frontier <- line.from
+        end;
         driver.indent state (without_leading_space line.text) cx
 
 module Parse = struct
