@@ -8,7 +8,8 @@ homepage: "https://github.com/logseq/codemirror-ml"
 bug-reports: "https://github.com/logseq/codemirror-ml/issues"
 depends: [
   "dune" {>= "3.21"}
-  "ocaml" {>= "5.1"}
+  "ocaml" {= "5.5.2"}
+  "melange" {= "7.0.1-55"}
   "codemirror-ml"
   "odoc" {with-doc}
 ]

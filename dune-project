@@ -21,6 +21,6 @@
  (description
   "An OCaml port of CodeMirror 6 under development, with shared editor libraries and platform-specific adapters.")
  (depends
-  (ocaml (>= 5.1))
-  (melange (>= 7.0.1))
+  (ocaml (= 5.5.2))
+  (melange (= 7.0.1-55))
   (alcotest :with-test)))

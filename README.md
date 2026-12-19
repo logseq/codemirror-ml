@@ -10,7 +10,8 @@ defines the product built on the port and LUI.
 
 ## Development
 
-CI uses OCaml 5.5.0, opam, and Node.js 24. Node.js runs the Melange tests.
+CI uses OCaml 5.5.2, opam 2.6.1, Dune 3.24.2, Melange 7.0.1-55, and Node.js 24. Node.js runs the Melange tests.
+Package dependencies are declared in `dune-project`; do not upgrade toolchain versions independently.
 
 ```sh
 opam install . --deps-only --with-test

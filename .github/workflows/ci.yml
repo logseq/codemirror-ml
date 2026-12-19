@@ -13,8 +13,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ocaml/setup-ocaml@v3
         with:
-          ocaml-compiler: '5.5.0'
-      - run: opam install . --deps-only --with-test -y
+          ocaml-compiler: '5.5.2'
+      - run: |
+          opam pin add --no-action --yes dune 3.24.2
+          opam install . --deps-only --with-test -y
       - run: opam exec -- dune build @all
       - run: opam exec -- dune runtest
       - name: Build and test the Logseq native catalog
@@ -29,9 +31,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ocaml/setup-ocaml@v3
         with:
-          ocaml-compiler: '5.5.0'
+          ocaml-compiler: '5.5.2'
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: opam install . --deps-only -y
+      - run: |
+          opam pin add --no-action --yes dune 3.24.2
+          opam install . --deps-only -y
       - run: opam exec -- dune build @melange-tests
