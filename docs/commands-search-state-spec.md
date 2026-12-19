@@ -52,4 +52,4 @@ the parity matrix. Measure representative long-document search and grouped
 editor operations. Local changes must share unchanged document structure,
 and cursor scans must avoid flattening a document just to read a bounded
 range. Run `dune build @all`, `dune runtest`, and
-`dune build @melange-tests` under opam switch `5.5.0`.
+`dune build @melange-tests` with the pinned OCaml 5.5.2 toolchain.
