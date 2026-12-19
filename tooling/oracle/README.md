@@ -191,10 +191,6 @@ case counts. Each entry specifies a pinned `package` and `commit`, its
 `scope`, and the remaining `gap`. The JSON report lists the validated local
 titles under the package's `supplemental` field.
 
-Run the Dune commands below with the pinned repository toolchain (OCaml 5.5.2,
-opam 2.6.1, Dune 3.24.2, Melange 7.0.1-55) documented in the root README; do
-not upgrade it independently.
-
 ```sh
 python3 -B tooling/oracle/ocaml_coverage.py --write-matrix > ocaml-coverage-report.json
 python3 -B tooling/oracle/ocaml_coverage.py > ocaml-coverage-report.json

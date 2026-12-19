@@ -6,8 +6,8 @@ match per 1,024 UTF-16 code units. The 256-unit view workload creates a fresh
 view for each search, so it measures preparation as well as matching. Inputs
 are built outside the timed region.
 
-Sample from macOS arm64 with the pinned toolchain: OCaml 5.5.2, Dune 3.24.2,
-Melange 7.0.1-55 and Node 24.21.0. Throughput is in mebi code units per second and varies by host.
+Sample from macOS arm64 with OCaml 5.5.2, Dune 3.24.2, Melange 7.0.1-55 and
+Node 24.21.0. Throughput is in mebi code units per second and varies by host.
 
 | Backend and workload | 1 Mi code units | 4 Mi code units | Memory per operation, 1 Mi / 4 Mi input |
 | --- | ---: | ---: | --- |

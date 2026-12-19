@@ -63,6 +63,5 @@ Use one shared contract suite for native OCaml and Melange/Node. Verify the
 exported values and view alias, basic and minimal membership, ordered keymap
 groups and repeated shortcuts, repeat installation, precedence, and useful
 editor behavior through the production view. Exercise host-visible behavior
-in the Melange browser harness. Validate with the pinned OCaml 5.5.2
-toolchain using `dune build @all`, `dune runtest`, and
-`dune build @melange-tests`.
+in the Melange browser harness. Validate on OCaml 5.5.2 with
+`dune build @all`, `dune runtest`, and `dune build @melange-tests`.
