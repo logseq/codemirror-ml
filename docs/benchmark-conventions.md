@@ -77,14 +77,17 @@ tests.
 The initial registry contains only `harness/smoke`, a harness verification
 fixture over ASCII buffers. Its measurements verify the runner and runtime
 probes. Feature performance baselines begin when real editor APIs are registered.
+Run these commands in the pinned repository toolchain (OCaml 5.5.2, opam 2.6.1,
+Dune 3.24.2, Melange 7.0.1-55) documented in the root README; do not upgrade it
+independently.
 
 ```sh
-opam exec --switch=5.5.0 -- dune build @perf-check
+opam exec -- dune build @perf-check
 
-opam exec --switch=5.5.0 -- dune exec --profile release ./test/perf/native/main.exe -- \
+opam exec -- dune exec --profile release ./test/perf/native/main.exe -- \
   --case harness/smoke --iterations 100000 --warmup 20000 --samples 7 --retention > native.jsonl
 
-opam exec --switch=5.5.0 -- dune build --profile release @perf-melange
+opam exec -- dune build --profile release @perf-melange
 node --expose-gc _build/default/test/perf/node/output/test/perf/node/main.js \
   --case harness/smoke --iterations 100000 --warmup 20000 --samples 7 --retention > node.jsonl
 ```

@@ -1,9 +1,13 @@
 # Native syntax modes for Logseq
 
 This standalone Dune and opam project supplies native highlighting for Logseq
-code blocks. It depends on the CodeMirror ML editor and language API. To build
-this package after installing CodeMirror ML from the same revision, run
-`dune build --root . @all` and `dune runtest --root .` from this directory.
+code blocks. It depends on the CodeMirror ML editor and language API. It uses
+the repository's fixed Logseq OCaml toolchain: OCaml 5.5.2, opam 2.6.1,
+Dune 3.24.2, and Melange 7.0.1-55 (see the root README and
+`tooling/check_toolchain.sh`). Do not upgrade those tools independently; they
+require explicit coordinated approval. To build this package after installing
+CodeMirror ML from the same revision, run `dune build --root . @all` and
+`dune runtest --root .` from this directory.
 
 `Logseq_native_modes.find` resolves the stored language and returns a
 `Language.t` for the editor's language compartment. The returned language
