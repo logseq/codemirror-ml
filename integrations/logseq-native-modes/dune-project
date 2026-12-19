@@ -11,6 +11,5 @@
  (synopsis "Native highlighting for Logseq code blocks")
  (depends
   (ocaml (= 5.5.2))
-  (dune (= 3.24.2))
   (melange (= 7.0.1-55))
   codemirror-ml))
