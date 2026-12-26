@@ -79,12 +79,12 @@ fixture over ASCII buffers. Its measurements verify the runner and runtime
 probes. Feature performance baselines begin when real editor APIs are registered.
 
 ```sh
-opam exec --switch=5.5.0 -- dune build @perf-check
+opam exec -- dune build @perf-check
 
-opam exec --switch=5.5.0 -- dune exec --profile release ./test/perf/native/main.exe -- \
+opam exec -- dune exec --profile release ./test/perf/native/main.exe -- \
   --case harness/smoke --iterations 100000 --warmup 20000 --samples 7 --retention > native.jsonl
 
-opam exec --switch=5.5.0 -- dune build --profile release @perf-melange
+opam exec -- dune build --profile release @perf-melange
 node --expose-gc _build/default/test/perf/node/output/test/perf/node/main.js \
   --case harness/smoke --iterations 100000 --warmup 20000 --samples 7 --retention > node.jsonl
 ```

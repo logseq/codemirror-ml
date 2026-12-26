@@ -31,7 +31,7 @@ whole line's chunk bounds. The native run also asserts that one incremental
 update allocates less than 64 KiB, which catches materialization of the whole
 line during line-boundary lookups. Allocation uses `Gc.allocated_bytes`.
 
-Example production State rope measurements on Apple arm64 with OCaml 5.5
+Example production State rope measurements on Apple arm64 with OCaml 5.5.2
 and Node 24.21. Timing is observational.
 
 | Workload | Native update | Node update | Native allocation per update |
